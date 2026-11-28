@@ -16,6 +16,14 @@ const LINKED_STATS := {
 	"DEX": ["시전 속도", "%.0f%%"],
 	"LUK": ["치명타 확률", "%.0f%%"],
 }
+const STAT_EXPLANATIONS := {
+	"STR": "힘은 물리 공격력을 높입니다. 장비·증강 효과가 실제 공격력에 함께 반영됩니다.",
+	"AGI": "민첩은 이동 속도를 높입니다. 전투에서 이동과 회피에 영향을 줍니다.",
+	"VIT": "체력은 최대 HP를 높여 생존력을 높입니다.",
+	"INT": "지능은 마법 공격력을 높이며 마법 계열 스킬 피해에 사용됩니다.",
+	"DEX": "손재주는 스킬 시전 속도를 높입니다. 쿨다운 감소와는 별도 능력치입니다.",
+	"LUK": "행운은 치명타 확률을 높입니다. 치명타가 발생하면 피해가 증가합니다."
+}
 const BONUS_COLOR := Color("#9ae9a7")
 
 @onready var detail_panel: PanelContainer = $Panel/Margin/VBox/Body/RightDetail
@@ -93,15 +101,7 @@ func open(show_growth: bool = false) -> void:
 		if not show_growth:
 			portrait.show_character(GameData.get_leader_id())
 	_refresh_ui()
-	if show_growth and approved_growth == null:
-		_build_approved_growth()
-	elif not show_growth and approved_profile == null:
-		_build_approved_profile()
-	if approved_growth:
-		approved_growth.visible = show_growth
-	if approved_profile:
-		approved_profile.visible = not show_growth
-	$Panel.hide()
+	$Panel.show()
 
 
 func _build_approved_profile() -> void:
@@ -110,22 +110,31 @@ func _build_approved_profile() -> void:
 	screen.build(self, "profile")
 	screen.hit(Rect2(483, 28, 55, 52), "닫기", close)
 	screen.mask(Rect2(39, 116, 186, 198), Rect2(44, 340, 99, 10))
-	screen.native(portrait, Rect2(40, 117, 183, 194))
+	screen.native(portrait, Rect2(49, 126, 165, 176))
 	portrait.stretch_shrink = 1
-	portrait.set_framing(1.22, 2.09, 0.78)
+	portrait.set_framing(1.45, 2.09, 0.78)
 	screen.show_label(name_label, Rect2(312, 145, 220, 56), 33)
-	screen.bar(Rect2(253, 224, 268, 24), func(): return character_exp_bar.ratio, Color("#ecac48"))
-	screen.show_label(character_exp_label, Rect2(254, 254, 267, 36), 24, HORIZONTAL_ALIGNMENT_CENTER, Color("#23201c"))
+	screen.bar(Rect2(263, 229, 248, 14), func(): return character_exp_bar.ratio, Color("#ecac48"))
+	screen.show_label(character_exp_label, Rect2(254, 254, 267, 36), 24, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE_DARK)
 	for index in range(StatManager.STAT_KEYS.size()):
 		var data: Dictionary = stat_rows[StatManager.STAT_KEYS[index]]
 		var stat_name: String = StatManager.STAT_KEYS[index]
 		var y := 348 + 52 * index
-		screen.mask(Rect2(408, y, 105, 42), Rect2(309, y, 89, 42))
+		screen.mask(Rect2(408, y, 105, 42), Rect2(276, y, 105, 42))
+		screen.text(Rect2(265, y, 101, 42), ATTRIBUTE_NAMES[stat_name], 23)
 		screen.live_text(Rect2(408, y, 87, 42), func(): return data.basic.text, 35, HORIZONTAL_ALIGNMENT_RIGHT)
+		var info_button := UiStyle.attention_button(32)
+		info_button.text = "?"
+		info_button.tooltip_text = "%s 상세 능력치" % ATTRIBUTE_NAMES[stat_name]
+		info_button.pressed.connect(_show_profile_stat_info.bind(stat_name))
+		screen.page.add_child(info_button)
+		screen.place(info_button, Rect2(370, y + 5, 32, 32))
 	for index in range(3):
-		var data: Dictionary = stat_rows[["STR", "VIT", "DEX"][index]]
+		var stat_name: String = ["STR", "VIT", "DEX"][index]
+		var data: Dictionary = stat_rows[stat_name]
 		var y := 702 + 61 * index
 		screen.mask(Rect2(379, y, 136, 48), Rect2(276, y, 91, 48))
+		screen.text(Rect2(255, y, 118, 48), str(LINKED_STATS[stat_name][0]), 20)
 		screen.live_text(Rect2(382, y, 118, 48), func(): return data.detail.text, 30, HORIZONTAL_ALIGNMENT_RIGHT)
 func _build_approved_growth() -> void:
 	approved_growth = REFERENCE_SCREEN.new()
@@ -134,12 +143,12 @@ func _build_approved_growth() -> void:
 	screen.hit(Rect2(482, 28, 55, 55), "닫기", close)
 	screen.show_label(name_label, Rect2(91, 118, 222, 57), 33)
 	screen.show_label(gold_label, Rect2(390, 116, 139, 61), 29, HORIZONTAL_ALIGNMENT_RIGHT)
-	screen.bar(Rect2(27, 193, 493, 28), func(): return character_exp_bar.ratio, Color("#eaa443"))
+	screen.bar(Rect2(36, 199, 475, 16), func(): return character_exp_bar.ratio, Color("#eaa443"))
 	screen.live_text(Rect2(27, 189, 493, 37), func(): return character_exp_label.text, 24, HORIZONTAL_ALIGNMENT_CENTER)
-	screen.solid(Rect2(28, 347, 496, 349), Color("#241d18f5"))
+	screen.solid(Rect2(28, 347, 496, 349), UiStyle.TEXT_SURFACE_DARK)
 	var growth_card := PanelContainer.new()
 	growth_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	growth_card.add_theme_stylebox_override("panel", UiStyle.frame(Color("#28211ae8"), UiStyle.RUST, 2))
+	growth_card.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE, UiStyle.RUST, 2))
 	screen.page.add_child(growth_card)
 	screen.place(growth_card, Rect2(28, 347, 496, 349))
 	screen.text(Rect2(54, 370, 444, 30), "이번 구매", 18, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.GOLD_BRIGHT)
@@ -195,7 +204,7 @@ func _build_stats() -> void:
 	table.add_child(UiStyle.make_label("능력치", 16, UiStyle.GOLD_BRIGHT))
 	table.add_child(UiStyle.make_label("직업 효과", 16, UiStyle.GOLD_BRIGHT))
 	for stat_name in StatManager.STAT_KEYS:
-		var basic := _stat_cell(table, ATTRIBUTE_NAMES[stat_name])
+		var basic := _stat_cell(table, ATTRIBUTE_NAMES[stat_name], stat_name)
 		var linked: Array = LINKED_STATS[stat_name]
 		var detail := _stat_cell(table, linked[0])
 		stat_rows[stat_name] = {"basic": basic, "detail": detail}
@@ -223,12 +232,23 @@ func _build_stats() -> void:
 	detail_content.add_child(feedback_label)
 
 
-func _stat_cell(parent: GridContainer, caption: String) -> Label:
+func _stat_cell(parent: GridContainer, caption: String, stat_name: String = "") -> Label:
 	var cell := VBoxContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cell.add_theme_constant_override("separation", 2)
 	parent.add_child(cell)
-	cell.add_child(UiStyle.make_label(caption, 15, UiStyle.MUTED))
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 4)
+	cell.add_child(heading)
+	var heading_label := UiStyle.make_label(caption, 15, UiStyle.MUTED)
+	heading_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading.add_child(heading_label)
+	if not stat_name.is_empty():
+		var info := UiStyle.attention_button(32)
+		info.tooltip_text = "%s 상세 능력치" % ATTRIBUTE_NAMES[stat_name]
+		info.pressed.connect(_show_profile_stat_info.bind(stat_name))
+		heading.add_child(info)
 	var value := UiStyle.make_label("", 20)
 	cell.add_child(value)
 	return value
@@ -243,7 +263,11 @@ func _refresh_ui() -> void:
 	var character: Dictionary = GameData.characters[selected_char_id]
 	var stats := GameData.get_character_stat_manager(selected_char_id)
 	var current_level := GameData.get_character_total_level(selected_char_id)
-	name_label.text = "%s  LV.%d" % [str(character.get("name", character.get("role", ""))), current_level]
+	var character_name := str(character.get("name", character.get("role", "")))
+	if growth_enabled:
+		name_label.text = "LV.%d  %s" % [current_level, character_name]
+	else:
+		name_label.text = "%s  LV.%d" % [character_name, current_level]
 	title_label.text = ""
 	icon_label.text = character.get("icon", "⚔️")
 	gold_label.text = "%s G" % String.num_int64(GameData.player_gold)
@@ -285,6 +309,18 @@ func _refresh_ui() -> void:
 		if GameData.player_gold < purchase_cost:
 			growth_next_label.text += "\n골드가 부족합니다"
 	experience_purchase_button.text = "경험치 구매  ·  %d G" % purchase_cost if purchase_cost > 0 else "최대 성장"
+
+
+func _show_profile_stat_info(stat_name: String) -> void:
+	var stats := GameData.get_character_stat_manager(selected_char_id)
+	if stats == null:
+		return
+	var value := int(stats.get_stat(stat_name))
+	UiFeedback.show_detail_popup(
+		"%s  %d" % [ATTRIBUTE_NAMES.get(stat_name, stat_name), value],
+		"%s\n\n현재 적용값\n%s" % [STAT_EXPLANATIONS.get(stat_name, ""), _linked_value_text(stats, stat_name)]
+	)
+
 
 func _linked_value_text(stats: StatManager, stat_name: String) -> String:
 	var value: float

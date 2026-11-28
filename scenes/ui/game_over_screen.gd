@@ -41,6 +41,7 @@ func _ready() -> void:
 		button.add_theme_font_size_override("font_size", 22)
 	details_return = UiStyle.make_button("결과 요약", Vector2(0, 45))
 	details_return.pressed.connect(_show_approved_summary)
+	details_return.hide()
 	layout.add_child(details_return)
 	detail = ITEM_DETAIL.new()
 	add_child(detail)
@@ -140,7 +141,7 @@ func _render_result(result: Dictionary) -> void:
 			var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "item": "전투 아이템", "other": "기타"}
 			_stat_row(breakdown, str(captions.get(source, name)), "%.0f  ·  %.1f%%" % [amount, 100.0 * amount / maxf(total, 0.001)])
 		breakdown.hide()
-	_build_approved_result(result, heading)
+	legacy_layout.show()
 
 
 func _build_approved_result(result: Dictionary, heading: String) -> void:
@@ -151,7 +152,7 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 	var screen := approved
 	screen.build(self, "result")
 	if not bool(result.get("won", false)):
-		screen.solid(Rect2(0, 83, 552, 270), Color("#241c19"))
+		screen.solid(Rect2(0, 83, 552, 270), UiStyle.TEXT_SURFACE_DARK)
 		var crest := RESULT_CREST.new()
 		crest.successful = false
 		crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -162,14 +163,17 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 		screen.mask(Rect2(122, 238, 313, 62), Rect2(350, 241, 78, 56))
 		screen.text(Rect2(105, 237, 342, 64), heading, 47, HORIZONTAL_ALIGNMENT_CENTER)
 	screen.field(Rect2(370, 370, 141, 48), func(): return UiStyle.format_time(float(result.get("time", 0))), 35, HORIZONTAL_ALIGNMENT_RIGHT)
+	screen.text(Rect2(65, 370, 260, 48), "생존 시간", 25, HORIZONTAL_ALIGNMENT_LEFT, UiStyle.GOLD_BRIGHT)
 	screen.field(Rect2(372, 431, 141, 50), func(): return str(result.get("kills", 0)), 35, HORIZONTAL_ALIGNMENT_RIGHT)
+	screen.text(Rect2(65, 431, 260, 50), "처치한 적", 25, HORIZONTAL_ALIGNMENT_LEFT, UiStyle.GOLD_BRIGHT)
+	screen.text(Rect2(65, 650, 190, 28), "획득 골드", 20, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.MUTED)
 	screen.field(Rect2(87, 684, 169, 51), func(): return "%d G" % int(result.get("gold_earned", 0)), 31, HORIZONTAL_ALIGNMENT_CENTER)
 	var extra := PackedStringArray()
 	for item in result.get("items_earned", []):
 		extra.append(str(item))
-		for card in result.get("cards_earned", []):
-			extra.append(str(card))
-		screen.solid(Rect2(301, 590, 171, 141), Color("#2a231e"))
+	for card in result.get("cards_earned", []):
+		extra.append(str(card))
+	screen.solid(Rect2(301, 590, 171, 141), UiStyle.TEXT_SURFACE)
 	screen.text(Rect2(303, 600, 169, 75), "◆" if not extra.is_empty() else "—", 53, HORIZONTAL_ALIGNMENT_CENTER, REFERENCE_SCREEN.AMBER)
 	var reward_title := "추가 보상 없음"
 	if extra.size() == 1:
@@ -187,16 +191,16 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 
 func _show_approved_summary() -> void:
 	detail.hide()
-	legacy_layout.hide()
+	legacy_layout.show()
 	if combat_log_popup:
 		combat_log_popup.queue_free()
 		combat_log_popup = null
-	approved.show()
+	if approved:
+		approved.hide()
 
 
 func _show_result_details() -> void:
-	legacy_layout.hide()
-	approved.show()
+	legacy_layout.show()
 	_build_combat_log_popup()
 
 

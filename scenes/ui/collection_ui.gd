@@ -183,11 +183,11 @@ func _make_card(icon: String, title: String, subtitle: String, body: String, acc
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(titles)
 	titles.add_child(UiStyle.make_label(title, 17, accent))
-	var subtitle_label := UiStyle.make_label(subtitle, 12, Color(0.7, 0.8, 0.92))
+	var subtitle_label := UiStyle.make_label(subtitle, 12, UiStyle.MUTED)
 	subtitle_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	titles.add_child(subtitle_label)
 
-	var body_label := UiStyle.make_label(body, 12, Color(0.86, 0.9, 0.98))
+	var body_label := UiStyle.make_label(body, 12, UiStyle.IVORY)
 	body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(body_label)

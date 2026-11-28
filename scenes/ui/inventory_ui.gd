@@ -235,7 +235,6 @@ func _refresh() -> void:
 	if not equipment_mode:
 		if portrait:
 			portrait.set_portrait_active(false)
-		_ensure_approved_catalog()
 		_refresh_cards()
 		_sync_approved_screen()
 		return
@@ -252,12 +251,33 @@ func _refresh() -> void:
 		if not is_gear:
 			continue
 		var grade := str(item.get("grade", ""))
-		var button := UiStyle.make_button("%s\n%s" % [item.get("icon", "◆"), grade], Vector2(48, 78))
+		var button := UiStyle.make_button("", Vector2(72, 112))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.tooltip_text = str(item.get("name", ""))
-		button.add_theme_font_size_override("font_size", 23)
 		var color := UiStyle.grade_color(grade)
 		UiStyle.skin_button(button, UiStyle.INK_SOFT, color, UiStyle.IVORY)
+		var tile := VBoxContainer.new()
+		tile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tile.offset_left = 5
+		tile.offset_top = 5
+		tile.offset_right = -5
+		tile.offset_bottom = -5
+		tile.alignment = BoxContainer.ALIGNMENT_CENTER
+		tile.add_theme_constant_override("separation", 2)
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(tile)
+		var item_type := str(item.get("type", ""))
+		var art_slot := UiStyle.icon_view(str(SLOT_ICONS.get(item_type, "skill")), 48, color)
+		art_slot.tooltip_text = "%s · 그림 크기 384×384" % str(item.get("name", "장비 그림"))
+		art_slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		tile.add_child(art_slot)
+		var item_name := UiStyle.make_label(str(item.get("name", "장비")), 12, UiStyle.IVORY)
+		item_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		item_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tile.add_child(item_name)
+		var grade_label := UiStyle.make_label(grade, 12, color)
+		grade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(grade_label)
 		if equipment_mode and is_gear:
 			_add_equipment_comparison_marker(button, item)
 		button.pressed.connect(_open_item.bind(item))
@@ -267,20 +287,11 @@ func _refresh() -> void:
 	if displayed == 0:
 		grid.add_child(UiStyle.make_label("보유한 장비가 없습니다.", 18, UiStyle.MUTED))
 	_update_gear_selection()
-	if _approved_forge == null:
-		_build_approved_forge()
 	_sync_approved_screen()
 
 
 func _sync_approved_screen() -> void:
-	if _approved_forge:
-		_approved_forge.visible = equipment_mode
-		_approved_forge_heading.visible = true
-		_approved_forge_cards_tab.visible = true
-	if _approved_catalog:
-		_approved_catalog.visible = not equipment_mode and not card_detail.visible
-		_approved_card.visible = not equipment_mode and card_detail.visible
-	_legacy_layout.hide()
+	_legacy_layout.show()
 
 
 func _build_approved_forge() -> void:
@@ -297,7 +308,6 @@ func _build_approved_forge() -> void:
 	for index in range(EQUIPMENT_TYPES.size()):
 		var type: String = EQUIPMENT_TYPES[index]
 		var rect: Rect2 = rectangles[index]
-		screen.image(rect, rect)
 		var target := screen.relay(rect, slot_buttons[type])
 		var trim := UiStyle.frame(Color.TRANSPARENT, UiStyle.AMBER, 10, 3)
 		trim.shadow_size = 0
@@ -310,9 +320,9 @@ func _build_approved_forge() -> void:
 			elif not selected and current == trim:
 				target.add_theme_stylebox_override("normal", neutral)
 		)
-	screen.show_label(equipment_identity, Rect2(176, 419, 200, 28), 19, HORIZONTAL_ALIGNMENT_CENTER, Color("#251c16"))
+	screen.show_label(equipment_identity, Rect2(176, 419, 200, 28), 19, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE_DARK)
 	screen.mask(Rect2(331, 451, 204, 52), Rect2(152, 451, 173, 50))
-	screen.solid(Rect2(22, 512, 510, 127), Color("#211b16"))
+	screen.solid(Rect2(22, 512, 510, 127), UiStyle.TEXT_SURFACE_DARK)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	screen.page.add_child(scroll)
@@ -320,7 +330,7 @@ func _build_approved_forge() -> void:
 	grid.reparent(scroll, false)
 	grid.columns = 4
 	screen.image(Rect2(23, 648, 504, 122), Rect2(23, 648, 504, 122))
-	screen.solid(Rect2(35, 655, 480, 107), Color("#28221c"))
+	screen.solid(Rect2(35, 655, 480, 107), UiStyle.TEXT_SURFACE)
 	screen.text(Rect2(40, 656, 465, 106), "장비를 누르면 착용 중인 장비와 비교합니다.", 20, HORIZONTAL_ALIGNMENT_CENTER)
 	screen.native(gear_comparison, Rect2(24, 649, 502, 122))
 	screen.relay(Rect2(20, 797, 512, 88), auto_equip)
@@ -336,7 +346,7 @@ func _ensure_approved_catalog() -> void:
 	for screen in [_approved_catalog, _approved_card]:
 		_build_reference_tabs(screen, false)
 
-	_approved_catalog.solid(Rect2(19, 212, 516, 704), Color("#211d19"))
+	_approved_catalog.solid(Rect2(19, 212, 516, 704), UiStyle.TEXT_SURFACE_DARK)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
@@ -346,21 +356,21 @@ func _ensure_approved_catalog() -> void:
 	card_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card_list.add_theme_constant_override("separation", 15)
 	list_scroll = scroll
-	_approved_catalog.solid(Rect2(19, 112, 516, 91), Color("#211d19"))
+	_approved_catalog.solid(Rect2(19, 112, 516, 91), UiStyle.TEXT_SURFACE_DARK)
 	_approved_catalog.live_text(Rect2(31, 123, 490, 70), func():
 		return "전투 증강 도감  ·  %s" % count_label.text
 	, 27, HORIZONTAL_ALIGNMENT_CENTER)
 
 	var screen := _approved_card
 	screen.hit(Rect2(32, 108, 187, 65), "목록으로", _close_card_detail)
-	var category_icon := screen.field(Rect2(33, 206, 138, 116), func(): return _approved_card_icon, 65, HORIZONTAL_ALIGNMENT_CENTER, Color("#221d18"))
+	var category_icon := screen.field(Rect2(33, 206, 138, 116), func(): return _approved_card_icon, 65, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE_DARK)
 	screen.updates.append(func(): category_icon.modulate = UiStyle.category_tint(_approved_card_category))
 	screen.show_label(card_detail_title, Rect2(199, 203, 326, 71), 40)
 	screen.show_label(card_detail_meta, Rect2(199, 276, 322, 44), 25)
 	screen.show_label(card_detail_text, Rect2(36, 378, 482, 102), 30, HORIZONTAL_ALIGNMENT_CENTER).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var preview := screen.field(Rect2(36, 497, 482, 234), func():
 		return card_detail_preview.text if _approved_damage_changes.is_empty() else "예상 스킬 피해"
-	, 28, HORIZONTAL_ALIGNMENT_CENTER, Color("#2b241d"), REFERENCE_SCREEN.AMBER)
+	, 28, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE, REFERENCE_SCREEN.AMBER)
 	preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	screen.updates.append(func(): preview.size.y = 234.0 if _approved_damage_changes.is_empty() else 53.0)
 	for index in range(4):
@@ -378,10 +388,10 @@ func _ensure_approved_catalog() -> void:
 			for part in [box, fill, skill_name, difference]:
 				part.visible = shown
 		)
-	screen.solid(Rect2(28, 744, 496, 132), Color("#241d18f5"))
+	screen.solid(Rect2(28, 744, 496, 132), UiStyle.TEXT_SURFACE_DARK)
 	var scope_panel := PanelContainer.new()
 	scope_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scope_panel.add_theme_stylebox_override("panel", UiStyle.frame(Color("#211b16e8"), UiStyle.STEEL, 1))
+	scope_panel.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL, 1))
 	screen.page.add_child(scope_panel)
 	screen.place(scope_panel, Rect2(28, 744, 496, 132))
 	screen.text(Rect2(45, 758, 462, 25), "적용 대상 스킬", 17, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.GOLD_BRIGHT)
@@ -395,7 +405,7 @@ func _build_reference_tabs(screen: REFERENCE_SCREEN, forge_screen: bool) -> void
 	# title, a small card button and a separate close button in different sizes.
 	# A two-tab strip makes the current area obvious at a glance.
 	var bar_height := 76.0 if forge_screen else 100.0
-	screen.solid(Rect2(0, 0, 552, bar_height), Color("#171411"))
+	screen.solid(Rect2(0, 0, 552, bar_height), UiStyle.ASPHALT)
 	var first_width := 220.0 if forge_screen else 224.0
 	var second_x := 246.0 if forge_screen else 238.0
 	var second_width := 236.0 if forge_screen else 238.0
@@ -468,7 +478,7 @@ func _add_card_row(title: String, meta: String, description: String, grade: Stri
 		var trim := _approved_catalog.trim(Rect2(21, 233, 510, 142), 12, false)
 		button.add_theme_stylebox_override("normal", trim)
 		var background := ColorRect.new()
-		background.color = Color("#2d251d")
+		background.color = UiStyle.TEXT_SURFACE
 		background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		background.offset_left = 17
@@ -610,6 +620,13 @@ func _refresh_equipped() -> void:
 	for slot in EQUIPMENT_TYPES:
 		var button: Button = slot_buttons[slot]
 		var item := _equipped_item(slot)
+		if item.is_empty():
+			button.text = SLOT_TITLES[slot]
+			button.icon = UiStyle.icon(SLOT_ICONS[slot])
+		else:
+			# Replace the generic slot pictogram with the equipped item's live icon.
+			button.text = "%s\n%s" % [str(item.get("icon", "◆")), SLOT_TITLES[slot]]
+			button.icon = null
 		button.tooltip_text = str(item.get("name", "비어 있음"))
 		button.disabled = item.is_empty()
 

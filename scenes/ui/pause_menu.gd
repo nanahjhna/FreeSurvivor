@@ -16,7 +16,6 @@ func _ready():
 	GameManager.state_changed.connect(_on_state_changed)
 	_style_buttons()
 	_build_pause_panel()
-	$CenterContainer.hide()
 
 func _style_buttons():
 	for button in [resume_button, restart_button, settings_button, lobby_button]:
@@ -70,14 +69,7 @@ func _input(event: InputEvent):
 func _on_state_changed(new_state):
 	if new_state == GameManager.GameState.PAUSED:
 		visible = true
-		if approved == null:
-			approved = REFERENCE_SCREEN.new()
-			approved.build(self, "pause", false)
-			approved.image(Rect2(75, 219, 419, 519), Rect2(75, 219, 419, 519))
-			approved.relay(Rect2(103, 333, 366, 85), resume_button)
-			approved.relay(Rect2(103, 430, 366, 80), restart_button)
-			approved.relay(Rect2(103, 526, 366, 79), settings_button)
-			approved.relay(Rect2(103, 622, 366, 80), lobby_button)
+		$CenterContainer.show()
 	else:
 		visible = false
 

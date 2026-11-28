@@ -39,11 +39,15 @@ var _travel_attention_badges: Dictionary = {}
 var auto_move_attention_badge: Control
 var hud_dock: VBoxContainer
 var profile_label: Label
+var profile_icon_label: Label
+var gold_currency_label: Label
+var gems_currency_label: Label
 var objective_panel: PanelContainer
 var objective_title: Label
 var objective_button: Button
 var objective_stage := ""
 var _attention_refresh_remaining := 0.0
+var _auto_move_attention_active := false
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -63,14 +67,21 @@ func _ready():
 	GameActions.bindings_changed.connect(_on_bindings_changed)
 	GameActions.input_mode_changed.connect(_on_input_mode_changed)
 	GameData.data_updated.connect(_refresh_village_character)
+	GameData.currency_changed.connect(_refresh_village_currency)
 	_refresh_village_character()
+	_refresh_village_currency(GameData.player_gold, GameData.player_gems)
 
 func _refresh_village_character() -> void:
 	var leader_id := GameData.get_leader_id()
 	var character: Dictionary = GameData.characters.get(leader_id, {})
 	var profile := GameData.get_character_profile(GameData.active_character_id)
-	profile_label.text = "%s LV.%d" % [profile.get("name", character.get("name", "모험가")), GameData.get_character_total_level(leader_id)]
+	profile_icon_label.text = str(character.get("icon", "⚔️"))
+	profile_label.text = "LV.%d  %s" % [GameData.get_character_total_level(leader_id), profile.get("name", character.get("name", "모험가"))]
 	_refresh_objective()
+
+func _refresh_village_currency(gold: int, gems: int) -> void:
+	gold_currency_label.text = "💰 %s" % String.num_int64(gold)
+	gems_currency_label.text = "💎 %s" % String.num_int64(gems)
 
 func _process(delta: float):
 	var lobby := get_parent()
@@ -107,20 +118,37 @@ func _build_profile_badge() -> void:
 	$TopRight.add_child(map_hit)
 	var badge := UiStyle.make_panel()
 	add_child(badge)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 4)
+	UiStyle.make_margin(badge, 8).add_child(stack)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 9)
-	UiStyle.make_margin(badge, 8).add_child(row)
-	row.add_child(UiStyle.icon_view("sword", 29))
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_child(row)
+	profile_icon_label = UiStyle.make_label("", 27, UiStyle.IVORY)
+	profile_icon_label.custom_minimum_size = Vector2(29, 29)
+	profile_icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	profile_icon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(profile_icon_label)
 	profile_label = UiStyle.make_title("", 22)
 	profile_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	profile_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(profile_label)
+	var currency_row := HBoxContainer.new()
+	currency_row.add_theme_constant_override("separation", 8)
+	stack.add_child(currency_row)
+	gold_currency_label = UiStyle.make_label("", 15, UiStyle.GOLD_BRIGHT)
+	gems_currency_label = UiStyle.make_label("", 15, Color("#b9d4ff"))
+	for currency_label in [gold_currency_label, gems_currency_label]:
+		currency_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		currency_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		currency_row.add_child(currency_label)
 	var fit := func():
 		var safe := UiStyle.safe_insets(get_viewport())
 		var width := get_viewport().get_visible_rect().size.x - safe.x - safe.z
 		var map_side := clampf(width * 0.22, 104.0, 152.0)
 		badge.position = Vector2(16 + safe.x, 16 + safe.y)
-		badge.size.x = minf(252.0, width - map_side - 52.0)
+		badge.size = Vector2(minf(252.0, width - map_side - 52.0), badge.get_combined_minimum_size().y)
 		$TopRight.offset_left = -16.0 - safe.z - map_side
 		$TopRight.offset_right = -16.0 - safe.z
 		$TopRight.offset_top = 16.0 + safe.y
@@ -281,6 +309,12 @@ func _refresh_attention_badges() -> void:
 			attention_mark.visible = needs_attention
 	if auto_move_attention_badge != null:
 		auto_move_attention_badge.visible = any_destination_attention
+	if _auto_move_attention_active != any_destination_attention:
+		_auto_move_attention_active = any_destination_attention
+		if any_destination_attention:
+			UiStyle.skin_button(auto_move_button, Color("#762f2a"), Color("#ef766a"), UiStyle.IVORY)
+		else:
+			UiStyle.skin_button(auto_move_button, UiStyle.INK_SOFT, UiStyle.RUST, UiStyle.IVORY)
 	var npc_destinations := {
 		"npc_merchant": "shop",
 		"npc_innkeeper": "inn",
@@ -407,7 +441,15 @@ func _load_screens():
 		"map": MAP_UI
 	}
 	for screen_id in screen_scenes:
-		var screen = screen_scenes[screen_id].instantiate() as CanvasLayer
+		var instance: Node = screen_scenes[screen_id].instantiate()
+		if instance == null:
+			push_error("UI 화면을 만들지 못했습니다: %s" % screen_id)
+			continue
+		if not (instance is CanvasLayer) or not instance.has_signal("closed"):
+			push_error("UI 화면 스크립트를 불러오지 못했습니다: %s" % screen_id)
+			instance.free()
+			continue
+		var screen := instance as CanvasLayer
 		screen.layer = 30
 		screen.connect("closed", _on_screen_closed.bind(screen_id))
 		add_child(screen)

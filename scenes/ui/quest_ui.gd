@@ -71,8 +71,7 @@ func _build_ui():
 
 func open():
 	visible = true
-	if _approved == null:
-		_build_approved_quest_screen()
+	_legacy_root.show()
 	_refresh()
 
 func close_screen():
@@ -107,7 +106,6 @@ func _refresh():
 	_summary.text = "진행 중 %d개  ·  수령 가능 %d개  ·  수령 완료 %d개" % [
 		in_progress, claimable, claimed_count
 	]
-	_refresh_approved_quests(display_quests)
 
 
 func _build_approved_quest_screen() -> void:
@@ -149,7 +147,7 @@ func _refresh_approved_quests(quests: Array) -> void:
 		var band := Rect2(22, 241, 508, 248) if claimable else Rect2(22, 515, 508, 140)
 		card.add_theme_stylebox_override("panel", _approved.trim(band, 13, false))
 		var inside := ColorRect.new()
-		inside.color = Color("#29231d")
+		inside.color = UiStyle.TEXT_SURFACE
 		inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		inside.offset_left = 16
 		inside.offset_right = -16
@@ -220,7 +218,7 @@ func _make_quest_card(quest: Dictionary) -> PanelContainer:
 	var target: int = int(quest.get("target", 1))
 	var complete := current >= target
 	var status_text := "수령 완료" if claimed else ("수령 가능" if complete else "%d / %d" % [min(current, target), target])
-	var status_color := UiStyle.GOLD_BRIGHT if complete and not claimed else (UiStyle.RECOVERY if claimed else Color(0.65, 0.78, 0.95))
+	var status_color := UiStyle.GOLD_BRIGHT if complete and not claimed else (UiStyle.RECOVERY if claimed else UiStyle.MUTED)
 	var status := UiStyle.make_label(status_text, 13, status_color)
 	top.add_child(status)
 

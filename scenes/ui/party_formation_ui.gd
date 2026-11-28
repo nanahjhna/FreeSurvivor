@@ -94,7 +94,7 @@ func _render_slots():
 			slot_tag.text = "★ 리더"
 			slot_tag.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 		else:
-			slot_tag.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9))
+			slot_tag.add_theme_color_override("font_color", UiStyle.MUTED)
 		slot_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		slot_tag.add_theme_font_size_override("font_size", 12)
 		vbox.add_child(slot_tag)
@@ -116,7 +116,7 @@ func _render_slots():
 		lvl_lbl.text = "%s · 영구 능력치" % c.get("role", "")
 		lvl_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lvl_lbl.add_theme_font_size_override("font_size", 11)
-		lvl_lbl.add_theme_color_override("font_color", Color(0.65, 0.7, 0.8))
+		lvl_lbl.add_theme_color_override("font_color", UiStyle.MUTED)
 		vbox.add_child(lvl_lbl)
 		
 		card.add_child(vbox)

@@ -39,10 +39,10 @@ func _build_ui():
 
 	_name_label = UiStyle.make_title("NPC", 26)
 	vbox.add_child(_name_label)
-	_role_label = UiStyle.make_label("", 14, Color(0.65, 0.82, 1.0))
+	_role_label = UiStyle.make_label("", 14, UiStyle.MUTED)
 	vbox.add_child(_role_label)
 	vbox.add_child(HSeparator.new())
-	_line_label = UiStyle.make_label("", 16, Color(0.92, 0.94, 1.0))
+	_line_label = UiStyle.make_label("", 16, UiStyle.IVORY)
 	_line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line_label.custom_minimum_size = Vector2(0, 80)
 	vbox.add_child(_line_label)
@@ -75,7 +75,10 @@ func open(npc_name: String, role: String, line: String, options: Array):
 	for child in _options_box.get_children():
 		child.queue_free()
 	for option in options:
-		var button := UiStyle.make_button(str(option.get("label", "대화")), Vector2(0, 46), true)
+		var option_label := str(option.get("label", "대화"))
+		if option_label.strip_edges() in ["닫기", "← 닫기", "← 닫기 [ESC]"]:
+			continue
+		var button := UiStyle.make_button(option_label, Vector2(0, 46), true)
 		var action := str(option.get("action", ""))
 		button.pressed.connect(func(): _choose(action))
 		_options_box.add_child(button)

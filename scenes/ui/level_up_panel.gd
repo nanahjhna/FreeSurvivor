@@ -144,7 +144,9 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 	emblem.alignment = BoxContainer.ALIGNMENT_CENTER
 	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heading.add_child(emblem)
-	emblem.add_child(UiStyle.icon_view(UiStyle.category_icon(category), 34, color))
+	var art_slot := UiStyle.icon_view(UiStyle.category_icon(category), 48, color)
+	art_slot.tooltip_text = "%s · 그림 크기 512×512" % str(upgrade_data.get("name", "스킬 카드"))
+	emblem.add_child(art_slot)
 	var category_label := _card_label(emblem, SurvivalCardDatabase.get_category_name(str(upgrade_data.get("stat", ""))), 16, color)
 	category_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var copy := VBoxContainer.new()

@@ -1,5 +1,7 @@
 # UI illustration prompts
 
+> **아카이브 문서:** 아래 PNG 시안·아틀라스 프롬프트는 과거 제작 기록입니다. 2026-11-29부터 런타임 UI에는 이미지 파일을 사용하지 않습니다. 현재 AI 그림 슬롯의 크기와 제작 조건은 `docs/UI_ART_SLOT_SPEC.md`를 따르며, 코드 생성 SVG·Godot 컨트롤을 그림으로 교체하기 전까지 아래 프롬프트를 런타임 에셋 지시로 사용하지 않습니다.
+
 Generated with the built-in ImageGen tool. Each image is original art with no text or interface baked in.
 
 ## title_splash.png
@@ -48,7 +50,9 @@ Output one SQUARE PNG sprite sheet with real transparency outside the plates. Ex
 They are four clean isolated reusable game UI faces seen completely orthographic and front-on. No perspective, visual mockup or card scenery. Keep each plate's center flat without an inner inset frame so dynamic text will read. Real alpha immediately outside each plate and in all gaps; no gray simulated transparency, no background drop shadow wash over the gutters, no extra shapes. A faithful material extraction from the reference, suitable for direct use as pixel artwork.
 ```
 
-### approved_interface_icons.png
+### approved_interface_icons.png (아카이브, 런타임 미사용)
+
+2026-11-29: 사용자가 원본 atlas를 삭제했습니다. 현재 게임 코드는 `UiStyle`에 저장된 SVG 경로로 아이콘을 생성하며 이 이미지를 불러오지 않습니다.
 
 ```text
 Use case: precise-object-edit, production UI icon extraction for FreeSurvivor. Input 1 is the approved village HUD. Input 2 is the approved equipment HUD. Lift only their original simple warm ivory pictograms, with the same silhouettes, color, subtle highlights and weight, onto a single truly transparent square PNG icon sprite sheet. These will be displayed at about 24 to 36 pixels. Remove their backgrounds, button boxes, tip text, borders, accents and shadows. No character or scenery, no ornaments and no text of any kind.
@@ -62,5 +66,5 @@ Require a real transparent alpha channel for the entire canvas outside the nine 
 
 ## 승인 화면 원본 적용
 
-- `screen_reference_start.png`, `screen_reference_hero.png`, `screen_reference_codex.png`, `screen_reference_options.png`, `screen_reference_combat.png`는 사용자 첨부 원본입니다. 각 1672×941 이미지를 세 화면의 텍스처 영역으로 사용합니다.
-- `screen_reference_smithy.png`는 원본에서 캐릭터와 검에 가렸던 대장간 배경을 복원한 이미지입니다. ImageGen에 원본 대장간 영역의 아치·벽·등불·화로·석재 바닥을 유지하고, 모델과 검 및 UI 글자를 지워 달라고 요청했습니다. 게임에서 실제 3D 모델과 합성할 해당 영역에만 사용합니다.
+- `screen_reference_*.png` 배경 시안은 2026-11-28 사용자 요청으로 프로젝트에서 제거했습니다. 현재 게임 화면은 Godot의 실시간 컨트롤과 `UiStyle`로 구성하며 이 파일들을 런타임에 사용하지 않습니다.
+- 공통 UI 패널은 코드에서 생성한 `StyleBoxFlat`으로 표시하고, 던전 미리보기와 장비·증강 아이콘은 코드 생성 벡터를 내장 컨트롤에 표시합니다. `approved_interface_surfaces.png`는 과거 프롬프트의 산출물이며 현재 UI 코드에서는 참조하지 않습니다.

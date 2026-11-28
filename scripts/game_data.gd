@@ -208,7 +208,7 @@ var stages: Dictionary = {
 	"stage_1": {
 		"id": "stage_1",
 		"name": "평화로운 초원 외곽",
-		"art": "res://assets/ui/dungeon_gate_v2.png",
+		"art_key": "grassland",
 		"chapter": "제 1장 : 모험의 서막",
 		"level_req": 1,
 		"difficulty": "★☆☆☆☆",
@@ -222,7 +222,7 @@ var stages: Dictionary = {
 	"stage_2": {
 		"id": "stage_2",
 		"name": "어둠의 안개 숲",
-		"art": "res://assets/ui/stage_forest.png",
+		"art_key": "forest",
 		"requires_clear": "stage_1",
 		"chapter": "제 2장 : 음산한 숲길",
 		"level_req": 5,
@@ -236,7 +236,7 @@ var stages: Dictionary = {
 	"stage_3": {
 		"id": "stage_3",
 		"name": "망자의 지하 묘지",
-		"art": "res://assets/ui/stage_crypt.png",
+		"art_key": "crypt",
 		"requires_clear": "stage_2",
 		"chapter": "제 3장 : 심연의 군주",
 		"level_req": 10,

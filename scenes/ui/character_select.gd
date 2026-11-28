@@ -14,12 +14,12 @@ const CLASS_WEAPONS := {
 }
 const VISIBLE_SLOT_COUNT := 3
 const STAT_EXPLANATIONS := {
-	"STR": "힘은 물리 공격력을 높입니다. 현재 적용되는 물리 공격력과 장비·증강 보너스를 함께 확인할 수 있습니다.",
-	"AGI": "민첩은 이동 속도를 높입니다. 전투에서 캐릭터의 이동과 회피 감각에 영향을 줍니다.",
-	"VIT": "체력은 최대 HP를 높입니다. 생존에 직접 영향을 주는 능력치입니다.",
-	"INT": "지능은 마법 공격력을 높입니다. 마법 계열 스킬의 피해 계산에 사용됩니다.",
-	"DEX": "손재주는 스킬 시전 속도를 높입니다. 쿨다운 감소와는 별도 능력치입니다.",
-	"LUK": "행운은 치명타 확률을 높입니다. 치명타가 발생하면 피해가 증가합니다."
+	"STR": "힘은 물리 공격력을 높입니다.\n현재 적용되는 공격력에는 장비·증강 보너스도 반영됩니다.",
+	"AGI": "민첩은 이동 속도를 높입니다.\n전투에서 이동과 회피에 영향을 줍니다.",
+	"VIT": "체력은 최대 HP를 높입니다.\n생존에 직접 영향을 주는 능력치입니다.",
+	"INT": "지능은 마법 공격력을 높입니다.\n마법 계열 스킬의 피해 계산에 사용됩니다.",
+	"DEX": "손재주는 스킬 시전 속도를 높입니다.\n쿨다운 감소와는 별도 능력치입니다.",
+	"LUK": "행운은 치명타 확률을 높입니다.\n치명타가 발생하면 피해가 증가합니다."
 }
 enum ScreenMode { SELECT, CREATE }
 
@@ -53,6 +53,7 @@ var preview_visual: Node3D
 const PREVIEW_CAMERA_SIZE := 3.35
 var preview_zoom: float = 1.0
 var creation_name: LineEdit
+var creation_name_hint: Label
 var creation_roster: VBoxContainer
 const PREVIEW_ZOOM_MIN := 0.55
 const PREVIEW_ZOOM_MAX := 1.55
@@ -106,7 +107,6 @@ func _show_selection(preferred_id: String = ""):
 		selected_character_id = _first_profile_id()
 	_populate_slots()
 	_update_selected_profile()
-	_build_approved_selection(layout)
 
 
 func _show_creation(slot_index: int):
@@ -144,6 +144,10 @@ func _show_creation(slot_index: int):
 	creation_name.add_theme_stylebox_override("focus", UiStyle.frame(Color.TRANSPARENT, UiStyle.AMBER))
 	creation_name.text_changed.connect(func(_text: String): _update_create_button())
 	layout.add_child(creation_name)
+	creation_name_hint = UiStyle.make_label("이름을 입력해주세요.", 15, UiStyle.MUTED)
+	creation_name_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	creation_name_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(creation_name_hint)
 
 	create_button = UiStyle.make_button("캐릭터 생성", Vector2(0, 60), true)
 	create_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -162,7 +166,6 @@ func _show_creation(slot_index: int):
 		feedback_label.text = "생성 가능한 직업을 불러올 수 없습니다."
 	else:
 		_select_class(selected_class_id)
-	_build_approved_creation(layout)
 
 
 func _approved_preview(approved: REFERENCE_SCREEN, region: Rect2, layout: VBoxContainer) -> void:
@@ -189,12 +192,16 @@ func _build_approved_selection(layout: VBoxContainer) -> void:
 	var approved := REFERENCE_SCREEN.new()
 	approved.build(screen_root, "select")
 	_approved_preview(approved, Rect2(0, 73, 552, 403), layout)
-	approved.mask(Rect2(222, 476, 292, 51), Rect2(18, 485, 90, 43))
-	var approved_profile_label := approved.live_text(Rect2(220, 478, 315, 50), func():
+	approved.mask(Rect2(145, 476, 365, 58), Rect2(18, 485, 90, 43))
+	var approved_profile_label := approved.live_text(Rect2(18, 476, 516, 58), func():
 		var profile := GameData.get_character_profile(selected_character_id)
-		return "저장된 캐릭터 없음" if profile.is_empty() else _approved_profile_name(profile)
-	, 33)
+		if profile.is_empty():
+			return "⚔  저장된 캐릭터 없음"
+		var class_data := GameData.get_profile_class_data(profile)
+		return "%s  %s" % [str(class_data.get("icon", "⚔")), _approved_profile_name(profile)]
+	, 32, HORIZONTAL_ALIGNMENT_CENTER)
 	approved_profile_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiStyle.ink_outline(approved_profile_label, 5, UiStyle.ASPHALT)
 	for index in range(StatManager.STAT_KEYS.size()):
 		var x := [119, 285, 457][index % 3] as int
 		var y := 546 + floori(index / 3.0) * 49
@@ -206,13 +213,13 @@ func _build_approved_selection(layout: VBoxContainer) -> void:
 		, 27, HORIZONTAL_ALIGNMENT_CENTER)
 		var stat_key: String = StatManager.STAT_KEYS[index]
 		# 원본 승인 이미지의 능력치 장식 아이콘이 느낌표 버튼 뒤에 비치지 않도록 제거합니다.
-		approved.solid(Rect2(x + 34, y, 36, 35), Color("#2a241e"))
+		approved.solid(Rect2(x + 34, y, 36, 35), UiStyle.TEXT_SURFACE)
 		var info := UiStyle.attention_button(29)
 		info.tooltip_text = "%s 상세 능력치" % stat_key
 		info.pressed.connect(_show_stat_info.bind(stat_key))
 		approved.page.add_child(info)
 		approved.place(info, Rect2(x + 37, y + 3, 29, 29))
-	approved.solid(Rect2(19, 662, 514, 128), Color("#201b17"))
+	approved.solid(Rect2(19, 662, 514, 128), UiStyle.TEXT_SURFACE_DARK)
 	# The approved portrait reference has room for exactly three slots.  Keep
 	# this row fixed-width so an extra saved slot can never create a clipped or
 	# scrollable fourth column on a phone.
@@ -220,6 +227,13 @@ func _build_approved_selection(layout: VBoxContainer) -> void:
 	row.add_theme_constant_override("separation", 8)
 	approved.page.add_child(row)
 	approved.place(row, Rect2(22, 665, 508, 123))
+	var empty_normal := StyleBoxFlat.new()
+	empty_normal.bg_color = UiStyle.TEXT_SURFACE
+	empty_normal.set_corner_radius_all(10)
+	var empty_hover := empty_normal.duplicate() as StyleBoxFlat
+	empty_hover.bg_color = UiStyle.INK_SOFT
+	var empty_pressed := empty_normal.duplicate() as StyleBoxFlat
+	empty_pressed.bg_color = UiStyle.TEXT_SURFACE_DARK
 	for index in range(_visible_slot_count()):
 		var button := UiStyle.make_button("", Vector2(164, 110))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -245,7 +259,12 @@ func _build_approved_selection(layout: VBoxContainer) -> void:
 			elif button.has_meta("active_slot"):
 				button.remove_meta("active_slot")
 			UiStyle.skin_button(button, UiStyle.SELECTED if active else UiStyle.INK_SOFT, UiStyle.AMBER if active else UiStyle.STEEL, UiStyle.IVORY)
-			if not active:
+			if profile.is_empty():
+				button.add_theme_stylebox_override("normal", empty_normal)
+				button.add_theme_stylebox_override("hover", empty_hover)
+				button.add_theme_stylebox_override("pressed", empty_pressed)
+				button.add_theme_color_override("font_color", UiStyle.IVORY)
+			elif not active:
 				button.add_theme_stylebox_override("normal", standard)
 		sync.call()
 		approved.updates.append(sync)
@@ -259,11 +278,13 @@ func _build_approved_creation(layout: VBoxContainer) -> void:
 	approved.build(screen_root, "create")
 	_approved_preview(approved, Rect2(0, 73, 552, 419), layout)
 	approved.hit(Rect2(17, 17, 56, 55), "뒤로", _show_selection)
-	approved.mask(Rect2(266, 498, 225, 66), Rect2(399, 502, 95, 61))
-	approved.live_text(Rect2(260, 499, 245, 65), func():
+	approved.mask(Rect2(237, 490, 298, 103), Rect2(399, 502, 95, 61))
+	approved.live_text(Rect2(235, 499, 300, 67), func():
 		var character := GameData.get_class_template_data(selected_class_id)
-		return str(character.get("name", character.get("role", "")))
-	, 45)
+		var job_name := str(character.get("name", character.get("role", "")))
+		var role_name := str(character.get("role", ""))
+		return "%s  ·  %s" % [job_name, role_name] if not role_name.is_empty() and role_name != job_name else job_name
+	, 29, HORIZONTAL_ALIGNMENT_CENTER)
 	if creation_roster.visible:
 		approved.native(creation_roster, Rect2(34, 583, 482, 70))
 	approved.mask(Rect2(123, 670, 223, 60), Rect2(389, 670, 107, 60))
@@ -271,6 +292,9 @@ func _build_approved_creation(layout: VBoxContainer) -> void:
 	creation_name.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	creation_name.add_theme_font_size_override("font_size", 31)
 	approved.native(creation_name, Rect2(123, 663, 373, 71))
+	approved.live_text(Rect2(123, 735, 373, 43), func():
+		return "이름을 입력해주세요." if creation_name.text.strip_edges().is_empty() else ""
+	, 19, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.MUTED)
 	approved.mask(Rect2(27, 792, 504, 89), Rect2(24, 899, 485, 29))
 	var create_target := approved.styled_button(Rect2(27, 792, 504, 89), create_button.text, _create_character, true)
 	create_target.add_theme_font_size_override("font_size", 34)
@@ -279,7 +303,9 @@ func _build_approved_creation(layout: VBoxContainer) -> void:
 		if create_target.disabled != create_button.disabled:
 			create_target.disabled = create_button.disabled
 	)
-	var message := approved.live_text(Rect2(19, 884, 514, 53), func(): return feedback_label.text, 20, HORIZONTAL_ALIGNMENT_CENTER)
+	var message := approved.live_text(Rect2(19, 884, 514, 53), func():
+		return feedback_label.text if not creation_name.text.strip_edges().is_empty() else ""
+	, 20, HORIZONTAL_ALIGNMENT_CENTER)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _build_creation_roster(section: VBoxContainer) -> void:
@@ -307,6 +333,7 @@ func _clear_screen():
 	delete_button = null
 	create_button = null
 	creation_name = null
+	creation_name_hint = null
 	creation_roster = null
 	_dragging = false
 	if is_instance_valid(screen_root):
@@ -795,6 +822,8 @@ func _update_create_button():
 	var creation_error := GameData.get_character_creation_error(creation_slot, selected_class_id)
 	var profile_name := creation_name.text.strip_edges() if is_instance_valid(creation_name) else ""
 	var name_error := GameData.get_character_name_error(profile_name)
+	if is_instance_valid(creation_name_hint):
+		creation_name_hint.text = "이름을 입력해주세요." if profile_name.is_empty() else ""
 	var error := creation_error if not creation_error.is_empty() else name_error
 	create_button.disabled = not creation_error.is_empty() or not name_error.is_empty()
 	if not error.is_empty():

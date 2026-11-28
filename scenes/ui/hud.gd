@@ -1,7 +1,5 @@
 extends CanvasLayer
 
-const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
-
 @onready var hp_bar: ProgressBar = $TopLeft/Bars/HPBar
 @onready var hp_label: Label = $TopLeft/Bars/HPBar/Label
 @onready var exp_bar: ProgressBar = $TopLeft/Bars/EXPBar
@@ -60,7 +58,7 @@ func _ready():
 	_build_encounter_strip()
 	_build_battle_action_bar()
 	_build_mobile_dpad()
-	_apply_reference_hud()
+	_style_native_hud()
 	_layout_battle_hud()
 	_register_hud_controls()
 	_load_active_hud_layout()
@@ -375,16 +373,9 @@ func _layout_battle_hud() -> void:
 	camera_zoom_control.offset_bottom = 228 + safe.y
 
 
-func _apply_reference_hud() -> void:
-	var screen := REFERENCE_SCREEN.new()
-	screen.build(self, "hud", false)
+func _style_native_hud() -> void:
 	var timer := time_label.get_parent() as PanelContainer
-	timer.add_theme_stylebox_override("panel", screen.trim(Rect2(209, 19, 137, 41), 8, false))
-	var time_background := ColorRect.new()
-	time_background.color = Color("#282119ed")
-	time_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	timer.add_child(time_background)
-	timer.move_child(time_background, 0)
+	timer.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL_DARK, 8, 1))
 	var gap := Control.new()
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.custom_minimum_size.y = 37
@@ -409,21 +400,18 @@ func _apply_reference_hud() -> void:
 	for index in range(4):
 		var key: String = ["q", "w", "e", "r"][index]
 		var panel: Panel = _skill_panels[key]
-		panel.add_theme_stylebox_override("panel", screen.trim(Rect2(45 + index * 120, 761, 110, 128), 10, false))
-		var backing := ColorRect.new()
-		backing.color = Color("#2b241bf1")
-		backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		backing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		backing.offset_left = 8
-		backing.offset_right = -8
-		backing.offset_top = 8
-		backing.offset_bottom = -8
-		panel.add_child(backing)
-		panel.move_child(backing, 0)
-	var pause_art := screen.trim(Rect2(486, 20, 45, 46), 11)
-	for state in ["normal", "hover", "pressed"]:
-		pause_button.add_theme_stylebox_override(state, pause_art)
-	pause_button.text = ""
+		panel.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL_DARK, 9, 1))
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var face := UiStyle.TEXT_SURFACE_DARK
+		if state == "hover":
+			face = face.lightened(0.12)
+		elif state == "pressed":
+			face = face.darkened(0.14)
+		elif state == "disabled":
+			face = face.darkened(0.30)
+		pause_button.add_theme_stylebox_override(state, UiStyle.frame(face, UiStyle.STEEL, 8, 1))
+	pause_button.text = "Ⅱ"
+	pause_button.add_theme_font_size_override("font_size", 22)
 	pause_button.accessibility_name = "전투 일시정지"
 	hp_bar.add_theme_stylebox_override("background", _flat_style(Color("#291915"), UiStyle.STEEL, 2, 6))
 	hp_bar.add_theme_stylebox_override("fill", _flat_style(Color("#ab392e"), Color("#e16c4c"), 2, 6))

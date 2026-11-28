@@ -103,7 +103,7 @@ func _build_ui():
 			tabs.add_child(tab)
 		owned_tab.pressed.connect(func(): _set_deck_view(false))
 		deck_tab.pressed.connect(func(): _set_deck_view(true))
-	owned_list = _make_list_panel(body, "보유 카드 · 눌러서 추가", 610)
+	owned_list = _make_list_panel(body, "눌러서 추가" if portrait else "보유 카드 · 눌러서 추가", 610)
 	owned_panel = owned_list.get_parent().get_parent() as VBoxContainer
 	var center := VBoxContainer.new()
 	center.custom_minimum_size = Vector2(0 if portrait else 390, 80 if portrait else 0)
@@ -114,7 +114,7 @@ func _build_ui():
 	center.add_child(detail_label)
 	if not portrait:
 		body.add_child(center)
-	deck_list = _make_list_panel(body, "현재 덱 · 눌러서 제거", 610)
+	deck_list = _make_list_panel(body, "눌러서 제거" if portrait else "현재 덱 · 눌러서 제거", 610)
 	deck_panel = deck_list.get_parent().get_parent() as VBoxContainer
 	if portrait:
 		body.add_child(center)
@@ -142,7 +142,7 @@ func _build_ui():
 		for button in footer_buttons.get_children():
 			if button is Button:
 				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	feedback_label = UiStyle.make_label("저장한 12장으로 카드 던전에 도전하고, 서바이벌 레벨업 때마다 강화 카드를 뽑습니다.", 14, Color(0.75, 0.84, 0.95))
+	feedback_label = UiStyle.make_label("저장한 12장으로 카드 던전에 도전하고, 서바이벌 레벨업 때마다 강화 카드를 뽑습니다.", 14, UiStyle.MUTED)
 	feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(feedback_label)

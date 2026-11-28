@@ -104,8 +104,11 @@ func _ready():
 	content_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	get_viewport().size_changed.connect(_fit_panel)
 	_fit_panel()
-	_set_advanced_open(not portrait)
+	_set_advanced_open(false)
 	_advanced_button.visible = portrait
+	_advanced_button.disabled = true
+	_advanced_button.text = "조작 설정 (비활성)"
+	_advanced_button.tooltip_text = "현재 버전에서는 조작 설정을 변경할 수 없습니다."
 	GameActions.bindings_changed.connect(_refresh_key_list)
 	GameActions.input_mode_changed.connect(_refresh_input_mode)
 
@@ -177,7 +180,7 @@ func _build_controls_section():
 	input_box.add_theme_constant_override("separation", 10)
 	content_box.add_child(input_box)
 
-	input_box.add_child(UiStyle.make_label("⌨️ 입력 및 단축키", 16, Color(0.9, 0.94, 1.0)))
+	input_box.add_child(UiStyle.make_label("⌨️ 입력 및 단축키", 16, UiStyle.IVORY))
 
 	var mode_row := VBoxContainer.new()
 	mode_row.add_theme_constant_override("separation", 10)
@@ -221,7 +224,7 @@ func _build_controls_section():
 func _build_hud_section():
 	var sep := HSeparator.new()
 	content_box.add_child(sep)
-	var title := UiStyle.make_label("전투 HUD 배치", 16, Color(0.9, 0.94, 1.0))
+	var title := UiStyle.make_label("전투 HUD 배치", 16, UiStyle.IVORY)
 	content_box.add_child(title)
 	var edit_button := UiStyle.make_button("HUD 위치·크기 편집", Vector2(0, 48))
 	edit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -234,7 +237,7 @@ func _build_camera_section():
 	_camera_box = VBoxContainer.new()
 	_camera_box.add_theme_constant_override("separation", 8)
 	content_box.add_child(_camera_box)
-	_camera_box.add_child(UiStyle.make_label("🎥 카메라 시점", 16, Color(0.9, 0.94, 1.0)))
+	_camera_box.add_child(UiStyle.make_label("🎥 카메라 시점", 16, UiStyle.IVORY))
 	var mode_row := HBoxContainer.new()
 	_camera_box.add_child(mode_row)
 	mode_row.add_child(UiStyle.make_label("시점 방식", 14))
@@ -351,14 +354,16 @@ func _open_hud_editor():
 		UiFeedback.show_info("전투 중 일시정지 메뉴에서 HUD 편집을 열어주세요.")
 
 
-func _set_advanced_open(is_open: bool):
+func _set_advanced_open(_is_open: bool):
 	if _advanced_box == null:
 		return
-	_advanced_box.visible = is_open
-	_advanced_button.text = "조작 설정 닫기" if is_open else "조작 설정   ›"
+	_advanced_box.hide()
+	if _advanced_button:
+		_advanced_button.disabled = true
+		_advanced_button.text = "조작 설정 (비활성)"
 	if _portrait_layout:
 		var viewport_height := get_viewport().get_visible_rect().size.y
-		panel.custom_minimum_size.y = minf(viewport_height - 48.0, 900.0 if is_open else 700.0)
+		panel.custom_minimum_size.y = minf(viewport_height - 48.0, 700.0)
 
 func _refresh_input_mode():
 	if _input_mode_option == null:
@@ -383,7 +388,7 @@ func _refresh_key_list():
 		return
 	for child in _key_list.get_children():
 		child.queue_free()
-	_key_list.add_child(UiStyle.make_label("변경할 기능의 [변경]을 누른 뒤 새 키를 누르세요.", 12, Color(0.68, 0.8, 0.95)))
+	_key_list.add_child(UiStyle.make_label("변경할 기능의 [변경]을 누른 뒤 새 키를 누르세요.", 12, UiStyle.MUTED))
 	for action_id in GameActions.get_rebindable_actions():
 		var def := GameActions.get_action(action_id)
 		var row := HBoxContainer.new()
@@ -444,10 +449,7 @@ func open():
 		_set_advanced_open(false)
 	_refresh_key_list()
 	_refresh_input_mode()
-	if _approved_settings == null:
-		_build_approved_settings()
-	_approved_settings.show()
-	$CenterContainer.hide()
+	$CenterContainer.show()
 
 
 func _build_approved_settings() -> void:
@@ -458,14 +460,20 @@ func _build_approved_settings() -> void:
 	screen.hit(Rect2(23, 794, 506, 91), "완료", close)
 	_approved_audio(screen, 0, "BGM", bgm_slider)
 	_approved_audio(screen, 1, "SFX", sfx_slider)
+	screen.text(Rect2(34, 151, 192, 45), "음악", 26)
+	screen.text(Rect2(34, 287, 192, 45), "효과음", 26)
 	screen.mask(Rect2(397, 419, 128, 68), Rect2(272, 419, 105, 68))
+	screen.text(Rect2(34, 430, 220, 47), "진동", 25)
 	screen.live_text(Rect2(410, 429, 108, 57), func(): return "미지원", 22, HORIZONTAL_ALIGNMENT_RIGHT)
-	screen.field(Rect2(351, 528, 172, 53), func(): return "기본", 24, HORIZONTAL_ALIGNMENT_CENTER, Color("#30271f"))
-	screen.hit(Rect2(22, 613, 508, 88), "조작 설정", func():
+	screen.mask(Rect2(344, 520, 181, 65), Rect2(272, 419, 105, 68))
+	screen.text(Rect2(34, 529, 275, 48), "그래픽 품질", 25)
+	screen.live_text(Rect2(351, 528, 172, 53), func(): return "기본", 24, HORIZONTAL_ALIGNMENT_CENTER)
+	var controls_button := screen.hit(Rect2(22, 613, 508, 88), "조작 설정", func():
 		screen.hide()
 		$CenterContainer.show()
 		_set_advanced_open(true)
 	)
+	controls_button.disabled = true
 
 
 func _approved_audio(screen: REFERENCE_SCREEN, index: int, bus: String, slider: HSlider) -> void:

@@ -2,22 +2,19 @@ extends Control
 ## Places user-approved art and live controls in a common 552 × 940 space.
 
 const SIZE := Vector2(552, 940)
-const ART_ROOT := "res://assets/ui/screen_reference_"
-const INK := Color("#2a241e")
-const IVORY := Color("#f5ead0")
-const AMBER := Color("#ffd684")
-const SMITHY := ART_ROOT + "smithy.png"
+const INK := UiStyle.TEXT_SURFACE
+const IVORY := UiStyle.IVORY
+const AMBER := UiStyle.GOLD_BRIGHT
 const BACKGROUND_BLEND := preload("res://scripts/reference_background.gdshader")
-const SCREENS := {
-	"title": ["start", 0], "select": ["start", 1], "create": ["start", 2],
-	"profile": ["hero", 0], "growth": ["hero", 1], "skills": ["hero", 2],
-	"quest": ["codex", 0], "catalog": ["codex", 1], "card": ["codex", 2],
-	"pause": ["options", 0], "settings": ["options", 1], "forge": ["options", 2],
-	"stage": ["combat", 0], "hud": ["combat", 1], "result": ["combat", 2],
+const STAT_LABELS := {
+	"STR": "힘", "AGI": "민첩", "VIT": "체력", "INT": "지능", "DEX": "손재주", "LUK": "행운",
+}
+const PAGE_TITLES := {
+	"select": "캐릭터 선택", "create": "캐릭터 생성", "profile": "캐릭터 정보",
+	"growth": "캐릭터 성장", "skills": "내 스킬", "quest": "퀘스트",
+	"settings": "환경 설정", "stage": "던전 선택", "result": "전투 결과",
 }
 
-var art: Texture2D
-var column := 0
 var page: Control
 var screen_id := ""
 var updates: Array[Callable] = []
@@ -26,26 +23,29 @@ var update_elapsed := 0.0
 func build(parent: Node, id: String, whole_page: bool = true) -> void:
 	screen_id = id
 	name = "Approved_" + id
-	art = load(ART_ROOT + str(SCREENS[id][0]) + ".png") as Texture2D
-	column = int(SCREENS[id][1])
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(self)
 	if whole_page:
-		var fill := ColorRect.new()
-		fill.color = Color("#171411")
-		# The reference artwork is decorative.  A full-page STOP control can
-		# swallow touch input before the transparent hit buttons below receive it.
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		add_child(fill)
+		var backdrop := TextureRect.new()
+		backdrop.texture = UiStyle.tint_gradient(Color("#191613"), Color("#35291f"))
+		backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		backdrop.stretch_mode = TextureRect.STRETCH_SCALE
+		backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(backdrop)
 	page = Control.new()
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.size = SIZE
 	add_child(page)
-	if whole_page:
-		image(Rect2(Vector2.ZERO, SIZE), Rect2(Vector2.ZERO, SIZE))
+	if PAGE_TITLES.has(id):
+		var heading_rect := Rect2(24, 16, 444, 54)
+		if id == "create":
+			heading_rect = Rect2(82, 16, 386, 54)
+		elif id == "pause":
+			heading_rect = Rect2(105, 235, 359, 55)
+		page_heading(str(PAGE_TITLES[id]), heading_rect)
 	resized.connect(_fit)
 	_fit()
 
@@ -54,7 +54,11 @@ func _fit() -> void:
 	var insets := Vector2(safe.x + safe.z, safe.y + safe.w)
 	var available := size - insets
 	var zoom := maxf(0.01, minf(available.x / SIZE.x, available.y / SIZE.y))
-	page.position = Vector2(safe.x, safe.y) + (available - SIZE * zoom) * 0.5
+	var remaining := available - SIZE * zoom
+	var vertical_inset := remaining.y * 0.5
+	if screen_id == "title":
+		vertical_inset = 0.0
+	page.position = Vector2(safe.x + remaining.x * 0.5, safe.y + vertical_inset)
 	page.scale = Vector2.ONE * zoom
 
 func _process(delta: float) -> void:
@@ -77,23 +81,35 @@ func native(control: Control, rect: Rect2) -> void:
 	control.custom_minimum_size = Vector2.ZERO
 	place(control, rect)
 
-func image(rect: Rect2, source: Rect2) -> TextureRect:
-	return artwork(rect, crop(source))
+func image(rect: Rect2, _source: Rect2) -> Panel:
+	var panel := Panel.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL_DARK, 10, 1)
+	style.shadow_size = 0
+	panel.add_theme_stylebox_override("panel", style)
+	page.add_child(panel)
+	place(panel, rect)
+	return panel
 
-func crop(source: Rect2) -> AtlasTexture:
-	var texture := AtlasTexture.new()
-	texture.atlas = art
-	texture.region = Rect2(source.position + Vector2(2 + 558 * column, 1), source.size)
-	texture.filter_clip = true
-	return texture
+func page_heading(caption: String, rect: Rect2) -> Label:
+	var panel := Panel.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame := UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.RUST, 8, 1)
+	frame.shadow_size = 0
+	panel.add_theme_stylebox_override("panel", frame)
+	page.add_child(panel)
+	place(panel, rect)
+	var label_rect := Rect2(rect.position + Vector2(12, 0), rect.size - Vector2(24, 0))
+	var label := text(label_rect, caption, 28, HORIZONTAL_ALIGNMENT_CENTER, AMBER)
+	return label
 
-func trim(source: Rect2, margin: float = 16.0, fill_center: bool = true) -> StyleBoxTexture:
-	var style := StyleBoxTexture.new()
-	style.texture = crop(source)
+func trim(_source: Rect2, margin: float = 16.0, fill_center: bool = true) -> StyleBoxFlat:
+	var style := UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL_DARK, 10, 1)
 	style.draw_center = fill_center
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		style.set_texture_margin(side, margin)
-		style.set_content_margin(side, margin)
+	style.content_margin_left = margin
+	style.content_margin_top = margin
+	style.content_margin_right = margin
+	style.content_margin_bottom = margin
 	return style
 
 func artwork(rect: Rect2, texture: Texture2D) -> TextureRect:
@@ -110,7 +126,7 @@ func mask(rect: Rect2, sample: Rect2) -> void:
 	image(rect, sample)
 
 func smithy(rect: Rect2, concealed: Rect2) -> void:
-	var patch := artwork(rect, load(SMITHY) as Texture2D)
+	var patch := solid(rect, UiStyle.WOOD)
 	var material := ShaderMaterial.new()
 	material.shader = BACKGROUND_BLEND
 	var top_left := (concealed.position - rect.position) / rect.size
@@ -166,7 +182,14 @@ func live_text(rect: Rect2, value: Callable, font_size: int, align: HorizontalAl
 	)
 	return label
 
-func hit(rect: Rect2, caption: String, action: Callable) -> Button:
+func hit(rect: Rect2, caption: String, action: Callable, visual_button: bool = true) -> Button:
+	if visual_button:
+		var shown_caption := "×" if caption == "닫기" else caption
+		var primary := caption.contains("시작") or caption.contains("입장") or caption.contains("완료") or caption.contains("선택") or caption.contains("구매") or caption.contains("복귀")
+		var visible_button := styled_button(rect, shown_caption, action, primary)
+		visible_button.tooltip_text = caption
+		visible_button.accessibility_name = caption
+		return visible_button
 	var button := Button.new()
 	button.tooltip_text = caption
 	button.accessibility_name = caption
@@ -185,13 +208,28 @@ func hit(rect: Rect2, caption: String, action: Callable) -> Button:
 	return button
 
 func relay(rect: Rect2, source: Button) -> Button:
-	var hit_target := hit(rect, source.text, func(): source.pressed.emit())
+	var caption := source.text
+	if caption.is_empty() and source.icon == null:
+		caption = source.tooltip_text if not source.tooltip_text.is_empty() else "선택"
+	var primary := caption.contains("시작") or caption.contains("입장") or caption.contains("완료") or caption.contains("장착") or caption.contains("구매") or caption.contains("복귀")
+	var hit_target := styled_button(rect, caption, func(): source.pressed.emit(), primary)
+	hit_target.tooltip_text = source.tooltip_text
+	hit_target.accessibility_name = source.accessibility_name if not source.accessibility_name.is_empty() else caption
+	hit_target.icon = source.icon
+	hit_target.expand_icon = source.expand_icon
 	hit_target.disabled = source.disabled
-	updates.append(func(): hit_target.disabled = source.disabled)
+	updates.append(func():
+		if hit_target.text != source.text and not source.text.is_empty():
+			hit_target.text = source.text
+		if hit_target.icon != source.icon:
+			hit_target.icon = source.icon
+		if hit_target.disabled != source.disabled:
+			hit_target.disabled = source.disabled
+	)
 	return hit_target
 
 func bar(rect: Rect2, ratio: Callable, color: Color) -> void:
-	solid(rect, Color("#211914"))
+	solid(rect, UiStyle.TEXT_SURFACE_DARK)
 	var fill := solid(rect, color)
 	var fit := func(): fill.size.x = rect.size.x * clampf(float(ratio.call()), 0, 1)
 	fit.call()

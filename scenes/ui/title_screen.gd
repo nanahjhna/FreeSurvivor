@@ -1,6 +1,6 @@
 extends Control
 
-const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
+const TITLE_BACKGROUND := preload("res://scenes/ui/title_village_background.gd")
 
 @onready var start_button: Button = $Center/VBox/Buttons/StartBtn
 @onready var settings_button: Button = $Center/VBox/Buttons/SettingsBtn
@@ -29,16 +29,19 @@ func _ready() -> void:
 		button.add_theme_font_size_override("font_size", 25)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
-	var approved := REFERENCE_SCREEN.new()
-	approved.build(self, "title")
-	# Keep the approved screen's transparent hit targets as the single source
-	# of touch input.  Relaying through hidden scene buttons made mobile input
-	# dependent on two Control trees and was easy to block with an overlay.
-	approved.hit(Rect2(72, 604, 414, 86), "게스트로 시작", _on_start_btn_pressed)
-	approved.hit(Rect2(72, 705, 414, 76), "환경 설정", _on_settings_btn_pressed)
-	approved.hit(Rect2(72, 798, 414, 76), "종료", _on_quit_btn_pressed)
-	$Center.hide()
-	$BottomLeft.hide()
+	var village_background := TITLE_BACKGROUND.new()
+	village_background.name = "TitleVillageBackground"
+	village_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(village_background)
+	move_child(village_background, 0)
+	var shade := ColorRect.new()
+	shade.color = Color(0.055, 0.043, 0.034, 0.34)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	move_child(shade, 1)
+	$Center.show()
+	$BottomLeft.show()
 
 
 func prepare_transition(report_progress: Callable) -> void:

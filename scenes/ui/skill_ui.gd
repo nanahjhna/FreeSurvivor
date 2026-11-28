@@ -73,9 +73,7 @@ func open():
 	if skill_preview:
 		skill_preview.show_character(GameData.get_leader_id())
 		skill_preview.set_portrait_active(true)
-	if _approved == null:
-		_build_approved_skills()
-	$Panel.hide()
+	$Panel.show()
 
 
 func _build_approved_skills() -> void:
@@ -94,7 +92,7 @@ func _build_approved_skills() -> void:
 	screen.place(swipe, Rect2(78, 90, 396, 289))
 	screen.styled_button(Rect2(22, 215, 50, 62), "‹", _change_approved_skill.bind(-1))
 	screen.styled_button(Rect2(480, 215, 50, 62), "›", _change_approved_skill.bind(1))
-	screen.field(Rect2(40, 410, 98, 92), func(): return _approved_skill_value("icon"), 61, HORIZONTAL_ALIGNMENT_CENTER, Color("#2e241e"))
+	screen.field(Rect2(40, 410, 98, 92), func(): return _approved_skill_value("icon"), 61, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE)
 	screen.field(Rect2(169, 394, 350, 41), func(): return _approved_skill_value("name"), 32)
 	for index in range(3):
 		var key: String = ["cooldown", "ratio", "range"][index]
@@ -102,11 +100,13 @@ func _build_approved_skills() -> void:
 	var formula := screen.field(Rect2(81, 539, 437, 46), _approved_skill_value.bind("damage"), 20, HORIZONTAL_ALIGNMENT_CENTER)
 	formula.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	formula.max_lines_visible = 2
+	for index in range(3):
+		screen.text(Rect2(166 + index * 122, 449, 109, 22), ["재사용", "계수", "사거리"][index], 15, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.MUTED)
 	var slot_feedback := screen.field(Rect2(144, 606, 261, 38), func():
 		if feedback_label.text.is_empty():
 			return "장착할 슬롯 선택"
 		return feedback_label.text
-	, 22, HORIZONTAL_ALIGNMENT_CENTER, Color("#221d18"))
+		, 22, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE_DARK)
 	slot_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	slot_feedback.max_lines_visible = 2
 	for index in range(4):
@@ -116,10 +116,10 @@ func _build_approved_skills() -> void:
 			var equipped: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(slot), {})
 			return str(equipped.get("icon", "—"))
 		, 39, HORIZONTAL_ALIGNMENT_CENTER)
-		screen.solid(Rect2(rect.position + Vector2(0, 46), Vector2(rect.size.x, 36)), Color("#241d18"))
+		screen.solid(Rect2(rect.position + Vector2(0, 46), Vector2(rect.size.x, 36)), UiStyle.TEXT_SURFACE_DARK)
 		screen.text(Rect2(rect.position + Vector2(0, 46), Vector2(rect.size.x, 17)), slot.to_upper(), 14, HORIZONTAL_ALIGNMENT_CENTER)
 		screen.live_text(Rect2(rect.position + Vector2(0, 61), Vector2(rect.size.x, 20)), _approved_slot_damage.bind(slot), 17, HORIZONTAL_ALIGNMENT_CENTER, REFERENCE_SCREEN.AMBER)
-		var touch := screen.hit(Rect2(rect.position.x - 1, 653, 118, 138), "%s 슬롯" % slot.to_upper(), _on_loadout_slot_pressed.bind(slot))
+		var touch := screen.hit(Rect2(rect.position.x - 1, 653, 118, 138), "%s 슬롯" % slot.to_upper(), _on_loadout_slot_pressed.bind(slot), false)
 		var highlight := UiStyle.frame(Color.TRANSPARENT, UiStyle.AMBER, 9, 3)
 		highlight.shadow_size = 0
 		screen.updates.append(func():
@@ -136,7 +136,7 @@ func _build_approved_skills() -> void:
 	, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	var passive_help := screen.hit(Rect2(20, 898, 512, 34), "패시브 설명", func():
 		UiFeedback.show_reward("패시브 스킬", [passive_info_label.text])
-	)
+	, false)
 	screen.updates.append(func(): passive_help.visible = not passive.text.is_empty())
 
 

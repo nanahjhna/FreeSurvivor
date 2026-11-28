@@ -23,8 +23,11 @@ var pending_reward: Dictionary = {}
 var battle_speed := 1.0
 var _root: VBoxContainer
 var _top: HBoxContainer
-var _player_row: HBoxContainer
+var _player_row: BoxContainer
+var _player_health_row: HBoxContainer
+var _player_controls_row: HBoxContainer
 var _enemy_panel: PanelContainer
+var cancel_button: Button
 
 func _ready():
 	GameManager.current_location = GameManager.Location.CARD_DECK
@@ -86,6 +89,7 @@ func _build_ui():
 	enemy_hp = ProgressBar.new()
 	enemy_hp.custom_minimum_size = Vector2(0, 34)
 	enemy_hp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	enemy_hp.show_percentage = false
 	enemy_box.add_child(enemy_hp)
 	enemy_info = UiStyle.make_label("", 15)
 	enemy_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -96,25 +100,32 @@ func _build_ui():
 	target_button = UiStyle.make_button("선택한 카드를 적에게 사용", Vector2(330, 48), true)
 	target_button.pressed.connect(_use_selected_card)
 	enemy_box.add_child(target_button)
-	var cancel_button := UiStyle.make_button("카드 선택 취소", Vector2(220, 42))
+	cancel_button = UiStyle.make_button("카드 선택 취소", Vector2(220, 42))
 	cancel_button.pressed.connect(_cancel_card_selection)
 	enemy_box.add_child(cancel_button)
-	var player_row := HBoxContainer.new()
+	var player_row := BoxContainer.new()
 	_player_row = player_row
 	root.add_child(player_row)
+	var health_row := HBoxContainer.new()
+	_player_health_row = health_row
+	player_row.add_child(health_row)
+	var controls_row := HBoxContainer.new()
+	_player_controls_row = controls_row
+	player_row.add_child(controls_row)
 	player_hp = ProgressBar.new()
 	player_hp.custom_minimum_size = Vector2(430, 32)
-	player_row.add_child(player_hp)
+	player_hp.show_percentage = false
+	health_row.add_child(player_hp)
 	player_info = UiStyle.make_label("", 15)
 	player_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	player_row.add_child(player_info)
+	health_row.add_child(player_info)
 	energy_label = UiStyle.make_label("", 22, Color(1, 0.86, 0.3))
-	player_row.add_child(energy_label)
+	controls_row.add_child(energy_label)
 	pile_label = UiStyle.make_label("", 15)
-	player_row.add_child(pile_label)
+	controls_row.add_child(pile_label)
 	end_turn_button = UiStyle.make_button("턴 종료", Vector2(150, 46))
 	end_turn_button.pressed.connect(_end_turn)
-	player_row.add_child(end_turn_button)
+	controls_row.add_child(end_turn_button)
 	var hand_scroll := ScrollContainer.new()
 	hand_scroll.custom_minimum_size = Vector2(0, 245)
 	hand_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -123,7 +134,7 @@ func _build_ui():
 	hand_box = HBoxContainer.new()
 	hand_box.add_theme_constant_override("separation", 10)
 	hand_scroll.add_child(hand_box)
-	feedback_label = UiStyle.make_label("카드를 선택한 뒤 적을 눌러 사용하세요.", 15, Color(0.75, 0.86, 1))
+	feedback_label = UiStyle.make_label("카드를 선택한 뒤 적을 눌러 사용하세요.", 15, UiStyle.MUTED)
 	feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(feedback_label)
 	_build_overlay()
@@ -147,7 +158,12 @@ func _fit_layout() -> void:
 				child.custom_minimum_size.x = 0.0 if compact else 120.0
 				child.size_flags_horizontal = Control.SIZE_EXPAND_FILL if compact else Control.SIZE_SHRINK_END
 	if _player_row:
+		_player_row.vertical = compact
 		_player_row.add_theme_constant_override("separation", 6 if compact else 12)
+		_player_health_row.add_theme_constant_override("separation", 6 if compact else 12)
+		_player_controls_row.add_theme_constant_override("separation", 6 if compact else 12)
+		_player_health_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_player_controls_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var hp_width := clampf(viewport_size.x * (0.34 if compact else 0.42), 110.0, 430.0)
 		player_hp.custom_minimum_size.x = hp_width
 		end_turn_button.custom_minimum_size.x = 112.0 if compact else 150.0
@@ -216,7 +232,10 @@ func _refresh():
 		button.tooltip_text = "%s\n태그: %s" % [card.desc, ", ".join(PackedStringArray(card.tags))]
 		button.pressed.connect(_select_card.bind(index))
 		hand_box.add_child(button)
-	target_button.disabled = selected_hand_index < 0 or not battle.can_play_card(selected_hand_index).is_empty()
+	var has_selected_card := selected_hand_index >= 0
+	target_button.visible = has_selected_card
+	cancel_button.visible = has_selected_card
+	target_button.disabled = not has_selected_card or not battle.can_play_card(selected_hand_index).is_empty()
 	end_turn_button.disabled = battle.waiting_for_reward or battle.run_finished
 
 func _status_text(statuses: Dictionary) -> String:
@@ -238,7 +257,9 @@ func _select_card(index: int):
 	_refresh()
 
 func _use_selected_card():
-	if battle.play_card(selected_hand_index): selected_hand_index = -1
+	if battle.play_card(selected_hand_index):
+		selected_hand_index = -1
+		_refresh()
 
 func _cancel_card_selection():
 	selected_hand_index = -1

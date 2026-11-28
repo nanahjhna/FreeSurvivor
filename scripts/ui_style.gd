@@ -2,15 +2,16 @@ class_name UiStyle
 extends RefCounted
 ## Shared visual system for the game's post-apocalyptic interface.
 
-const ART := preload("res://scripts/ui_artwork.gd")
-const ASPHALT := Color("#1a1917")
-const INK := Color("#23211f")
-const INK_SOFT := Color("#302c27")
+const ASPHALT := Color("#1a1714")
+const TEXT_SURFACE := Color("#2a241ee8")
+const TEXT_SURFACE_DARK := Color("#211914eb")
+const INK := TEXT_SURFACE
+const INK_SOFT := Color("#342b23")
 const STEEL := Color("#8e7762")
 const STEEL_DARK := Color("#51453b")
 const RUST := Color("#bd9169")
 const SELECTED := Color("#40362a")
-const WOOD := Color("#2c2824")
+const WOOD := Color("#30271f")
 const PAPER := Color("#e1c9a0")
 const PAPER_EDGE := Color("#b9946c")
 const PAPER_INK := Color("#34261c")
@@ -51,12 +52,10 @@ const ICON_PATHS := {
 }
 
 static var _icon_cache: Dictionary = {}
+static var _stage_art_cache: Dictionary = {}
 
 static func icon(kind: String) -> Texture2D:
 	if not _icon_cache.has(kind):
-		if ART.ICON_REGIONS.has(kind):
-			_icon_cache[kind] = ART.icon(kind)
-			return _icon_cache[kind]
 		var shape: String = ICON_PATHS.get(kind, ICON_PATHS["skill"])
 		var source := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24"><path fill="#ffffff" fill-rule="evenodd" d="%s"/></svg>' % shape
 		var image := Image.new()
@@ -68,19 +67,50 @@ static func icon(kind: String) -> Texture2D:
 static func icon_view(kind: String, pixels: int, tint: Color = IVORY) -> TextureRect:
 	var view := TextureRect.new()
 	view.texture = icon(kind)
-	view.modulate = Color.WHITE if tint == IVORY and ART.ICON_REGIONS.has(kind) else tint
+	view.modulate = tint
 	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	view.custom_minimum_size = Vector2(pixels, pixels)
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return view
 
+static func stage_art_texture(kind: String, width: int = 1024, height: int = 576) -> Texture2D:
+	var cache_key := "%s:%d×%d" % [kind, width, height]
+	if _stage_art_cache.has(cache_key):
+		return _stage_art_cache[cache_key]
+	var sky := "#6e8a93"
+	var land := "#77754c"
+	var scene := ""
+	match kind:
+		"forest":
+			sky = "#344746"
+			land = "#3d5740"
+			scene = '<path d="M125 150h28v245h-28z M267 176h25v218h-25z M743 152h29v244h-29z M883 166h26v230h-26z" fill="#382a20"/><circle cx="139" cy="190" r="74" fill="#41583f"/><circle cx="279" cy="199" r="72" fill="#41583f"/><circle cx="758" cy="187" r="78" fill="#41583f"/><circle cx="896" cy="205" r="70" fill="#41583f"/>'
+		"crypt":
+			sky = "#3c343d"
+			land = "#484047"
+			scene = '<path d="M410 360V224a102 102 0 0 1 204 0v136z" fill="#241d24" stroke="#bc7352" stroke-width="9"/><path d="M444 245v112m45-132v132m46-132v132m46-112v112" stroke="#bc9a6f" stroke-width="10"/>'
+		_:
+			scene = '<path d="M125 150h28v245h-28z M883 166h26v230h-26z" fill="#4a3829"/><circle cx="139" cy="190" r="65" fill="#62724a"/><circle cx="896" cy="205" r="62" fill="#62724a"/>'
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 1024 576">' % [width, height]
+	svg += '<rect width="1024" height="576" fill="#29241e"/><rect x="2" y="2" width="1020" height="332" fill="%s"/>' % sky
+	svg += '<circle cx="800" cy="132" r="42" fill="#d2ad72" opacity="0.82"/>'
+	svg += '<path d="M0 328 184 202 399 328 625 184 840 328 1024 236 1024 380 0 380z" fill="%s"/>' % land
+	svg += '<rect x="2" y="328" width="1020" height="242" fill="%s"/>' % land
+	svg += '<path d="M440 326h144l252 244H188z" fill="#b49b73" fill-opacity="0.72"/>%s</svg>' % scene
+	var image := Image.new()
+	if image.load_svg_from_string(svg) != OK:
+		return null
+	var texture := ImageTexture.create_from_image(image)
+	_stage_art_cache[cache_key] = texture
+	return texture
+
 static func button_icon(button: Button, kind: String, pixels: int = 24, above: bool = false) -> void:
 	button.icon = icon(kind)
 	button.expand_icon = true
 	button.add_theme_constant_override("icon_max_width", pixels)
 	button.add_theme_constant_override("h_separation", 8)
-	var ink := Color.WHITE if ART.ICON_REGIONS.has(kind) else IVORY
+	var ink := IVORY
 	button.add_theme_color_override("icon_normal_color", ink)
 	button.add_theme_color_override("icon_hover_color", ink)
 	button.add_theme_color_override("icon_pressed_color", ink)
@@ -120,9 +150,18 @@ static func frame(face: Color, edge: Color, radius: int = 10, thickness: int = 2
 	style.content_margin_bottom = 8
 	return style
 
-static func art_panel(edge: Color = RUST, padding: Vector2 = Vector2(13, 8), opacity: float = 1.0) -> StyleBoxTexture:
-	var variant := "selected" if edge == AMBER else "panel"
-	return ART.surface(variant, padding, Color(1, 1, 1, opacity))
+static func art_panel(edge: Color = RUST, padding: Vector2 = Vector2(13, 8), opacity: float = 1.0) -> StyleBoxFlat:
+	var face := TEXT_SURFACE_DARK
+	face.a *= opacity
+	var rim := edge
+	rim.a *= opacity
+	var style := frame(face, rim, 9, 1)
+	style.content_margin_left = padding.x
+	style.content_margin_right = padding.x
+	style.content_margin_top = padding.y
+	style.content_margin_bottom = padding.y
+	style.shadow_size = 4
+	return style
 
 static func notice_board() -> PanelContainer:
 	var board := PanelContainer.new()
@@ -145,27 +184,14 @@ static func metric(parent: Control, caption: String, value: String, on_paper: bo
 		column.add_child(text)
 
 static func skin_button(button: Button, face: Color, edge: Color, ink: Color = Color.WHITE) -> void:
-	var art_kind := ""
-	if face == CTA:
-		art_kind = "primary"
-	elif face == SELECTED:
-		art_kind = "selected"
-	elif face in [INK_SOFT, INK, ASPHALT, WOOD]:
-		art_kind = "neutral"
-	if art_kind.is_empty():
-		button.add_theme_stylebox_override("normal", frame(face, edge))
-		button.add_theme_stylebox_override("hover", frame(face.lightened(0.16), edge.lightened(0.18)))
-		button.add_theme_stylebox_override("pressed", frame(face.darkened(0.22), edge))
-		button.add_theme_stylebox_override("disabled", frame(face.darkened(0.42), edge.darkened(0.34)))
-	else:
-		var tint := Color.WHITE
-		if art_kind == "neutral" and edge in [grade_color("R"), grade_color("SR"), grade_color("SSR")]:
-			tint = tint.lerp(edge, 0.20)
-		var padding := Vector2(13, 8)
-		button.add_theme_stylebox_override("normal", ART.surface(art_kind, padding, tint))
-		button.add_theme_stylebox_override("hover", ART.surface(art_kind, padding, tint * Color(1.10, 1.10, 1.10)))
-		button.add_theme_stylebox_override("pressed", ART.surface(art_kind, padding, tint.darkened(0.18)))
-		button.add_theme_stylebox_override("disabled", ART.surface(art_kind, padding, tint.darkened(0.42)))
+	var normal := frame(face, edge, 9, 1)
+	var hover := frame(face.lightened(0.11), edge.lightened(0.12), 9, 1)
+	var pressed := frame(face.darkened(0.14), edge, 9, 1)
+	var disabled := frame(face.darkened(0.38), edge.darkened(0.30), 9, 1)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("disabled", disabled)
 	var focus := frame(Color.TRANSPARENT, edge.lightened(0.45))
 	focus.shadow_size = 0
 	button.add_theme_stylebox_override("focus", focus)
@@ -300,6 +326,11 @@ static func panel_style(
 	style.corner_detail = 4
 	style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
 	style.shadow_size = 5
+	return style
+
+static func text_panel_style(edge: Color = RUST, border_width: int = 1) -> StyleBoxFlat:
+	var style := panel_style(TEXT_SURFACE, edge, border_width)
+	style.shadow_size = 3
 	return style
 
 static func sub_panel_style() -> StyleBoxFlat:

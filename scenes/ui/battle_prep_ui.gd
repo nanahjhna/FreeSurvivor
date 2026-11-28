@@ -1,10 +1,7 @@
 extends CanvasLayer
 
-const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
-
 signal closed()
 
-const GATE_ART := preload("res://assets/ui/dungeon_gate_v2.png")
 const STAGE_TAB_NAMES := {"stage_1": "초원 외곽", "stage_2": "안개 숲", "stage_3": "지하 묘지"}
 
 var current_stage_id := ""
@@ -19,7 +16,6 @@ var enemies: Label
 var rewards: Label
 var start_button: Button
 var hero_container: Control
-var approved: REFERENCE_SCREEN
 var legacy_frame: PanelContainer
 
 
@@ -69,12 +65,13 @@ func _ready() -> void:
 	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(hero)
 	art = TextureRect.new()
-	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.texture = UiStyle.stage_art_texture("grassland", 1024, 576)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.stretch_mode = TextureRect.STRETCH_SCALE
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.texture = GATE_ART
+	art.tooltip_text = "던전 배경 · 1024×576"
 	hero.add_child(art)
+	hero.resized.connect(_fit_art_slot)
 	var shade := TextureRect.new()
 	var gradient := Gradient.new()
 	gradient.colors = PackedColorArray([Color(UiStyle.ASPHALT, 0.0), UiStyle.ASPHALT])
@@ -120,6 +117,7 @@ func _ready() -> void:
 	layout.add_child(start_button)
 	get_viewport().size_changed.connect(_fit_layout)
 	_fit_layout()
+	_fit_art_slot.call_deferred()
 
 
 func _briefing_row(parent: Control, caption: String) -> Label:
@@ -145,8 +143,26 @@ func _fit_layout() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var compact := viewport_size.x < 600.0
 	hero_container.custom_minimum_size.y = clampf(viewport_size.y * (0.24 if compact else 0.28), 190.0, 460.0)
+	_fit_art_slot.call_deferred()
 	if stage_name:
 		stage_name.add_theme_font_size_override("font_size", 27 if compact else 32)
+
+
+func _fit_art_slot() -> void:
+	if hero_container == null or art == null:
+		return
+	# Keep the future illustration slot at the documented 16:9 ratio on both
+	# portrait and landscape viewports instead of stretching the drawn preview.
+	var hero_size := hero_container.size
+	if hero_size.x <= 1.0 or hero_size.y <= 1.0:
+		return
+	var target_size := hero_size
+	if target_size.x / target_size.y > 16.0 / 9.0:
+		target_size.x = target_size.y * 16.0 / 9.0
+	else:
+		target_size.y = target_size.x * 9.0 / 16.0
+	art.position = (hero_size - target_size) * 0.5
+	art.size = target_size
 
 
 func open(stage_id: String = "") -> void:
@@ -154,50 +170,7 @@ func open(stage_id: String = "") -> void:
 	get_tree().paused = true
 	show()
 	_select_stage(current_stage_id)
-	if approved == null:
-		_build_approved_stages()
-	legacy_frame.hide()
-
-
-func _build_approved_stages() -> void:
-	approved = REFERENCE_SCREEN.new()
-	var screen := approved
-	screen.build(self, "stage")
-	screen.hit(Rect2(483, 13, 60, 65), "닫기", close)
-	screen.mask(Rect2(13, 103, 533, 72), Rect2(14, 92, 70, 11))
-	var index := 0
-	for id in stage_buttons:
-		var source: Button = stage_buttons[id]
-		var stage_id := str(id)
-		var tab := screen.styled_button(Rect2(17 + index * 178, 108, 169, 60), source.text, func(): source.pressed.emit())
-		screen.updates.append(func():
-			var selected := stage_id == current_stage_id
-			tab.text = source.text
-			tab.tooltip_text = source.tooltip_text
-			if not tab.has_meta("selected") or bool(tab.get_meta("selected")) != selected:
-				tab.set_meta("selected", selected)
-				UiStyle.skin_button(tab, UiStyle.SELECTED if selected else UiStyle.INK_SOFT, UiStyle.AMBER if selected else UiStyle.STEEL, UiStyle.IVORY)
-		)
-		index += 1
-	var hero := screen.artwork(Rect2(0, 183, 552, 346), null)
-	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var first := str(GameData.stages.keys().front())
-	screen.updates.append(func():
-		hero.visible = current_stage_id != first
-		hero.texture = art.texture if GameData.is_stage_unlocked(current_stage_id) else GATE_ART
-	)
-	screen.show_label(stage_name, Rect2(36, 536, 480, 65), 39, HORIZONTAL_ALIGNMENT_CENTER)
-	screen.field(Rect2(179, 629, 334, 52), func():
-		return chapter.text if start_button.disabled else objective.text
-	, 24, HORIZONTAL_ALIGNMENT_RIGHT)
-	screen.field(Rect2(177, 704, 339, 56), func():
-		return "—" if start_button.disabled else rewards.text
-	, 20, HORIZONTAL_ALIGNMENT_RIGHT).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	screen.field(Rect2(99, 702, 84, 49), func(): return "보상", 25)
-	screen.live_text(Rect2(35, 767, 482, 29), func(): return "" if start_button.disabled else "최고 기록  %s" % record.text, 19, HORIZONTAL_ALIGNMENT_CENTER)
-	screen.mask(Rect2(47, 818, 455, 65), Rect2(35, 818, 67, 65))
-	screen.live_text(Rect2(46, 820, 459, 61), func(): return start_button.text, 39, HORIZONTAL_ALIGNMENT_CENTER)
-	screen.relay(Rect2(21, 799, 511, 99), start_button)
+	legacy_frame.show()
 
 
 func close() -> void:
@@ -211,6 +184,9 @@ func _select_stage(stage_id: String) -> void:
 	var stage: Dictionary = GameData.stages[stage_id]
 	var unlocked := GameData.is_stage_unlocked(stage_id)
 	briefing.visible = unlocked
+	var art_kind := str(stage.get("art_key", "grassland"))
+	art.texture = UiStyle.stage_art_texture(art_kind, 1024, 576)
+	art.tooltip_text = "던전 배경 · %s · 1024×576" % str(stage.get("name", stage_id))
 	if not unlocked:
 		art.visible = false
 		stage_name.text = str(stage.get("name", stage_id))
@@ -218,9 +194,6 @@ func _select_stage(stage_id: String) -> void:
 		start_button.disabled = true
 		start_button.text = "잠긴 던전"
 	else:
-		var art_path := str(stage.get("art", ""))
-		var selected_art := load(art_path) as Texture2D if not art_path.is_empty() else null
-		art.texture = GATE_ART if selected_art == null else selected_art
 		art.show()
 		stage_name.text = str(stage.get("name", stage_id))
 		chapter.text = "%s  ·  %s" % [stage.get("chapter", ""), stage.get("difficulty", "")]

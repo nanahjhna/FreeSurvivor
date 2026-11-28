@@ -55,7 +55,7 @@ func _fit_feedback_layout() -> void:
 		_detail_panel.custom_minimum_size.x = maxf(280.0, detail_width)
 
 func _build_save_status():
-	_save_label = UiStyle.make_label("", 13, Color(0.8, 0.9, 1.0))
+	_save_label = UiStyle.make_label("", 13, UiStyle.MUTED)
 	_save_label.anchor_left = 1.0
 	_save_label.anchor_right = 1.0
 	_save_label.offset_left = -210.0
@@ -97,14 +97,14 @@ func _build_toast():
 	_toast_panel.offset_right = 310.0
 	_toast_panel.offset_top = 108.0
 	_toast_panel.offset_bottom = 176.0
-	_toast_panel.add_theme_stylebox_override("panel", UiStyle.panel_style(UiStyle.INK, UiStyle.RUST))
+	_toast_panel.add_theme_stylebox_override("panel", UiStyle.text_panel_style())
 	add_child(_toast_panel)
 
 	var margin := UiStyle.make_margin(_toast_panel, 14)
 	var vbox := VBoxContainer.new()
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	margin.add_child(vbox)
-	_toast_label = UiStyle.make_label("", 15, Color(1.0, 0.96, 0.85))
+	_toast_label = UiStyle.make_label("", 15, UiStyle.IVORY)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_toast_label)
@@ -115,7 +115,7 @@ func _build_toast():
 	_toast_timer.timeout.connect(_hide_toast)
 	add_child(_toast_timer)
 
-func toast(text: String, color: Color = Color(1.0, 0.96, 0.85), duration: float = 2.6):
+func toast(text: String, color: Color = UiStyle.IVORY, duration: float = 2.6):
 	if _toast_panel == null:
 		return
 	_toast_label.text = text
@@ -136,7 +136,7 @@ func show_error(text: String):
 	toast("⛔ " + text, Color(1.0, 0.55, 0.5), 3.2)
 
 func show_info(text: String):
-	toast("💡 " + text, Color(0.85, 0.93, 1.0), 3.2)
+	toast("💡 " + text, UiStyle.MUTED, 3.2)
 
 func show_reward(title: String, lines: Array = []):
 	UiStyle.play_sfx("reward", -2.0)
@@ -220,7 +220,7 @@ func _build_tooltip():
 	_tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tooltip_panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	_tooltip_panel.custom_minimum_size = Vector2(280, 0)
-	_tooltip_panel.add_theme_stylebox_override("panel", UiStyle.panel_style(UiStyle.INK, UiStyle.STEEL, 1))
+	_tooltip_panel.add_theme_stylebox_override("panel", UiStyle.text_panel_style(UiStyle.RUST, 1))
 	add_child(_tooltip_panel)
 
 	var margin := UiStyle.make_margin(_tooltip_panel, 14)
@@ -228,10 +228,10 @@ func _build_tooltip():
 	vbox.add_theme_constant_override("separation", 6)
 	margin.add_child(vbox)
 
-	_tooltip_title = UiStyle.make_label("", 16, Color(1.0, 0.87, 0.45))
+	_tooltip_title = UiStyle.make_label("", 16, UiStyle.GOLD_BRIGHT)
 	vbox.add_child(_tooltip_title)
 
-	_tooltip_body = UiStyle.make_label("", 13, Color(0.88, 0.92, 1.0))
+	_tooltip_body = UiStyle.make_label("", 13, UiStyle.MUTED)
 	_tooltip_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tooltip_body.custom_minimum_size = Vector2(280, 0)
 	vbox.add_child(_tooltip_body)
@@ -291,7 +291,7 @@ func _build_confirm():
 	_confirm_title = UiStyle.make_title("확인", 24)
 	vbox.add_child(_confirm_title)
 
-	_confirm_body = UiStyle.make_label("", 15, Color(0.9, 0.93, 1.0))
+	_confirm_body = UiStyle.make_label("", 15, UiStyle.MUTED)
 	_confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_confirm_body.custom_minimum_size = Vector2(0, 0)
 	vbox.add_child(_confirm_body)
