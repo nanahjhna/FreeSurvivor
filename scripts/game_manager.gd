@@ -11,7 +11,7 @@ const VILLAGE_SCENE := "res://scenes/stages/village_lobby.tscn"
 const VILLAGE_ANIMATION_SOURCE := "res://assets/rig/exported-model.glb"
 
 enum GameState { PLAYING, PAUSED, LEVEL_UP, BOSS_DECISION, GAME_OVER, VICTORY }
-enum Location { TITLE, CHARACTER_SELECT, LOBBY, BATTLE, CARD_DECK }
+enum Location { TITLE, CHARACTER_SELECT, DEPLOY, GROWTH, LOBBY, BATTLE, CARD_DECK }
 
 var current_state: GameState = GameState.PLAYING
 var current_location: Location = Location.TITLE
@@ -33,20 +33,15 @@ var skill_loadout: SkillLoadoutManager = SkillLoadoutManager.new()
 var card_manager: CardManager = CardManager.new()
 var deck_manager: DeckManager = DeckManager.new()
 var tutorial: TutorialGuideManager = TutorialGuideManager.new()
-var character_slots: CharacterSlotManager
-
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for manager in [skill_loadout, card_manager, deck_manager, tutorial]:
 		add_child(manager)
-	# Character slots are persisted by GameData. Keep this public reference for
-	# existing systems that access the manager through GameManager.
-	character_slots = GameData.character_slot_manager
 	GameData.restore_active_auxiliary_state()
 	card_manager.ensure_starter_collection()
 	deck_manager.ensure_starter_deck(card_manager.owned)
-	if GameData.character_profiles.is_empty() and not FileAccess.file_exists(GameData.SAVE_FILE_PATH) and not FileAccess.file_exists(GameData.SAVE_BACKUP_PATH):
-		GameData.create_character_profile(0, GameData.FIGHTER_ID, "무도가")
+	if GameData.ensure_fixed_character_profiles():
+		GameData.save_to_disk()
 
 func _process(delta: float):
 	if current_location == Location.BATTLE and current_state == GameState.PLAYING and not SceneTransition.is_transitioning:
@@ -69,6 +64,34 @@ func _prepare_title() -> void:
 
 func go_to_character_select():
 	SceneTransition.change_scene("res://scenes/ui/character_select.tscn", _set_playing_location.bind(Location.CHARACTER_SELECT))
+
+
+func go_to_deploy(stage_id: String = "") -> void:
+	if GameData.active_character_id.is_empty():
+		go_to_character_select()
+		return
+	var target_id := stage_id if not stage_id.is_empty() else GameData.current_selected_stage_id
+	SceneTransition.change_scene("res://scenes/ui/battle_prep_ui.tscn", _prepare_deploy.bind(target_id))
+
+
+func _prepare_deploy(stage_id: String = "") -> void:
+	if not stage_id.is_empty() and GameData.stages.has(stage_id):
+		GameData.current_selected_stage_id = stage_id
+	GameData.save_to_disk()
+	_set_playing_location(Location.DEPLOY)
+
+
+func go_to_growth() -> void:
+	if GameData.active_character_id.is_empty():
+		go_to_character_select()
+		return
+	SceneTransition.change_scene("res://scenes/ui/character_management_ui.tscn", _prepare_growth)
+
+
+func _prepare_growth() -> void:
+	GameData.save_to_disk()
+	_set_playing_location(Location.GROWTH)
+
 
 func go_to_lobby():
 	if GameData.active_character_id.is_empty():

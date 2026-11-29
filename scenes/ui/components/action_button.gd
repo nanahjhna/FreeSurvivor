@@ -58,7 +58,8 @@ func _on_mouse_entered():
 	_show_description()
 
 func _on_mouse_exited():
-	_hold_timer.stop()
+	if is_instance_valid(_hold_timer):
+		_hold_timer.stop()
 	UiFeedback.hide_tooltip()
 
 func _show_description():
@@ -67,7 +68,7 @@ func _show_description():
 	var def := GameActions.get_action(action_id)
 	var body: String = def.get("desc", "")
 	if disabled_reason != "":
-		body += "\n\n⛔ " + disabled_reason
+		body += " · ⛔ " + UiStyle.single_line_text(disabled_reason)
 	var pos := get_global_rect().position + Vector2(0, size.y + 6)
 	UiFeedback.show_tooltip(def.get("label", ""), body, pos)
 
@@ -76,12 +77,15 @@ func _on_gui_input(event: InputEvent):
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_long_pressed = false
-			_hold_timer.start()
+			if is_instance_valid(_hold_timer):
+				_hold_timer.start()
 		else:
-			_hold_timer.stop()
+			if is_instance_valid(_hold_timer):
+				_hold_timer.stop()
 			UiFeedback.hide_tooltip()
 	elif event is InputEventScreenDrag:
-		_hold_timer.stop()
+		if is_instance_valid(_hold_timer):
+			_hold_timer.stop()
 		UiFeedback.hide_tooltip()
 
 func set_disabled_reason(reason: String):

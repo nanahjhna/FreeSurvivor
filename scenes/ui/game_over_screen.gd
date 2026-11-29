@@ -27,10 +27,10 @@ func _ready() -> void:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
 	layout.add_child(actions)
-	var lobby := UiStyle.make_button("마을 복귀", Vector2(0, 64))
+	var lobby := UiStyle.make_button("영웅 선택", Vector2(0, 64))
 	lobby.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiStyle.button_icon(lobby, "home", 25)
-	lobby.pressed.connect(GameManager.go_to_lobby)
+	lobby.pressed.connect(GameManager.go_to_character_select)
 	actions.add_child(lobby)
 	var retry := UiStyle.make_button("다시 도전", Vector2(0, 64), true)
 	retry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -111,9 +111,9 @@ func _render_result(result: Dictionary) -> void:
 	var total := 0.0
 	for amount in damage.values():
 		total += float(amount)
-	UiStyle.metric(metrics, "처치 수", str(result.get("kills", 0)))
-	UiStyle.metric(metrics, "도달 레벨", "Lv.%d" % int(result.get("survival_level", 1)))
-	UiStyle.metric(metrics, "총 피해량", "%.0f" % total)
+	UiStyle.metric_card(metrics, "처치 수", str(result.get("kills", 0)))
+	UiStyle.metric_card(metrics, "도달 레벨", "Lv.%d" % int(result.get("survival_level", 1)))
+	UiStyle.metric_card(metrics, "총 피해량", "%.0f" % total)
 	UiStyle.divider(body)
 	var rewards_header := UiStyle.notice_board()
 	rewards_header.add_child(UiStyle.make_title("획득 보상", 26))
@@ -184,7 +184,7 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 	screen.hit(Rect2(69, 576, 423, 173), "획득 보상 상세", _show_result_details)
 	var detail_button := screen.styled_button(Rect2(124, 746, 304, 48), "상세 전투 기록", _show_result_details)
 	detail_button.add_theme_font_size_override("font_size", 21)
-	screen.hit(Rect2(19, 797, 236, 102), "마을 복귀", GameManager.go_to_lobby)
+	screen.hit(Rect2(19, 797, 236, 102), "영웅 선택", GameManager.go_to_character_select)
 	screen.hit(Rect2(269, 797, 264, 102), "다시 도전", GameManager.restart)
 	_show_approved_summary()
 
@@ -308,16 +308,26 @@ func _add_reward_items(result: Dictionary) -> void:
 		rewards.append({"name": str(reward), "type": "card", "icon": "▤", "count": 1})
 	if rewards.is_empty():
 		return
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
 	var grid := GridContainer.new()
 	var viewport_size := get_viewport().get_visible_rect().size
 	var safe := UiStyle.safe_insets(get_viewport())
 	var available_width := viewport_size.x - safe.x - safe.z - 48.0
-	grid.columns = clampi(floori(available_width / 88.0), 3, 5)
+	# Rewards stay on one scrollable row; each item keeps a readable width.
+	grid.columns = maxi(1, rewards.size())
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
-	body.add_child(grid)
+	scroll.add_child(grid)
+	var reward_width := clampf(
+		(available_width - float(rewards.size() - 1) * 8.0) / float(maxi(1, rewards.size())),
+		64.0,
+		96.0
+	)
 	for item in rewards:
-		var button := UiStyle.make_button("%s\n×%d" % [item.get("icon", "◆"), item.get("count", 1)], Vector2(0, 96))
+		var button := UiStyle.make_button("%s\n×%d" % [item.get("icon", "◆"), item.get("count", 1)], Vector2(reward_width, 96))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.tooltip_text = str(item.name)
 		button.add_theme_font_size_override("font_size", 24)

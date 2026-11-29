@@ -17,6 +17,7 @@ func _ready() -> void:
 	quit_button.text = "종료"
 	version_label.text = "v1.0.0"
 	UiStyle.skin_button(start_button, UiStyle.CTA, UiStyle.CTA_EDGE, UiStyle.IVORY)
+	UiStyle.button_icon(start_button, "play", 28)
 	start_button.add_theme_font_size_override("font_size", 30)
 	$Center/VBox/TitleGroup/MainTitle.add_theme_color_override("font_color", UiStyle.IVORY)
 	$Center/VBox/TitleGroup/SecondTitle.add_theme_color_override("font_color", UiStyle.IVORY)
@@ -27,6 +28,10 @@ func _ready() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiStyle.skin_button(button, UiStyle.INK_SOFT, UiStyle.RUST, UiStyle.IVORY)
 		button.add_theme_font_size_override("font_size", 25)
+	UiStyle.button_icon(settings_button, "settings", 24)
+	start_button.accessibility_name = "게스트로 시작"
+	settings_button.accessibility_name = "환경 설정"
+	quit_button.accessibility_name = "종료"
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	var village_background := TITLE_BACKGROUND.new()
@@ -60,6 +65,9 @@ func _layout() -> void:
 	$Center.add_theme_constant_override("margin_top", ceili(safe.y + viewport_size.y * 0.053))
 	$Center.add_theme_constant_override("margin_bottom", ceili(safe.w + viewport_size.y * 0.065))
 	$Center/VBox/Buttons.custom_minimum_size.x = minf(viewport_size.x - 48 - safe.x - safe.z, 432)
+	start_button.custom_minimum_size.y = clampf(viewport_size.y * 0.082, 60.0, 78.0)
+	settings_button.custom_minimum_size.y = clampf(viewport_size.y * 0.066, 50.0, 62.0)
+	quit_button.custom_minimum_size.y = settings_button.custom_minimum_size.y
 	$Center/VBox/TitleGroup/MainTitle.add_theme_font_size_override("font_size", int(clampf(viewport_size.x * 0.155, 56, 106)))
 	$Center/VBox/TitleGroup/SecondTitle.add_theme_font_size_override("font_size", int(clampf(viewport_size.x * 0.116, 42, 82)))
 	$BottomLeft.offset_left = 24 + safe.x

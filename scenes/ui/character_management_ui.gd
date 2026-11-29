@@ -43,18 +43,20 @@ var experience_purchase_button: Button
 var total_level_label: Label
 var character_exp_bar: ProgressBar
 var character_exp_label: Label
-var stat_table: GridContainer
+var stat_table: Control
 var growth_preview: PanelContainer
 var growth_gain_label: Label
 var growth_progress_label: Label
 var growth_next_label: Label
 var approved_profile: REFERENCE_SCREEN
 var approved_growth: REFERENCE_SCREEN
+var standalone_mode := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
+	standalone_mode = get_tree().current_scene == self
 	$Backdrop.color = UiStyle.SCRIM
 	$Panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2(2, 2)))
 	$Panel/Margin/VBox/Header/Title.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
@@ -78,6 +80,8 @@ func _ready() -> void:
 	_fit_screen()
 	GameData.data_updated.connect(_refresh_ui)
 	get_viewport().size_changed.connect(_fit_screen)
+	if standalone_mode:
+		call_deferred("open", true)
 
 
 func _fit_screen() -> void:
@@ -163,6 +167,10 @@ func _build_approved_growth() -> void:
 
 
 func close() -> void:
+	if standalone_mode:
+		get_tree().paused = false
+		GameManager.go_to_character_select()
+		return
 	if portrait:
 		portrait.set_portrait_active(false)
 	hide()
@@ -195,19 +203,22 @@ func _build_stats() -> void:
 	level_box.add_child(character_exp_bar)
 	detail_content.add_child(level_panel)
 
-	var table := GridContainer.new()
-	stat_table = table
-	table.columns = 2
-	table.add_theme_constant_override("h_separation", 12)
-	table.add_theme_constant_override("v_separation", 8)
-	detail_content.add_child(table)
-	table.add_child(UiStyle.make_label("능력치", 16, UiStyle.GOLD_BRIGHT))
-	table.add_child(UiStyle.make_label("직업 효과", 16, UiStyle.GOLD_BRIGHT))
+	# Ability stats stay on one horizontal, scrollable strip instead of a
+	# two-column table so the character detail keeps more vertical space.
+	var stat_scroll := ScrollContainer.new()
+	stat_table = stat_scroll
+	stat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	stat_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	stat_scroll.custom_minimum_size = Vector2(0, 108)
+	detail_content.add_child(stat_scroll)
+	var table := HBoxContainer.new()
+	table.add_theme_constant_override("separation", 8)
+	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stat_scroll.add_child(table)
 	for stat_name in StatManager.STAT_KEYS:
-		var basic := _stat_cell(table, ATTRIBUTE_NAMES[stat_name], stat_name)
 		var linked: Array = LINKED_STATS[stat_name]
-		var detail := _stat_cell(table, linked[0])
-		stat_rows[stat_name] = {"basic": basic, "detail": detail}
+		var cells := _stat_cell(table, ATTRIBUTE_NAMES[stat_name], stat_name, str(linked[0]))
+		stat_rows[stat_name] = cells
 
 	growth_preview = UiStyle.make_panel(UiStyle.INK_SOFT)
 	detail_content.add_child(growth_preview)
@@ -232,26 +243,41 @@ func _build_stats() -> void:
 	detail_content.add_child(feedback_label)
 
 
-func _stat_cell(parent: GridContainer, caption: String, stat_name: String = "") -> Label:
+func _stat_cell(
+	parent: Container,
+	caption: String,
+	stat_name: String = "",
+	linked_caption: String = ""
+) -> Dictionary:
+	var chip := UiStyle.make_panel(UiStyle.INK_SOFT)
+	chip.custom_minimum_size.x = 92
+	chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(chip)
 	var cell := VBoxContainer.new()
-	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cell.add_theme_constant_override("separation", 2)
-	parent.add_child(cell)
+	UiStyle.make_margin(chip, 8).add_child(cell)
 	var heading := HBoxContainer.new()
 	heading.add_theme_constant_override("separation", 4)
 	cell.add_child(heading)
-	var heading_label := UiStyle.make_label(caption, 15, UiStyle.MUTED)
+	var heading_label := UiStyle.make_label(caption, 13, UiStyle.MUTED)
 	heading_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	heading.add_child(heading_label)
 	if not stat_name.is_empty():
-		var info := UiStyle.attention_button(32)
+		var info := UiStyle.attention_button(28)
 		info.tooltip_text = "%s 상세 능력치" % ATTRIBUTE_NAMES[stat_name]
 		info.pressed.connect(_show_profile_stat_info.bind(stat_name))
 		heading.add_child(info)
 	var value := UiStyle.make_label("", 20)
 	cell.add_child(value)
-	return value
+	if not linked_caption.is_empty():
+		var linked_label := UiStyle.make_label(linked_caption, 11, UiStyle.MUTED)
+		linked_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		cell.add_child(linked_label)
+	var detail := UiStyle.make_label("", 14)
+	detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	cell.add_child(detail)
+	return {"basic": value, "detail": detail}
 
 
 func _refresh_ui() -> void:
@@ -264,10 +290,7 @@ func _refresh_ui() -> void:
 	var stats := GameData.get_character_stat_manager(selected_char_id)
 	var current_level := GameData.get_character_total_level(selected_char_id)
 	var character_name := str(character.get("name", character.get("role", "")))
-	if growth_enabled:
-		name_label.text = "LV.%d  %s" % [current_level, character_name]
-	else:
-		name_label.text = "%s  LV.%d" % [character_name, current_level]
+	name_label.text = UiStyle.character_identity_text(character_name, current_level)
 	title_label.text = ""
 	icon_label.text = character.get("icon", "⚔️")
 	gold_label.text = "%s G" % String.num_int64(GameData.player_gold)
@@ -307,7 +330,7 @@ func _refresh_ui() -> void:
 		else:
 			growth_next_label.text = "구매 후 다음 레벨까지 %d EXP" % (xp_to_next - after_xp)
 		if GameData.player_gold < purchase_cost:
-			growth_next_label.text += "\n골드가 부족합니다"
+			growth_next_label.text += " · 골드가 부족합니다"
 	experience_purchase_button.text = "경험치 구매  ·  %d G" % purchase_cost if purchase_cost > 0 else "최대 성장"
 
 
@@ -318,7 +341,7 @@ func _show_profile_stat_info(stat_name: String) -> void:
 	var value := int(stats.get_stat(stat_name))
 	UiFeedback.show_detail_popup(
 		"%s  %d" % [ATTRIBUTE_NAMES.get(stat_name, stat_name), value],
-		"%s\n\n현재 적용값\n%s" % [STAT_EXPLANATIONS.get(stat_name, ""), _linked_value_text(stats, stat_name)]
+		"%s · 현재 적용값: %s" % [STAT_EXPLANATIONS.get(stat_name, ""), _linked_value_text(stats, stat_name)]
 	)
 
 

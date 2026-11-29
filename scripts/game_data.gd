@@ -14,7 +14,7 @@ const SAVE_FILE_PATH = "user://freesurvivor_save.json"
 const SAVE_TEMP_PATH = "user://freesurvivor_save.tmp"
 const SAVE_BACKUP_PATH = "user://freesurvivor_save.backup.json"
 const SAVE_BACKUP_TEMP_PATH = "user://freesurvivor_save.backup.tmp"
-const SAVE_SCHEMA_VERSION = 3
+const SAVE_SCHEMA_VERSION = 4
 const SKILL_LOADOUT_VERSION = 2
 const FIGHTER_ID := "char01"
 const CHARACTER_SKILL_DATABASE = preload("res://scripts/character_skill_database.gd")
@@ -172,7 +172,9 @@ var skill_levels: Dictionary = {
 var skill_loadout: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(FIGHTER_ID)
 var skill_meta: Dictionary = CHARACTER_SKILL_DATABASE.get_skill_set(FIGHTER_ID)
 
-# Character creation reads the playable classes from this catalog.
+# Runtime definitions may include reserved character templates. Playable lists
+# must enumerate CharacterRegistry so planned characters are not exposed early.
+# char02 is reserved for a future addition.
 var characters: Dictionary = {
 	"char02": {
 		"id": "char02", "name": "마법사", "title": "원소 술사", "role": "마법사",
@@ -321,10 +323,12 @@ var last_battle_result: Dictionary = {
 	"items_earned": []
 }
 
-# --- Diablo-style character profiles ---
-# Slots only reference IDs. Each profile owns a complete snapshot of the legacy
-# runtime state so the existing combat/growth/UI systems can continue to use the
-# same GameData fields without leaking data between characters.
+# --- One-account, multi-character profiles ---
+# Character profiles are keyed by the registered CharacterData ID. The account
+# owns shared currencies, while each profile owns a complete snapshot of the
+# legacy runtime state so combat, growth, equipment and skills remain isolated
+# per character. The old slot manager remains only so stale internal callers do
+# not crash; it is not serialized or restored in the new save schema.
 var character_slot_manager: CharacterSlotManager = CharacterSlotManager.new()
 var character_profiles: Dictionary = {}
 var last_selected_character_id: String = ""
@@ -1432,6 +1436,9 @@ func select_character_profile(character_id: String) -> bool:
 func activate_character_profile(character_id: String) -> bool:
 	if not character_profiles.has(character_id):
 		return false
+	var shared_gold := player_gold
+	var shared_gems := player_gems
+	var shared_growth_currency := player_growth_currency
 	if not active_character_id.is_empty() and active_character_id != character_id:
 		_commit_active_profile()
 	var profile: Dictionary = character_profiles[character_id]
@@ -1439,6 +1446,9 @@ func activate_character_profile(character_id: String) -> bool:
 	if state.is_empty():
 		return false
 	_apply_runtime_state(state.duplicate(true))
+	player_gold = shared_gold
+	player_gems = shared_gems
+	player_growth_currency = shared_growth_currency
 	var class_id := str(profile.get("class_id", FIGHTER_ID))
 	party_slots.assign([class_id])
 	_set_character_skill_set(class_id)
@@ -1453,6 +1463,76 @@ func activate_character_profile(character_id: String) -> bool:
 	party_updated.emit()
 	save_to_disk()
 	return true
+
+
+func ensure_fixed_character_profiles() -> bool:
+	var changed := false
+	for character in CharacterRegistry.all():
+		var fixed_id := character.id
+		if character_profiles.has(fixed_id):
+			var existing: Dictionary = character_profiles[fixed_id]
+			if str(existing.get("class_id", "")) != fixed_id:
+				existing["class_id"] = fixed_id
+				changed = true
+			continue
+		var source_id := ""
+		for profile_id in character_profiles:
+			var candidate: Variant = character_profiles[profile_id]
+			if candidate is Dictionary and str(candidate.get("class_id", "")) == fixed_id:
+				source_id = str(profile_id)
+				break
+		if source_id.is_empty():
+			var new_state: Dictionary = _default_runtime_template.duplicate(true)
+			var state_characters: Dictionary = new_state.get("characters", {})
+			var character_state: Dictionary = characters.get(fixed_id, {}).duplicate(true)
+			if character_state.is_empty():
+				character_state = character.to_legacy_dictionary()
+			character_state["id"] = fixed_id
+			character_state["name"] = str(character_state.get("name", character.display_name))
+			state_characters[fixed_id] = character_state
+			new_state["characters"] = state_characters
+			new_state["party_slots"] = [fixed_id]
+			var new_profile := {
+				"id": fixed_id,
+				"name": str(character_state.get("name", character.display_name)),
+				"class_id": fixed_id,
+				"created_at": Time.get_datetime_string_from_system(false, true),
+				"last_played_at": "",
+				"last_location": "영웅 선택",
+				"play_time_seconds": 0,
+				"state": new_state
+			}
+			character_profiles[fixed_id] = new_profile
+			changed = true
+			continue
+		var fixed_profile: Dictionary = character_profiles[source_id].duplicate(true)
+		fixed_profile["id"] = fixed_id
+		fixed_profile["class_id"] = fixed_id
+		var template: Dictionary = characters.get(fixed_id, {})
+		fixed_profile["name"] = str(template.get("name", character.role))
+		character_profiles[fixed_id] = fixed_profile
+		changed = true
+	for field_name in ["last_selected_character_id", "active_character_id"]:
+		var current_id := str(get(field_name))
+		if current_id.is_empty() or CharacterRegistry.has(current_id):
+			continue
+		var legacy_profile: Variant = character_profiles.get(current_id)
+		if legacy_profile is Dictionary:
+			var legacy_class_id := str(legacy_profile.get("class_id", ""))
+			if CharacterRegistry.has(legacy_class_id) and character_profiles.has(legacy_class_id):
+				set(field_name, legacy_class_id)
+				changed = true
+	if not last_selected_character_id.is_empty():
+		var selected_profile: Variant = character_profiles.get(last_selected_character_id)
+		if not (selected_profile is Dictionary) or not CharacterRegistry.has(str(selected_profile.get("class_id", ""))):
+			last_selected_character_id = ""
+	if last_selected_character_id.is_empty() and not CharacterRegistry.all().is_empty():
+		last_selected_character_id = CharacterRegistry.all()[0].id
+		changed = true
+	if active_character_id.is_empty() and character_profiles.has(last_selected_character_id):
+		active_character_id = last_selected_character_id
+		changed = true
+	return changed
 
 func delete_character_profile(character_id: String) -> bool:
 	if not character_profiles.has(character_id):
@@ -1507,7 +1587,6 @@ func save_to_disk() -> bool:
 	var profile := get_character_profile(active_character_id)
 	var save_dict: Dictionary = _serialize_runtime_state() if profile.is_empty() else profile["state"].duplicate()
 	save_dict["schema_version"] = SAVE_SCHEMA_VERSION
-	save_dict["character_slots"] = character_slot_manager.to_array()
 	save_dict["character_profiles"] = character_profiles
 	save_dict["last_selected_character_id"] = last_selected_character_id
 	save_dict["skill_shop"] = {"coins": skill_coins, "owned_motions": _owned_skill_motions}
@@ -1551,9 +1630,15 @@ func load_from_disk() -> bool:
 	var save_data := _read_save_dictionary(SAVE_FILE_PATH) if FileAccess.file_exists(SAVE_FILE_PATH) else {}
 	_primary_save_valid = not save_data.is_empty()
 	if save_data.is_empty() and FileAccess.file_exists(SAVE_BACKUP_PATH):
-		push_warning("Primary save is invalid. Loading the protected backup.")
+		push_warning("Primary save is invalid. Checking the backup for the current schema.")
 		save_data = _read_save_dictionary(SAVE_BACKUP_PATH)
 	if save_data.is_empty():
+		return false
+	# Version 4 intentionally starts the new one-account/multi-character model.
+	# Older slot-based saves are not migrated or restored by design.
+	if int(save_data.get("schema_version", 0)) < SAVE_SCHEMA_VERSION:
+		push_warning("이전 슬롯 저장 데이터는 새 계정 캐릭터 구조에서 사용하지 않습니다. 새 저장을 시작합니다.")
+		_primary_save_valid = false
 		return false
 
 	var shop_state: Variant = save_data.get("skill_shop", {})
@@ -1572,9 +1657,7 @@ func load_from_disk() -> bool:
 				_migrate_to_fighter(state, class_id, str(profile.get("name", "무도가")))
 				profile["state"] = state
 				profile["class_id"] = FIGHTER_ID
-		character_slot_manager.load_slots(save_data.get("character_slots", []))
-		_sanitize_character_slots()
-		last_selected_character_id = str(save_data.get("last_selected_character_id", ""))
+			last_selected_character_id = str(save_data.get("last_selected_character_id", ""))
 		if not character_profiles.has(last_selected_character_id):
 			last_selected_character_id = _get_first_slotted_character_id()
 		if not last_selected_character_id.is_empty():

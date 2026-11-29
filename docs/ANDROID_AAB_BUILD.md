@@ -5,7 +5,7 @@
 ## 기본 출력과 프리셋
 
 - Godot의 `Android` 프리셋을 사용합니다.
-- 출력은 `build/FreeSurvivor-{version-name}-optimized.aab` 형식을 사용합니다. 현재 기준 출력은 `build/FreeSurvivor-2.3-optimized.aab`입니다.
+- 출력은 `build/FreeSurvivor-{version-name}-optimized.aab` 형식을 사용합니다. 2026-11-29 현재 프리셋은 `build/FreeSurvivor-2.6-optimized.aab`(version name `2.6`, version code `16`)입니다. 이 파일이 디스크에 있어도 서명·매니페스트·설치 검증 전에는 유효한 출시 번들로 간주하지 않습니다.
 - `gradle_build/export_format=1`로 AAB 형식을 유지합니다.
 - 출시 서명(`package/signed=true`)을 유지합니다. 서명 파일과 비밀값은 문서나 저장소에 기록하지 않습니다.
 - `armeabi-v7a`와 `arm64-v8a`를 기본 포함합니다.

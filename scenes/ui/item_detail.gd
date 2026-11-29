@@ -115,7 +115,7 @@ func show_item(item: Dictionary, action_text: String = "", comparison: String = 
 	if not grade.is_empty():
 		identity.text = "%s  ·  %s" % [grade, identity.text]
 	if item.has("count"):
-		identity.text += "\n수량  %d" % int(item.count)
+		identity.text += " · 수량 %d" % int(item.count)
 	var values := PackedStringArray()
 	for entry in [["atk", "공격력"], ["def", "방어력"], ["hp", "최대 체력"], ["spd", "이동 속도"]]:
 		var value := float(item.get(entry[0], 0))

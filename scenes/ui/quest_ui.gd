@@ -219,8 +219,7 @@ func _make_quest_card(quest: Dictionary) -> PanelContainer:
 	var complete := current >= target
 	var status_text := "수령 완료" if claimed else ("수령 가능" if complete else "%d / %d" % [min(current, target), target])
 	var status_color := UiStyle.GOLD_BRIGHT if complete and not claimed else (UiStyle.RECOVERY if claimed else UiStyle.MUTED)
-	var status := UiStyle.make_label(status_text, 13, status_color)
-	top.add_child(status)
+	top.add_child(UiStyle.status_badge(status_text, status_color))
 
 	var description := UiStyle.make_label(str(quest.get("desc", "")), 16, UiStyle.MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

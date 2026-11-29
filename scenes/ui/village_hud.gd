@@ -76,7 +76,8 @@ func _refresh_village_character() -> void:
 	var character: Dictionary = GameData.characters.get(leader_id, {})
 	var profile := GameData.get_character_profile(GameData.active_character_id)
 	profile_icon_label.text = str(character.get("icon", "⚔️"))
-	profile_label.text = "LV.%d  %s" % [GameData.get_character_total_level(leader_id), profile.get("name", character.get("name", "모험가"))]
+	var profile_name := str(profile.get("name", character.get("name", "모험가")))
+	profile_label.text = UiStyle.character_identity_text(profile_name, GameData.get_character_total_level(leader_id))
 	_refresh_objective()
 
 func _refresh_village_currency(gold: int, gems: int) -> void:
@@ -118,13 +119,10 @@ func _build_profile_badge() -> void:
 	$TopRight.add_child(map_hit)
 	var badge := UiStyle.make_panel()
 	add_child(badge)
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 4)
-	UiStyle.make_margin(badge, 8).add_child(stack)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 9)
+	row.add_theme_constant_override("separation", 7)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	stack.add_child(row)
+	UiStyle.make_margin(badge, 8).add_child(row)
 	profile_icon_label = UiStyle.make_label("", 27, UiStyle.IVORY)
 	profile_icon_label.custom_minimum_size = Vector2(29, 29)
 	profile_icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -134,15 +132,12 @@ func _build_profile_badge() -> void:
 	profile_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	profile_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(profile_label)
-	var currency_row := HBoxContainer.new()
-	currency_row.add_theme_constant_override("separation", 8)
-	stack.add_child(currency_row)
-	gold_currency_label = UiStyle.make_label("", 15, UiStyle.GOLD_BRIGHT)
-	gems_currency_label = UiStyle.make_label("", 15, Color("#b9d4ff"))
+	gold_currency_label = UiStyle.make_label("", 13, UiStyle.GOLD_BRIGHT)
+	gems_currency_label = UiStyle.make_label("", 13, Color("#b9d4ff"))
 	for currency_label in [gold_currency_label, gems_currency_label]:
-		currency_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		currency_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		currency_row.add_child(currency_label)
+		currency_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		currency_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(currency_label)
 	var fit := func():
 		var safe := UiStyle.safe_insets(get_viewport())
 		var width := get_viewport().get_visible_rect().size.x - safe.x - safe.z
@@ -177,7 +172,7 @@ func _build_bottom_menu():
 		var button := UiStyle.make_button(str(item[0]), Vector2(64, 76))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 18)
-		UiStyle.button_icon(button, item[2], 25, true)
+		UiStyle.button_icon(button, item[2], 25, false)
 		button.pressed.connect(open_screen.bind(str(item[1])))
 		row.add_child(button)
 	_build_auto_move_button(row)
@@ -194,12 +189,27 @@ func _build_bottom_menu():
 	for child in row.get_children():
 		(child as Button).custom_minimum_size.x = button_min_width
 	var frame_width := panel.get_theme_stylebox("panel").get_minimum_size().x
-	var four_button_width := 24.0 + frame_width + 8.0 + 3.0 * 8.0 + 4.0 * button_min_width
+	# Keep the four village menu buttons on a single row even on narrow phones.
+	# Instead of wrapping to a 2x2 grid, the buttons and their labels scale down.
+	row.columns = 4
 	var fit := func():
 		var safe := UiStyle.safe_insets(get_viewport())
 		var width := get_viewport().get_visible_rect().size.x - safe.x - safe.z
-		row.columns = 4 if width >= four_button_width else 2
 		var inset := maxf(12, (width - 680.0) * 0.5)
+		var inner_width := width - inset * 2.0 - frame_width - 8.0
+		var per_button := floorf((inner_width - 3.0 * 8.0) / 4.0)
+		var normal := per_button >= 120.0
+		var very_tight := per_button < 70.0
+		var menu_font := 18 if normal else (12 if very_tight else 14)
+		var menu_icon := 25 if normal else (15 if very_tight else 18)
+		for child in row.get_children():
+			var menu_button := child as Button
+			menu_button.custom_minimum_size = Vector2(maxf(56.0, per_button), 76.0 if normal else 64.0)
+			menu_button.add_theme_font_size_override("font_size", menu_font)
+			menu_button.add_theme_constant_override("icon_max_width", menu_icon)
+			menu_button.add_theme_constant_override("h_separation", 8 if normal else 3)
+			if menu_button == auto_move_button:
+				menu_button.text = "자동 이동" if normal else "이동"
 		hud_dock.offset_left = inset + safe.x
 		hud_dock.offset_right = -inset - safe.z
 		hud_dock.offset_bottom = -14 - safe.w
@@ -330,7 +340,7 @@ func _build_auto_move_button(parent: Control = null):
 	auto_move_button = UiStyle.make_button("자동 이동", Vector2(64, 76))
 	auto_move_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	auto_move_button.add_theme_font_size_override("font_size", 18)
-	UiStyle.button_icon(auto_move_button, "compass", 25, true)
+	UiStyle.button_icon(auto_move_button, "compass", 25, false)
 	auto_move_button.pressed.connect(_on_auto_move_button_pressed)
 	if parent == null:
 		add_child(auto_move_button)

@@ -54,6 +54,18 @@ const ICON_PATHS := {
 static var _icon_cache: Dictionary = {}
 static var _stage_art_cache: Dictionary = {}
 
+static func character_identity_text(character_name: String, character_level: int, character_icon: String = "") -> String:
+	var level_and_name := "LV.%d  %s" % [maxi(1, character_level), character_name]
+	return "%s  %s" % [character_icon, level_and_name] if not character_icon.is_empty() else level_and_name
+
+
+static func single_line_text(text: String) -> String:
+	var normalized := text.replace("\r\n", "\n").replace("\r", "\n")
+	while normalized.contains("\n\n"):
+		normalized = normalized.replace("\n\n", "\n")
+	return normalized.replace("\n", " · ").strip_edges()
+
+
 static func icon(kind: String) -> Texture2D:
 	if not _icon_cache.has(kind):
 		var shape: String = ICON_PATHS.get(kind, ICON_PATHS["skill"])
@@ -182,6 +194,49 @@ static func metric(parent: Control, caption: String, value: String, on_paper: bo
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(text)
+
+static func metric_card(parent: Control, caption: String, value: String) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size.y = 66
+	card.add_theme_stylebox_override("panel", art_panel(STEEL_DARK, Vector2(8, 6), 0.96))
+	parent.add_child(card)
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 5)
+	card.add_child(margin)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 3)
+	margin.add_child(column)
+	var label := make_label(caption, 14, MUTED)
+	var number := make_label(value, 21, IVORY)
+	for text in [label, number]:
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(text)
+	return card
+
+static func apply_tab_state(button: Button, selected: bool, font_size: int = 18) -> void:
+	button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 48.0)
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.add_theme_font_size_override("font_size", font_size)
+	style_clean_button(button, selected, false)
+
+static func status_badge(caption: String, tone: Color) -> PanelContainer:
+	var badge := PanelContainer.new()
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var style := frame(SELECTED, tone, 7, 1)
+	style.shadow_size = 0
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	badge.add_theme_stylebox_override("panel", style)
+	var label := make_label(caption, 13, tone)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.add_child(label)
+	return badge
 
 static func skin_button(button: Button, face: Color, edge: Color, ink: Color = Color.WHITE) -> void:
 	var normal := frame(face, edge, 9, 1)

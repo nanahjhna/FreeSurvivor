@@ -137,8 +137,9 @@ func _render_roster():
 	for child in roster_container.get_children():
 		child.queue_free()
 	
-	for cid in GameData.characters:
-		var c = GameData.characters[cid]
+	for character_data in CharacterRegistry.all():
+		var cid := character_data.id
+		var c: Dictionary = GameData.characters.get(cid, character_data.to_legacy_dictionary())
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(120, 110)
 		UiStyle.apply_button(btn)

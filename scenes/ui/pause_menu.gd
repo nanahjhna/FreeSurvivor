@@ -88,7 +88,7 @@ func _on_settings_button_pressed():
 
 func _on_lobby_button_pressed():
 	UiFeedback.confirm(
-		"마을로 복귀",
-		"전투를 포기하고 마을로 돌아가시겠습니까?",
-		func(): GameManager.go_to_lobby()
+		"영웅 선택으로 이동",
+		"전투를 포기하고 영웅 선택 화면으로 이동하시겠습니까?",
+		func(): GameManager.go_to_character_select()
 	)

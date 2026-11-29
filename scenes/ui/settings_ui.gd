@@ -180,12 +180,12 @@ func _build_controls_section():
 	input_box.add_theme_constant_override("separation", 10)
 	content_box.add_child(input_box)
 
-	input_box.add_child(UiStyle.make_label("⌨️ 입력 및 단축키", 16, UiStyle.IVORY))
-
-	var mode_row := VBoxContainer.new()
+	var mode_row := HBoxContainer.new()
 	mode_row.add_theme_constant_override("separation", 10)
 	input_box.add_child(mode_row)
-	var mode_label := UiStyle.make_label("입력 모드", 14)
+	var mode_label := UiStyle.make_label("모드", 14)
+	mode_label.custom_minimum_size.x = 34
+	mode_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	mode_row.add_child(mode_label)
 	var mode_controls := HBoxContainer.new()
 	mode_controls.add_theme_constant_override("separation", 8)
@@ -199,7 +199,7 @@ func _build_controls_section():
 	_input_mode_option.add_item("모바일 (터치)")
 	mode_controls.add_child(_input_mode_option)
 	_input_mode_option.item_selected.connect(_on_input_mode_selected)
-	var reset_keys := UiStyle.make_button("단축키 초기화", Vector2(150, 38))
+	var reset_keys := UiStyle.make_button("초기화", Vector2(82, 38))
 	reset_keys.custom_minimum_size.x = 0.0
 	reset_keys.size_flags_horizontal = Control.SIZE_SHRINK_END
 	reset_keys.pressed.connect(func():
@@ -523,7 +523,7 @@ func _on_master_slider_value_changed(value: float):
 func _on_reset_save_pressed():
 	UiFeedback.confirm(
 		"저장 데이터 초기화",
-		"무도가의 성장, 장비, 퀘스트 진행도가 초기화됩니다.\n정말 초기화하시겠습니까?",
+		"무도가의 성장, 장비, 퀘스트 진행도가 초기화됩니다. 정말 초기화하시겠습니까?",
 		func():
 			GameData.reset_save()
 			UiFeedback.show_success("저장 데이터를 초기화했습니다.")

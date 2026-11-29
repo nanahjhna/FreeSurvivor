@@ -187,11 +187,11 @@ func hit(rect: Rect2, caption: String, action: Callable, visual_button: bool = t
 		var shown_caption := "×" if caption == "닫기" else caption
 		var primary := caption.contains("시작") or caption.contains("입장") or caption.contains("완료") or caption.contains("선택") or caption.contains("구매") or caption.contains("복귀")
 		var visible_button := styled_button(rect, shown_caption, action, primary)
-		visible_button.tooltip_text = caption
+		visible_button.tooltip_text = UiStyle.single_line_text(caption)
 		visible_button.accessibility_name = caption
 		return visible_button
 	var button := Button.new()
-	button.tooltip_text = caption
+	button.tooltip_text = UiStyle.single_line_text(caption)
 	button.accessibility_name = caption
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.focus_mode = Control.FOCUS_ALL
@@ -213,7 +213,7 @@ func relay(rect: Rect2, source: Button) -> Button:
 		caption = source.tooltip_text if not source.tooltip_text.is_empty() else "선택"
 	var primary := caption.contains("시작") or caption.contains("입장") or caption.contains("완료") or caption.contains("장착") or caption.contains("구매") or caption.contains("복귀")
 	var hit_target := styled_button(rect, caption, func(): source.pressed.emit(), primary)
-	hit_target.tooltip_text = source.tooltip_text
+	hit_target.tooltip_text = UiStyle.single_line_text(source.tooltip_text)
 	hit_target.accessibility_name = source.accessibility_name if not source.accessibility_name.is_empty() else caption
 	hit_target.icon = source.icon
 	hit_target.expand_icon = source.expand_icon

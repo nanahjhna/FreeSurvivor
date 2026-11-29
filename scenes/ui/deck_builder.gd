@@ -10,8 +10,8 @@ var start_button: Button
 var search_edit: LineEdit
 var type_filter: OptionButton
 var deck_name_edit: LineEdit
-var owned_panel: VBoxContainer
-var deck_panel: VBoxContainer
+var owned_panel: Control
+var deck_panel: Control
 var owned_tab: Button
 var deck_tab: Button
 
@@ -104,7 +104,7 @@ func _build_ui():
 		owned_tab.pressed.connect(func(): _set_deck_view(false))
 		deck_tab.pressed.connect(func(): _set_deck_view(true))
 	owned_list = _make_list_panel(body, "눌러서 추가" if portrait else "보유 카드 · 눌러서 추가", 610)
-	owned_panel = owned_list.get_parent().get_parent() as VBoxContainer
+	owned_panel = owned_list.get_parent().get_parent().get_parent().get_parent() as Control
 	var center := VBoxContainer.new()
 	center.custom_minimum_size = Vector2(0 if portrait else 390, 80 if portrait else 0)
 	center.add_child(UiStyle.make_label("카드 상세", 18, Color(1, 0.86, 0.4)))
@@ -115,7 +115,7 @@ func _build_ui():
 	if not portrait:
 		body.add_child(center)
 	deck_list = _make_list_panel(body, "눌러서 제거" if portrait else "현재 덱 · 눌러서 제거", 610)
-	deck_panel = deck_list.get_parent().get_parent() as VBoxContainer
+	deck_panel = deck_list.get_parent().get_parent().get_parent().get_parent() as Control
 	if portrait:
 		body.add_child(center)
 		_set_deck_view(false)
@@ -152,16 +152,23 @@ func _set_deck_view(show_deck: bool):
 		return
 	owned_panel.visible = not show_deck
 	deck_panel.visible = show_deck
-	owned_tab.disabled = not show_deck
-	deck_tab.disabled = show_deck
+	UiStyle.apply_tab_state(owned_tab, not show_deck, 17)
+	UiStyle.apply_tab_state(deck_tab, show_deck, 17)
 
 func _make_list_panel(parent: Container, heading: String, width: float) -> VBoxContainer:
-	var panel := VBoxContainer.new()
 	var portrait := get_viewport_rect().size.y >= get_viewport_rect().size.x
-	panel.custom_minimum_size = Vector2(0 if portrait else width, 0)
+	var surface := PanelContainer.new()
+	surface.custom_minimum_size = Vector2(0 if portrait else width, 0)
+	surface.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	surface.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	surface.add_theme_stylebox_override("panel", UiStyle.art_panel())
+	parent.add_child(surface)
+	var panel := VBoxContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_child(UiStyle.make_label(heading, 18, Color(1, 0.86, 0.4)))
+	panel.add_theme_constant_override("separation", 8)
+	UiStyle.make_margin(surface, 10 if portrait else 14).add_child(panel)
+	panel.add_child(UiStyle.make_label(heading, 18, UiStyle.GOLD_BRIGHT))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -170,7 +177,6 @@ func _make_list_panel(parent: Container, heading: String, width: float) -> VBoxC
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
-	parent.add_child(panel)
 	return list
 
 func _refresh():
@@ -184,7 +190,7 @@ func _refresh():
 		if not search_edit.text.strip_edges().is_empty() and not str(card.name).containsn(search_edit.text.strip_edges()): continue
 		if not _matches_type_filter(card): continue
 		var button := UiStyle.make_button("[%s] %s · ⚡%d     %d/%d" % [card.grade, card.name, card.cost, int(used.get(card_id, 0)), owned], Vector2(0, 54))
-		button.tooltip_text = "%s\n서바이벌 · %s" % [card.desc, CardDatabase.SURVIVAL_EFFECTS[card_id].description]
+		button.tooltip_text = UiStyle.single_line_text("%s · 서바이벌 · %s" % [card.desc, CardDatabase.SURVIVAL_EFFECTS[card_id].description])
 		button.disabled = working_deck.size() >= GameManager.deck_manager.deck_size or int(used.get(card_id, 0)) >= owned
 		button.pressed.connect(_add_card.bind(card_id))
 		button.mouse_entered.connect(_show_detail.bind(card_id))
@@ -193,7 +199,7 @@ func _refresh():
 		var card_id := working_deck[index]
 		var card := CardDatabase.get_card(card_id)
 		var button := UiStyle.make_button("%02d. [%s] %s · ⚡%d" % [index + 1, card.grade, card.name, card.cost], Vector2(0, 48))
-		button.tooltip_text = "%s\n클릭하여 덱에서 제거" % card.desc
+		button.tooltip_text = UiStyle.single_line_text("%s · 클릭하여 덱에서 제거" % card.desc)
 		button.pressed.connect(_remove_card.bind(index))
 		button.mouse_entered.connect(_show_detail.bind(card_id))
 		deck_list.add_child(button)
@@ -248,7 +254,7 @@ func _preview_auto_deck():
 				used[card_id] = int(used.get(card_id, 0)) + 1
 	var names: Array[String] = []
 	for card_id in recommendation: names.append(str(CardDatabase.get_card(card_id).name))
-	UiFeedback.confirm("자동 덱 추천", "추천 덱:\n%s\n\n현재 편성을 이 추천안으로 교체할까요?" % ", ".join(PackedStringArray(names)), func():
+	UiFeedback.confirm("자동 덱 추천", "추천 덱: %s · 현재 편성을 이 추천안으로 교체할까요?" % ", ".join(PackedStringArray(names)), func():
 		working_deck = recommendation.duplicate()
 		_refresh()
 		feedback_label.text = "추천 덱을 미리 적용했습니다. 저장 전까지 영구 반영되지 않습니다."

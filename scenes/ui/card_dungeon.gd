@@ -7,9 +7,11 @@ var enemy_hp: ProgressBar
 var enemy_info: Label
 var intent_label: Label
 var player_hp: ProgressBar
+var player_hp_text: Label
 var player_info: Label
 var energy_label: Label
 var pile_label: Label
+var _compact := false
 var hand_box: HBoxContainer
 var feedback_label: Label
 var target_button: Button
@@ -116,6 +118,12 @@ func _build_ui():
 	player_hp.custom_minimum_size = Vector2(430, 32)
 	player_hp.show_percentage = false
 	health_row.add_child(player_hp)
+	player_hp_text = UiStyle.make_label("", 13)
+	player_hp_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	player_hp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	player_hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	player_hp_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	player_hp.add_child(player_hp_text)
 	player_info = UiStyle.make_label("", 15)
 	player_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	health_row.add_child(player_info)
@@ -157,18 +165,25 @@ func _fit_layout() -> void:
 			if child is Button or child is OptionButton:
 				child.custom_minimum_size.x = 0.0 if compact else 120.0
 				child.size_flags_horizontal = Control.SIZE_EXPAND_FILL if compact else Control.SIZE_SHRINK_END
+	_compact = compact
 	if _player_row:
-		_player_row.vertical = compact
+		# HP and turn controls always share one row, even on portrait phones.
+		_player_row.vertical = false
 		_player_row.add_theme_constant_override("separation", 6 if compact else 12)
 		_player_health_row.add_theme_constant_override("separation", 6 if compact else 12)
 		_player_controls_row.add_theme_constant_override("separation", 6 if compact else 12)
 		_player_health_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_player_controls_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var hp_width := clampf(viewport_size.x * (0.34 if compact else 0.42), 110.0, 430.0)
+		_player_controls_row.size_flags_horizontal = Control.SIZE_SHRINK_END
+		player_info.visible = not compact
+		player_hp_text.visible = compact
+		var hp_width := clampf(viewport_size.x * (0.30 if compact else 0.42), 96.0, 430.0)
 		player_hp.custom_minimum_size.x = hp_width
-		end_turn_button.custom_minimum_size.x = 112.0 if compact else 150.0
+		end_turn_button.custom_minimum_size.x = 84.0 if compact else 150.0
+		energy_label.add_theme_font_size_override("font_size", 18 if compact else 22)
+		pile_label.add_theme_font_size_override("font_size", 13 if compact else 15)
 		if _enemy_panel:
 			enemy_hp.custom_minimum_size.x = 0.0
+		_update_player_texts()
 		_fit_overlay()
 
 func _build_overlay():
@@ -219,9 +234,8 @@ func _refresh():
 	intent_label.text = "이벤트 층" if is_event else battle.get_intent_text()
 	player_hp.max_value = battle.max_player_hp
 	player_hp.value = battle.player_hp
-	player_info.text = "HP %d/%d · 방어도 %d · 상태 %s" % [int(battle.player_hp), int(battle.max_player_hp), int(battle.player_block), _status_text(battle.player_statuses)]
 	energy_label.text = "⚡ %d / %d" % [battle.energy, battle.max_energy]
-	pile_label.text = "뽑기 %d · 버림 %d · 소멸 %d" % [battle.draw_pile.size(), battle.discard_pile.size(), battle.exhaust_pile.size()]
+	_update_player_texts()
 	for child in hand_box.get_children(): child.queue_free()
 	for index in range(battle.hand.size()):
 		var card := CardDatabase.get_card(battle.hand[index])
@@ -229,7 +243,7 @@ func _refresh():
 		var combo_mark := "\n🔗 연계 가능" if is_combo else ""
 		var button := UiStyle.make_button("[%s]\n%s\n⚡%d%s\n\n%s" % [card.grade, card.name, card.cost, combo_mark, card.desc], Vector2(210, 220), index == selected_hand_index or is_combo)
 		button.disabled = not battle.can_play_card(index).is_empty()
-		button.tooltip_text = "%s\n태그: %s" % [card.desc, ", ".join(PackedStringArray(card.tags))]
+		button.tooltip_text = UiStyle.single_line_text("%s · 태그: %s" % [card.desc, ", ".join(PackedStringArray(card.tags))])
 		button.pressed.connect(_select_card.bind(index))
 		hand_box.add_child(button)
 	var has_selected_card := selected_hand_index >= 0
@@ -237,6 +251,24 @@ func _refresh():
 	cancel_button.visible = has_selected_card
 	target_button.disabled = not has_selected_card or not battle.can_play_card(selected_hand_index).is_empty()
 	end_turn_button.disabled = battle.waiting_for_reward or battle.run_finished
+
+func _update_player_texts() -> void:
+	if battle == null:
+		return
+	var hp_text := "HP %d/%d" % [int(battle.player_hp), int(battle.max_player_hp)]
+	var full_text := "%s · 방어도 %d · 상태 %s" % [hp_text, int(battle.player_block), _status_text(battle.player_statuses)]
+	var pile_text := "뽑기 %d · 버림 %d · 소멸 %d" % [battle.draw_pile.size(), battle.discard_pile.size(), battle.exhaust_pile.size()]
+	player_hp_text.text = hp_text
+	player_info.text = full_text
+	player_info.tooltip_text = full_text
+	player_hp.tooltip_text = full_text
+	if _compact:
+		# The short form keeps the row on one line; details stay in the tooltip.
+		pile_label.text = "🂠%d · 🗑%d" % [battle.draw_pile.size(), battle.discard_pile.size()]
+		pile_label.tooltip_text = pile_text
+	else:
+		pile_label.text = pile_text
+		pile_label.tooltip_text = ""
 
 func _status_text(statuses: Dictionary) -> String:
 	if statuses.is_empty(): return "없음"
@@ -283,14 +315,14 @@ func _show_reward(reward: Dictionary):
 	overlay.visible = true
 	overlay_title.text = "3층 보상 이벤트" if bool(reward.get("event", false)) else "%d층 클리어" % battle.floor
 	var card := CardDatabase.get_card(str(reward.get("card", "")))
-	overlay_text.text = "%s\n\n골드 +%d · 성장 재화 +%d · 카드 [%s] 획득" % [str(reward.get("message", "보상을 선택했습니다.")), int(reward.get("gold", 0)), int(reward.get("growth", 0)), str(card.get("name", "없음"))]
+	overlay_text.text = UiStyle.single_line_text("%s · 골드 +%d · 성장 재화 +%d · 카드 [%s] 획득" % [str(reward.get("message", "보상을 선택했습니다.")), int(reward.get("gold", 0)), int(reward.get("growth", 0)), str(card.get("name", "없음"))])
 	overlay_button.text = "보상 받고 계속"
 
 func _show_finish(victory: bool, summary: Dictionary):
 	pending_reward.clear()
 	overlay.visible = true
 	overlay_title.text = "던전 정복!" if victory else "던전 패배"
-	overlay_text.text = "도달 층: %d · 최고 기록: %d층\n영구 보상은 캐릭터 저장 데이터에 반영되었습니다." % [int(summary.get("floor", 1)), int(summary.get("best_floor", 0))]
+	overlay_text.text = "도달 층: %d · 최고 기록: %d층 · 영구 보상은 캐릭터 저장 데이터에 반영되었습니다." % [int(summary.get("floor", 1)), int(summary.get("best_floor", 0))]
 	overlay_button.text = "마을로 복귀"
 
 func _overlay_action():

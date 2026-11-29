@@ -38,6 +38,7 @@ var equipment_identity: Label
 var portrait_holder: CenterContainer
 var portrait: CHARACTER_PORTRAIT
 var equipment_slots: HBoxContainer
+var equipment_platform: PanelContainer
 var mode_buttons: Dictionary = {}
 var slot_buttons: Dictionary = {}
 var _approved_catalog: REFERENCE_SCREEN
@@ -86,6 +87,7 @@ func _ready() -> void:
 	equipment_identity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	equipment.add_child(equipment_identity)
 	var platform := PanelContainer.new()
+	equipment_platform = platform
 	platform.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	platform.add_theme_stylebox_override("panel", UiStyle.art_panel())
 	equipment.add_child(platform)
@@ -94,28 +96,30 @@ func _ready() -> void:
 	stage_light.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stage_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	platform.add_child(stage_light)
+	var stage := Control.new()
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	platform.add_child(stage)
+	portrait_holder = CenterContainer.new()
+	portrait_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(portrait_holder)
 	var slots := HBoxContainer.new()
 	equipment_slots = slots
-	slots.custom_minimum_size.y = 270
+	slots.custom_minimum_size.y = 88
 	slots.add_theme_constant_override("separation", 2)
-	platform.add_child(slots)
-	var left := VBoxContainer.new()
-	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	left.add_theme_constant_override("separation", 15)
-	slots.add_child(left)
-	portrait_holder = CenterContainer.new()
-	portrait_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slots.add_child(portrait_holder)
-	var right := VBoxContainer.new()
-	right.alignment = BoxContainer.ALIGNMENT_CENTER
-	slots.add_child(right)
+	slots.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	slots.offset_left = 8
+	slots.offset_right = -8
+	slots.offset_top = -94
+	slots.offset_bottom = -6
+	stage.add_child(slots)
 	for type in EQUIPMENT_TYPES:
 		var slot := UiStyle.make_button(SLOT_TITLES[type], Vector2(108, 113))
 		UiStyle.button_icon(slot, SLOT_ICONS[type], 35, true)
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slot.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		slot.pressed.connect(_open_equipped.bind(type))
-		(right if type in ["armor", "boots"] else left).add_child(slot)
+		slots.add_child(slot)
 		slot_buttons[type] = slot
 	var owned_header := HBoxContainer.new()
 	equipment.add_child(owned_header)
@@ -176,21 +180,31 @@ func _layout_equipment() -> void:
 	var compact := viewport_size.y >= viewport_size.x and viewport_size.x < 600.0
 	var safe := UiStyle.safe_insets(get_viewport())
 	var workbench_width := minf(viewport_size.x, 700.0) - safe.x - safe.z - 84.0
-	var slot_side := clampf(workbench_width * 0.22, 58.0, 108.0)
 	var gap := 4 if compact else 8
-	equipment_slots.custom_minimum_size.y = clampf(viewport_size.y * 0.26, 180.0, 370.0)
+	var row_height := clampf(viewport_size.y * 0.11, 72.0, 118.0)
+	var panel_height := clampf(viewport_size.y * 0.30, 220.0, 380.0)
+	var slot_side := clampf((workbench_width - 3.0 * gap - 16.0) / 4.0, 46.0, 112.0)
+	if equipment_platform:
+		equipment_platform.custom_minimum_size.y = panel_height
+	# One row of four equipment slots over the workbench preview.
+	equipment_slots.custom_minimum_size = Vector2(0, row_height)
 	equipment_slots.add_theme_constant_override("separation", gap)
+	equipment_slots.offset_left = 8.0
+	equipment_slots.offset_right = -8.0
+	equipment_slots.offset_top = -row_height - 6.0
+	equipment_slots.offset_bottom = -6.0
 	for type in slot_buttons:
 		var slot: Button = slot_buttons[type]
-		slot.custom_minimum_size = Vector2(slot_side, slot_side * 1.03)
+		slot.custom_minimum_size = Vector2(slot_side, row_height)
 		var font := slot.get_theme_font("font")
 		var font_size := 22
 		while font_size > 14 and font.get_string_size(SLOT_TITLES[type], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > slot_side - 14.0:
 			font_size -= 1
 		slot.add_theme_font_size_override("font_size", font_size)
 	if portrait != null and is_instance_valid(portrait) and _approved_forge == null:
-		var portrait_side := clampf(workbench_width - 2.0 * (slot_side + gap), 0.0, 230.0)
-		portrait.custom_minimum_size = Vector2(portrait_side, equipment_slots.custom_minimum_size.y)
+		var portrait_side := clampf(workbench_width - 24.0, 120.0, 640.0)
+		var portrait_height := maxf(110.0, panel_height - row_height - 14.0)
+		portrait.custom_minimum_size = Vector2(portrait_side, portrait_height)
 		portrait.set_framing(3.2, 1.25, 1.8)
 
 
@@ -227,7 +241,10 @@ func _refresh() -> void:
 	tray.size_flags_vertical = Control.SIZE_FILL if equipment_mode else Control.SIZE_EXPAND_FILL
 	list_scroll.custom_minimum_size.y = 86 if equipment_mode else 0
 	var leader: Dictionary = GameData.characters.get(GameData.get_leader_id(), {})
-	equipment_identity.text = "%s LV.%d" % [leader.get("name", ""), GameData.get_character_total_level(GameData.get_leader_id())]
+	equipment_identity.text = UiStyle.character_identity_text(
+		str(leader.get("name", "")),
+		GameData.get_character_total_level(GameData.get_leader_id())
+	)
 	_refresh_gear_comparison()
 	for mode in mode_buttons:
 		_skin_tab(mode_buttons[mode], mode == current_mode)
@@ -558,8 +575,7 @@ func _close_card_detail() -> void:
 	_sync_approved_screen()
 
 func _skin_tab(button: Button, selected: bool) -> void:
-	UiStyle.skin_button(button, UiStyle.SELECTED if selected else UiStyle.INK_SOFT,
-		UiStyle.AMBER if selected else UiStyle.STEEL_DARK, UiStyle.IVORY)
+	UiStyle.apply_tab_state(button, selected, 19)
 
 func _refresh_portrait() -> void:
 	if equipment_mode and portrait == null:
@@ -670,7 +686,7 @@ func _refresh_gear_comparison() -> void:
 	var equipped := _equipped_item(slot)
 	var is_equipped: bool = equipped.get("id") == item.get("id")
 	comparison_title.text = "%s  ·  장착 중" % item.name if is_equipped else str(item.name)
-	comparison_title.tooltip_text = str(item.get("desc", ""))
+	comparison_title.tooltip_text = UiStyle.single_line_text(str(item.get("desc", "")))
 	item_action.text = "장착 해제" if is_equipped else "장착"
 	for child in comparison_values.get_children():
 		comparison_values.remove_child(child)

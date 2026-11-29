@@ -17,11 +17,14 @@ var rewards: Label
 var start_button: Button
 var hero_container: Control
 var legacy_frame: PanelContainer
+var wallet_label: Label
+var standalone_mode := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
+	standalone_mode = get_tree().current_scene == self
 	$Backdrop.color = UiStyle.SCRIM
 	var layout := UiStyle.dialog_layout(self, "")
 	var frame := layout.get_parent().get_parent() as PanelContainer
@@ -39,6 +42,9 @@ func _ready() -> void:
 	close_button.pressed.connect(close)
 	header.add_child(close_button)
 	UiStyle.divider(layout)
+	wallet_label = UiStyle.make_label("", 16, UiStyle.GOLD_BRIGHT)
+	wallet_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	layout.add_child(wallet_label)
 
 	var selector := ScrollContainer.new()
 	selector.custom_minimum_size.y = 61
@@ -118,6 +124,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_layout)
 	_fit_layout()
 	_fit_art_slot.call_deferred()
+	if standalone_mode:
+		call_deferred("open")
 
 
 func _briefing_row(parent: Control, caption: String) -> Label:
@@ -169,14 +177,29 @@ func open(stage_id: String = "") -> void:
 	current_stage_id = stage_id if GameData.stages.has(stage_id) else str(GameData.stages.keys().front())
 	get_tree().paused = true
 	show()
+	_refresh_wallet()
 	_select_stage(current_stage_id)
 	legacy_frame.show()
 
 
 func close() -> void:
+	if standalone_mode:
+		get_tree().paused = false
+		GameManager.go_to_character_select()
+		return
 	hide()
 	get_tree().paused = false
 	closed.emit()
+
+
+func _refresh_wallet() -> void:
+	if wallet_label == null:
+		return
+	wallet_label.text = "골드 %s  ·  젬 %s  ·  성장 재화 %s" % [
+		String.num_int64(GameData.player_gold),
+		String.num_int64(GameData.player_gems),
+		String.num_int64(GameData.player_growth_currency)
+	]
 
 
 func _select_stage(stage_id: String) -> void:
@@ -199,7 +222,7 @@ func _select_stage(stage_id: String) -> void:
 		chapter.text = "%s  ·  %s" % [stage.get("chapter", ""), stage.get("difficulty", "")]
 		objective.text = "무한 생존 · 첫 보스 %s" % UiStyle.format_time(GameManager.FIRST_BOSS_TIME)
 		enemies.text = ", ".join(stage.get("monster_types", []))
-		rewards.text = "보스 장비 · 처치 골드\n포탈 귀환 100% / 사망 50%"
+		rewards.text = "보스 장비 · 처치 골드 · 포탈 귀환 100% / 사망 50%"
 		var best := GameData.get_stage_best_survival(stage_id)
 		record.text = "%s  ·  %s" % [
 			UiStyle.format_time(best) if best > 0.0 else "—",
@@ -214,18 +237,19 @@ func _select_stage(stage_id: String) -> void:
 		button.text = str(STAGE_TAB_NAMES.get(id, entry.get("name", id)))
 		if not GameData.is_stage_unlocked(id):
 			button.text = "🔒 " + button.text
-			button.tooltip_text = GameData.get_stage_lock_reason(id)
+			button.tooltip_text = UiStyle.single_line_text(GameData.get_stage_lock_reason(id))
 		else:
-			button.tooltip_text = str(entry.get("name", id))
+			button.tooltip_text = UiStyle.single_line_text(str(entry.get("name", id)))
 		var chosen: bool = id == stage_id
-		UiStyle.skin_button(button, UiStyle.SELECTED if chosen else UiStyle.INK_SOFT,
-			UiStyle.AMBER if chosen else UiStyle.STEEL, UiStyle.IVORY)
-		button.add_theme_font_size_override("font_size", 17)
+		UiStyle.apply_tab_state(button, chosen, 17)
 
 
 func _on_start_battle_pressed() -> void:
 	if GameData.is_stage_unlocked(current_stage_id):
-		close()
+		if standalone_mode:
+			get_tree().paused = false
+		else:
+			close()
 		GameManager.go_to_battle(current_stage_id)
 
 

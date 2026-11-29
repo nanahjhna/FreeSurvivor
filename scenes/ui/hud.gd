@@ -225,8 +225,11 @@ func begin_hud_edit():
 func _fit_hud_editor() -> void:
 	if _hud_editor == null:
 		return
-	var viewport_size := get_viewport().get_visible_rect().size
-	var safe := UiStyle.safe_insets(get_viewport())
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var viewport_size := viewport.get_visible_rect().size
+	var safe := UiStyle.safe_insets(viewport)
 	var width := minf(360.0, viewport_size.x - safe.x - safe.z - 24.0)
 	var height := minf(500.0, viewport_size.y - safe.y - safe.w - 32.0)
 	_hud_editor.offset_left = -width * 0.5
@@ -255,7 +258,10 @@ func _on_hud_target_selected(index: int):
 	_hud_visible_check.button_pressed = _hud_target.visible
 
 func _move_hud_target(position: Vector2):
-	var screen := get_viewport().get_visible_rect().size
+	var viewport := get_viewport()
+	if viewport == null or _hud_target == null:
+		return
+	var screen := viewport.get_visible_rect().size
 	var scaled_size := _hud_target.size * _hud_target.scale
 	_hud_target.global_position = Vector2(clampf(position.x, 0.0, maxf(0.0, screen.x - scaled_size.x)), clampf(position.y, 0.0, maxf(0.0, screen.y - scaled_size.y)))
 	_hud_target.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -300,6 +306,9 @@ func _select_hud_preset(index: int):
 		_load_hud_layout(index)
 
 func _save_hud_preset():
+	var viewport := get_viewport()
+	if viewport == null:
+		return
 	var config := ConfigFile.new()
 	config.load(HUD_CONFIG_PATH)
 	config.set_value("meta", "active_preset", _hud_preset)
@@ -311,7 +320,7 @@ func _save_hud_preset():
 		return
 	for key in _hud_controls:
 		var c: Control = _hud_controls[key]
-		var screen := get_viewport().get_visible_rect().size
+		var screen := viewport.get_visible_rect().size
 		config.set_value("preset_%d" % _hud_preset, str(key), {"x": c.global_position.x / screen.x, "y": c.global_position.y / screen.y, "scale": c.scale.x, "alpha": c.modulate.a, "visible": c.visible})
 	config.save(HUD_CONFIG_PATH)
 	_hud_editor.visible = false
@@ -332,8 +341,11 @@ func _on_viewport_resized() -> void:
 		_register_hud_controls()
 
 func _layout_battle_hud() -> void:
-	var safe := UiStyle.safe_insets(get_viewport())
-	var screen := get_viewport().get_visible_rect().size
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var safe := UiStyle.safe_insets(viewport)
+	var screen := viewport.get_visible_rect().size
 	var compact := screen.x < 600.0
 	var usable_width := screen.x - safe.x - safe.z
 	var reference_width := usable_width if screen.y >= screen.x else minf(usable_width, 630.0)
@@ -348,7 +360,7 @@ func _layout_battle_hud() -> void:
 	bottom_stats_panel.offset_top = 13 + safe.y
 	bottom_stats_panel.offset_bottom = 67 + safe.y
 	# Keep the combat controls compact so the playfield remains visible on a
-	# narrow portrait screen. HP and EXP are stacked immediately above them.
+	# narrow portrait screen. HP and EXP share a single row above the skills.
 	var dock_width := reference_width * 0.84
 	var skill_gap := 5.0 if compact else 6.0
 	var slot_count := maxi(1, _skill_panels.size())
@@ -397,6 +409,18 @@ func _style_native_hud() -> void:
 		_reparent_control(exp_bar, exp_row)
 		exp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		exp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		# Keep HP and EXP on a single top row instead of stacking them.
+		var status_row := HBoxContainer.new()
+		status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		status_row.add_theme_constant_override("separation", 8)
+		stats.add_child(status_row)
+		stats.move_child(status_row, 0)
+		_reparent_control(hp_bar, status_row)
+		_reparent_control(exp_row, status_row)
+		hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		exp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		exp_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for index in range(4):
 		var key: String = ["q", "w", "e", "r"][index]
 		var panel: Panel = _skill_panels[key]
@@ -420,7 +444,10 @@ func _load_hud_layout(index: int):
 	var config := ConfigFile.new()
 	if config.load(HUD_CONFIG_PATH) != OK: return
 	var section := "preset_%d" % index
-	var screen := get_viewport().get_visible_rect().size
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var screen := viewport.get_visible_rect().size
 	var has_group_layout := config.has_section_key(section, "상단 상태 HUD") or config.has_section_key(section, "우측 스킬") or config.has_section_key(section, "하단 처치·골드")
 	for key in _hud_controls:
 		var value: Variant = config.get_value(section, str(key), {})
@@ -634,7 +661,7 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 		var info_value: Variant = tooltip_builder.call()
 		var info: Dictionary = info_value if info_value is Dictionary else {}
 		if skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(skill_key):
-			info["body"] = str(info.get("body", "")) + "\n자동 사용: " + ("ON" if bool(skill_manager.call("is_skill_auto_enabled", skill_key)) else "OFF")
+			info["body"] = str(info.get("body", "")) + " · 자동 사용: " + ("ON" if bool(skill_manager.call("is_skill_auto_enabled", skill_key)) else "OFF")
 		UiFeedback.show_tooltip(str(info.get("title", "")), str(info.get("body", "")), panel.get_global_rect().position + Vector2(0, panel.size.y + 8))
 	)
 	panel.add_child(hold_timer)
@@ -642,7 +669,8 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 	var touch := {"index": -1, "origin": Vector2.ZERO}
 	var cancel_touch := func():
 		touch.index = -1
-		hold_timer.stop()
+		if is_instance_valid(hold_timer):
+			hold_timer.stop()
 		panel.set_meta("long_pressed", false)
 		UiFeedback.hide_tooltip()
 	GameManager.state_changed.connect(func(_state): cancel_touch.call())
@@ -714,7 +742,7 @@ func _build_battle_action_bar():
 	auto_battle_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	auto_battle_button.toggle_mode = true
 	auto_battle_button.pressed.connect(_toggle_auto_battle)
-	auto_battle_button.mouse_entered.connect(func(): UiFeedback.show_tooltip("자동 스킬 시전", "준비된 액티브 스킬을 자동 시전합니다.\nHP 70% 이하일 때 회복 스킬을 우선 사용합니다.", auto_battle_button.global_position + Vector2(0, 46)))
+	auto_battle_button.mouse_entered.connect(func(): UiFeedback.show_tooltip("자동 스킬 시전", "준비된 액티브 스킬을 자동 시전합니다. · HP 70% 이하일 때 회복 스킬을 우선 사용합니다.", auto_battle_button.global_position + Vector2(0, 46)))
 	auto_battle_button.mouse_exited.connect(func(): UiFeedback.hide_tooltip())
 	controls.add_child(auto_battle_button)
 	controls.move_child(auto_battle_button, 0)
@@ -848,7 +876,7 @@ func _layout_dungeon_gold():
 func _on_boss_defeated(defeated_count: int, next_reward_multiplier: float):
 	UiFeedback.confirm_with_cancel(
 		"보스 처치!",
-		"보스 %d마리를 처치했습니다.\n\n다음 보스를 쓰러뜨리면 보상이 %.1f배로 증가합니다.\n계속 도전할까요?" % [defeated_count, next_reward_multiplier],
+		"보스 %d마리를 처치했습니다. 다음 보스를 쓰러뜨리면 보상이 %.1f배로 증가합니다. 계속 도전할까요?" % [defeated_count, next_reward_multiplier],
 		GameManager.continue_boss_chain,
 		GameManager.decline_boss_chain
 	)
@@ -1004,18 +1032,19 @@ func _skill_tooltip(key: String) -> Dictionary:
 	var level := int(GameData.skill_levels.get(skill_id, 1))
 	var cd := float(GameData.skill_cooldowns.get(skill_id, meta.get("base_cd", 1.0)))
 	var dmg := float(meta.get("base_dmg_ratio", 1.0)) + float(meta.get("dmg_step", 0.0)) * (level - 1)
-	var body := "%s\n쿨타임 %.1f초" % [meta.get("desc", ""), cd]
+	var body := "%s · 쿨타임 %.1f초" % [str(meta.get("desc", "")), cd]
 	if str(meta.get("cast_type", "")) != "heal" and str(meta.get("cast_type", "")) != "passive":
-		body += "\n피해 계수 x%.2f · 범위 %.1f" % [dmg, float(meta.get("range", 0.0))]
+		body += " · 피해 계수 x%.2f · 범위 %.1f" % [dmg, float(meta.get("range", 0.0))]
 	if not GameData.is_survival_skill_unlocked(skill_id):
-		body += "\n서바이벌 Lv.%d에 습득" % int(meta.unlock_level)
+		body += " · 서바이벌 Lv.%d에 습득" % int(meta.unlock_level)
 	var current := 0.0
 	if skill_manager and is_instance_valid(skill_manager):
 		current = float(skill_manager.call("get_cooldown", key))
 	if current > 0.05:
-		body += "\n\n⏳ 쿨타임 %.1f초 남음" % current
+		body += " · ⏳ 쿨타임 %.1f초 남음" % current
 	if skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(key):
-		body += "\n자동 사용: %s (길게 눌러 전환)" % ("ON" if bool(skill_manager.call("is_skill_auto_enabled", key)) else "OFF")
+		body += " · 자동 사용: %s (길게 눌러 전환)" % ("ON" if bool(skill_manager.call("is_skill_auto_enabled", key)) else "OFF")
+	body = UiStyle.single_line_text(body)
 	return {"title": "%s %s" % [meta.name, GameActions.get_shortcut_text("skill_" + key)], "body": body}
 
 func _update_skill_slot_labels():

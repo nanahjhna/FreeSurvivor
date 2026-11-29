@@ -50,14 +50,20 @@ func _ready() -> void:
 	minimap.set_compact_display()
 	minimap.radar_range = 80.0
 
-	var choices := GridContainer.new()
-	choices.columns = 2
-	choices.add_theme_constant_override("h_separation", 8)
-	choices.add_theme_constant_override("v_separation", 8)
-	layout.add_child(choices)
+	# Destination buttons always stay on one scrollable row so the map keeps its
+	# vertical space on narrow portrait screens.
+	var choices_scroll := ScrollContainer.new()
+	choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	choices_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	choices_scroll.custom_minimum_size = Vector2(0, 56)
+	layout.add_child(choices_scroll)
+	var choices := HBoxContainer.new()
+	choices.add_theme_constant_override("separation", 8)
+	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	choices_scroll.add_child(choices)
 	for id in LANDMARKS:
 		var entry: Array = LANDMARKS[id]
-		var button := UiStyle.make_button(entry[0], Vector2(0, 48))
+		var button := UiStyle.make_button(entry[0], Vector2(98, 48))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 17)
 		UiStyle.button_icon(button, entry[1], 22)

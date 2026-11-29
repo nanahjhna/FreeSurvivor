@@ -123,8 +123,9 @@ func _fit_layout() -> void:
 		panel.custom_minimum_size = Vector2(card_width, 154.0 if compact else 180.0)
 
 func _render_characters():
-	for cid in GameData.characters:
-		var c: Dictionary = GameData.characters[cid]
+	for character_data in CharacterRegistry.all():
+		var cid := character_data.id
+		var c: Dictionary = GameData.characters.get(cid, character_data.to_legacy_dictionary())
 		var attributes: Dictionary = c.get("attributes", StatManager.get_default_stats(str(cid), c))
 		var card := _make_card(
 			str(c.get("icon", "⚔️")),

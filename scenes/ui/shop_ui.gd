@@ -222,7 +222,7 @@ func _refresh_purchase() -> void:
 	var owned := GameData.has_skill_shop_motion(_selected_motion)
 	var blocked := GameData.get_skill_shop_purchase_error(_selected_motion)
 	_selected_label.text = GameData.get_skill_shop_motion_name(_selected_motion) if not _selected_motion.is_empty() else "동작 선택"
-	_selected_label.tooltip_text = _selected_label.text
+	_selected_label.tooltip_text = UiStyle.single_line_text(_selected_label.text)
 	_buy.text = "보유 중" if owned else "구매 · %d 코인" % GameData.SKILL_MOTION_PRICE
 	_buy.disabled = not _preview_ready or not blocked.is_empty()
 	if _source == null:

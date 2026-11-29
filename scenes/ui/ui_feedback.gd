@@ -118,7 +118,7 @@ func _build_toast():
 func toast(text: String, color: Color = UiStyle.IVORY, duration: float = 2.6):
 	if _toast_panel == null:
 		return
-	_toast_label.text = text
+	_toast_label.text = UiStyle.single_line_text(text)
 	_toast_label.add_theme_color_override("font_color", color)
 	_toast_panel.visible = true
 	_toast_panel.modulate = Color(1, 1, 1, 0.0)
@@ -142,7 +142,7 @@ func show_reward(title: String, lines: Array = []):
 	UiStyle.play_sfx("reward", -2.0)
 	var body := title
 	if not lines.is_empty():
-		body += "\n" + "\n".join(PackedStringArray(lines))
+		body += " · " + " · ".join(PackedStringArray(lines))
 	toast("🎁 " + body, Color(1.0, 0.88, 0.4), 4.0)
 
 func _hide_toast():
@@ -156,7 +156,7 @@ func show_detail_popup(title: String, body: String) -> void:
 	if _detail_root == null:
 		return
 	_detail_title.text = title
-	_detail_body.text = body
+	_detail_body.text = UiStyle.single_line_text(body)
 	_detail_root.visible = true
 	_detail_root.move_to_front()
 	_fit_feedback_layout()
@@ -240,7 +240,7 @@ func show_tooltip(title: String, body: String, screen_position: Vector2):
 	if _tooltip_panel == null:
 		return
 	_tooltip_title.text = title
-	_tooltip_body.text = body
+	_tooltip_body.text = UiStyle.single_line_text(body)
 	_tooltip_panel.visible = true
 	_tooltip_panel.reset_size()
 	await get_tree().process_frame
@@ -314,7 +314,7 @@ func confirm(title: String, body: String, on_confirm: Callable):
 
 func confirm_with_cancel(title: String, body: String, on_confirm: Callable, on_cancel: Callable):
 	_confirm_title.text = title
-	_confirm_body.text = body
+	_confirm_body.text = UiStyle.single_line_text(body)
 	_confirm_callback = on_confirm
 	_confirm_cancel_callback = on_cancel
 	_fit_feedback_layout()

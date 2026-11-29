@@ -75,7 +75,7 @@ func show_upgrades():
 	elif GameManager.level_card_picks > 1:
 		title_label.text += " · 남은 선택 %d회" % GameManager.level_card_picks
 	if not learned.is_empty():
-		subtitle.text += "\n습득  %s" % " · ".join(learned)
+		subtitle.text += " · 습득 %s" % " · ".join(learned)
 	rerolls_left = int(GameData.get_survival_bonus("free_reroll"))
 	reroll_button.visible = rerolls_left > 0
 	reroll_button.text = "↻  다시 뽑기 · %d회" % rerolls_left
@@ -127,7 +127,7 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 	UiStyle.apply_button(card)
 	UiStyle.skin_button(card, UiStyle.INK_SOFT, color, UiStyle.IVORY)
 	var recommendation := SurvivalCardDatabase.get_recommendation(upgrade_data, GameData.get_leader_id())
-	card.tooltip_text = str(recommendation.get("reason", ""))
+	card.tooltip_text = UiStyle.single_line_text(str(recommendation.get("reason", "")))
 	var margin := UiStyle.make_margin(card, 12)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
