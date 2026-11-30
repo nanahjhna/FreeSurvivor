@@ -1166,3 +1166,85 @@ Godot headless 및 Android 실기기 검증은 현재 실행 파일과 기기 �
 
 - `gdparse scenes/ui/game_over_screen.gd` 파싱은 통과했습니다.
 - Godot 실행 파일이 없어 실제 결과 화면에서 스크롤 배치와 표시 여부는 확인하지 못했습니다.
+
+
+## 2026-11-30 — 삭제된 마을 키트 의존 제거
+
+### 요청 요약
+
+- 사용자가 `assets/map/Medieval Village MegaKit[Standard]/`를 삭제했으므로 해당 에셋을 다시 만들지 않고 키트 의존만 제거합니다.
+- 마을과 타이틀 화면은 유지합니다.
+
+### 확정 결정
+
+- `scenes/stages/village_environment.gd` 내부를 코드 생성 `BoxMesh`·`CylinderMesh`·지붕용 `SurfaceTool` 메시와 고정 색상 재질로 교체합니다.
+- 외부 glTF를 읽던 `KIT`, `_mesh_parts()`, `_collect_meshes()`, `_kit_material()`을 제거합니다.
+- 기존 `_queue_mesh()`/`_flush_batches()` 배치 처리와 프러스텀 컬링 단위는 유지합니다.
+- `build()`, `decorate_portal()`, `destinations`의 `forge`/`shop`/`inn`/`quest`, 충돌·장애물·보행 경로, `preview_only` 동작은 변경하지 않습니다.
+- `docs/COMMERCIAL_LAUNCH_READINESS.md`의 마을 키트 라이선스 항목을 코드 생성 배경으로 바꿉니다.
+
+### 반영 파일
+
+- `scenes/stages/village_environment.gd`
+- `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`, `docs/COMMERCIAL_LAUNCH_READINESS.md`
+
+### 보류·검증 제한
+
+- `gdparse scenes/stages/village_environment.gd`는 통과했습니다.
+- Godot 헤드리스 씬 로드와 실제 마을렌더링·모바일 성능은 확인하지 못했습니다.
+
+
+## 2026-11-30 — 상세 화면 3D 모델 주변 장비 슬롯과 장착 (재적용)
+
+### 요청 요약
+
+- 게스트로 시작 뒤 캐릭터 상세 화면의 구성이 예전처럼 보인다는 보고를 받았습니다.
+- 리셋으로 빠진 상세+인벤토리 레이아웃을 현재 마을 변경을 보존한 채 다시 적용합니다.
+
+### 확정 결정
+
+- 슬롯 배치는 11시=무기, 1시=방어구, 5시=장신구, 7시=신발로 고정합니다.
+- 기존 숨겨진 장비 텍스트 행을 제거하고, 미리보기 프레임 위에 4개 버튼을 겹쳐 배치합니다. 모델 회전·확대/축소 입력은 슬롯이 아닌 모델 영역에서 그대로 동작합니다.
+- 장비 선택 팝업은 선택 중인 캐릭터 프로필의 `state.inventory`에서 같은 슬롯 타입만 보여주고, 장착·해제 결과는 해당 프로필의 `state.equipped_gear`에 저장합니다.
+- 선택 중인 캐릭터가 현재 활성 캐릭터이면 런타임 `GameData.equipped_gear`와 전투 능력치도 함께 갱신합니다. 다른 캐릭터를 보는 중이라면 활성 캐릭터 상태를 바꾸지 않고 대상 프로필만 저장합니다.
+- 기존 마을 인벤토리의 장비 로직과 저장 스키마는 유지하고, 캐릭터별 상태를 읽고 쓰는 공용 헬퍼만 `GameData`에 추가합니다.
+
+### 반영 파일
+
+- `scenes/ui/character_select.gd`, `scenes/ui/hud.gd`, `scenes/ui/inventory_ui.gd`, `scripts/game_data.gd`
+- `docs/UI_UX_SPEC.md`, `docs/DATA_SCHEMA.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`
+
+### 보류·검증 제한
+
+- `gdparse`와 `git diff --check`는 통과했습니다.
+- Godot 실행에서 슬롯·인벤토리 그리드·팝업의 실제 배치와 좁은 화면 터치 영역은 확인하지 못했습니다.
+
+
+## 2026-11-30 — gemini HTML 상세 아이템 창 배치와 자동장착·비교 (재적용)
+
+### 확정 결정
+
+- 3D 미리보기 주변 슬롯을 네 모서리 오버레이에서 `좌측 2개 | 모델 | 우측 2개` 3열 구조로 바꿉니다. HTML의 `helm` 대신 게임 데이터의 `weapon`, `armor`, `accessory`, `boots`를 유지합니다.
+- 스킬 아래에 인벤토리 헤더, 정렬·일괄해제·자동장착 도구, 슬롯 필터, 아이템 그리드를 추가합니다. 아이템 버튼은 실제 등급 색, 장착 배지, ↑/↓ 비교 마커를 표시합니다.
+- 비교 점수와 자동장착 기준은 마을 인벤토리의 기존 규칙(`atk*3 + def*2 + hp*0.35 + spd*12`)을 `GameData` 공통 헬퍼로 옮겨 두 화면이 같은 판정을 사용합니다.
+- 자동장착은 선택한 캐릭터의 보유 장비에서 슬롯별 최고 점수를 고르고, 일괄해제는 해당 캐릭터의 네 슬롯만 비웁니다.
+- 색상은 기존 갈색·황동·아이보리 `UiStyle` 토큰을 유지하고, 자동장착·장착 CTA는 녹슨 주황을 사용합니다.
+
+
+## 2026-11-30 — 상세 인벤토리 칸 비율과 4행 표시 스크롤 (재적용)
+
+### 확정 결정
+
+- 인벤토리 열 수를 화면 폭 분기 없이 4열로 고정합니다.
+- 칸은 정사각형에 가까운 최소 크기를 사용하고, 긴 능력치 요약 때문에 칸이 늘어나지 않도록 자동 줄바꿈을 `TextServer.AUTOWRAP_OFF`로 해제합니다.
+- 인벤토리에 전용 세로 스크롤을 두어 4행까지는 스크롤 없이 보여주고 5행 이상부터 그 안에서 스크롤합니다. 상세 화면의 다른 영역은 기존 페이지 스크롤을 유지합니다.
+- 등급 색, 장착 배지, 비교 마커, 자동장착·일괄해제·필터·정렬 동작은 변경하지 않습니다.
+
+
+## 2026-11-30 — 다시 도전 시 스테일 HUD 콜백 수정 (재적용)
+
+### 원인과 결정
+
+- `hud.gd`의 `GameManager.state_changed` 람다가 씬 재시작 후에도 autoload signal에 남아 오래된 HUD를 참조하면서 null에 `set_meta`를 호출했습니다.
+- 람다를 `Callable` 변수로 보관하고 `tree_exiting`에서 `disconnect()`하며, 콜백 내부에서도 `is_instance_valid()`로 해제된 노드를 방어합니다.
+- HUD의 입력 동작과 전투 상태 전환 흐름은 변경하지 않습니다.

@@ -1,7 +1,7 @@
 extends Node3D
-## Modular village scenery. Coordinates here and in the lobby scene are in metres.
+## Procedural village scenery. Coordinates here and in the lobby scene are in metres.
+## Every mesh is generated in code; the village no longer loads an external map kit.
 
-const KIT := "res://assets/map/Medieval Village MegaKit[Standard]/glTF/"
 const WALKABLE_AREA := Rect2i(-33, -39, 67, 71)
 const CLEARANCE := 0.85
 const HOUSE_SCALE := Vector3(1.22, 1.55, 1.16)
@@ -16,6 +16,7 @@ const GATE_TOWER_OFFSET := 5.5
 var preview_only := false
 var destinations: Dictionary = {}
 var _mesh_cache: Dictionary = {}
+var _materials: Dictionary = {}
 var _batches: Dictionary = {}
 var _obstacles: Array[Rect2] = []
 var _walk_grid := AStarGrid2D.new()
@@ -40,34 +41,33 @@ func build(north_gate: Vector3, report_progress: Callable = Callable()) -> void:
 		_build_walk_grid()
 
 func _build_paving(north_gate: Vector3) -> void:
-	# Short UV repeats keep the stones the same size on avenues and in alleys.
 	var north_road_length := -8.0 - north_gate.z
 	var north_road_center := -8.0 - north_road_length * 0.5
-	_pave(Vector2(north_gate.x, north_road_center), Vector2(8, north_road_length))
-	_pave(Vector2(0, 19), Vector2(8, 22))
-	_pave(Vector2(0, 0), Vector2(22, 16))
-	_pave(Vector2(-15, 0), Vector2(8, 6))
-	_pave(Vector2(15, 0), Vector2(8, 6))
-	_pave(Vector2(9, 14), Vector2(10, 5), "Floor_Brick")
-	_pave(Vector2(-9, 15), Vector2(10, 5), "Floor_Brick")
-	_pave(Vector2(-14, 20), Vector2(5, 14), "Floor_Brick", 0.042)
-	_pave(Vector2(-12, -15), Vector2(16, 4), "Floor_Brick")
-	_pave(Vector2(12, -15), Vector2(16, 4), "Floor_Brick")
+	_pave(Vector2(north_gate.x, north_road_center), Vector2(8, north_road_length), "tile")
+	_pave(Vector2(0, 19), Vector2(8, 22), "tile")
+	_pave(Vector2(0, 0), Vector2(22, 16), "tile")
+	_pave(Vector2(-15, 0), Vector2(8, 6), "tile")
+	_pave(Vector2(15, 0), Vector2(8, 6), "tile")
+	_pave(Vector2(9, 14), Vector2(10, 5), "tile_brick")
+	_pave(Vector2(-9, 15), Vector2(10, 5), "tile_brick")
+	_pave(Vector2(-14, 20), Vector2(5, 14), "tile_brick")
+	_pave(Vector2(-12, -15), Vector2(16, 4), "tile_brick")
+	_pave(Vector2(12, -15), Vector2(16, 4), "tile_brick")
 	for z in [-7.6, 7.6]:
-		_pave(Vector2(-7.5, z), Vector2(7, 0.55), "Floor_RedBrick", 0.055)
-		_pave(Vector2(7.5, z), Vector2(7, 0.55), "Floor_RedBrick", 0.055)
+		_pave(Vector2(-7.5, z), Vector2(7, 0.55), "tile_red")
+		_pave(Vector2(7.5, z), Vector2(7, 0.55), "tile_red")
 	for x in [-3.65, 3.65]:
-		_pave(Vector2(north_gate.x + x, north_road_center), Vector2(0.45, north_road_length), "Floor_Brick", 0.055)
-		_pave(Vector2(x, 19), Vector2(0.45, 22), "Floor_Brick", 0.055)
+		_pave(Vector2(north_gate.x + x, north_road_center), Vector2(0.45, north_road_length), "tile_brick")
+		_pave(Vector2(x, 19), Vector2(0.45, 22), "tile_brick")
 
-func _pave(center: Vector2, size: Vector2, piece: String = "Floor_UnevenBrick", y: float = 0.025) -> void:
+func _pave(center: Vector2, size: Vector2, kind: String, y: float = 0.025) -> void:
 	var cols := maxi(1, ceili(size.x / 3.0))
 	var rows := maxi(1, ceili(size.y / 3.0))
 	var tile := size / Vector2(cols, rows)
 	for row in range(rows):
 		for col in range(cols):
 			var point := center - size * 0.5 + tile * (Vector2(col, row) + Vector2(0.5, 0.5))
-			_place(piece, Vector3(point.x, y, point.y), 0, Vector3(tile.x * 0.5, 0.5, tile.y * 0.5), false)
+			_place(kind, Vector3(point.x, y, point.y), 0, Vector3(tile.x * 0.98, 0.06, tile.y * 0.98), false)
 
 func _build_houses() -> void:
 	destinations["forge"] = _house("Forge", Vector3(-18, 0, -3), PI * 0.5, 3, 4, 1, true, 0)
@@ -93,6 +93,7 @@ func _house(node_name: String, center: Vector3, yaw: float, columns: int, depth:
 	var body := _solid(node_name, center, Vector3(width, roof_y, length) * HOUSE_SCALE, yaw)
 	var frame := Transform3D(Basis(Vector3.UP, yaw).scaled_local(HOUSE_SCALE), center)
 	_add_shape(body, Vector3(0, base_y * 0.5, 0) * HOUSE_SCALE, Vector3(width + 0.35, base_y, length + 0.35) * HOUSE_SCALE)
+	_at(frame, "stone_light", Vector3(0, base_y * 0.5, 0), 0, Vector3(width, base_y, length))
 	for face in range(4):
 		var side := face % 2 != 0
 		var wall_width := length if side else width
@@ -102,50 +103,44 @@ func _house(node_name: String, center: Vector3, yaw: float, columns: int, depth:
 		var wall := frame * Transform3D(Basis(Vector3.UP, face_yaw), Vector3.ZERO)
 		for i in range(count):
 			var x := -wall_width * 0.5 + float(i) * 2.0 + 1.0
-			_at(wall, "Wall_UnevenBrick_Straight", Vector3(x, 0, wall_depth * 0.5 + 0.08), 0, Vector3(1, base_y / 3.0, 1))
 			for level in range(floors):
 				var pos := Vector3(x, base_y + float(level) * 3.0, wall_depth * 0.5)
-				var prefix := "Wall_UnevenBrick_" if stone and level == 0 else "Wall_Plaster_"
+				var wall_kind := "stone" if stone and level == 0 else "plaster"
 				var is_door := face == 0 and level == 0 and is_equal_approx(x, door_x)
 				var is_window := i > 0 or face == 0 or level > 0
 				if is_door:
-					_at(wall, prefix + "Door_Round", pos)
-					_at(wall, "DoorFrame_Round_Brick" if stone else "DoorFrame_Round_WoodDark", pos + Vector3(0, 0, 0.045))
-					_at(wall, "Door_2_Round" if stone else "Door_4_Round", pos + Vector3(-0.51, 0, -0.04), 0, Vector3(1, 1, 1))
+					_at(wall, wall_kind, pos + Vector3(0, 1.5, 0), 0, Vector3(2, 3, 0.3))
+					_at(wall, "wood", pos + Vector3(0, 1.5, 0.18), 0, Vector3(1.5, 2.7, 0.12))
+					_at(wall, "iron", pos + Vector3(0.56, 1.4, 0.27), 0, Vector3(0.1, 0.1, 0.1))
 				elif is_window:
-					var flat := (i + style + level) % 4 == 2
-					_at(wall, prefix + ("Window_Wide_Flat" if flat else "Window_Wide_Round"), pos)
-					_at(wall, "Window_Wide_Flat1" if flat else "Window_Wide_Round1", pos + Vector3(0, 0, -0.04))
-					if (i + style + level) % 3 == 0 or flat:
-						_at(wall, "WindowShutters_Wide_Flat_Open" if flat else "WindowShutters_Wide_Round_Open", pos)
+					_at(wall, "glass", pos + Vector3(0, 1.6, 0.02), 0, Vector3(1.5, 1.2, 0.12))
+					_at(wall, "wood", pos + Vector3(0, 1.6, 0.10), 0, Vector3(1.72, 0.12, 0.12))
+					_at(wall, "wood", pos + Vector3(0, 1.6, 0.10), 0, Vector3(0.12, 1.42, 0.12))
+					if (i + style + level) % 3 == 0:
+						_at(wall, "wood", pos + Vector3(0, 1.6, 0.10), 0, Vector3(1.5, 0.08, 0.12))
 				else:
-					_at(wall, prefix + "Straight", pos)
-			if face == 0 and floors == 2 and i > 0 and i < count - 1:
-				var balcony := Vector3(x, base_y + 3.0, length * 0.5)
-				_at(wall, "Floor_WoodDark", balcony + Vector3(0, -0.08, 0.5), 0, Vector3(1, 1, 0.53))
-				_at(wall, "Balcony_Simple_Straight", balcony)
-				_at(wall, "Prop_Support", balcony + Vector3(-0.75, -2.75, -0.04), 0, Vector3(1, 0.92, 0.55))
+					_at(wall, wall_kind, pos + Vector3(0, 1.5, 0), 0, Vector3(2, 3, 0.3))
+			if floors == 2 and face == 0 and i > 0 and i < count - 1:
+				_at(wall, "wood", Vector3(x, base_y + 3.0, length * 0.5 + 0.45), 0, Vector3(1.8, 0.12, 0.9))
+				_at(wall, "iron", Vector3(x, base_y + 3.5, length * 0.5 + 0.85), 0, Vector3(1.8, 0.08, 0.08))
 			if i == count - 1 and (face == 0 or face == 1):
-				var vine := "Prop_Vine1" if face == 0 else "Prop_Vine2"
-				_at(wall, vine, Vector3(x + 0.35, base_y + 2.5, wall_depth * 0.5 + 0.16), 0, Vector3(0.82, 0.92, 1), false)
-		_at(wall, "Corner_Exterior_Brick" if stone else "Corner_Exterior_Wood",
-			Vector3(wall_width * 0.5, base_y, wall_depth * 0.5), 0, Vector3(1, float(floors), 1))
-	var roof_name := "Roof_RoundTiles_6x8" if columns == 3 else "Roof_RoundTiles_8x8"
-	var gable_name := "Roof_Front_Brick6" if columns == 3 else "Roof_Front_Brick8"
-	_at(frame, roof_name, Vector3(0, roof_y - 0.12, 0), 0, Vector3(1.0, 0.79, 1.0))
-	for front in [-1.0, 1.0]:
-		_at(frame, gable_name, Vector3(0, roof_y - 0.08, front * length * 0.5), 0 if front > 0 else PI, Vector3(1, 0.78, 1))
-	_at(frame, "Prop_Chimney" if stone else "Prop_Chimney2", Vector3(width * 0.24, roof_y + 0.9, -length * 0.31), 0, Vector3(0.76, 0.9, 0.76))
+				_at(wall, "leaf", Vector3(x + 0.35, base_y + 2.5, wall_depth * 0.5 + 0.18), 0, Vector3(0.5, 1.2, 0.18), false)
+		_at(wall, "stone" if stone else "wood",
+			Vector3(wall_width * 0.5, base_y + float(floors) * 1.5, wall_depth * 0.5), 0,
+			Vector3(0.35, float(floors) * 3.0, 0.35))
+	_at(frame, "gable", Vector3(0, roof_y, 0), 0, Vector3(width + 0.9, 2.0, length + 0.9))
+	_at(frame, "roof", Vector3(0, roof_y + 2.05, 0), 0, Vector3(0.36, 0.34, length + 1.0))
+	_at(frame, "brick", Vector3(width * 0.24, roof_y + 1.35, -length * 0.31), 0, Vector3(0.9, 1.9, 0.9))
 	if floors == 2:
-		_at(frame, "Roof_Dormer_RoundTile", Vector3(width * 0.29, roof_y + 1.28, 1.18), 0, Vector3(0.80, 0.74, 0.85))
+		_at(frame, "gable", Vector3(width * 0.29, roof_y + 1.3, 1.18), 0, Vector3(2.2, 1.3, 2.4))
 	if style % 2 == 0:
-		_at(frame, "Roof_Wooden_2x1_Center", Vector3(door_x, base_y + 2.65, length * 0.5), 0, Vector3(1.1, 0.64, 1.02))
-	_at(frame, "Stairs_Exterior_Straight", Vector3(door_x, 0, length * 0.5 + 0.74), 0, Vector3(0.93, base_y, 0.74))
+		_at(frame, "wood", Vector3(door_x, base_y + 2.65, length * 0.5), 0, Vector3(2.2, 0.16, 1.1))
+	_at(frame, "stone_light", Vector3(door_x, base_y * 0.25, length * 0.5 + 0.74), 0, Vector3(2.0, base_y * 0.5, 1.4))
 	return body
 
 func _shop_sign(building: Node3D, caption: String, position_on_wall: Vector3) -> void:
 	var scaled_pos := position_on_wall * HOUSE_SCALE
-	_box_mesh(building, scaled_pos, Vector3(1.65, 0.43, 0.12) * HOUSE_SCALE, _kit_material("Floor_WoodDark"))
+	_box_mesh(building, scaled_pos, Vector3(1.65, 0.43, 0.12) * HOUSE_SCALE, _mat_kind("wood"))
 	var label := Label3D.new()
 	label.text = caption
 	label.font_size = 28
@@ -160,31 +155,27 @@ func _build_gate(center: Vector3) -> void:
 	for side in [-1.0, 1.0]:
 		var tower := center + Vector3(side * GATE_TOWER_OFFSET, 0, 0)
 		_solid("GateTower", tower, Vector3(4, 9, 4) * GATE_SCALE)
+		_at(frame, "stone", Vector3(side * GATE_TOWER_OFFSET, 4.5, 0), 0, Vector3(4, 9, 4))
 		for face in range(4):
 			var yaw := float(face) * PI * 0.5
 			var wall := Transform3D(Basis(Vector3.UP, yaw).scaled_local(GATE_SCALE), tower)
 			for x in [-1.0, 1.0]:
-				_at(wall, "Wall_UnevenBrick_Straight", Vector3(x, 0, 2))
-				_at(wall, "Wall_UnevenBrick_Straight", Vector3(x, 3, 2))
-				_at(wall, "Wall_UnevenBrick_Window_Thin_Round", Vector3(x, 6, 2))
-				_at(wall, "Window_Thin_Round1", Vector3(x, 6, 1.98))
-			_at(wall, "Corner_Exterior_Brick", Vector3(2, 0, 2), 0, Vector3(1, 3, 1))
-		_at(frame, "Roof_Tower_RoundTiles", Vector3(side * GATE_TOWER_OFFSET, 8.85, 0), 0, Vector3(1, 0.83, 1))
+				_at(wall, "stone", Vector3(x, 1.5, 2), 0, Vector3(2, 3, 0.3))
+				_at(wall, "stone", Vector3(x, 4.5, 2), 0, Vector3(2, 3, 0.3))
+				_at(wall, "glass", Vector3(x, 7.5, 2), 0, Vector3(1.1, 1.1, 0.12))
+			_at(wall, "stone_light", Vector3(2, 4.5, 2), 0, Vector3(0.35, 9, 0.35))
+		_at(frame, "cone_roof", Vector3(side * GATE_TOWER_OFFSET, 9.2, 0), 0, Vector3(5.2, 2.7, 5.2))
 		_lantern(center + Vector3(side * 3.75, 0, 3.2))
 	for z in [-0.58, 0.58]:
 		var yaw := 0.0 if z > 0 else PI
-		_at(frame, "Wall_Arch", Vector3(0, 0, z), yaw, Vector3(3.65, 1.45, 1))
-		for x in [-2.35, 0.0, 2.35]:
-			_at(frame, "Wall_UnevenBrick_Straight", Vector3(x, 4.13, z), yaw, Vector3(1.18, 0.45, 1))
-	_at(frame, "Roof_RoundTiles_6x4", Vector3(0, 5.45, 0), 0, Vector3(1, 0.53, 0.55))
-	_at(frame, "Roof_Front_Brick6", Vector3(0, 5.45, 0.92), 0, Vector3(1, 0.52, 1))
-	_at(frame, "Roof_Front_Brick6", Vector3(0, 5.45, -0.92), PI, Vector3(1, 0.52, 1))
+		_at(frame, "stone", Vector3(0, 4.13, z), yaw, Vector3(7.3, 1.9, 0.5))
+	_at(frame, "gable", Vector3(0, 5.45, 0), 0, Vector3(7.4, 1.8, 2.3))
 	# The portcullis closes the wall opening behind the portal effect.
 	var rear_z := float(WALKABLE_AREA.position.y)
 	_solid("NorthPortcullis", Vector3(center.x, 0, rear_z), Vector3(7.2, 4.15, 0.4))
 	for x in [-2.625, -0.875, 0.875, 2.625]:
-		_place("Prop_MetalFence_Simple", Vector3(center.x + x, 0, rear_z), 0, Vector3(0.9, 1.45, 1))
-	_pave(Vector2(center.x, center.z + 0.5), Vector2(7, 3), "Floor_Brick", 0.045)
+		_place("iron", Vector3(center.x + x, 2.0, rear_z), 0, Vector3(0.22, 4.0, 0.22))
+	_pave(Vector2(center.x, center.z + 0.5), Vector2(7, 3), "tile_brick", 0.045)
 
 func decorate_portal(portal: Area3D, caption: String, tint: Color) -> void:
 	var collision := portal.get_node("CollisionShape3D") as CollisionShape3D
@@ -213,22 +204,21 @@ func _build_plaza() -> void:
 	_bench(Vector3(-8.9, 0, -2.7), PI * 0.5)
 	_bench(Vector3(7.8, 0, 5.6), PI)
 	_bench(Vector3(-8.9, 0, 3.3), PI * 0.5)
-
 	var board := _solid("NoticeBoard", Vector3(7.5, 0, -4.4), Vector3(2.4, 2.4, 0.48) * FURNITURE_SCALE)
 	destinations["quest"] = board
 	var sign := _scaled_detail(board, Vector3.ZERO, FURNITURE_SCALE)
-	var wood := _kit_material("Floor_WoodDark")
+	var wood := _mat_kind("wood")
 	for x in [-1.0, 1.0]:
 		_box_mesh(sign, Vector3(x, 1.12, 0), Vector3(0.14, 2.24, 0.14), wood)
 	_box_mesh(sign, Vector3(0, 1.57, 0.02), Vector3(2.17, 1.16, 0.18), wood)
-	var paper := _material(Color(0.88, 0.74, 0.51))
+	var paper := _mat_kind("paper")
 	for i in range(3):
 		var note := _box_mesh(sign, Vector3(-0.66 + i * 0.65, 1.59, 0.125), Vector3(0.36, 0.61, 0.018), paper)
 		note.rotation.z = _rng.randf_range(-0.13, 0.13)
 		for row in range(4):
 			_box_mesh(note, Vector3(0, 0.15 - row * 0.085, 0.010), Vector3(0.23, 0.019, 0.009), wood)
 	_at(Transform3D(Basis.from_scale(FURNITURE_SCALE), board.position),
-		"Roof_Wooden_2x1_Center", Vector3(0, 2.14, -0.28), 0, Vector3(1.3, 0.39, 0.75))
+		"gable", Vector3(0, 2.14, -0.28), 0, Vector3(2.6, 0.8, 1.0))
 
 func _build_street_details() -> void:
 	for p: Vector2 in [Vector2(-9.8, 6.5), Vector2(9.8, 6.5), Vector2(-9.8, -6.5), Vector2(10, -6.5),
@@ -247,33 +237,36 @@ func _build_street_details() -> void:
 	_wagon(Vector3(-20, 0, 17.1), PI * 0.5)
 	for x in [-1.0, 1.0]:
 		for z in [-24.0, -22.0, 20.0, 22.0, 24.0, 26.0]:
-			_place("Prop_WoodenFence_Single", Vector3(x * 6.0, 0, z), PI * 0.5)
+			_place("wood", Vector3(x * 6.0, 0.5, z), PI * 0.5, Vector3(1.4, 1.0, 0.14))
+			_place("wood", Vector3(x * 6.0 - 0.55, 0.5, z), PI * 0.5, Vector3(0.14, 1.0, 0.14))
 		_solid("StreetFence", Vector3(x * 6.0, 0, -23), Vector3(0.16, 0.8, 4.0))
 		_solid("StreetFence", Vector3(x * 6.0, 0, 23), Vector3(0.16, 0.8, 8.0))
 		for z in [-12.0, -10.0, 8.3, 10.3]:
-			_place("Prop_ExteriorBorder_Straight1", Vector3(x * 11.5, 0, z), PI * 0.5)
+			_place("stone_light", Vector3(x * 11.5, 0.4, z), PI * 0.5, Vector3(1.6, 0.8, 0.2))
 	for i in range(42):
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var p := Vector3(side * _rng.randf_range(28.4, 32.2), 0.035, _rng.randf_range(-36.0, 28.0))
 		var n := _rng.randf_range(0.6, 1.8)
-		_place("Prop_Brick%d" % (i % 4 + 1), p, _rng.randf_range(0, TAU), Vector3.ONE * n)
+		_place("brick", p, _rng.randf_range(0, TAU), Vector3.ONE * n, false)
 
 func _market_stall(pos: Vector3, yaw: float) -> void:
 	var frame := Transform3D(Basis(Vector3.UP, yaw).scaled_local(FURNITURE_SCALE), pos)
 	var stall_body := _solid("MarketStall", pos, Vector3(3.7, 2.3, 1.6) * FURNITURE_SCALE, yaw)
 	var stall := _scaled_detail(stall_body, Vector3.ZERO, FURNITURE_SCALE)
-	var wood := _kit_material("Floor_WoodDark")
-	var light_wood := _kit_material("Floor_WoodLight")
+	var wood := _mat_kind("wood")
 	for side in [-1.0, 1.0]:
 		_box_mesh(stall, Vector3(side * 1.68, 1.15, -0.58), Vector3(0.16, 2.3, 0.16), wood)
 		_box_mesh(stall, Vector3(side * 1.68, 1.20, 0.66), Vector3(0.14, 2.4, 0.14), wood)
-		_at(frame, "Prop_Crate", Vector3(side * 1.06, 0, 0.22), side * 0.1, Vector3.ONE * 0.91)
-	_box_mesh(stall, Vector3(0, 0.98, 0.25), Vector3(3.30, 0.14, 1.02), light_wood)
-	_box_mesh(stall, Vector3(0, 2.4, 0.62), Vector3(3.62, 0.10, 0.12), wood)
-	_at(frame, "Roof_Wooden_2x1_L", Vector3(-0.94, 2.39, -0.73), 0, Vector3(0.94, 0.52, 1.31))
-	_at(frame, "Roof_Wooden_2x1_R", Vector3(0.94, 2.39, -0.73), 0, Vector3(0.94, 0.52, 1.31))
-	var cloth := _material(Color(0.45, 0.16, 0.10))
-	_box_mesh(stall, Vector3(0, 0.90, 0.78), Vector3(1.02, 0.46, 0.028), cloth)
+		_crate(frame, Vector3(side * 1.06, 0, 0.22), 0.91)
+	_box_mesh(stall, Vector3(0, 0.98, 0.25), Vector3(3.30, 0.14, 1.02), _mat_kind("wood_light"))
+	_at(frame, "gable", Vector3(0, 2.38, -0.05), 0, Vector3(3.9, 0.8, 2.1))
+	_at(frame, "roof", Vector3(0, 2.82, -0.05), 0, Vector3(0.3, 0.18, 2.2))
+	_box_mesh(stall, Vector3(0, 0.90, 0.78), Vector3(1.02, 0.46, 0.028), _mat_kind("cloth"))
+
+func _crate(frame: Transform3D, pos: Vector3, s: float) -> void:
+	_at(frame, "wood_light", pos + Vector3(0, 0.5 * s, 0), 0, Vector3(s, s, s))
+	_at(frame, "wood", pos + Vector3(0, 0.08 * s, 0.51 * s), 0, Vector3(s, 0.09 * s, 0.06 * s))
+	_at(frame, "wood", pos + Vector3(0, 0.92 * s, 0.51 * s), 0, Vector3(s, 0.09 * s, 0.06 * s))
 
 func _build_boundary(gate_x: float) -> void:
 	var min_edge := Vector2(WALKABLE_AREA.position)
@@ -283,7 +276,6 @@ func _build_boundary(gate_x: float) -> void:
 	_edge_run("WestWall", Vector3(min_edge.x, 0, center.y), span.y + WALL_THICKNESS, PI * 0.5, SIDE_WALL_HEIGHT)
 	_edge_run("EastWall", Vector3(max_edge.x, 0, center.y), span.y + WALL_THICKNESS, -PI * 0.5, SIDE_WALL_HEIGHT)
 	_edge_run("SouthWall", Vector3(center.x, 0, max_edge.y), span.x, PI, 0.8)
-	# Each north wall wing ends inside a gate tower, joining it without blocking the arch.
 	var west_join := gate_x - GATE_TOWER_OFFSET - 0.75
 	var east_join := gate_x + GATE_TOWER_OFFSET + 0.75
 	_edge_run("NorthWestWall", Vector3((min_edge.x + west_join) * 0.5, 0, min_edge.y),
@@ -301,46 +293,45 @@ func _edge_run(node_name: String, point: Vector3, span: float, yaw: float, heigh
 	for i in range(pieces):
 		var x := -span * 0.5 + width * (float(i) + 0.5)
 		for level in range(layers):
-			var y := course * float(level)
-			var piece_scale := Vector3(width * 0.5, course / 3.0, 1.6)
-			_at(frame, "Wall_UnevenBrick_Straight", Vector3(x, y, 0.40), 0, piece_scale)
-			_at(frame, "Wall_UnevenBrick_Straight", Vector3(x, y, -0.40), PI, piece_scale)
-		_at(frame, "Floor_Brick", Vector3(x, height + 0.022, 0), 0, Vector3(width * 0.5, 1, 0.57))
+			_at(frame, "stone", Vector3(x, course * float(level) + course * 0.5, 0),
+				0, Vector3(width, course, WALL_THICKNESS))
+		_at(frame, "brick", Vector3(x, height + 0.06, 0), 0, Vector3(width, 0.12, WALL_THICKNESS + 0.24))
 		if i % 5 == 2:
-			_at(frame, "Prop_Vine9", Vector3(x, height * 0.58, 0.50), 0, Vector3(0.72, minf(height * 0.65, 1.65), 0.23), false)
+			_at(frame, "leaf", Vector3(x, height * 0.58, WALL_THICKNESS * 0.5 + 0.08),
+				0, Vector3(0.7, minf(height * 0.65, 1.65), 0.18), false)
 
 func _planter(pos: Vector3) -> void:
 	_solid("Planter", pos, Vector3(2.1, 0.32, 1.4))
-	_place("Prop_ExteriorBorder_Straight2", pos + Vector3(0, 0.075, -0.69), 0, Vector3(1.06, 1.7, 1))
-	_place("Prop_ExteriorBorder_Straight1", pos + Vector3(0, 0.075, 0.69), PI, Vector3(1.06, 1.7, 1))
-	_box_mesh(self, pos + Vector3(0, 0.17, 0), Vector3(2.04, 0.22, 1.36), _material(Color(0.15, 0.24, 0.09)))
+	_box_mesh(self, pos + Vector3(0, 0.17, 0), Vector3(2.04, 0.22, 1.36), _mat_kind("soil"))
+	_place("wood", pos + Vector3(0, 0.075, -0.69), 0, Vector3(2.1, 0.22, 0.12))
+	_place("wood", pos + Vector3(0, 0.075, 0.69), 0, Vector3(2.1, 0.22, 0.12))
 	for x in [-0.5, 0.48]:
-		var leaves := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled_local(Vector3(0.62, 0.65, 0.48)), pos + Vector3(x, 0.31, 0.17))
-		_queue_mesh("Prop_Vine4", leaves, false)
-		var upright := Transform3D(Basis(Vector3.RIGHT, -PI * 0.75).scaled_local(Vector3(0.42, 0.60, 0.54)), pos + Vector3(x, 0.40, 0.11))
-		_queue_mesh("Prop_Vine4", upright, false)
-		_place("Prop_MetalFence_Simple", pos + Vector3(x, 0.16, -0.67), 0, Vector3(0.48, 0.17, 1.0))
+		_place("leaf", pos + Vector3(x, 0.44, 0.17), 0, Vector3(0.52, 0.56, 0.42), false)
+		_place("leaf", pos + Vector3(x, 0.72, 0.11), 0, Vector3(0.36, 0.42, 0.30), false)
+		_place("iron", pos + Vector3(x, 0.16, -0.67), 0, Vector3(0.08, 0.32, 0.08))
 
 func _wagon(pos: Vector3, yaw: float) -> void:
-	_place("Prop_Wagon", pos, yaw, FURNITURE_SCALE)
+	var frame := Transform3D(Basis(Vector3.UP, yaw).scaled_local(FURNITURE_SCALE), pos)
+	_at(frame, "wood_light", Vector3(0, 0.72, 0), 0, Vector3(1.9, 0.9, 3.6))
+	_at(frame, "wood", Vector3(0, 1.25, 0), 0, Vector3(2.0, 0.12, 3.8))
+	for x in [-0.95, 0.95]:
+		_at(frame, "iron", Vector3(x, 0.42, 1.1), 0, Vector3(0.14, 0.84, 0.14))
+		_at(frame, "iron", Vector3(x, 0.42, -1.1), 0, Vector3(0.14, 0.84, 0.14))
 	var center_offset := Basis(Vector3.UP, yaw) * (Vector3.FORWARD * FURNITURE_SCALE)
 	_solid("Wagon", pos + center_offset, Vector3(1.9, 1.55, 3.85) * FURNITURE_SCALE, yaw)
 
 func _supply_corner(pos: Vector3, yaw: float) -> void:
 	var frame := Transform3D(Basis(Vector3.UP, yaw), pos)
-	_at(frame, "Prop_Crate", Vector3(-0.62, 0, 0))
-	_at(frame, "Prop_Crate", Vector3(0.63, 0, -0.14), 0.18, Vector3.ONE * 0.84)
-	_at(frame, "Prop_Crate", Vector3(-0.62, 1.06, 0), -0.15, Vector3.ONE * 0.73)
+	_crate(frame, Vector3(-0.62, 0, 0), 1.0)
+	_crate(frame, Vector3(0.63, 0, -0.14), 0.84)
+	_crate(frame, Vector3(-0.62, 1.06, 0), 0.73)
 	_solid("SupplyCrates", pos, Vector3(2.35, 1.15, 1.25), yaw)
 
 func _lantern(pos: Vector3) -> void:
 	var lantern := _scaled_detail(self, pos, LANTERN_SCALE)
-	var iron := _material(Color(0.19, 0.15, 0.11), 0.65)
-	var glass := _material(Color(1, 0.68, 0.29), 0.45)
-	glass.emission_enabled = true
-	glass.emission = Color(1, 0.54, 0.19)
-	glass.emission_energy_multiplier = 0.9
-	_place("Prop_Brick4", pos + Vector3(0, 0.12, 0) * LANTERN_SCALE, 0, LANTERN_SCALE * 1.25)
+	var iron := _mat_kind("iron")
+	var glass := _mat_kind("glass_warm")
+	_place("stone", pos + Vector3(0, 0.12, 0) * LANTERN_SCALE, 0, LANTERN_SCALE * 1.25)
 	_round_mesh(lantern, Vector3(0, 1.22, 0), 0.06, 0.09, 2.35, iron)
 	_box_mesh(lantern, Vector3(0, 2.53, 0), Vector3(0.34, 0.36, 0.34), glass, false)
 	_round_mesh(lantern, Vector3(0, 2.80, 0), 0.07, 0.30, 0.22, iron, 4).rotation.y = PI * 0.25
@@ -349,7 +340,7 @@ func _lantern(pos: Vector3) -> void:
 func _bench(pos: Vector3, yaw: float) -> void:
 	var body := _solid("Bench", pos, Vector3(2.5, 0.94, 0.78) * FURNITURE_SCALE, yaw)
 	var bench := _scaled_detail(body, Vector3.ZERO, FURNITURE_SCALE)
-	var wood := _kit_material("Floor_WoodDark")
+	var wood := _mat_kind("wood")
 	_box_mesh(bench, Vector3(0, 0.53, 0), Vector3(2.5, 0.13, 0.73), wood)
 	_box_mesh(bench, Vector3(0, 0.93, -0.31), Vector3(2.5, 0.42, 0.13), wood)
 	for x in [-0.94, 0.94]:
@@ -434,18 +425,117 @@ func _nearest_open_cell(pos: Vector3) -> Vector2i:
 				best = id
 	return best
 
-func _material(color: Color, roughness: float = 0.87) -> StandardMaterial3D:
+func _mat_kind(kind: String) -> Material:
+	if _materials.has(kind):
+		return _materials[kind]
+	var color := Color(0.55, 0.53, 0.49)
+	var roughness := 0.88
+	var metallic := 0.0
+	var emission := Color(0, 0, 0)
+	match kind:
+		"stone":
+			color = Color(0.56, 0.53, 0.48)
+		"stone_light", "tile":
+			color = Color(0.68, 0.65, 0.59)
+		"plaster":
+			color = Color(0.82, 0.76, 0.64)
+		"brick", "tile_brick":
+			color = Color(0.54, 0.30, 0.23)
+		"brick_red", "tile_red":
+			color = Color(0.63, 0.32, 0.24)
+		"wood":
+			color = Color(0.33, 0.21, 0.13)
+		"wood_light":
+			color = Color(0.53, 0.37, 0.22)
+		"roof", "cone_roof", "gable":
+			color = Color(0.46, 0.19, 0.16)
+		"glass":
+			color = Color(0.49, 0.67, 0.78)
+			roughness = 0.25
+		"glass_warm":
+			color = Color(1.0, 0.68, 0.29)
+			roughness = 0.45
+			emission = Color(1.0, 0.54, 0.19)
+		"iron":
+			color = Color(0.19, 0.15, 0.11)
+			roughness = 0.65
+			metallic = 0.35
+		"soil":
+			color = Color(0.15, 0.24, 0.09)
+		"leaf":
+			color = Color(0.20, 0.36, 0.14)
+		"paper":
+			color = Color(0.88, 0.74, 0.51)
+		"cloth":
+			color = Color(0.45, 0.16, 0.10)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = roughness
+	mat.metallic = metallic
+	if emission != Color(0, 0, 0):
+		mat.emission_enabled = true
+		mat.emission = emission
+		mat.emission_energy_multiplier = 0.9
+	if kind == "gable":
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_materials[kind] = mat
 	return mat
 
-func _kit_material(piece: String) -> Material:
-	var parts := _mesh_parts(piece)
-	if not parts.is_empty():
-		var template: Mesh = parts[0][0]
-		return template.surface_get_material(0)
-	return _material(Color(0.45, 0.38, 0.30))
+func _material(color: Color, roughness: float = 0.87) -> Material:
+	var key := "custom/%s/%.2f" % [color.to_html(false), roughness]
+	if _materials.has(key):
+		return _materials[key]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	_materials[key] = mat
+	return mat
+
+func _unit_mesh(kind: String) -> Mesh:
+	var key := "unit/" + kind
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var mesh: Mesh
+	if kind == "cone_roof":
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = 0.5
+		cone.height = 1.0
+		cone.radial_segments = 8
+		mesh = cone
+	elif kind == "gable":
+		mesh = _gable_mesh()
+	else:
+		var box := BoxMesh.new()
+		box.size = Vector3.ONE
+		mesh = box
+	_mesh_cache[key] = mesh
+	return mesh
+
+func _gable_mesh() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a := Vector3(-0.5, 0.0, 0.5)
+	var b := Vector3(0.5, 0.0, 0.5)
+	var c := Vector3(0.5, 0.0, -0.5)
+	var d := Vector3(-0.5, 0.0, -0.5)
+	var p := Vector3(0.0, 0.5, 0.5)
+	var q := Vector3(0.0, 0.5, -0.5)
+	_triangle(st, a, b, p)
+	_triangle(st, c, d, q)
+	_quad(st, d, a, p, q)
+	_quad(st, b, c, q, p)
+	st.generate_normals()
+	return st.commit()
+
+func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	st.add_vertex(a)
+	st.add_vertex(b)
+	st.add_vertex(c)
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_triangle(st, a, b, c)
+	_triangle(st, a, c, d)
 
 func _box_mesh(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, shadow: bool = true) -> MeshInstance3D:
 	var box := BoxMesh.new()
@@ -470,64 +560,44 @@ func _mesh(parent: Node3D, model: Mesh, pos: Vector3, mat: Material, shadow: boo
 	parent.add_child(visual)
 	return visual
 
-func _place(piece: String, pos: Vector3, yaw: float = 0.0, size: Vector3 = Vector3.ONE, shadow: bool = true) -> void:
-	_at(Transform3D.IDENTITY, piece, pos, yaw, size, shadow)
+func _place(kind: String, pos: Vector3, yaw: float = 0.0, size: Vector3 = Vector3.ONE, shadow: bool = true) -> void:
+	_at(Transform3D.IDENTITY, kind, pos, yaw, size, shadow)
 
-func _at(parent: Transform3D, piece: String, pos: Vector3, yaw: float = 0.0, size: Vector3 = Vector3.ONE, shadow: bool = true) -> void:
+func _at(parent: Transform3D, kind: String, pos: Vector3, yaw: float = 0.0, size: Vector3 = Vector3.ONE, shadow: bool = true) -> void:
 	var basis := Basis(Vector3.UP, yaw).scaled_local(size)
-	_queue_mesh(piece, parent * Transform3D(basis, pos), shadow)
+	_queue_mesh(kind, parent * Transform3D(basis, pos), shadow)
 
-func _mesh_parts(piece: String) -> Array:
-	if _mesh_cache.has(piece):
-		return _mesh_cache[piece]
-	var parts := []
-	var packed := load(KIT + piece + ".gltf") as PackedScene
-	if packed:
-		var template := packed.instantiate() as Node3D
-		if template:
-			_collect_meshes(template, Transform3D.IDENTITY, parts)
-			template.free()
-	_mesh_cache[piece] = parts
-	return parts
-
-func _collect_meshes(node: Node3D, parent: Transform3D, parts: Array) -> void:
-	var transform_from_root := parent * node.transform
-	if node is MeshInstance3D and node.mesh:
-		parts.append([node.mesh, transform_from_root])
-	for child in node.get_children():
-		if child is Node3D:
-			_collect_meshes(child, transform_from_root, parts)
-
-func _queue_mesh(piece: String, placement: Transform3D, shadow: bool) -> void:
+func _queue_mesh(kind: String, placement: Transform3D, shadow: bool) -> void:
 	# Local batches preserve frustum culling while reusing repeated walls, tiles and props.
 	var block := Vector2i(floori(placement.origin.x / 16.0), floori(placement.origin.z / 16.0))
-	for part in _mesh_parts(piece):
-		var model: Mesh = part[0]
-		var key := "%s/%s/%s" % [model.get_instance_id(), block, shadow]
-		if not _batches.has(key):
-			_batches[key] = [model, shadow, []]
-		_batches[key][2].append(placement * part[1])
+	var key := "%s/%s/%s" % [kind, block, shadow]
+	if not _batches.has(key):
+		_batches[key] = [kind, shadow, []]
+	_batches[key][2].append(placement)
 
 func _flush_batches(spread_over_frames: bool) -> void:
 	var frame_start := Time.get_ticks_usec()
 	for batch in _batches.values():
+		var kind: String = batch[0]
 		var transforms: Array = batch[2]
+		var model := _unit_mesh(kind)
 		var item: GeometryInstance3D
 		if transforms.size() == 1:
 			var single := MeshInstance3D.new()
-			single.mesh = batch[0]
+			single.mesh = model
 			single.transform = transforms[0]
 			item = single
 		else:
 			var instances := MultiMesh.new()
 			instances.transform_format = MultiMesh.TRANSFORM_3D
-			instances.mesh = batch[0]
+			instances.mesh = model
 			instances.instance_count = transforms.size()
 			for i in range(transforms.size()):
 				instances.set_instance_transform(i, transforms[i])
 			var multi := MultiMeshInstance3D.new()
 			multi.multimesh = instances
 			item = multi
+		item.material_override = _mat_kind(kind)
 		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if batch[1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(item)
 		if spread_over_frames and Time.get_ticks_usec() - frame_start >= 8000:

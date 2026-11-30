@@ -66,9 +66,15 @@ func _ready():
 	GameActions.action_requested.connect(_on_action_requested)
 	GameActions.input_mode_changed.connect(_build_mobile_dpad)
 	GameManager.boss_defeated.connect(_on_boss_defeated)
-	GameManager.state_changed.connect(func(state):
+	var state_playing_cb: Callable = func(state):
+		if not is_instance_valid(self):
+			return
 		if state == GameManager.GameState.PLAYING:
 			_update_skill_slot_labels()
+	GameManager.state_changed.connect(state_playing_cb)
+	tree_exiting.connect(func():
+		if GameManager.state_changed.is_connected(state_playing_cb):
+			GameManager.state_changed.disconnect(state_playing_cb)
 	)
 	_update_skill_slot_labels()
 	_on_time_updated(GameManager.battle_time)
@@ -654,6 +660,8 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 	hold_timer.one_shot = true
 	hold_timer.wait_time = 0.55
 	hold_timer.timeout.connect(func():
+		if not is_instance_valid(panel):
+			return
 		panel.set_meta("long_pressed", true)
 		var skill_key := action_id.trim_prefix("skill_")
 		if skill_manager and skill_manager.has_method("toggle_skill_auto") and skill_manager.get("skill_auto_enabled").has(skill_key):
@@ -671,11 +679,18 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 		touch.index = -1
 		if is_instance_valid(hold_timer):
 			hold_timer.stop()
+		if not is_instance_valid(panel):
+			return
 		panel.set_meta("long_pressed", false)
 		UiFeedback.hide_tooltip()
-	GameManager.state_changed.connect(func(_state): cancel_touch.call())
+	var state_changed_cb: Callable = func(_state): cancel_touch.call()
+	GameManager.state_changed.connect(state_changed_cb)
+	panel.tree_exiting.connect(func():
+		if GameManager.state_changed.is_connected(state_changed_cb):
+			GameManager.state_changed.disconnect(state_changed_cb)
+	)
 	panel.visibility_changed.connect(func():
-		if not panel.is_visible_in_tree():
+		if not is_instance_valid(panel) or not panel.is_visible_in_tree():
 			cancel_touch.call()
 	)
 	panel.gui_input.connect(func(event: InputEvent):

@@ -1,0 +1,1613 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreeSurvivor UI Preview</title>
+<style>
+  :root {
+    --asphalt: #1a1714;
+    --ink: #2a241e;
+    --ink-soft: #342b23;
+    --steel: #8e7762;
+    --steel-dark: #51453b;
+    --rust: #bd9169;
+    --selected: #40362a;
+    --wood: #30271f;
+    --paper: #e1c9a0;
+    --paper-edge: #b9946c;
+    --paper-ink: #34261c;
+    --cta: #ac482b;
+    --cta-edge: #ed9568;
+    --danger: #52302a;
+    --danger-edge: #d47a67;
+    --scrim: rgba(14, 13, 11, .75);
+    --gold: #bf9154;
+    --gold-bright: #fac574;
+    --ivory: #f5ebd9;
+    --muted: #cbbca9;
+    --amber: #eeb45f;
+    --attack: #fa9467;
+    --defense: #8bc6fc;
+    --recovery: #a2df99;
+    --grade-ssr: #fac574;
+    --grade-sr: #c7a0ed;
+    --grade-r: #8fb9e6;
+    --grade-n: #a49a8d;
+    --shadow: 0 10px 28px rgba(0, 0, 0, .34);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background:
+      radial-gradient(circle at 15% 10%, rgba(250,197,116,.08), transparent 26%),
+      radial-gradient(circle at 85% 70%, rgba(172,72,43,.09), transparent 30%),
+      #12100e;
+    color: var(--ivory);
+    font-family: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 22px 24px 40px;
+  }
+
+  .app-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    letter-spacing: .08em;
+  }
+  .brand strong {
+    font-size: 22px;
+    color: var(--gold-bright);
+    text-shadow: 0 2px 0 rgba(0,0,0,.5);
+  }
+  .brand span {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: .16em;
+  }
+
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    background: rgba(255,255,255,.035);
+    border: 1px solid rgba(189,145,105,.24);
+    border-radius: 999px;
+    padding: 7px 12px;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 18px;
+  }
+  .tab {
+    appearance: none;
+    border: 1px solid var(--steel-dark);
+    background: rgba(52,43,35,.82);
+    color: var(--muted);
+    border-radius: 9px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .16s ease;
+  }
+  .tab:hover { border-color: var(--rust); color: var(--ivory); }
+  .tab.active {
+    background: var(--cta);
+    border-color: var(--cta-edge);
+    color: #fff7eb;
+    box-shadow: 0 4px 14px rgba(172,72,43,.3);
+  }
+
+  .workspace {
+    display: flex;
+    justify-content: center;
+  }
+
+  .phone {
+    position: relative;
+    width: 390px;
+    height: 844px;
+    border-radius: 38px;
+    padding: 9px;
+    background: linear-gradient(145deg, #4a3d31, #17130f 45%, #574636);
+    box-shadow: 0 30px 80px rgba(0,0,0,.62), inset 0 0 0 1px rgba(245,235,217,.12);
+  }
+  .phone::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 35px;
+    pointer-events: none;
+    border: 1px solid rgba(245,235,217,.08);
+  }
+  .device {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 30px;
+    overflow: hidden;
+    background: var(--asphalt);
+  }
+  .notch {
+    position: absolute;
+    z-index: 40;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 116px;
+    height: 24px;
+    border-radius: 999px;
+    background: #0d0b09;
+    box-shadow: inset 0 -1px 0 rgba(255,255,255,.06);
+  }
+  .viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 34px 16px 20px;
+    background: var(--asphalt);
+    scrollbar-width: thin;
+    scrollbar-color: var(--steel-dark) transparent;
+  }
+  .screen.active { display: block; }
+  .screen::-webkit-scrollbar, .inventory-scroll::-webkit-scrollbar, .reward-strip::-webkit-scrollbar { width: 7px; height: 7px; }
+  .screen::-webkit-scrollbar-thumb, .inventory-scroll::-webkit-scrollbar-thumb, .reward-strip::-webkit-scrollbar-thumb { background: var(--steel-dark); border-radius: 99px; }
+
+  .section { margin-bottom: 16px; }
+  .section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 9px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    color: var(--gold-bright);
+  }
+  .section-title small { color: var(--muted); font-weight: 600; font-size: 10px; }
+  .muted { color: var(--muted); }
+  .tiny { font-size: 10px; }
+  .small { font-size: 12px; }
+  .center { text-align: center; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .spread { justify-content: space-between; }
+  .wrap { flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .hidden { display: none !important; }
+
+  .panel {
+    background: linear-gradient(180deg, rgba(48,39,31,.96), rgba(35,29,24,.96));
+    border: 1px solid var(--steel-dark);
+    border-radius: 13px;
+    box-shadow: var(--shadow);
+  }
+  .paper-panel {
+    background: linear-gradient(180deg, var(--paper), #cfb287);
+    color: var(--paper-ink);
+    border: 1px solid var(--paper-edge);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .pad { padding: 12px; }
+  .pad-lg { padding: 16px; }
+
+  .screen-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 12px;
+  }
+  .screen-head h2 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: .02em;
+    color: var(--ivory);
+  }
+  .screen-head p { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
+
+  .icon-btn, .ghost-btn, .primary-btn, .soft-btn {
+    appearance: none;
+    border-radius: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform .12s ease, filter .12s ease, border-color .12s ease;
+  }
+  .icon-btn:active, .ghost-btn:active, .primary-btn:active, .soft-btn:active { transform: translateY(1px); }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--steel-dark);
+    background: rgba(52,43,35,.94);
+    color: var(--paper);
+    font-size: 15px;
+  }
+  .ghost-btn {
+    border: 1px solid var(--steel);
+    background: rgba(52,43,35,.75);
+    color: var(--ivory);
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+  .ghost-btn:hover { border-color: var(--rust); }
+  .soft-btn {
+    border: 1px solid rgba(189,145,105,.48);
+    background: rgba(64,54,42,.9);
+    color: var(--paper);
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .primary-btn {
+    border: 1px solid var(--cta-edge);
+    background: linear-gradient(180deg, #bd5734, var(--cta));
+    color: #fff7eb;
+    padding: 12px 14px;
+    font-size: 14px;
+    box-shadow: 0 7px 18px rgba(172,72,43,.28);
+  }
+  .primary-btn:hover { filter: brightness(1.08); }
+  .primary-btn:disabled, .ghost-btn:disabled, .soft-btn:disabled {
+    cursor: not-allowed;
+    opacity: .48;
+    filter: grayscale(.5);
+    box-shadow: none;
+  }
+  .wide { width: 100%; }
+
+  .wallet {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: rgba(26,23,20,.82);
+    border: 1px solid rgba(142,119,98,.42);
+    border-radius: 10px;
+    padding: 7px 9px;
+    margin-bottom: 12px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .wallet b { color: var(--gold-bright); font-size: 11px; }
+  .wallet-chip { white-space: nowrap; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid var(--steel-dark);
+    background: rgba(52,43,35,.7);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--selected);
+    border-color: var(--rust);
+    color: var(--gold-bright);
+  }
+  .chip:disabled { opacity: .42; cursor: not-allowed; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 5px;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: .04em;
+    border: 1px solid currentColor;
+    background: rgba(0,0,0,.32);
+  }
+  .grade-N { color: var(--grade-n); }
+  .grade-R { color: var(--grade-r); }
+  .grade-SR { color: var(--grade-sr); }
+  .grade-SSR { color: var(--grade-ssr); }
+  .badge-gold { color: var(--gold-bright); }
+  .badge-up { color: var(--recovery); }
+  .badge-down { color: var(--danger-edge); }
+
+  .stat-chip {
+    min-width: 78px;
+    border: 1px solid var(--steel-dark);
+    border-radius: 9px;
+    background: rgba(26,23,20,.58);
+    padding: 7px 8px;
+  }
+  .stat-chip span { display: block; font-size: 9px; color: var(--muted); }
+  .stat-chip b { display: block; margin-top: 2px; font-size: 15px; color: var(--ivory); }
+  .stat-chip.atk b { color: var(--attack); }
+  .stat-chip.def b { color: var(--defense); }
+  .stat-chip.hp b { color: var(--recovery); }
+  .stat-chip.spd b { color: var(--gold-bright); }
+
+  .model-stage {
+    position: relative;
+    min-height: 232px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(189,145,105,.42);
+    background:
+      radial-gradient(ellipse at 50% 76%, rgba(191,145,84,.22), transparent 38%),
+      linear-gradient(180deg, #2a241e, #17130f);
+  }
+  .model-stage::before {
+    content: "";
+    position: absolute;
+    left: 50%; bottom: 28px;
+    width: 142px; height: 18px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: rgba(0,0,0,.5);
+    filter: blur(5px);
+  }
+  .model-silhouette {
+    position: absolute;
+    left: 50%; bottom: 39px;
+    width: 70px; height: 148px;
+    transform: translateX(-50%);
+    border-radius: 42% 42% 18% 18%;
+    background: linear-gradient(180deg, rgba(245,235,217,.28), rgba(142,119,98,.18));
+    box-shadow: inset 0 0 0 1px rgba(245,235,217,.18);
+  }
+  .model-silhouette::before {
+    content: "";
+    position: absolute;
+    top: -23px; left: 21px;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: rgba(245,235,217,.26);
+  }
+  .model-silhouette::after {
+    content: "";
+    position: absolute;
+    right: -26px; top: 26px;
+    width: 5px; height: 104px;
+    border-radius: 4px;
+    background: rgba(250,197,116,.52);
+    transform: rotate(16deg);
+  }
+  .model-label {
+    position: absolute;
+    left: 10px; bottom: 9px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .model-tools {
+    position: absolute;
+    right: 9px; bottom: 8px;
+    display: flex;
+    gap: 5px;
+  }
+  .model-tools button {
+    width: 26px; height: 24px;
+    border-radius: 6px;
+    border: 1px solid var(--steel-dark);
+    background: rgba(26,23,20,.78);
+    color: var(--paper);
+    font-size: 11px;
+  }
+
+  .title-screen {
+    position: relative;
+    padding: 0;
+    background: #0f0d0b;
+  }
+  .village-sky {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 75% 15%, rgba(250,197,116,.22), transparent 12%),
+      linear-gradient(180deg, #2c241d 0%, #3c2d22 42%, #1c1713 100%);
+  }
+  .moon {
+    position: absolute;
+    top: 78px; right: 52px;
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    background: rgba(250,197,116,.72);
+    box-shadow: 0 0 34px rgba(250,197,116,.28);
+  }
+  .ridge {
+    position: absolute;
+    left: -20%; right: -20%; bottom: 160px;
+    height: 220px;
+    background: #201a15;
+    clip-path: polygon(0 62%, 14% 38%, 28% 58%, 43% 26%, 58% 55%, 72% 34%, 86% 59%, 100% 42%, 100% 100%, 0 100%);
+  }
+  .hut {
+    position: absolute;
+    bottom: 142px;
+    width: 86px; height: 62px;
+    background: #15110e;
+    border: 1px solid rgba(245,235,217,.07);
+  }
+  .hut::before {
+    content: "";
+    position: absolute;
+    left: -10px; right: -10px; top: -28px;
+    height: 30px;
+    background: #120f0c;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  .hut.one { left: 28px; }
+  .hut.two { right: 34px; width: 104px; height: 74px; }
+  .hut.three { left: 150px; bottom: 132px; width: 70px; height: 52px; }
+  .title-shade { position: absolute; inset: 0; background: rgba(12,10,8,.58); }
+  .title-content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 52px 38px 30px;
+    text-align: center;
+  }
+  .title-mark {
+    font-size: 48px;
+    line-height: .86;
+    font-weight: 900;
+    letter-spacing: .12em;
+    color: var(--gold-bright);
+    text-shadow: 0 4px 0 #0c0a08, 0 10px 24px rgba(0,0,0,.7);
+  }
+  .title-mark span { display: block; color: var(--ivory); font-size: 31px; letter-spacing: .22em; margin-top: 7px; }
+  .title-tag { margin: 16px 0 34px; font-size: 12px; color: var(--muted); letter-spacing: .12em; }
+  .title-actions { width: 100%; display: grid; gap: 10px; }
+  .version { position: absolute; left: 18px; bottom: 16px; font-size: 10px; color: var(--muted); }
+
+  .hero-card {
+    display: grid;
+    grid-template-columns: 58px 1fr auto;
+    gap: 10px;
+    align-items: center;
+    padding: 12px;
+    border: 1px solid var(--rust);
+    background: rgba(64,54,42,.9);
+    border-radius: 12px;
+  }
+  .hero-avatar {
+    width: 56px; height: 56px;
+    display: grid; place-items: center;
+    border-radius: 12px;
+    border: 1px solid var(--steel);
+    background: radial-gradient(circle at 50% 35%, rgba(245,235,217,.17), rgba(26,23,20,.75));
+    font-size: 27px;
+  }
+  .hero-card h3 { margin: 0 0 3px; font-size: 17px; }
+  .hero-card p { margin: 0; font-size: 10px; color: var(--muted); }
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .equipment-grid {
+    display: grid;
+    grid-template-columns: minmax(78px, 1fr) minmax(126px, 1.45fr) minmax(78px, 1fr);
+    gap: 8px;
+    align-items: stretch;
+  }
+  .equipment-column { display: grid; gap: 8px; align-content: start; }
+  .slot-btn {
+    position: relative;
+    min-height: 88px;
+    padding: 10px 6px 8px;
+    border-radius: 11px;
+    border: 1px solid var(--steel-dark);
+    background: rgba(42,36,30,.92);
+    color: var(--ivory);
+    text-align: center;
+    cursor: pointer;
+  }
+  .slot-btn:hover { border-color: var(--rust); }
+  .slot-btn .slot-icon { display: block; font-size: 21px; line-height: 1; }
+  .slot-btn .slot-title { display: block; margin-top: 6px; font-size: 10px; color: var(--muted); }
+  .slot-btn .slot-item { display: block; margin-top: 3px; font-size: 10px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot-btn.empty .slot-item { color: var(--steel); }
+  .slot-badge { position: absolute; top: 4px; right: 4px; }
+
+  .inventory-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .inventory-head .count { font-size: 10px; color: var(--muted); }
+  .inventory-actions { display: flex; gap: 5px; }
+  .inventory-actions .ghost-btn, .inventory-actions .primary-btn { padding: 6px 8px; font-size: 10px; border-radius: 8px; }
+  .inventory-scroll {
+    max-height: 364px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .inventory-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .item-cell {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    min-height: 78px;
+    padding: 5px 3px 4px;
+    border-radius: 9px;
+    border: 1px solid var(--steel-dark);
+    background: rgba(26,23,20,.72);
+    color: var(--ivory);
+    text-align: center;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .item-cell:hover { border-color: var(--rust); }
+  .item-cell[hidden] { display: none; }
+  .item-cell .item-icon { display: block; font-size: 20px; line-height: 1.05; white-space: nowrap; }
+  .item-cell .item-name {
+    display: block;
+    margin-top: 5px;
+    font-size: 9px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .item-cell .item-grade { position: absolute; top: 3px; left: 3px; font-size: 8px; font-weight: 900; }
+  .item-cell .equipped-flag {
+    position: absolute;
+    top: 3px; right: 3px;
+    font-size: 8px;
+    font-weight: 900;
+    color: var(--gold-bright);
+  }
+  .compare-mark {
+    position: absolute;
+    right: 3px; bottom: 3px;
+    font-size: 10px;
+    font-weight: 900;
+  }
+  .compare-mark.up { color: var(--recovery); }
+  .compare-mark.down { color: var(--danger-edge); }
+  .compare-mark.same { color: var(--muted); font-size: 8px; }
+
+  .stage-art {
+    position: relative;
+    height: 158px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(189,145,105,.4);
+    background: linear-gradient(180deg, #26352e, #1a211b 60%, #14120f);
+  }
+  .stage-art.forest { background: linear-gradient(180deg, #1e2c24, #151d17 60%, #100f0c); }
+  .stage-art.crypt { background: linear-gradient(180deg, #26232d, #191720 60%, #100e0d); }
+  .stage-art::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 58px;
+    background: linear-gradient(180deg, transparent, rgba(10,9,8,.88));
+  }
+  .stage-art .art-glyph {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 46px;
+    opacity: .45;
+  }
+  .stage-caption {
+    position: absolute;
+    z-index: 2;
+    left: 10px; bottom: 8px;
+    font-size: 10px;
+    color: var(--ivory);
+  }
+  .stage-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .stage-tab {
+    border: 1px solid var(--steel-dark);
+    background: rgba(52,43,35,.72);
+    color: var(--muted);
+    border-radius: 9px;
+    padding: 8px 4px;
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .stage-tab.active { border-color: var(--rust); background: var(--selected); color: var(--gold-bright); }
+  .stage-tab.locked { opacity: .48; }
+  .brief-row {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(142,119,98,.2);
+    font-size: 11px;
+  }
+  .brief-row:last-child { border-bottom: 0; }
+  .brief-row strong { color: var(--gold-bright); font-size: 11px; }
+  .brief-row span { color: var(--muted); }
+
+  .growth-exp {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .growth-exp b { font-size: 30px; color: var(--gold-bright); }
+  .progress {
+    height: 9px;
+    border-radius: 99px;
+    background: rgba(10,9,8,.66);
+    border: 1px solid var(--steel-dark);
+    overflow: hidden;
+  }
+  .progress > i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-bright)); }
+  .purchase-box {
+    border: 1px solid var(--rust);
+    border-radius: 12px;
+    padding: 12px;
+    background: rgba(26,23,20,.56);
+    text-align: center;
+  }
+  .purchase-box .big { font-size: 25px; font-weight: 900; color: var(--recovery); }
+
+  .battle-screen { padding: 0; background: #151a17; }
+  .battle-world {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 50% 46%, rgba(250,197,116,.08), transparent 25%),
+      linear-gradient(180deg, #273129, #151a17 58%, #100f0c);
+  }
+  .battle-world::before {
+    content: "";
+    position: absolute;
+    left: 50%; top: 52%;
+    width: 240px; height: 46px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: rgba(0,0,0,.35);
+    filter: blur(8px);
+  }
+  .battle-hero {
+    position: absolute;
+    left: 50%; top: 48%;
+    width: 54px; height: 112px;
+    transform: translate(-50%, -50%);
+    border-radius: 40% 40% 16% 16%;
+    background: rgba(245,235,217,.24);
+    box-shadow: inset 0 0 0 1px rgba(245,235,217,.18);
+  }
+  .monster {
+    position: absolute;
+    width: 24px; height: 34px;
+    border-radius: 50% 50% 35% 35%;
+    background: rgba(142,119,98,.55);
+    border: 1px solid rgba(245,235,217,.16);
+  }
+  .monster.one { left: 92px; top: 300px; }
+  .monster.two { right: 96px; top: 332px; }
+  .monster.three { left: 132px; top: 410px; transform: scale(.8); }
+  .boss {
+    right: 118px; top: 238px;
+    width: 42px; height: 58px;
+    background: rgba(172,72,43,.55);
+    border-color: rgba(237,149,104,.55);
+  }
+  .battle-ui {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    padding: 32px 12px 16px;
+    pointer-events: none;
+  }
+  .battle-ui button { pointer-events: auto; }
+  .battle-top {
+    display: grid;
+    gap: 6px;
+  }
+  .battle-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+  }
+  .battle-bar {
+    position: relative;
+    height: 14px;
+    flex: 1;
+    border-radius: 99px;
+    background: rgba(10,9,8,.72);
+    border: 1px solid var(--steel-dark);
+    overflow: hidden;
+  }
+  .battle-bar > i { display: block; height: 100%; }
+  .battle-bar.hp > i { background: linear-gradient(90deg, #66a86a, var(--recovery)); }
+  .battle-bar.xp > i { background: linear-gradient(90deg, var(--gold), var(--gold-bright)); }
+  .battle-bar > span {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 8px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 1px 2px #000;
+  }
+  .battle-center-top {
+    text-align: center;
+    font-size: 12px;
+    color: var(--ivory);
+    text-shadow: 0 2px 5px #000;
+  }
+  .battle-center-top strong { color: var(--gold-bright); font-size: 17px; }
+  .boss-strip {
+    width: 72%;
+    margin: 5px auto 0;
+    text-align: center;
+    font-size: 9px;
+    color: var(--danger-edge);
+  }
+  .boss-strip .battle-bar { height: 9px; }
+  .boss-strip .battle-bar > i { background: linear-gradient(90deg, #8d3427, var(--danger-edge)); }
+  .battle-bottom {
+    position: absolute;
+    left: 12px; right: 12px; bottom: 14px;
+  }
+  .battle-stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .battle-stats b { color: var(--gold-bright); }
+  .battle-controls {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 10px;
+    align-items: end;
+  }
+  .dpad {
+    position: relative;
+    width: 88px; height: 88px;
+    border-radius: 50%;
+    border: 1px solid rgba(189,145,105,.36);
+    background: rgba(10,9,8,.34);
+  }
+  .dpad::before, .dpad::after {
+    content: "";
+    position: absolute;
+    background: rgba(245,235,217,.18);
+    border-radius: 8px;
+  }
+  .dpad::before { left: 37px; top: 12px; width: 14px; height: 64px; }
+  .dpad::after { top: 37px; left: 12px; width: 64px; height: 14px; }
+  .dpad i {
+    position: absolute;
+    left: 32px; top: 32px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: rgba(189,145,105,.32);
+  }
+  .skills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .skill-btn {
+    position: relative;
+    height: 66px;
+    border-radius: 11px;
+    border: 1px solid var(--steel);
+    background: rgba(42,36,30,.88);
+    color: var(--ivory);
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .skill-btn strong {
+    display: block;
+    font-size: 17px;
+    color: var(--gold-bright);
+    margin-bottom: 4px;
+  }
+  .skill-btn small { display: block; color: var(--muted); font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .skill-btn .cool {
+    position: absolute;
+    inset: auto 4px 4px;
+    height: 3px;
+    border-radius: 99px;
+    background: rgba(139,198,252,.7);
+  }
+  .battle-mini {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    margin-bottom: 7px;
+  }
+  .battle-mini button {
+    border: 1px solid var(--steel-dark);
+    background: rgba(26,23,20,.8);
+    color: var(--paper);
+    border-radius: 8px;
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+
+  .overlay-screen {
+    background: rgba(12,10,8,.92);
+  }
+  .overlay-screen.active { display: flex; flex-direction: column; }
+  .overlay-head { text-align: center; margin-bottom: 14px; }
+  .overlay-head h2 { margin: 0; font-size: 26px; color: var(--gold-bright); }
+  .overlay-head p { margin: 5px 0 0; font-size: 11px; color: var(--muted); }
+  .level-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .level-card {
+    min-height: 238px;
+    padding: 10px 8px;
+    border-radius: 12px;
+    border: 1px solid var(--steel-dark);
+    background: linear-gradient(180deg, rgba(64,54,42,.96), rgba(35,29,24,.96));
+    text-align: center;
+  }
+  .level-card:hover { border-color: var(--rust); }
+  .card-art {
+    height: 76px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    font-size: 28px;
+    background: radial-gradient(circle, rgba(250,197,116,.22), rgba(26,23,20,.55));
+    border: 1px solid rgba(189,145,105,.28);
+  }
+  .level-card h4 { margin: 9px 0 6px; font-size: 13px; }
+  .level-card p { margin: 0; font-size: 10px; line-height: 1.5; color: var(--muted); }
+  .level-card .badge { margin-top: 8px; }
+
+  .pause-panel { max-width: 330px; margin: 42px auto 0; padding: 20px; }
+  .pause-panel .icon-btn { width: 100%; height: 46px; margin-bottom: 8px; font-size: 14px; }
+  .pause-panel .primary-btn { height: 50px; margin-bottom: 8px; }
+  .pause-note { margin-top: 12px; font-size: 10px; color: var(--muted); line-height: 1.5; }
+
+  .result-head { text-align: center; }
+  .result-head h2 { margin: 0; font-size: 27px; color: var(--gold-bright); }
+  .result-head p { margin: 5px 0 14px; font-size: 11px; color: var(--muted); }
+  .result-time { text-align: center; padding: 12px; }
+  .result-time b { display: block; font-size: 36px; color: var(--ivory); }
+  .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .metric {
+    padding: 10px 6px;
+    border-radius: 10px;
+    border: 1px solid var(--steel-dark);
+    background: rgba(26,23,20,.66);
+    text-align: center;
+  }
+  .metric span { display: block; font-size: 9px; color: var(--muted); }
+  .metric b { display: block; margin-top: 4px; font-size: 16px; color: var(--gold-bright); }
+  .reward-strip {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    padding: 3px 1px 7px;
+  }
+  .reward-pill {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--steel-dark);
+    border-radius: 999px;
+    padding: 7px 10px;
+    background: rgba(26,23,20,.68);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .reward-pill b { color: var(--gold-bright); }
+  .detail-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .detail-table th, .detail-table td { padding: 6px 4px; border-bottom: 1px solid rgba(142,119,98,.18); text-align: left; }
+  .detail-table th { color: var(--muted); font-weight: 700; }
+  .detail-table td:last-child, .detail-table th:last-child { text-align: right; color: var(--gold-bright); }
+  .result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .setting-group { margin-bottom: 13px; }
+  .setting-row { padding: 10px 0; border-bottom: 1px solid rgba(142,119,98,.2); }
+  .setting-row:last-child { border-bottom: 0; }
+  .setting-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 7px; }
+  .setting-label span:last-child { color: var(--gold-bright); font-weight: 800; }
+  input[type="range"] { width: 100%; accent-color: var(--cta); }
+  select {
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid var(--steel-dark);
+    background: var(--ink-soft);
+    color: var(--ivory);
+    padding: 8px;
+    font-size: 11px;
+  }
+  .setting-row.disabled { opacity: .5; }
+  .setting-row.disabled select { cursor: not-allowed; }
+  .key-guide { font-size: 10px; line-height: 1.7; color: var(--muted); }
+
+  .modal {
+    position: absolute;
+    z-index: 60;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: var(--scrim);
+    padding: 18px;
+  }
+  .modal.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    max-width: 330px;
+    border-radius: 15px;
+    border: 1px solid var(--rust);
+    background: linear-gradient(180deg, #342b23, #211914);
+    box-shadow: 0 22px 50px rgba(0,0,0,.6);
+    padding: 16px;
+  }
+  .modal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .modal-top h3 { margin: 0; font-size: 19px; color: var(--ivory); }
+  .modal-sub { margin: 4px 0 12px; font-size: 10px; color: var(--muted); }
+  .modal-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .modal-stats div {
+    border: 1px solid var(--steel-dark);
+    border-radius: 8px;
+    padding: 7px 4px;
+    text-align: center;
+    background: rgba(10,9,8,.38);
+  }
+  .modal-stats span { display: block; font-size: 8px; color: var(--muted); }
+  .modal-stats b { display: block; margin-top: 3px; font-size: 13px; }
+  .compare-line {
+    margin-top: 12px;
+    padding: 9px;
+    border-radius: 9px;
+    background: rgba(10,9,8,.46);
+    border: 1px solid var(--steel-dark);
+    font-size: 11px;
+  }
+  .compare-line strong { color: var(--recovery); }
+  .compare-line.down strong { color: var(--danger-edge); }
+  .modal-desc { font-size: 10px; line-height: 1.6; color: var(--muted); margin: 11px 0; }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .toast {
+    position: absolute;
+    z-index: 70;
+    left: 16px; right: 16px; bottom: 18px;
+    display: none;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--rust);
+    background: rgba(26,23,20,.94);
+    color: var(--ivory);
+    font-size: 11px;
+    text-align: center;
+  }
+  .toast.show { display: block; }
+
+  @media (max-width: 520px) {
+    .app { padding: 14px 10px 28px; }
+    .phone { width: min(390px, calc(100vw - 20px)); height: min(844px, calc(100vh - 150px)); }
+    .tabs { max-height: 116px; overflow-y: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="app-header">
+    <div class="brand"><strong>FREE SURVIVOR</strong><span>UI PREVIEW</span></div>
+    <div class="hint">정적 프리뷰 · 실제 라벨/아이템/스테이지는 게임 데이터 기준, 전투 수치는 대표 예시</div>
+  </div>
+
+  <nav class="tabs" aria-label="화면 선택">
+    <button class="tab active" data-target="title" type="button">타이틀</button>
+    <button class="tab" data-target="select" type="button">영웅 선택</button>
+    <button class="tab" data-target="detail" type="button">상세 + 인벤토리</button>
+    <button class="tab" data-target="deploy" type="button">출격 준비</button>
+    <button class="tab" data-target="growth" type="button">영구 성장</button>
+    <button class="tab" data-target="battle" type="button">전투 HUD</button>
+    <button class="tab" data-target="levelup" type="button">레벨업</button>
+    <button class="tab" data-target="pause" type="button">일시정지</button>
+    <button class="tab" data-target="result" type="button">결과</button>
+    <button class="tab" data-target="settings" type="button">설정</button>
+  </nav>
+
+  <div class="workspace">
+    <div class="phone">
+      <div class="notch" aria-hidden="true"></div>
+      <div class="device">
+        <div class="viewport">
+
+          <!-- 타이틀 -->
+          <section class="screen title-screen active" data-screen="title" aria-label="타이틀">
+            <div class="village-sky"></div>
+            <div class="moon"></div>
+            <div class="ridge"></div>
+            <div class="hut one"></div>
+            <div class="hut two"></div>
+            <div class="hut three"></div>
+            <div class="title-shade"></div>
+            <div class="title-content">
+              <div class="title-mark">FREE<span>SURVIVOR</span></div>
+              <p class="title-tag">황야에서 버티는 자만이 살아남는다</p>
+              <div class="title-actions">
+                <button class="primary-btn wide" type="button" data-go="select">게스트로 시작</button>
+                <button class="ghost-btn wide" type="button" data-go="settings">환경 설정</button>
+                <button class="ghost-btn wide" type="button">종료</button>
+              </div>
+            </div>
+            <div class="version">v1.0.0</div>
+          </section>
+
+          <!-- 영웅 선택 -->
+          <section class="screen" data-screen="select" aria-label="영웅 선택">
+            <div class="wallet">
+              <span class="wallet-chip">골드 <b>1,500</b></span>
+              <span class="wallet-chip">젬 <b>100</b></span>
+              <span class="wallet-chip">성장 재화 <b>0</b></span>
+              <button class="icon-btn" style="width:24px;height:24px" type="button" data-go="settings" aria-label="설정">⚙</button>
+            </div>
+            <div class="screen-head">
+              <button class="icon-btn" type="button" data-go="title" aria-label="홈">⌂</button>
+              <div class="grow"><h2>영웅 선택</h2><p>등록된 영웅 1명 · CharacterRegistry 기준</p></div>
+            </div>
+
+            <div class="section">
+              <div class="chips">
+                <button class="chip active" type="button">전체</button>
+                <button class="chip" type="button">보유</button>
+                <button class="chip" type="button">근접</button>
+                <button class="chip disabled" type="button" disabled>원거리</button>
+              </div>
+            </div>
+
+            <div class="section hero-card">
+              <div class="hero-avatar">⚔️</div>
+              <div class="grow">
+                <div class="row"><h3>검사</h3><span class="badge grade-R">R</span></div>
+                <p>LV.1 · 황야의 검사 · 근접 검술</p>
+                <p class="tiny">고유 스킬 · 검기 난무</p>
+              </div>
+              <span class="badge badge-gold">선택</span>
+            </div>
+
+            <div class="section model-stage">
+              <div class="model-silhouette"></div>
+              <div class="model-label">3D 미리보기 · 드래그로 회전</div>
+              <div class="model-tools"><button type="button" aria-label="축소">−</button><button type="button">기본</button><button type="button" aria-label="확대">＋</button></div>
+            </div>
+
+            <div class="section">
+              <div class="section-title">기본 능력치 <small>실제 저장 수치</small></div>
+              <div class="chips">
+                <div class="stat-chip hp"><span>HP</span><b>105</b></div>
+                <div class="stat-chip atk"><span>공격력</span><b>18</b></div>
+                <div class="stat-chip def"><span>방어력</span><b>7</b></div>
+                <div class="stat-chip spd"><span>이동속도</span><b>7.4</b></div>
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="section-title">보유 스킬 <small>누르면 미리보기 모션 재생</small></div>
+              <div class="chips">
+                <button class="chip active" type="button">한손 곤봉 연속기</button>
+                <button class="chip" type="button">대검 선풍각</button>
+                <button class="chip" type="button">공중 수직 베기</button>
+                <button class="chip" type="button">기본 베기 1</button>
+              </div>
+            </div>
+
+            <div class="hero-actions">
+              <button class="soft-btn" type="button" data-go="growth">성장</button>
+              <button class="primary-btn" type="button" data-go="detail">출격</button>
+            </div>
+          </section>
+
+          <!-- 캐릭터 상세 + 인벤토리 -->
+          <section class="screen" data-screen="detail" aria-label="상세 및 인벤토리">
+            <div class="wallet">
+              <span class="wallet-chip">골드 <b>1,500</b></span>
+              <span class="wallet-chip">젬 <b>100</b></span>
+              <span class="wallet-chip">성장 재화 <b>0</b></span>
+              <button class="icon-btn" style="width:24px;height:24px" type="button" data-go="select" aria-label="뒤로">‹</button>
+            </div>
+            <div class="screen-head">
+              <button class="icon-btn" type="button" data-go="select" aria-label="뒤로">‹</button>
+              <div class="grow"><h2>검사 · 장비 관리</h2><p>최고 생존 시간 00:00 · 최고 서바이벌 레벨 1</p></div>
+            </div>
+
+            <div class="section">
+              <div class="equipment-grid">
+                <div class="equipment-column">
+                  <button class="slot-btn" type="button" data-item="wpn_iron_sword">
+                    <span class="slot-badge badge grade-N">N</span>
+                    <span class="slot-icon">🗡️</span>
+                    <span class="slot-title">무기</span>
+                    <span class="slot-item">철제 장검</span>
+                  </button>
+                  <button class="slot-btn" type="button" data-item="arm_leather">
+                    <span class="slot-badge badge grade-N">N</span>
+                    <span class="slot-icon">🥋</span>
+                    <span class="slot-title">방어구</span>
+                    <span class="slot-item">가죽 갑옷</span>
+                  </button>
+                </div>
+
+                <div class="model-stage" style="min-height:196px">
+                  <div class="model-silhouette" style="height:126px"></div>
+                  <div class="model-label">3D 미리보기 · 드래그로 회전</div>
+                  <div class="model-tools"><button type="button" aria-label="축소">−</button><button type="button">기본</button><button type="button" aria-label="확대">＋</button></div>
+                </div>
+
+                <div class="equipment-column">
+                  <button class="slot-btn empty" type="button" data-empty-slot="accessory">
+                    <span class="slot-icon">💍</span>
+                    <span class="slot-title">장신구</span>
+                    <span class="slot-item">비어 있음</span>
+                  </button>
+                  <button class="slot-btn" type="button" data-item="boots_leather">
+                    <span class="slot-badge badge grade-N">N</span>
+                    <span class="slot-icon">🥾</span>
+                    <span class="slot-title">신발</span>
+                    <span class="slot-item">가죽 장화</span>
+                  </button>
+                </div>
+              </div>
+              <p class="tiny muted center" style="margin:8px 0 0">모델 좌우 장비 칸을 눌러 장착 상태를 확인하고, 아래 인벤토리에서 장비를 교체합니다.</p>
+            </div>
+
+            <div class="section">
+              <div class="inventory-head">
+                <div class="count">보유 12 · 장착 3/4</div>
+                <div class="inventory-actions">
+                  <button class="ghost-btn" id="sortBtn" type="button">등급순</button>
+                  <button class="ghost-btn" type="button" id="unequipBtn">일괄해제</button>
+                  <button class="primary-btn" type="button" id="autoEquipBtn">자동장착</button>
+                </div>
+              </div>
+              <div class="chips" style="margin-bottom:8px">
+                <button class="chip active" type="button" data-filter="ALL">전체</button>
+                <button class="chip" type="button" data-filter="weapon">무기</button>
+                <button class="chip" type="button" data-filter="armor">방어구</button>
+                <button class="chip" type="button" data-filter="accessory">장신구</button>
+                <button class="chip" type="button" data-filter="boots">신발</button>
+              </div>
+              <div class="inventory-scroll">
+                <div class="inventory-grid" id="inventoryGrid">
+                  <button class="item-cell" type="button" data-type="weapon" data-item="wpn_handwraps"><span class="item-grade grade-N">N</span><span class="item-icon">🥊</span><span class="item-name">수련용 권갑</span><span class="compare-mark same">동일</span></button>
+                  <button class="item-cell" type="button" data-type="weapon" data-item="wpn_iron_sword"><span class="item-grade grade-N">N</span><span class="item-icon">🗡️</span><span class="item-name">철제 장검</span><span class="equipped-flag">장착</span></button>
+                  <button class="item-cell" type="button" data-type="weapon" data-item="wpn_flame_blade"><span class="item-grade grade-SR">SR</span><span class="item-icon">🔥</span><span class="item-name">작열의 검</span><span class="compare-mark up">↑64</span></button>
+                  <button class="item-cell" type="button" data-type="armor" data-item="arm_leather"><span class="item-grade grade-N">N</span><span class="item-icon">🥋</span><span class="item-name">가죽 갑옷</span><span class="equipped-flag">장착</span></button>
+                  <button class="item-cell" type="button" data-type="armor" data-item="arm_plate"><span class="item-grade grade-SSR">SSR</span><span class="item-icon">🛡️</span><span class="item-name">기사단 판금 갑옷</span><span class="compare-mark up">↑70</span></button>
+                  <button class="item-cell" type="button" data-type="accessory" data-item="acc_ring_speed"><span class="item-grade grade-R">R</span><span class="item-icon">💍</span><span class="item-name">바람의 반지</span><span class="compare-mark up">↑27</span></button>
+                  <button class="item-cell" type="button" data-type="boots" data-item="boots_leather"><span class="item-grade grade-N">N</span><span class="item-icon">🥾</span><span class="item-name">가죽 장화</span><span class="equipped-flag">장착</span></button>
+                  <button class="item-cell" type="button" data-type="boots" data-item="boots_windstep"><span class="item-grade grade-R">R</span><span class="item-icon">🥾</span><span class="item-name">질풍의 장화</span><span class="compare-mark up">↑15</span></button>
+                  <button class="item-cell" type="button" data-type="material"><span class="item-grade">·</span><span class="item-icon">💎</span><span class="item-name">장비 강화석 15</span></button>
+                  <button class="item-cell" type="button" data-type="weapon" data-item="wpn_iron_sword"><span class="item-grade grade-N">N</span><span class="item-icon">🗡️</span><span class="item-name">철제 장검</span><span class="equipped-flag">장착</span></button>
+                  <button class="item-cell" type="button" data-type="armor" data-item="arm_leather"><span class="item-grade grade-N">N</span><span class="item-icon">🥋</span><span class="item-name">가죽 갑옷</span><span class="equipped-flag">장착</span></button>
+                  <button class="item-cell" type="button" data-type="boots" data-item="boots_leather"><span class="item-grade grade-N">N</span><span class="item-icon">🥾</span><span class="item-name">가죽 장화</span><span class="equipped-flag">장착</span></button>
+                </div>
+              </div>
+              <p class="tiny muted" style="margin:7px 0 0">4행까지 스크롤 없이 표시 · 5행 이상은 인벤토리 안에서 스크롤</p>
+            </div>
+          </section>
+
+          <!-- 출격 준비 -->
+          <section class="screen" data-screen="deploy" aria-label="출격 준비">
+            <div class="wallet">
+              <span class="wallet-chip">골드 <b>1,500</b></span>
+              <span class="wallet-chip">젬 <b>100</b></span>
+              <span class="wallet-chip">성장 재화 <b>0</b></span>
+              <button class="icon-btn" style="width:24px;height:24px" type="button" data-go="select" aria-label="닫기">×</button>
+            </div>
+            <div class="screen-head">
+              <button class="icon-btn" type="button" data-go="select" aria-label="뒤로">‹</button>
+              <div class="grow"><h2>던전 선택</h2><p>검사 · 출격 준비</p></div>
+            </div>
+
+            <div class="section stage-tabs">
+              <button class="stage-tab active" type="button">초원 외곽</button>
+              <button class="stage-tab locked" type="button" disabled>안개 숲 🔒</button>
+              <button class="stage-tab locked" type="button" disabled>지하 묘지 🔒</button>
+            </div>
+
+            <div class="section stage-art">
+              <div class="art-glyph">🌾</div>
+              <div class="stage-caption">던전 배경 · 1024×576 · 평화로운 초원 외곽</div>
+            </div>
+
+            <div class="section panel pad">
+              <h3 style="margin:0 0 3px;font-size:18px">평화로운 초원 외곽</h3>
+              <p class="tiny muted" style="margin:0 0 10px">제 1장 : 모험의 서막 · 필요 Lv.1 · ★☆☆☆☆</p>
+              <div class="brief-row"><strong>목표</strong><span>무한 생존 · 첫 보스 02:00</span></div>
+              <div class="brief-row"><strong>등장 적</strong><span>감염자 · 거대 감염자 (보스)</span></div>
+              <div class="brief-row"><strong>보상</strong><span>보스 장비 · 처치 골드 · 포탈 귀환 100% / 사망 50%</span></div>
+              <div class="brief-row"><strong>최고 기록</strong><span>미클리어 · 00:00</span></div>
+            </div>
+
+            <div class="section row">
+              <button class="ghost-btn grow" type="button" data-go="growth">영구 강화</button>
+              <button class="primary-btn grow" type="button" data-go="battle">던전 입장</button>
+            </div>
+            <p class="tiny muted center">잠긴 스테이지는 선행 던전 클리어 전 입장할 수 없습니다.</p>
+          </section>
+
+          <!-- 영구 성장 -->
+          <section class="screen" data-screen="growth" aria-label="영구 성장">
+            <div class="wallet">
+              <span class="wallet-chip">골드 <b>1,500</b></span>
+              <span class="wallet-chip">젬 <b>100</b></span>
+              <span class="wallet-chip">성장 재화 <b>0</b></span>
+              <button class="icon-btn" style="width:24px;height:24px" type="button" data-go="select" aria-label="뒤로">‹</button>
+            </div>
+            <div class="screen-head">
+              <button class="icon-btn" type="button" data-go="select" aria-label="뒤로">‹</button>
+              <div class="grow"><h2>영구 강화</h2><p>검사 · 전투 레벨과 별개</p></div>
+            </div>
+
+            <div class="panel pad-lg section">
+              <div class="row"><div class="hero-avatar" style="width:42px;height:42px;font-size:20px">⚔️</div><div class="grow"><div class="growth-exp"><b>성장 Lv.1</b><span class="small muted">EXP 0 / 100</span></div></div></div>
+              <div class="progress" style="margin-top:10px"><i style="width:0%"></i></div>
+            </div>
+
+            <div class="section">
+              <div class="section-title">현재 능력치 <small>Ability</small></div>
+              <div class="chips">
+                <div class="stat-chip hp"><span>최대 체력</span><b>105</b></div>
+                <div class="stat-chip atk"><span>물리 공격력</span><b>18</b></div>
+                <div class="stat-chip def"><span>방어력</span><b>7</b></div>
+                <div class="stat-chip spd"><span>이동 속도</span><b>7.4</b></div>
+              </div>
+            </div>
+
+            <div class="purchase-box section">
+              <div class="section-title center" style="justify-content:center">이번 구매</div>
+              <div class="big">+25 EXP</div>
+              <p class="small muted" style="margin:6px 0 10px">현재 EXP 0 → 구매 후 EXP 25 · 다음 레벨까지 75 EXP</p>
+              <button class="primary-btn wide" type="button">골드 투자 · 800 G → +25 EXP</button>
+            </div>
+
+            <div class="section">
+              <div class="section-title">다음 성장 레벨 능력치</div>
+              <div class="brief-row"><strong>최대 체력</strong><span>+2</span></div>
+              <div class="brief-row"><strong>공격력</strong><span>+1</span></div>
+              <div class="brief-row"><strong>이동속도</strong><span>+0.05 m/s</span></div>
+            </div>
+          </section>
+
+          <!-- 전투 HUD -->
+          <section class="screen battle-screen" data-screen="battle" aria-label="전투 HUD">
+            <div class="battle-world">
+              <div class="battle-hero"></div>
+              <div class="monster one"></div>
+              <div class="monster two"></div>
+              <div class="monster three"></div>
+              <div class="monster boss"></div>
+            </div>
+            <div class="battle-ui">
+              <div class="battle-top">
+                <div class="battle-status">
+                  <span>HP</span>
+                  <div class="battle-bar hp"><i style="width:72%"></i><span>82 / 105</span></div>
+                </div>
+                <div class="battle-status">
+                  <span>EXP</span>
+                  <div class="battle-bar xp"><i style="width:38%"></i><span>Lv.3 · 11 / 29</span></div>
+                  <button class="icon-btn" style="width:28px;height:28px" type="button" data-go="pause" aria-label="일시정지">⏸</button>
+                </div>
+                <div class="battle-center-top">평화로운 초원 외곽 · 생존 <strong>01:48</strong></div>
+                <div class="boss-strip">
+                  <div>거대 감염자 · 보스</div>
+                  <div class="battle-bar"><i style="width:56%"></i></div>
+                </div>
+              </div>
+
+              <div class="battle-bottom">
+                <div class="battle-mini">
+                  <button type="button">자동 시전: 켜짐</button>
+                  <button type="button">시점 기본</button>
+                </div>
+                <div class="battle-stats"><span>처치 <b>37</b></span><span>골드 <b>260</b></span><span>난이도 1</span></div>
+                <div class="battle-controls">
+                  <div class="dpad" aria-hidden="true"><i></i></div>
+                  <div class="skills">
+                    <button class="skill-btn" type="button"><strong>Q</strong>한손 곤봉 연속기<small>쿨 0.8초</small><i class="cool" style="width:28%"></i></button>
+                    <button class="skill-btn" type="button"><strong>W</strong>대검 선풍각<small>준비 완료</small><i class="cool" style="width:100%"></i></button>
+                    <button class="skill-btn" type="button"><strong>E</strong>공중 수직 베기<small>쿨 1.6초</small><i class="cool" style="width:42%"></i></button>
+                    <button class="skill-btn" type="button"><strong>R</strong>기본 베기 1<small>쿨 5.2초</small><i class="cool" style="width:15%"></i></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 레벨업 선택 -->
+          <section class="screen overlay-screen" data-screen="levelup" aria-label="레벨업 선택">
+            <div class="overlay-head">
+              <h2>증강 선택</h2>
+              <p>시작 카드 · 3 / 10 · 카드 한 장을 고르세요 · 남은 선택 1회</p>
+            </div>
+            <div class="level-cards">
+              <button class="level-card" type="button">
+                <div class="card-art">⚔️</div><h4>공격력 강화</h4><p>기본 및 스킬 공격력이 20% 증가합니다.</p><span class="badge grade-R">STAT</span>
+              </button>
+              <button class="level-card" type="button">
+                <div class="card-art">❤️</div><h4>최대 체력 증가</h4><p>최대 HP가 30 증가하고 체력을 30 회복합니다.</p><span class="badge grade-R">HP</span>
+              </button>
+              <button class="level-card" type="button">
+                <div class="card-art">🌀</div><h4>검기 쿨타임 감소</h4><p>Q 스킬 검기 쿨타임이 20% 감소합니다.</p><span class="badge grade-SR">CD</span>
+              </button>
+            </div>
+            <button class="ghost-btn wide" style="margin-top:14px" type="button" data-go="battle">↻ 다시 뽑기 · 2회</button>
+            <p class="tiny muted center" style="margin-top:10px">재추첨이 남았을 때만 활성화됩니다.</p>
+          </section>
+
+          <!-- 일시정지 -->
+          <section class="screen overlay-screen" data-screen="pause" aria-label="일시정지">
+            <div class="overlay-head"><h2>일시정지</h2><p>평화로운 초원 외곽 · 생존 01:48</p></div>
+            <div class="panel pause-panel">
+              <button class="primary-btn wide" type="button" data-go="battle">전투 계속</button>
+              <button class="icon-btn" type="button" data-go="battle">다시 시작</button>
+              <button class="icon-btn" type="button" data-go="settings">환경 설정</button>
+              <button class="icon-btn" type="button" data-go="select">마을 복귀</button>
+              <p class="pause-note">다시 시작과 마을 복귀는 기존 확인 팝업을 사용합니다. 진행 중인 보상은 사라질 수 있습니다.</p>
+            </div>
+          </section>
+
+          <!-- 전투 결과 -->
+          <section class="screen" data-screen="result" aria-label="전투 결과">
+            <div class="result-head">
+              <h2>생존 성공</h2>
+              <p>평화로운 초원 외곽 · 포탈 귀환</p>
+            </div>
+            <div class="panel result-time section"><span class="tiny muted">생존 시간</span><b>02:31</b><span class="badge badge-gold">신규 기록</span></div>
+            <div class="metric-grid section">
+              <div class="metric"><span>처치 수</span><b>42</b></div>
+              <div class="metric"><span>도달 레벨</span><b>Lv.4</b></div>
+              <div class="metric"><span>총 피해량</span><b>18,240</b></div>
+            </div>
+            <div class="section">
+              <div class="section-title">획득 보상 <small>좁은 화면에서는 가로 스크롤</small></div>
+              <div class="reward-strip">
+                <span class="reward-pill">경험치 <b>+60</b></span>
+                <span class="reward-pill">골드 <b>+400</b></span>
+                <span class="reward-pill">💎 강화석 <b>x2</b></span>
+                <span class="reward-pill">성장 재화 <b>+1</b></span>
+              </div>
+            </div>
+            <div class="section panel pad">
+              <div class="section-title">상세 전투 기록 <small>이번 전투에서 기록된 피해량</small></div>
+              <table class="detail-table">
+                <thead><tr><th>항목</th><th>비중</th><th>피해량</th></tr></thead>
+                <tbody>
+                  <tr><td>기본 공격</td><td>48%</td><td>8,755</td></tr>
+                  <tr><td>카드 효과</td><td>39%</td><td>7,114</td></tr>
+                  <tr><td>전투 아이템</td><td>9%</td><td>1,642</td></tr>
+                  <tr><td>기타</td><td>4%</td><td>729</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="result-actions">
+              <button class="ghost-btn" type="button" data-go="select">영웅 선택</button>
+              <button class="primary-btn" type="button" data-go="battle">다시 도전</button>
+            </div>
+          </section>
+
+          <!-- 설정 -->
+          <section class="screen" data-screen="settings" aria-label="환경 설정">
+            <div class="screen-head">
+              <button class="icon-btn" type="button" data-go="title" aria-label="닫기">×</button>
+              <div class="grow"><h2>환경 설정</h2><p>지원되는 옵션만 활성화</p></div>
+            </div>
+
+            <div class="panel pad-lg section">
+              <div class="setting-group">
+                <div class="section-title">음량</div>
+                <div class="setting-row"><div class="setting-label"><span>전체 음량</span><span>80%</span></div><input type="range" min="0" max="100" value="80"></div>
+                <div class="setting-row"><div class="setting-label"><span>음악</span><span>65%</span></div><input type="range" min="0" max="100" value="65"></div>
+                <div class="setting-row"><div class="setting-label"><span>효과음</span><span>90%</span></div><input type="range" min="0" max="100" value="90"></div>
+              </div>
+
+              <div class="setting-group">
+                <div class="section-title">카메라</div>
+                <div class="setting-row"><div class="setting-label"><span>시점 방식</span><span>고정 쿼터뷰</span></div><select><option>고정 쿼터뷰</option></select></div>
+                <div class="setting-row"><div class="setting-label"><span>기울기 / 좌우 / 거리</span><span>35° / 0° / 18</span></div><input type="range" min="0" max="100" value="50"></div>
+                <div class="setting-row"><div class="setting-label"><span>HUD 위치·크기 편집</span><span>전투 중</span></div><button class="ghost-btn wide" type="button" disabled>전투 중 일시정지에서 열기</button></div>
+              </div>
+
+              <div class="setting-group">
+                <div class="section-title">시스템</div>
+                <div class="setting-row"><div class="setting-label"><span>진동</span><span>미지원</span></div><button class="ghost-btn wide" type="button" disabled>미지원</button></div>
+                <div class="setting-row"><div class="setting-label"><span>그래픽 품질</span><span>기본</span></div><button class="ghost-btn wide" type="button" disabled>기본값 안내</button></div>
+                <div class="setting-row"><div class="setting-label"><span>입력 모드</span><span>자동 감지</span></div><select><option>자동 감지</option><option>PC (키보드/마우스)</option><option>모바일 (터치)</option></select></div>
+                <div class="setting-row disabled"><div class="setting-label"><span>조작 설정</span><span>비활성</span></div><button class="ghost-btn wide" type="button" disabled>조작 설정 (비활성)</button><p class="key-guide">현재 버전에서는 조작 설정을 변경할 수 없습니다. 이동과 스킬은 화면의 터치 버튼을 사용합니다.</p></div>
+              </div>
+            </div>
+
+            <div class="row">
+              <button class="ghost-btn grow" type="button">저장 데이터 초기화</button>
+              <button class="primary-btn grow" type="button" data-go="title">완료</button>
+            </div>
+          </section>
+
+          <!-- 아이템 상세 모달 -->
+          <div class="modal" id="itemModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-card">
+              <div class="modal-top"><h3 id="modalTitle">아이템</h3><span class="badge grade-N" id="modalGrade">N</span></div>
+              <p class="modal-sub" id="modalSub">무기 · 종합 24</p>
+              <div class="modal-stats">
+                <div><span>공격</span><b id="modalAtk">0</b></div>
+                <div><span>방어</span><b id="modalDef">0</b></div>
+                <div><span>HP</span><b id="modalHp">0</b></div>
+                <div><span>속도</span><b id="modalSpd">0</b></div>
+              </div>
+              <div class="compare-line" id="modalCompare">현재 장착 대비 <strong>동일</strong></div>
+              <p class="modal-desc" id="modalDesc">아이템 설명</p>
+              <div class="modal-actions">
+                <button class="primary-btn" id="modalEquip" type="button">장착</button>
+                <button class="ghost-btn" type="button" data-close-modal>닫기</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toast" id="toast" role="status"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const screens = Array.from(document.querySelectorAll('.screen'));
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const modal = document.getElementById('itemModal');
+  const toast = document.getElementById('toast');
+
+  function showScreen(name) {
+    const target = document.querySelector('.screen[data-screen="' + name + '"]');
+    if (!target) return;
+    screens.forEach(function (screen) { screen.classList.toggle('active', screen === target); });
+    tabs.forEach(function (tab) { tab.classList.toggle('active', tab.dataset.target === name); });
+    target.scrollTop = 0;
+    closeModal();
+    if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  }
+
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () { showScreen(tab.dataset.target); });
+  });
+  document.querySelectorAll('[data-go]').forEach(function (button) {
+    button.addEventListener('click', function () { showScreen(button.dataset.go); });
+  });
+
+  const items = {
+    wpn_handwraps: { name: '수련용 권갑', type: '무기', grade: 'N', atk: 8, def: 0, hp: 0, spd: 0, score: 24, compare: '동일', down: false, desc: '손목과 주먹을 보호하는 수련용 권갑.', equipped: false },
+    wpn_iron_sword: { name: '철제 장검', type: '무기', grade: 'N', atk: 8, def: 0, hp: 0, spd: 0, score: 24, compare: '장착 중', down: false, desc: '기본적인 단단한 쇠 검.', equipped: true },
+    wpn_flame_blade: { name: '작열의 검', type: '무기', grade: 'SR', atk: 25, def: 0, hp: 30, spd: 0.2, score: 88, compare: '↑ 전투력 +64', down: false, desc: '화염의 기운이 깃든 명검. 보스 장비 예시.', equipped: false },
+    arm_leather: { name: '가죽 갑옷', type: '방어구', grade: 'N', atk: 0, def: 6, hp: 25, spd: 0.1, score: 22, compare: '장착 중', down: false, desc: '가볍고 질긴 기본 가죽 갑옷.', equipped: true },
+    arm_plate: { name: '기사단 판금 갑옷', type: '방어구', grade: 'SSR', atk: 5, def: 22, hp: 100, spd: -0.2, score: 92, compare: '↑ 전투력 +70', down: false, desc: '왕실 수호 기사단의 견고한 갑옷. 보스 장비 예시.', equipped: false },
+    acc_ring_speed: { name: '바람의 반지', type: '장신구', grade: 'R', atk: 4, def: 2, hp: 10, spd: 0.6, score: 27, compare: '↑ 전투력 +27', down: false, desc: '착용자의 발걸음을 가볍게 합니다. 보스 장비 예시.', equipped: false },
+    boots_leather: { name: '가죽 장화', type: '신발', grade: 'N', atk: 0, def: 1, hp: 8, spd: 0.35, score: 9, compare: '장착 중', down: false, desc: '발걸음을 가볍게 해 주는 기본 가죽 장화.', equipped: true },
+    boots_windstep: { name: '질풍의 장화', type: '신발', grade: 'R', atk: 0, def: 3, hp: 20, spd: 0.9, score: 24, compare: '↑ 전투력 +15', down: false, desc: '바람의 힘이 깃들어 이동 속도를 높이는 장화. 보스 장비 예시.', equipped: false }
+  };
+
+  function setModalText(id, value) { document.getElementById(id).textContent = value; }
+
+  function openModal(itemId) {
+    const item = items[itemId];
+    if (!item) return;
+    setModalText('modalTitle', item.name);
+    setModalText('modalSub', item.type + ' · 종합 ' + item.score);
+    const grade = document.getElementById('modalGrade');
+    grade.textContent = item.grade;
+    grade.className = 'badge grade-' + item.grade;
+    setModalText('modalAtk', item.atk);
+    setModalText('modalDef', item.def);
+    setModalText('modalHp', item.hp);
+    setModalText('modalSpd', item.spd.toFixed(1));
+    const compare = document.getElementById('modalCompare');
+    compare.innerHTML = '현재 장착 대비 <strong>' + item.compare + '</strong>';
+    compare.className = 'compare-line' + (item.down ? ' down' : '');
+    setModalText('modalDesc', item.desc);
+    setModalText('modalEquip', item.equipped ? '장착 해제' : '장착');
+    modal.classList.add('open');
+  }
+
+  function closeModal() { modal.classList.remove('open'); }
+
+  document.querySelectorAll('[data-item]').forEach(function (button) {
+    button.addEventListener('click', function () { openModal(button.dataset.item); });
+  });
+
+  document.querySelectorAll('[data-empty-slot]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const slot = button.dataset.emptySlot;
+      const chip = document.querySelector('.chip[data-filter="' + slot + '"]');
+      if (chip) { chip.click(); }
+      showToast(slot === 'accessory' ? '장신구 장비가 없습니다. 아래 인벤토리에서 선택하세요.' : '빈 슬롯입니다. 아래 인벤토리에서 선택하세요.');
+    });
+  });
+
+  document.querySelectorAll('[data-close-modal]').forEach(function (button) {
+    button.addEventListener('click', closeModal);
+  });
+  modal.addEventListener('click', function (event) {
+    if (event.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') closeModal();
+  });
+
+  const chips = Array.from(document.querySelectorAll('.chip[data-filter]'));
+  const cells = Array.from(document.querySelectorAll('#inventoryGrid .item-cell'));
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      const filter = chip.dataset.filter;
+      chips.forEach(function (other) { other.classList.toggle('active', other === chip); });
+      let visible = 0;
+      cells.forEach(function (cell) {
+        const show = filter === 'ALL' || cell.dataset.type === filter;
+        cell.hidden = !show;
+        if (show) visible += 1;
+      });
+      const detail = document.querySelector('.screen[data-screen="detail"] .inventory-head .count');
+      if (detail) detail.textContent = '보유 ' + visible + ' · 장착 3/4';
+    });
+  });
+
+  const sortBtn = document.getElementById('sortBtn');
+  sortBtn.addEventListener('click', function () {
+    sortBtn.textContent = sortBtn.textContent === '등급순' ? '슬롯순' : '등급순';
+  });
+
+  document.getElementById('autoEquipBtn').addEventListener('click', function () {
+    showToast('추천 장비를 장착했습니다.');
+  });
+  document.getElementById('unequipBtn').addEventListener('click', function () {
+    showToast('장비를 모두 해제했습니다.');
+  });
+
+  const initialScreen = location.hash.replace('#', '');
+  showScreen(initialScreen || 'title');
+  window.addEventListener('hashchange', function () {
+    showScreen(location.hash.replace('#', '') || 'title');
+  });
+
+  let toastTimer = 0;
+  function showToast(message) {
+    toast.textContent = message;
+    toast.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toast.classList.remove('show'); }, 1800);
+  }
+})();
+</script>
+</body>
+</html>

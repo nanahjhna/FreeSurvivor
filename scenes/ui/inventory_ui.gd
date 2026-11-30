@@ -603,7 +603,7 @@ func _equipped_item(slot: String) -> Dictionary:
 
 
 func _equipment_score(item: Dictionary) -> float:
-	return float(item.get("atk", 0)) * 3.0 + float(item.get("def", 0)) * 2.0 + float(item.get("hp", 0)) * 0.35 + float(item.get("spd", 0)) * 12.0
+	return GameData.equipment_score(item)
 
 
 func _add_equipment_comparison_marker(button: Button, item: Dictionary) -> void:

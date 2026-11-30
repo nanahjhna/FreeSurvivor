@@ -1,6 +1,16 @@
 extends Control
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
+const EQUIPMENT_SLOTS := [
+	{"type": "weapon", "title": "무기", "icon": "sword", "clock": 11},
+	{"type": "armor", "title": "방어구", "icon": "armor", "clock": 1},
+	{"type": "accessory", "title": "장신구", "icon": "ring", "clock": 5},
+	{"type": "boots", "title": "신발", "icon": "boots", "clock": 7},
+]
+const INVENTORY_COLUMNS := 4
+const INVENTORY_MAX_VISIBLE_ROWS := 4
+const INVENTORY_CELL_MIN_SIZE := Vector2(66.0, 66.0)
+const INVENTORY_GRID_V_SEPARATION := 6.0
 const STAT_EXPLANATIONS := {
 	"STR": "힘은 물리 공격력을 높입니다. 현재 적용되는 공격력에는 장비·증강 보너스도 반영됩니다.",
 	"AGI": "민첩은 이동 속도를 높입니다. 전투에서 이동과 회피에 영향을 줍니다.",
@@ -23,8 +33,18 @@ var detail_subtitle: Label
 var detail_name_row: HBoxContainer
 var detail_stats_grid: GridContainer
 var detail_stat_cells: Array[Control] = []
-var detail_equipment_row: HBoxContainer
-var detail_equipment_cells: Array[Label] = []
+var detail_slot_buttons: Dictionary = {}
+var inventory_scroll: ScrollContainer
+var inventory_grid: GridContainer
+var inventory_count_label: Label
+var inventory_sort_button: Button
+var inventory_filter_buttons: Dictionary = {}
+var inventory_item_buttons: Dictionary = {}
+var inventory_filter := "ALL"
+var inventory_sort_mode := "GRADE"
+var equipment_picker: Control
+var equipment_picker_slot: String = ""
+var equipment_picker_item_id: String = ""
 var detail_progress: Label
 var detail_progress_block: VBoxContainer
 var feedback_label: Label
@@ -126,7 +146,23 @@ func _show_intro() -> void:
 	preview_host.custom_minimum_size.y = clampf(get_viewport_rect().size.y * 0.3, 190.0, 320.0)
 	preview_host.add_theme_stylebox_override("panel", MobileChrome.surface())
 	body.add_child(preview_host)
-	_build_preview(preview_host)
+	var stage := HBoxContainer.new()
+	stage.add_theme_constant_override("separation", 8)
+	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	preview_host.add_child(stage)
+	var left_slots := VBoxContainer.new()
+	left_slots.add_theme_constant_override("separation", 8)
+	left_slots.alignment = BoxContainer.ALIGNMENT_CENTER
+	stage.add_child(left_slots)
+	var center_stage := VBoxContainer.new()
+	center_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage.add_child(center_stage)
+	var right_slots := VBoxContainer.new()
+	right_slots.add_theme_constant_override("separation", 8)
+	right_slots.alignment = BoxContainer.ALIGNMENT_CENTER
+	stage.add_child(right_slots)
+	_build_preview(center_stage, left_slots, right_slots)
 	body.add_child(MobileChrome.section_label("기본 능력치"))
 	var attr_grid := GridContainer.new()
 	attr_grid.columns = 3 if get_viewport_rect().size.x < 420.0 else 6
@@ -142,6 +178,7 @@ func _show_intro() -> void:
 	skills.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(skills)
 	_fill_skill_row(skills)
+	_build_inventory_section(body)
 	feedback_label = _add_feedback(body, "")
 	var footer := MobileChrome.add_footer(column)
 	deploy_button = MobileChrome.primary_button("출격 준비")
@@ -289,6 +326,18 @@ func _clear_screen():
 	preview_skill_clips.clear()
 	preview_skill_index = -1
 	preview_active_clip = &""
+	detail_slot_buttons.clear()
+	inventory_scroll = null
+	inventory_grid = null
+	inventory_count_label = null
+	inventory_sort_button = null
+	inventory_filter_buttons.clear()
+	inventory_item_buttons.clear()
+	inventory_filter = "ALL"
+	inventory_sort_mode = "GRADE"
+	equipment_picker = null
+	equipment_picker_slot = ""
+	equipment_picker_item_id = ""
 	_dragging = false
 	if is_instance_valid(screen_root):
 		remove_child(screen_root)
@@ -445,24 +494,9 @@ func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	else:
 		detail_stats_grid = null
 	detail_stat_cells.clear()
-	var equipment_row := HBoxContainer.new()
-	equipment_row.add_theme_constant_override("separation", 12)
-	# Equipment text is intentionally hidden on the character selection screen;
-	# equipment is managed from the village equipment menu.
-	equipment_row.visible = false
-	panel.add_child(equipment_row)
-	detail_equipment_row = equipment_row
-	var detail_equipment_weapon := UiStyle.make_label("", 14, Color(1.0, 0.84, 0.42))
-	var detail_equipment_armor := UiStyle.make_label("", 14, Color(1.0, 0.84, 0.42))
-	var detail_equipment_skill := UiStyle.make_label("", 14, Color(1.0, 0.84, 0.42))
-	detail_equipment_cells.clear()
-	detail_equipment_cells.append(detail_equipment_weapon)
-	detail_equipment_cells.append(detail_equipment_armor)
-	detail_equipment_cells.append(detail_equipment_skill)
-	for detail_equipment_cell in detail_equipment_cells:
-		detail_equipment_cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		detail_equipment_cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		detail_equipment_row.add_child(detail_equipment_cell)
+	var equipment_hint := UiStyle.make_label("모델 좌우 장비 칸을 눌러 장착 상태를 확인하고, 아래 인벤토리에서 장비를 교체합니다.", 12, UiStyle.MUTED)
+	equipment_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(equipment_hint)
 	var progress_block := VBoxContainer.new()
 	progress_block.add_theme_constant_override("separation", 2)
 	panel.add_child(progress_block)
@@ -723,9 +757,8 @@ func _update_selected_profile():
 			detail_stats_grid.remove_child(detail_stat_grid_child)
 			detail_stat_grid_child.queue_free()
 		detail_stat_cells.clear()
-		detail_equipment_cells[0].text = ""
-		detail_equipment_cells[1].text = ""
-		detail_equipment_cells[2].text = ""
+		_refresh_equipment_slots()
+		_refresh_inventory_grid()
 		detail_progress.text = ""
 		_set_preview_class(GameData.FIGHTER_ID, {})
 		return
@@ -747,10 +780,8 @@ func _update_selected_profile():
 	detail_subtitle.text = role_text
 	detail_subtitle.visible = not role_text.is_empty()
 	_populate_stat_grid(stats, class_id)
-	var equipment := _get_profile_equipment(profile)
-	detail_equipment_cells[0].text = str(equipment.weapon)
-	detail_equipment_cells[1].text = str(equipment.armor)
-	detail_equipment_cells[2].text = str(class_data.get("signature_skill", ""))
+	_refresh_equipment_slots()
+	_refresh_inventory_grid()
 	if _is_portrait_layout():
 		detail_progress.text = _passive_text(class_id)
 	else:
@@ -771,27 +802,450 @@ func _passive_text(class_id: String) -> String:
 	return ""
 
 
-func _get_profile_equipment(profile: Dictionary) -> Dictionary:
-	var state_value: Variant = profile.get("state", {})
-	var state: Dictionary = state_value if state_value is Dictionary else {}
-	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID))
-	var gear_value: Variant = state.get("equipped_gear", {})
-	var gear_by_class: Dictionary = gear_value if gear_value is Dictionary else {}
-	var equipped_value: Variant = gear_by_class.get(class_id, {})
-	var equipped: Dictionary = equipped_value if equipped_value is Dictionary else {}
-	var registered_character := CharacterRegistry.get_by_id(class_id)
-	var default_weapon := "없음"
-	if registered_character != null and registered_character.weapon_scene != null:
-		default_weapon = registered_character.weapon_name
-	var result := {"weapon": default_weapon, "armor": "없음"}
-	for item in state.get("inventory", []):
-		if not item is Dictionary:
+func _equipment_slot_def(slot: String) -> Dictionary:
+	for definition in EQUIPMENT_SLOTS:
+		if str(definition["type"]) == slot:
+			return definition
+	return {}
+
+
+func _equipment_slot_title(slot: String) -> String:
+	var definition := _equipment_slot_def(slot)
+	return str(definition.get("title", slot)) if not definition.is_empty() else slot
+
+
+func _equipment_slot_index(slot: String) -> int:
+	for index in range(EQUIPMENT_SLOTS.size()):
+		if str(EQUIPMENT_SLOTS[index].get("type", "")) == slot:
+			return index
+	return EQUIPMENT_SLOTS.size()
+
+
+func _find_equipped_item(items: Array[Dictionary], gear: Dictionary, slot: String) -> Dictionary:
+	var item_id := str(gear.get(slot, ""))
+	if item_id.is_empty():
+		return {}
+	for item in items:
+		if str(item.get("id", "")) == item_id:
+			return item
+	return {}
+
+
+func _equipment_display_name(item: Dictionary) -> String:
+	if item.is_empty():
+		return "비어 있음"
+	var icon := str(item.get("icon", ""))
+	var item_name := str(item.get("name", "이름 없음"))
+	return "%s %s" % [icon, item_name] if not icon.is_empty() else item_name
+
+
+func _item_summary(item: Dictionary) -> String:
+	if item.is_empty():
+		return "비어 있음"
+	var parts: Array[String] = []
+	var grade := str(item.get("grade", ""))
+	if not grade.is_empty():
+		parts.append(grade)
+	for entry in [["atk", "공격"], ["def", "방어"], ["hp", "HP"], ["spd", "속도"]]:
+		var value := float(item.get(str(entry[0]), 0.0))
+		if not is_zero_approx(value):
+			parts.append("%s %s" % [str(entry[1]), String.num(value, 1)])
+	return " · ".join(parts)
+
+
+func _tighten_slot_button(button: Button) -> void:
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var style := button.get_theme_stylebox(state)
+		if style is StyleBoxFlat:
+			style.content_margin_left = 3
+			style.content_margin_right = 3
+			style.content_margin_top = 2
+			style.content_margin_bottom = 2
+
+
+func _refresh_equipment_slots() -> void:
+	if detail_slot_buttons.is_empty():
+		return
+	var profile_exists := not GameData.get_character_profile(selected_character_id).is_empty()
+	var items := GameData.get_character_inventory(selected_character_id)
+	var gear := GameData.get_character_equipped_gear(selected_character_id)
+	for definition in EQUIPMENT_SLOTS:
+		var slot := str(definition["type"])
+		var button := detail_slot_buttons.get(slot) as Button
+		if button == null:
 			continue
-		if str(item.get("id", "")) == str(equipped.get("weapon", "__none__")):
-			result.weapon = str(item.get("name", "없음"))
-		if str(item.get("id", "")) == str(equipped.get("armor", "__none__")):
-			result.armor = str(item.get("name", "없음"))
-	return result
+		var item := _find_equipped_item(items, gear, slot)
+		var equipped := not item.is_empty()
+		var grade := str(item.get("grade", "")) if equipped else ""
+		UiStyle.skin_button(
+			button,
+			UiStyle.SELECTED if equipped else UiStyle.WOOD,
+			UiStyle.grade_color(grade) if equipped else UiStyle.STEEL,
+			UiStyle.IVORY
+		)
+		_tighten_slot_button(button)
+		UiStyle.button_icon(button, str(definition["icon"]), 24, true)
+		button.text = "%s\n%s" % [str(definition["title"]), _equipment_display_name(item) if equipped else "비어 있음"]
+		button.tooltip_text = "%s · %s\n눌러서 장비 확인" % [str(definition["title"]), _item_summary(item)]
+		button.disabled = not profile_exists
+		_set_badge(button, "GradeBadge", grade, PRESET_TOP_RIGHT, -32.0, 2.0, -3.0, 18.0, UiStyle.grade_color(grade), not grade.is_empty())
+
+
+func _build_inventory_section(parent: VBoxContainer) -> void:
+	parent.add_child(MobileChrome.section_label("인벤토리"))
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 6)
+	parent.add_child(header)
+	inventory_count_label = UiStyle.make_label("", 13, UiStyle.MUTED)
+	inventory_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(inventory_count_label)
+	inventory_sort_button = MobileChrome.ghost_button("등급순", Vector2(74, 36))
+	inventory_sort_button.add_theme_font_size_override("font_size", 12)
+	inventory_sort_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	inventory_sort_button.pressed.connect(_toggle_inventory_sort)
+	header.add_child(inventory_sort_button)
+	var unequip_all := MobileChrome.ghost_button("일괄해제", Vector2(84, 36))
+	unequip_all.add_theme_font_size_override("font_size", 12)
+	unequip_all.size_flags_horizontal = Control.SIZE_SHRINK_END
+	unequip_all.pressed.connect(_unequip_all_selected)
+	header.add_child(unequip_all)
+	var auto_equip := MobileChrome.primary_button("자동장착", Vector2(92, 36))
+	auto_equip.add_theme_font_size_override("font_size", 13)
+	auto_equip.size_flags_horizontal = Control.SIZE_SHRINK_END
+	auto_equip.pressed.connect(_auto_equip_selected)
+	header.add_child(auto_equip)
+	var filters := HBoxContainer.new()
+	filters.add_theme_constant_override("separation", 4)
+	parent.add_child(filters)
+	for entry in [["ALL", "전체"], ["weapon", "무기"], ["armor", "방어구"], ["accessory", "장신구"], ["boots", "신발"]]:
+		var filter_id := str(entry[0])
+		var chip := MobileChrome.filter_chip(str(entry[1]), inventory_filter == filter_id)
+		chip.pressed.connect(_set_inventory_filter.bind(filter_id))
+		filters.add_child(chip)
+		inventory_filter_buttons[filter_id] = chip
+	inventory_scroll = ScrollContainer.new()
+	inventory_scroll.name = "InventoryScroll"
+	inventory_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	inventory_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	inventory_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	parent.add_child(inventory_scroll)
+	inventory_grid = GridContainer.new()
+	inventory_grid.columns = INVENTORY_COLUMNS
+	inventory_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_grid.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	inventory_grid.add_theme_constant_override("h_separation", 6)
+	inventory_grid.add_theme_constant_override("v_separation", int(INVENTORY_GRID_V_SEPARATION))
+	inventory_scroll.add_child(inventory_grid)
+
+
+func _set_inventory_filter(filter_id: String) -> void:
+	inventory_filter = filter_id
+	for id in inventory_filter_buttons.keys():
+		MobileChrome.apply_chip(inventory_filter_buttons[id] as Button, id == filter_id)
+	_refresh_inventory_grid()
+
+
+func _toggle_inventory_sort() -> void:
+	inventory_sort_mode = "SLOT" if inventory_sort_mode == "GRADE" else "GRADE"
+	inventory_sort_button.text = "등급순" if inventory_sort_mode == "GRADE" else "슬롯순"
+	_refresh_inventory_grid()
+
+
+func _refresh_inventory_grid() -> void:
+	if inventory_grid == null:
+		return
+	for child in inventory_grid.get_children():
+		inventory_grid.remove_child(child)
+		child.queue_free()
+	inventory_item_buttons.clear()
+	var items := GameData.get_character_inventory(selected_character_id)
+	if inventory_filter != "ALL":
+		var filtered: Array[Dictionary] = []
+		for item in items:
+			if str(item.get("type", "")) == inventory_filter:
+				filtered.append(item)
+		items = filtered
+	items.sort_custom(func(a: Dictionary, b: Dictionary):
+		if inventory_sort_mode == "SLOT":
+			var slot_a := _equipment_slot_index(str(a.get("type", "")))
+			var slot_b := _equipment_slot_index(str(b.get("type", "")))
+			if slot_a != slot_b:
+				return slot_a < slot_b
+		else:
+			var rank_a := GameData.equipment_grade_rank(str(a.get("grade", "")))
+			var rank_b := GameData.equipment_grade_rank(str(b.get("grade", "")))
+			if rank_a != rank_b:
+				return rank_a > rank_b
+		return GameData.equipment_score(a) > GameData.equipment_score(b)
+	)
+	var gear := GameData.get_character_equipped_gear(selected_character_id)
+	var all_items := GameData.get_character_inventory(selected_character_id)
+	var equipped_count := 0
+	for definition in EQUIPMENT_SLOTS:
+		if not _find_equipped_item(all_items, gear, str(definition["type"])).is_empty():
+			equipped_count += 1
+	if inventory_count_label != null:
+		inventory_count_label.text = "보유 %d · 장착 %d/%d" % [all_items.size(), equipped_count, EQUIPMENT_SLOTS.size()]
+	for item in items:
+		var item_id := str(item.get("id", ""))
+		var slot := str(item.get("type", ""))
+		var equipped_item := _find_equipped_item(all_items, gear, slot)
+		var is_current := not equipped_item.is_empty() and item_id == str(equipped_item.get("id", ""))
+		var button := Button.new()
+		button.name = "InvItem_%s" % item_id
+		button.custom_minimum_size = INVENTORY_CELL_MIN_SIZE
+		button.add_theme_font_size_override("font_size", 11)
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.autowrap_mode = TextServer.AUTOWRAP_OFF
+		button.text = "%s\n%s" % [str(item.get("icon", "◆")), str(item.get("name", "이름 없음"))]
+		var tooltip_parts: Array[String] = [_equipment_slot_title(slot)]
+		var grade_text := str(item.get("grade", ""))
+		if not grade_text.is_empty():
+			tooltip_parts.append(grade_text)
+		button.tooltip_text = "%s\n%s" % [" · ".join(tooltip_parts), _item_summary(item)]
+		UiStyle.skin_button(
+			button,
+			UiStyle.SELECTED if is_current else UiStyle.WOOD,
+			UiStyle.grade_color(str(item.get("grade", ""))),
+			UiStyle.IVORY
+		)
+		_tighten_slot_button(button)
+		button.pressed.connect(_open_item_modal.bind(item_id))
+		inventory_grid.add_child(button)
+		inventory_item_buttons[item_id] = button
+		if is_current:
+			_set_badge(button, "EquippedBadge", "장착", PRESET_TOP_LEFT, 3.0, 2.0, 30.0, 18.0, UiStyle.GOLD_BRIGHT, true)
+		else:
+			var comparison: Dictionary = GameData.equipment_compare(item, equipped_item)
+			var direction := int(comparison.get("direction", 0))
+			var marker := "↑" if direction > 0 else ("↓" if direction < 0 else "")
+			_set_badge(button, "CompareBadge", marker, PRESET_TOP_RIGHT, -26.0, 2.0, -3.0, 20.0, UiStyle.RECOVERY if direction > 0 else UiStyle.DANGER_EDGE, not marker.is_empty())
+	if items.is_empty():
+		var empty := UiStyle.make_label("표시할 아이템이 없습니다.", 13, UiStyle.MUTED)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		inventory_grid.add_child(empty)
+	_refresh_inventory_scroll_height(items.size())
+
+
+func _set_badge(button: Button, badge_name: String, text_value: String, preset: int, left: float, top: float, right: float, bottom: float, color: Color, visible_badge: bool) -> void:
+	var badge := button.get_node_or_null(badge_name) as Label
+	if badge == null:
+		badge = UiStyle.make_label("", 10, color)
+		badge.name = badge_name
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_theme_constant_override("outline_size", 3)
+		badge.add_theme_color_override("font_outline_color", UiStyle.ASPHALT)
+		button.add_child(badge)
+	badge.set_anchors_preset(preset)
+	badge.offset_left = left
+	badge.offset_top = top
+	badge.offset_right = right
+	badge.offset_bottom = bottom
+	badge.text = text_value
+	badge.add_theme_color_override("font_color", color)
+	badge.visible = visible_badge
+
+
+func _format_compare_value(value: float) -> String:
+	if absf(value - roundf(value)) < 0.01:
+		return String.num_int64(int(roundf(value)))
+	return String.num(value, 2)
+
+
+func _refresh_inventory_scroll_height(item_count: int) -> void:
+	if inventory_scroll == null:
+		return
+	var rows := ceili(float(maxi(item_count, 1)) / float(INVENTORY_COLUMNS))
+	var visible_rows := mini(rows, INVENTORY_MAX_VISIBLE_ROWS)
+	var height := float(visible_rows) * INVENTORY_CELL_MIN_SIZE.y + float(maxi(visible_rows - 1, 0)) * INVENTORY_GRID_V_SEPARATION
+	inventory_scroll.custom_minimum_size.y = height
+
+
+func _open_equipment_picker(slot: String) -> void:
+	if not is_instance_valid(screen_root):
+		return
+	if GameData.get_character_profile(selected_character_id).is_empty():
+		if feedback_label:
+			feedback_label.text = "선택한 캐릭터의 저장 데이터를 찾을 수 없습니다."
+		return
+	var items := GameData.get_character_inventory(selected_character_id)
+	var gear := GameData.get_character_equipped_gear(selected_character_id)
+	var item := _find_equipped_item(items, gear, slot)
+	if item.is_empty():
+		_set_inventory_filter(slot)
+		if feedback_label:
+			feedback_label.text = "%s 장비가 없습니다. 아래 인벤토리에서 선택하세요." % _equipment_slot_title(slot)
+		return
+	_open_item_modal(str(item.get("id", "")))
+
+
+func _open_item_modal(item_id: String) -> void:
+	var item := GameData.get_character_inventory_item(selected_character_id, item_id)
+	if item.is_empty() or not is_instance_valid(screen_root):
+		return
+	_close_equipment_picker()
+	var slot := str(item.get("type", ""))
+	equipment_picker_slot = slot
+	equipment_picker_item_id = item_id
+	var root := Control.new()
+	root.name = "ItemDetailModal"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	screen_root.add_child(root)
+	equipment_picker = root
+	var scrim := ColorRect.new()
+	scrim.color = UiStyle.SCRIM
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(scrim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(center)
+	var viewport_size := get_viewport_rect().size
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(
+		minf(430.0, viewport_size.x - 28.0),
+		minf(600.0, maxf(320.0, viewport_size.y - 90.0))
+	)
+	panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.GOLD, Vector2(12, 9)))
+	center.add_child(panel)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 8)
+	scroll.add_child(column)
+	var header := UiStyle.notice_board()
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 10)
+	header.add_child(header_row)
+	header_row.add_child(UiStyle.make_title(str(item.get("icon", "◆")), 28))
+	var info_column := VBoxContainer.new()
+	info_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(info_column)
+	var grade := str(item.get("grade", ""))
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 6)
+	info_column.add_child(title_row)
+	var title := UiStyle.make_title(str(item.get("name", "이름 없음")), 19)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_row.add_child(title)
+	if not grade.is_empty():
+		title_row.add_child(UiStyle.make_label(grade, 11, UiStyle.grade_color(grade)))
+	info_column.add_child(UiStyle.make_label(
+		"%s · 종합 %s" % [_equipment_slot_title(slot), _format_compare_value(GameData.equipment_score(item))],
+		12,
+		UiStyle.MUTED
+	))
+	column.add_child(header)
+	var desc := UiStyle.make_label(str(item.get("desc", "")), 13, UiStyle.IVORY)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(desc)
+	var gear := GameData.get_character_equipped_gear(selected_character_id)
+	var all_items := GameData.get_character_inventory(selected_character_id)
+	var equipped_item := _find_equipped_item(all_items, gear, slot)
+	var is_current := not equipped_item.is_empty() and item_id == str(equipped_item.get("id", ""))
+	var comparison: Dictionary = GameData.equipment_compare(item, equipped_item)
+	var banner := UiStyle.make_panel(UiStyle.INK_SOFT)
+	var banner_row := HBoxContainer.new()
+	banner_row.add_theme_constant_override("separation", 8)
+	banner.add_child(banner_row)
+	banner_row.add_child(UiStyle.make_label("현재 장착 대비", 12, UiStyle.MUTED))
+	var banner_value := UiStyle.make_label("동일", 13, UiStyle.MUTED)
+	banner_value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	banner_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var direction := int(comparison.get("direction", 0))
+	var score_delta := absf(float(comparison.get("score_delta", 0.0)))
+	if direction > 0:
+		banner_value.text = "↑ 전투력 +%s" % _format_compare_value(score_delta)
+		banner_value.add_theme_color_override("font_color", UiStyle.RECOVERY)
+	elif direction < 0:
+		banner_value.text = "↓ 전투력 -%s" % _format_compare_value(score_delta)
+		banner_value.add_theme_color_override("font_color", UiStyle.DANGER_EDGE)
+	banner_row.add_child(banner_value)
+	column.add_child(banner)
+	for field in comparison.get("fields", []):
+		var before := float(field.get("before", 0.0))
+		var after := float(field.get("after", 0.0))
+		var delta := float(field.get("delta", 0.0))
+		if is_equal_approx(before, after) and is_zero_approx(after):
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var key_label := UiStyle.make_label(str(field.get("label", "")), 13, UiStyle.MUTED)
+		key_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(key_label)
+		var value_text := _format_compare_value(after) if is_current else "%s → %s" % [_format_compare_value(before), _format_compare_value(after)]
+		var tint := UiStyle.IVORY if is_current or is_zero_approx(delta) else (UiStyle.RECOVERY if delta > 0.0 else UiStyle.DANGER_EDGE)
+		row.add_child(UiStyle.make_label(value_text, 14, tint))
+		column.add_child(row)
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 8)
+	column.add_child(footer)
+	var action := MobileChrome.primary_button("장착 해제" if is_current else "장착", Vector2(0, 46))
+	action.pressed.connect(_on_item_action.bind(item_id))
+	footer.add_child(action)
+	var close_button := MobileChrome.ghost_button("닫기", Vector2(0, 46))
+	close_button.pressed.connect(_close_equipment_picker)
+	footer.add_child(close_button)
+
+
+func _close_equipment_picker() -> void:
+	if is_instance_valid(equipment_picker):
+		var picker := equipment_picker
+		equipment_picker = null
+		picker.queue_free()
+	equipment_picker_slot = ""
+	equipment_picker_item_id = ""
+
+
+func _on_item_action(item_id: String) -> void:
+	var item := GameData.get_character_inventory_item(selected_character_id, item_id)
+	if item.is_empty():
+		return
+	var slot := str(item.get("type", ""))
+	var gear := GameData.get_character_equipped_gear(selected_character_id)
+	var is_current := str(gear.get(slot, "")) == item_id
+	var changed := GameData.unequip_character_slot(selected_character_id, slot) if is_current else GameData.equip_character_item(selected_character_id, item_id)
+	if not changed:
+		UiFeedback.show_error("장비를 변경하지 못했습니다.")
+		return
+	UiStyle.play_sfx("equip", -2.0)
+	UiFeedback.show_success("장비를 해제했습니다." if is_current else "장비를 장착했습니다.")
+	_close_equipment_picker()
+	_update_selected_profile()
+
+
+func _auto_equip_selected() -> void:
+	if GameData.get_character_profile(selected_character_id).is_empty():
+		UiFeedback.show_error("선택한 캐릭터의 저장 데이터를 찾을 수 없습니다.")
+		return
+	if not GameData.auto_equip_character(selected_character_id):
+		UiFeedback.show_success("이미 슬롯별 최고 장비가 장착되어 있습니다.")
+		return
+	UiStyle.play_sfx("equip", -2.0)
+	UiFeedback.show_success("추천 장비를 장착했습니다.")
+	_close_equipment_picker()
+	_update_selected_profile()
+
+
+func _unequip_all_selected() -> void:
+	if GameData.get_character_profile(selected_character_id).is_empty():
+		UiFeedback.show_error("선택한 캐릭터의 저장 데이터를 찾을 수 없습니다.")
+		return
+	if not GameData.unequip_all_character_slots(selected_character_id):
+		UiFeedback.show_success("장착된 장비가 없습니다.")
+		return
+	UiStyle.play_sfx("equip", -2.0)
+	UiFeedback.show_success("장비를 모두 해제했습니다.")
+	_close_equipment_picker()
+	_update_selected_profile()
 
 
 func _format_play_time(total_seconds: int) -> String:
@@ -829,7 +1283,29 @@ func _enter_selected_character():
 	GameManager.go_to_deploy()
 
 
-func _build_preview(parent: Control):
+func _build_equipment_slots(left_column: Control, right_column: Control) -> void:
+	detail_slot_buttons.clear()
+	var slot_width := 68.0 if get_viewport_rect().size.x >= 380.0 else 60.0
+	var slot_height := 74.0 if get_viewport_rect().size.x >= 380.0 else 68.0
+	for index in range(EQUIPMENT_SLOTS.size()):
+		var definition: Dictionary = EQUIPMENT_SLOTS[index]
+		var slot := str(definition["type"])
+		var button := Button.new()
+		button.name = "EquipSlot_%s" % slot
+		button.custom_minimum_size = Vector2(slot_width, slot_height)
+		button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		button.add_theme_font_size_override("font_size", 11)
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.pressed.connect(_open_equipment_picker.bind(slot))
+		if index < 2:
+			left_column.add_child(button)
+		else:
+			right_column.add_child(button)
+		detail_slot_buttons[slot] = button
+	_refresh_equipment_slots()
+
+
+func _build_preview(parent: Control, left_column: Control, right_column: Control):
 	preview_zoom = 1.0
 	preview_container = SubViewportContainer.new()
 	var viewport_size := get_viewport_rect().size
@@ -844,11 +1320,14 @@ func _build_preview(parent: Control):
 	preview_container.mouse_filter = Control.MOUSE_FILTER_STOP
 	preview_container.gui_input.connect(_on_preview_input)
 	var preview_frame := PanelContainer.new()
-	preview_frame.custom_minimum_size = Vector2(preview_width + 4.0, preview_height + 4.0)
+	preview_frame.custom_minimum_size = Vector2(0.0 if portrait else preview_width + 4.0, preview_height + 4.0)
 	preview_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	preview_frame.add_theme_stylebox_override("panel", UiStyle.art_panel())
 	parent.add_child(preview_frame)
+	var model_label := UiStyle.make_label("3D 미리보기 · 드래그로 회전", 11, UiStyle.MUTED)
+	model_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(model_label)
 	var preview_stack := Control.new()
 	preview_stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	preview_frame.add_child(preview_stack)
@@ -856,12 +1335,15 @@ func _build_preview(parent: Control):
 	preview_stack.add_child(preview_container)
 	var zoom_box := PanelContainer.new()
 	zoom_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	zoom_box.offset_left = -156.0
-	zoom_box.offset_top = -52.0
-	zoom_box.offset_right = -8.0
-	zoom_box.offset_bottom = -8.0
+	zoom_box.anchor_left = 0.5
+	zoom_box.anchor_right = 0.5
+	zoom_box.offset_left = -74.0
+	zoom_box.offset_top = -126.0
+	zoom_box.offset_right = 74.0
+	zoom_box.offset_bottom = -82.0
 	zoom_box.add_theme_stylebox_override("panel", UiStyle.panel_style(Color(UiStyle.ASPHALT, 0.88), UiStyle.STEEL, 1))
 	preview_stack.add_child(zoom_box)
+	_build_equipment_slots(left_column, right_column)
 	var zoom_row := HBoxContainer.new()
 	zoom_row.add_theme_constant_override("separation", 4)
 	zoom_box.add_child(zoom_row)
@@ -1051,12 +1533,18 @@ func _on_preview_input(event: InputEvent):
 
 func _unhandled_input(event: InputEvent):
 	if event.is_action_pressed("ui_cancel"):
+		if is_instance_valid(equipment_picker):
+			_close_equipment_picker()
+			get_viewport().set_input_as_handled()
+			return
 		if screen_mode == "intro":
 			_show_roster()
 		else:
 			GameManager.go_to_title()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_accept"):
+		if is_instance_valid(equipment_picker):
+			return
 		if screen_mode == "intro":
 			_enter_selected_character()
 		else:

@@ -167,5 +167,5 @@
 - docs/CHAT_HISTORY.md
 - project.godot, export_presets.cfg
 - scripts/game_data.gd, data/skill_catalog.json, data/skills/
-- assets/map/Medieval Village MegaKit[Standard]/License_Standard.txt
+- 마을 배경: `scenes/stages/village_environment.gd`의 코드 생성 메시와 재질(외부 마을 키트 미사용)
 - assets/map/Stylized Nature MegaKit[Standard]/License_Standard.txt

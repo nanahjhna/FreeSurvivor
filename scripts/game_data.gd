@@ -49,6 +49,7 @@ const DEFAULT_EQUIPPED_GEAR := {
 	"char01": {"weapon": null, "armor": null, "accessory": null, "boots": "boots_leather"},
 	"char02": {"weapon": "wpn_iron_sword", "armor": "arm_leather", "accessory": null, "boots": "boots_leather"}
 }
+const EQUIPMENT_SLOTS := ["weapon", "armor", "accessory", "boots"]
 const DEFAULT_CHARACTER_STATS := {
 	"char01": {"base_hp": 105.0, "base_atk": 18.0, "base_def": 7.0},
 	"char02": {"base_hp": 120.0, "base_atk": 20.0, "base_def": 10.0}
@@ -485,6 +486,180 @@ func _get_inventory_item(item_id: String) -> Dictionary:
 		if item.get("id", "") == item_id:
 			return item
 	return {}
+
+
+func get_character_inventory(character_id: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var profile := get_character_profile(character_id)
+	if profile.is_empty():
+		return result
+	var state_value: Variant = profile.get("state", {})
+	var state: Dictionary = state_value if state_value is Dictionary else {}
+	var source: Variant = inventory if character_id == active_character_id or active_character_id.is_empty() else state.get("inventory", [])
+	if not source is Array:
+		return result
+	for item in source:
+		if item is Dictionary:
+			result.append(item)
+	return result
+
+
+func get_character_inventory_item(character_id: String, item_id: String) -> Dictionary:
+	if item_id.is_empty():
+		return {}
+	for item in get_character_inventory(character_id):
+		if str(item.get("id", "")) == item_id:
+			return item
+	return {}
+
+
+func get_character_equipped_gear(character_id: String) -> Dictionary:
+	var profile := get_character_profile(character_id)
+	if profile.is_empty():
+		return {}
+	var class_id := str(profile.get("class_id", FIGHTER_ID))
+	var defaults_value: Variant = DEFAULT_EQUIPPED_GEAR.get(class_id, {})
+	var result: Dictionary = defaults_value.duplicate(true) if defaults_value is Dictionary else {}
+	var gear_value: Variant = {}
+	if character_id == active_character_id or active_character_id.is_empty():
+		gear_value = equipped_gear.get(class_id, {})
+	else:
+		var state_value: Variant = profile.get("state", {})
+		var state: Dictionary = state_value if state_value is Dictionary else {}
+		var gear_by_class_value: Variant = state.get("equipped_gear", {})
+		var gear_by_class: Dictionary = gear_by_class_value if gear_by_class_value is Dictionary else {}
+		gear_value = gear_by_class.get(class_id, {})
+	if gear_value is Dictionary:
+		result.merge(gear_value, true)
+	return result
+
+
+func equipment_score(item: Dictionary) -> float:
+	if item.is_empty():
+		return 0.0
+	return float(item.get("atk", 0)) * 3.0 + float(item.get("def", 0)) * 2.0 + float(item.get("hp", 0)) * 0.35 + float(item.get("spd", 0)) * 12.0
+
+
+func equipment_grade_rank(grade: String) -> int:
+	match grade:
+		"SSR": return 4
+		"SR": return 3
+		"R": return 2
+		"N": return 1
+	return 0
+
+
+func equipment_compare(candidate: Dictionary, equipped: Dictionary) -> Dictionary:
+	var fields: Array[Dictionary] = []
+	for entry in [["atk", "공격력"], ["def", "방어력"], ["hp", "체력"], ["spd", "이동속도"]]:
+		var key := str(entry[0])
+		var before := float(equipped.get(key, 0.0))
+		var after := float(candidate.get(key, 0.0))
+		fields.append({"key": key, "label": str(entry[1]), "before": before, "after": after, "delta": after - before})
+	var score_delta := equipment_score(candidate) - equipment_score(equipped)
+	var direction := 0
+	if score_delta > 0.001:
+		direction = 1
+	elif score_delta < -0.001:
+		direction = -1
+	return {"score_delta": score_delta, "direction": direction, "fields": fields}
+
+
+func best_equipment_for_slot(items: Array[Dictionary], slot: String) -> Dictionary:
+	var best: Dictionary = {}
+	var best_score := -INF
+	for item in items:
+		if str(item.get("type", "")) != slot:
+			continue
+		var score := equipment_score(item)
+		if score > best_score:
+			best = item
+			best_score = score
+	return best
+
+
+func equip_character_item(character_id: String, item_id: String) -> bool:
+	var item := get_character_inventory_item(character_id, item_id)
+	if item.is_empty():
+		return false
+	var slot := str(item.get("type", ""))
+	if not EQUIPMENT_SLOTS.has(slot):
+		return false
+	return _set_character_equipment(character_id, slot, item_id)
+
+
+func unequip_character_slot(character_id: String, slot: String) -> bool:
+	if not EQUIPMENT_SLOTS.has(slot):
+		return false
+	return _set_character_equipment(character_id, slot, null)
+
+
+func auto_equip_character(character_id: String) -> bool:
+	var items := get_character_inventory(character_id)
+	var gear := get_character_equipped_gear(character_id)
+	var changed := false
+	for slot in EQUIPMENT_SLOTS:
+		var best := best_equipment_for_slot(items, slot)
+		if best.is_empty():
+			continue
+		var best_id := str(best.get("id", ""))
+		if str(gear.get(slot, "")) != best_id:
+			gear[slot] = best_id
+			changed = true
+	if not changed:
+		return false
+	return _write_character_gear(character_id, gear)
+
+
+func unequip_all_character_slots(character_id: String) -> bool:
+	var gear := get_character_equipped_gear(character_id)
+	var changed := false
+	for slot in EQUIPMENT_SLOTS:
+		var equipped_id: Variant = gear.get(slot, null)
+		if equipped_id != null and not str(equipped_id).is_empty():
+			gear[slot] = null
+			changed = true
+	if not changed:
+		return false
+	return _write_character_gear(character_id, gear)
+
+
+func _set_character_equipment(character_id: String, slot: String, item_id: Variant) -> bool:
+	var gear := get_character_equipped_gear(character_id)
+	gear[slot] = null if item_id == null or str(item_id).is_empty() else str(item_id)
+	return _write_character_gear(character_id, gear)
+
+
+func _write_character_gear(character_id: String, gear: Dictionary) -> bool:
+	var profile: Dictionary = get_character_profile(character_id)
+	if profile.is_empty():
+		return false
+	var state_value: Variant = profile.get("state", {})
+	if not state_value is Dictionary:
+		return false
+	var state: Dictionary = state_value
+	var class_id := str(profile.get("class_id", FIGHTER_ID))
+	var defaults_value: Variant = DEFAULT_EQUIPPED_GEAR.get(class_id, {})
+	var defaults: Dictionary = defaults_value if defaults_value is Dictionary else {}
+	for key in defaults:
+		if not gear.has(key):
+			gear[key] = defaults[key]
+	var gear_by_class_value: Variant = state.get("equipped_gear", {})
+	var gear_by_class: Dictionary = gear_by_class_value if gear_by_class_value is Dictionary else {}
+	gear_by_class[class_id] = gear
+	state["equipped_gear"] = gear_by_class
+	profile["state"] = state
+	character_profiles[character_id] = profile
+	if character_id == active_character_id or active_character_id.is_empty():
+		var runtime_value: Variant = equipped_gear.get(get_leader_id(), {})
+		var runtime_gear: Dictionary = runtime_value if runtime_value is Dictionary else {}
+		for slot in EQUIPMENT_SLOTS:
+			runtime_gear[slot] = gear.get(slot, null)
+		equipped_gear[get_leader_id()] = runtime_gear
+		recalculate_party_stats()
+	data_updated.emit()
+	return save_to_disk()
+
 
 func set_party_member(_slot_idx: int, _char_id: String) -> bool:
 	return false
