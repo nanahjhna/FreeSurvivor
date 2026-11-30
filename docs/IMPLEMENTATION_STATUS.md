@@ -18,12 +18,76 @@
 | 3D 마을 | 구현 | 기존 마을 씬·이동·시설을 보존하고 배경 메시를 코드 생성으로 전환 |
 | 던전 입장 | 부분 구현 | 실제 던전 데이터 연결 여부 확인 필요 |
 | 전투 HUD | 부분 구현 | 기존 전투 로직과 입력을 유지 |
-| 레벨업 스킬 선택 | 부분 구현 | 기존 스킬 데이터와 선택 처리 연결, 전투 슬롯은 Q/W/E/R 4개 |
+| 레벨업 스킬 선택 | 부분 구현 | 기존 스킬 데이터와 선택 처리 연결, 전투 슬롯은 Q/W/E/R/D/F 6개(5·6번은 빈 슬롯) |
 | 전투 결과 | 부분 구현 | 보상 중복 방지와 저장 연동 필요 |
 | 캐릭터 정보/장비/인벤토리 | 부분 구현 | 실제 장착·아이템 데이터 연결, 신발 슬롯 포함 |
 | 대장간 | 부분 구현 | 기존 장비 관리 화면을 재사용하며 무기·방어구·장신구·신발 슬롯 표시 |
 | 영구 능력치 강화 | 구현 | 여관 구매 골드·캐릭터 영구 EXP·레벨업 능력치·저장 연동 |
 | 설정/일시정지 | 부분 구현 | 기존 설정과 전투 일시정지 경로 재사용 |
+
+## 2026-11-30 전투 스킬 슬롯 6개 확장
+
+- 구현: 전투 슬롯을 Q/W/E/R/D/F 6개로 확장했습니다. 슬롯 목록은 `CharacterSkillDatabase.COMBAT_SLOTS` 한 곳에서 관리합니다.
+- 구현: 5·6번(D/F)은 캐릭터 리소스에 기본 장착이 있으면 채워지고, 없으면 빈 슬롯으로 시작합니다. 스킬 화면과 전투 HUD에 두 칸이 항상 표시되고, 보유 스킬은 스킬 화면에서 장착할 수 있으며 기존 슬롯과 교체됩니다.
+- 구현: 자동 전투는 6개 슬롯을 후보로 평가하고, 체력 70% 이하일 때는 장착된 회복 스킬을 슬롯 위치와 무관하게 우선 사용합니다.
+- 호환: 세이브 스키마 버전과 스킬 장착 버전은 변경하지 않았습니다. 기존 Q/W/E/R 장착은 유지하고, 예전 A/S 값은 계속 무시하며, D/F는 빈 값으로 채워 저장합니다.
+- 확인 필요: 6칸 HUD와 스킬 화면의 실기기 터치·겹침은 실제 화면에서 추가 확인이 필요합니다.
+
+## 2026-11-30 캐릭터 상세 전투 스킬 슬롯 6칸 표시
+
+- 구현: 캐릭터 상세 화면의 스킬 영역을 기존 등록 스킬 4개 목록에서 Q/W/E/R/D/F 6칸으로 바꿨습니다. 빈 슬롯도 한 칸으로 표시합니다.
+- 구현: `GameData.get_profile_skill_loadout()`를 추가해 선택한 프로필의 저장된 장착 상태를 읽습니다. 활성 캐릭터의 `GameData.skill_loadout`과 섞지 않으며, 저장하거나 활성 캐릭터를 바꾸지 않습니다.
+- 구현: 장착된 칸은 `skills`·`skill_ids`·`SkillRegistry`에서 `SkillData`를 찾아 기존 애니메이션 미리보기를 재생합니다. 빈 칸은 장착 안내 문구를 표시합니다.
+- 호환: 세이브 스키마 버전과 스킬 장착 버전은 변경하지 않았습니다. 예전 A/S 값은 상세 화면에서도 표시하지 않습니다.
+- 확인 필요: 세로 화면에서 6개 버튼의 줄바꿈·겹침은 실기기에서 추가 확인이 필요합니다.
+
+## 2026-11-30 전투 전용 BGM
+
+- 구현: `BattleBgmManager` 오토로드가 `bgm1_The_Weight_of_Concrete.mp3`를 반복 재생합니다. 전투 진입 시 시작하고, 패배·승리 결과 상태 또는 비전투 화면 이동 시 정지합니다.
+- 구현: `GameManager.location_changed`·`state_changed`를 구독합니다. 일시정지·레벨업·보스 선택 오버레이에서는 계속 재생하며, 재도전 시 다시 처음부터 재생합니다.
+- 구현: `BGM` 오디오 버스만 추가해 설정 화면의 `음악` 슬라이더가 연결됩니다. `SfxManager` 오토로드와 `SFX` 재생은 복원하지 않았습니다.
+- 호환: 세이브 스키마·스킬 장착 버전·캐릭터 데이터는 변경하지 않았습니다.
+- 확인: Godot 4.7.2 headless 실행에서 `.mp3.import` 메타와 import 리소스가 생성되어 리소스 로드 경로가 확인됐습니다. 원본 파일이 없는 환경을 위한 `FileAccess` fallback도 유지합니다.
+- 확인 필요: export에 BGM 파일과 import 리소스가 포함되는지와 실제 기기에서의 음량·반복 재생은 실기기에서 확인해야 합니다.
+
+## 2026-11-30 char01 기본 스킬 구성 변경
+
+- 구현: char01 기본 장착을 Q `Great_Sword_Kick_Attack`, W `Two_Hand_Sword_Combo`, E `Great_Sword_Jump_Attack`, R `Sword_Dash_RM`, D `Sword_And_Shield_Attack`, F `Sword_And_Shield_Casting`로 바꿨습니다.
+- 구현: 새 SkillData 5개를 추가했습니다. Q는 `Great_Sword_Kick`, W는 `Sword_Regular_Combo`, R은 `Sword_Dash_RM`, D는 `Sword_And_Shield_Attack`, F는 `Sword_And_Shield_Power_Up` 클립을 재생합니다. 원본에 `Two_Hand_Sword_Combo` 클립이 없어 W 스킬 ID와 `animation_key`는 `Two_Hand_Sword_Combo`로 두고, 매핑 값으로 실제 클립 `Sword_Regular_Combo`를 재생합니다. 기존 이펙트 씬만 재사용했습니다.
+- 구현: `data/characters/char01.tres`의 `skill_ids`, `skill_loadout`, `animation_source_clips`, `animation_aliases`에 새 키를 추가했습니다.
+- 호환: 기존 `Great_Sword_Attack`, `Great_Sword_Slash`, `Sword_Regular_A_Rec` SkillData와 애니메이션 매핑은 삭제하지 않았습니다. 기존 세이브 파일을 직접 수정하지 않았고 세이브 스키마는 변경하지 않았습니다. 장착 ID는 현재 스킬로 정규화해 다음 저장에 반영합니다.
+- 호환: `_migrate_skill_loadout()`은 예전 세이브의 D/F 슬롯을 새 기본 스킬로 백필하지 않고 빈 상태로 유지합니다. 새 기본 장착은 새 캐릭터·새 저장에서 적용되고, 기존 세이브는 저장된 장착을 계속 사용합니다.
+- 확인 필요: 새 클립의 실제 자세, 무기 파지, 타격 시점은 실기기에서 확인해야 합니다. `Sword_And_Shield_Casting` 클립이 없어 F 슬롯은 `Sword_And_Shield_Power_Up`를 사용합니다.
+
+## 2026-11-30 영웅 상세와 전투 스킬 슬롯 일치
+
+- 구현: `CharacterSkillDatabase.LEGACY_SLOT_REPLACEMENTS`와 `normalize_saved_skill_id()`를 추가했습니다. char01 legacy 매핑은 Q `One_Hand_Club_Combo` → `Great_Sword_Kick_Attack`, W `Great_Sword_Kick` → `Two_Hand_Sword_Combo`, R `Sword_Regular_A_Rec`/`B_Rec`/`C_RM` → `Sword_Dash_RM`입니다.
+- 구현: `GameData.resolve_profile_loadout()`를 추가해 마이그레이션, 프로필 상세, 프로필 전환, 전투 조회가 같은 정규화 결과를 사용합니다. 저장값 우선, 중복 제거, D/F 빈 칸 유지를 적용합니다.
+- 구현: `activate_character_profile()`이 `_set_character_skill_set()` 이후 프로필 저장 장착을 다시 적용합니다. 전환해도 커스텀 장착이 유지됩니다.
+- 구현: `get_equipped_skill()`이 runtime 값도 같은 정규화를 거쳐 반환합니다. HUD, `SkillManager`, 자동전투, 스킬 화면이 동일한 ID를 사용합니다.
+- 구현: `get_profile_skill_loadout()`는 선택한 프로필의 저장값을 정규화해 반환합니다. 비활성 프로필 상세도 선택한 프로필 기준을 유지합니다.
+- 호환: 세이브 스키마 버전과 스킬 장착 버전은 올리지 않았습니다. 정규화된 장착은 다음 저장 시 현재 스킬 ID로 기록됩니다.
+- 확인: `tests/loadout_sync_test.tscn`에서 실제 세이브와 같은 W legacy, 예전 Q/R legacy, D/F 누락, 프로필 전환 후 장착 유지, 비활성 프로필 상세를 확인했습니다. `LOADOUT_SYNC_CHECK_OK`, `SMOKE_TEST_OK`, `gdparse`, `git diff --check` 통과.
+- 확인 필요: 실기기에서 프로필 전환 직후 HUD·스킬 화면·자동전투의 6칸 표시를 확인해야 합니다.
+
+## 2026-11-30 검 대시 전진 구현
+
+- 구현: `SkillData`에 `dash_distance`, `dash_duration`을 추가하고 `to_game_dictionary()`에 포함했습니다. `animation_sword_dash_rm.tres`에 4m/0.3초를 설정했습니다. 다른 스킬의 기본값은 0이라 동작이 바뀌지 않습니다.
+- 구현: `PlayerCharacter`에 대시 상태와 `start_skill_dash()`를 추가했습니다. 대시 중에는 조이스틱·키보드·자동이동 입력을 무시하고 고정 방향으로 `move_and_slide()`를 호출하며, 종료 시 속도를 0으로 정리합니다. 스킬 애니메이션 종료, 사망, 캐릭터 교체 경로에서도 해제됩니다.
+- 구현: `SkillManager._play_attack_skill()`이 시전 방향을 얻은 뒤 `SkillData` 값으로 대시를 시작합니다. 지속시간은 `playback_rate`로 나눠 애니메이션 시계와 맞추고, 기존 `impact_delay = 0.3` 타이밍은 유지합니다. 타격은 도착 지점에서 생성됩니다.
+- 호환: 애니메이션 리타게터의 수평 루트 모션 제거는 유지합니다. 이동은 컨트롤러가 담당하므로 서로 중복되지 않습니다.
+- 수정: 임의 타겟에 `is_dead`가 없을 때 `bool(target.get(...))`가 오류를 내던 타격 검사 죽음 판정을 안전하게 보완했습니다.
+- 확인: `tests/skill_dash_test.tscn`에서 4m 전진, 입력 무시, 0.3초 후 정지, 벽 충돌, `SkillManager` 경로, 타격 생성 시점을 확인했습니다. `SKILL_DASH_CHECK_OK`, `LOADOUT_SYNC_CHECK_OK`, `SMOKE_TEST_OK` 통과.
+- 확인 필요: 실기기에서 대시 자세, 무기 파지, 도착 지점 타격 감각을 확인해야 합니다.
+
+## 2026-11-30 사용하지 않는 기능 제거
+
+- 제거: 도감(`collection_ui`), NPC 대화(`npc_dialog_ui`), 파티 편성(`party_formation_ui`), 던전 3D 미리보기(`stage_preview_world`) 화면과 스크립트. 마을 HUD 로드 목록과 다른 씬·스크립트에서 참조하지 않았습니다.
+- 제거: 카드 덱 빌더(`deck_builder`), 카드 던전(`card_dungeon`), `card_manager`, `deck_manager`, `card_battle_manager`, `card_database`, `card_effect_resolver`와 `GameManager`의 진입 함수·위치 값.
+- 제거: 전투 승리 시 `CardDatabase` 카드 보상과 전투 결과의 카드 보상 표시. `cards_earned` 키는 빈 배열로 남겨 기존 결과 데이터 형식을 유지합니다.
+- 보존: 레벨업·시작 증강의 `SurvivalCardDatabase`, 전투 승리 결과 `victory_screen`, 마을·타이틀·캐릭터 선택·상세+인벤토리·출격 준비·전투 HUD·결과 화면.
+- 저장 호환: 기존 세이브의 `cards`, `deck`, `card_dungeon_best_floor`, `card_dungeon_unlocked`는 게임 로직에서 읽지 않고 새 상태에도 생성하지 않습니다. 기존 프로필에 남아 있는 해당 키는 삭제하지 않고 보존합니다. 세이브 파일 삭제, 캐릭터 일괄 변경, 스키마 버전 변경은 하지 않았습니다.
+- 검증: `gdparse`, `git diff --check`, Godot 4.7.2 headless 씬 로드, 예전 세이브 필드가 있는 상태での 로드/재저장, 수정한 `integration_smoke_test.gd`의 `SMOKE_TEST_OK` 종료를 확인했습니다.
 
 ## 2026-11-30 마을 키트 의존 제거
 

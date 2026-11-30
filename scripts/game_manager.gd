@@ -11,7 +11,7 @@ const VILLAGE_SCENE := "res://scenes/stages/village_lobby.tscn"
 const VILLAGE_ANIMATION_SOURCE := "res://assets/rig/exported-model.glb"
 
 enum GameState { PLAYING, PAUSED, LEVEL_UP, BOSS_DECISION, GAME_OVER, VICTORY }
-enum Location { TITLE, CHARACTER_SELECT, DEPLOY, GROWTH, LOBBY, BATTLE, CARD_DECK }
+enum Location { TITLE, CHARACTER_SELECT, DEPLOY, GROWTH, LOBBY, BATTLE }
 
 var current_state: GameState = GameState.PLAYING
 var current_location: Location = Location.TITLE
@@ -31,16 +31,11 @@ var _last_time_signal_second: int = -1
 
 var stat_manager: StatManager = StatManager.new()
 var skill_loadout: SkillLoadoutManager = SkillLoadoutManager.new()
-var card_manager: CardManager = CardManager.new()
-var deck_manager: DeckManager = DeckManager.new()
 var tutorial: TutorialGuideManager = TutorialGuideManager.new()
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for manager in [skill_loadout, card_manager, deck_manager, tutorial]:
+	for manager in [skill_loadout, tutorial]:
 		add_child(manager)
-	GameData.restore_active_auxiliary_state()
-	card_manager.ensure_starter_collection()
-	deck_manager.ensure_starter_deck(card_manager.owned)
 	if GameData.ensure_fixed_character_profiles():
 		GameData.save_to_disk()
 
@@ -114,23 +109,6 @@ func _set_playing_location(location: Location) -> void:
 	current_state = GameState.PLAYING
 	state_changed.emit(current_state)
 	location_changed.emit(current_location)
-
-func go_to_deck_builder():
-	if GameData.active_character_id.is_empty():
-		go_to_character_select()
-		return
-	SceneTransition.change_scene("res://scenes/ui/deck_builder.tscn", _prepare_card_screen)
-
-func go_to_card_dungeon():
-	if not deck_manager.validate_deck(card_manager.owned):
-		return
-	SceneTransition.change_scene("res://scenes/ui/card_dungeon.tscn", _prepare_card_screen.bind(true))
-
-func _prepare_card_screen(save_progress: bool = false) -> void:
-	if save_progress:
-		GameData.save_to_disk()
-	current_location = Location.CARD_DECK
-	current_state = GameState.PLAYING
 
 func go_to_battle(stage_id: String = "") -> bool:
 	var target_id := stage_id if not stage_id.is_empty() else GameData.current_selected_stage_id

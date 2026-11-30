@@ -8,15 +8,15 @@ var cooldowns: Dictionary = {
 	"w": 0.0,
 	"e": 0.0,
 	"r": 0.0,
-	"a": 0.0,
-	"s": 0.0
+	"d": 0.0,
+	"f": 0.0
 }
 
 var player: Node3D = null
 var auto_battle_enabled: bool = true
 ## Per-slot switches are intentionally runtime-only; the global auto switch still gates all of them.
 var skill_auto_enabled: Dictionary = {
-	"q": true, "w": true, "e": true, "r": true, "a": true, "s": true
+	"q": true, "w": true, "e": true, "r": true, "d": true, "f": true
 }
 var _auto_battle_timer: float = 0.0
 var _cooldown_ui_timer: float = 0.0
@@ -158,6 +158,11 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	if directional and not is_instance_valid(target) and impact_times[0] > 0.0:
 		target = _nearest_enemy(reach)
 	var direction := _get_cast_direction(target)
+	var dash_distance := maxf(0.0, float(meta.get("dash_distance", 0.0)))
+	var dash_duration := maxf(0.0, float(meta.get("dash_duration", 0.0)))
+	if dash_distance > 0.0 and dash_duration > 0.0:
+		# Match the animation clock so the hit lands at the dash destination.
+		player.start_skill_dash(direction, dash_distance, maxf(0.01, dash_duration / maxf(0.01, playback_rate)))
 	var facing := direction if directional else Vector3.ZERO
 	var aim := {
 		"target": weakref(target) if is_instance_valid(target) else null,
@@ -219,7 +224,11 @@ func _release_skill_impact(
 	var definition := impacts[index]
 	var target_ref := aim["target"] as WeakRef
 	var target: Node3D = target_ref.get_ref() as Node3D if target_ref != null else null
-	if target_ref != null and (not is_instance_valid(target) or bool(target.get("is_dead"))):
+	var target_dead := false
+	if is_instance_valid(target):
+		var dead_value: Variant = target.get("is_dead")
+		target_dead = dead_value is bool and dead_value
+	if target_ref != null and (not is_instance_valid(target) or target_dead):
 		target = _nearest_enemy(float(definition["effect_range"]))
 		if is_instance_valid(target):
 			aim["target"] = weakref(target)
@@ -316,15 +325,20 @@ func _run_auto_battle(delta: float):
 	if _manual_priority_timer > 0.0 or not _queued_skill_key.is_empty():
 		return
 	if player.current_hp <= player.max_hp * 0.7:
-		if is_skill_auto_enabled("s"):
-			if try_cast("s", null, true) or not _queued_skill_key.is_empty():
+		for key in CharacterSkillDatabase.COMBAT_SLOTS:
+			if not is_skill_auto_enabled(key):
+				continue
+			var heal_id := GameData.get_equipped_skill(key)
+			if str(GameData.skill_meta.get(heal_id, {}).get("cast_type", "")) != "heal":
+				continue
+			if try_cast(key, null, true) or not _queued_skill_key.is_empty():
 				return
 	var target := _nearest_enemy()
 	if target == null:
 		return
 	var distance := player.global_position.distance_to(target.global_position)
 	var candidates: Array[Dictionary] = []
-	for key in ["r", "a", "q", "w", "e"]:
+	for key in CharacterSkillDatabase.COMBAT_SLOTS:
 		if not is_skill_auto_enabled(key):
 			continue
 		if cooldowns[key] > 0.0:
@@ -355,7 +369,7 @@ func _run_auto_battle(delta: float):
 			return
 
 func _get_auto_skill_score(key: String, meta: Dictionary, distance: float, reach: float, nearby_count: int) -> float:
-	var slot_priority := float({"r": 5.0, "a": 4.0, "q": 3.0, "w": 2.2, "e": 2.0}.get(key, 1.0))
+	var slot_priority := float({"r": 5.0, "q": 3.0, "w": 2.2, "e": 2.0, "d": 1.8, "f": 1.5}.get(key, 1.0))
 	var score := float(meta.get("auto_priority", 0.0))
 	if score <= 0.0:
 		score = float(slot_priority)

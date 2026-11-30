@@ -160,7 +160,9 @@ var skill_cooldowns: Dictionary = {
 	"q": 2.5,
 	"w": 4.5,
 	"e": 3.5,
-	"r": 8.0
+	"r": 8.0,
+	"d": 1.0,
+	"f": 1.0
 }
 
 # --- Skill Progression ---
@@ -168,7 +170,9 @@ var skill_levels: Dictionary = {
 	"q": 1,
 	"w": 1,
 	"e": 1,
-	"r": 1
+	"r": 1,
+	"d": 1,
+	"f": 1
 }
 var skill_loadout: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(FIGHTER_ID)
 var skill_meta: Dictionary = CHARACTER_SKILL_DATABASE.get_skill_set(FIGHTER_ID)
@@ -371,7 +375,7 @@ func _process(delta: float):
 		return
 	if not is_instance_valid(GameManager):
 		return
-	if GameManager.current_location not in [GameManager.Location.LOBBY, GameManager.Location.BATTLE, GameManager.Location.CARD_DECK]:
+	if GameManager.current_location not in [GameManager.Location.LOBBY, GameManager.Location.BATTLE]:
 		return
 	_profile_playtime_accumulator += delta
 	if _profile_playtime_accumulator >= 1.0:
@@ -865,7 +869,8 @@ func level_up_skill(skill_key: String) -> bool:
 	return true
 
 func get_equipped_skill(slot: String) -> String:
-	var id := str(skill_loadout.get(slot, ""))
+	var raw_id := str(skill_loadout.get(slot, ""))
+	var id := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(get_leader_id(), slot, raw_id)
 	return id if is_combat_skill_owned(id) else ""
 
 func is_combat_skill_owned(skill_id: String) -> bool:
@@ -878,7 +883,7 @@ func is_survival_skill_unlocked(skill_id: String) -> bool:
 	return is_combat_skill_owned(skill_id) and player_level >= int(skill_meta[skill_id].unlock_level)
 
 func equip_skill(slot: String, skill_id: String) -> bool:
-	var slots: Array[String] = ["q", "w", "e", "r"]
+	var slots: Array = CHARACTER_SKILL_DATABASE.COMBAT_SLOTS
 	if not slots.has(slot) or not is_combat_skill_owned(skill_id):
 		return false
 	if str(skill_meta[skill_id].get("cast_type", "passive")) == "passive":
@@ -899,24 +904,57 @@ func equip_skill(slot: String, skill_id: String) -> bool:
 	save_to_disk()
 	return true
 
-func _migrate_skill_loadout(saved_loadout: Dictionary):
-	var slots: Array[String] = ["q", "w", "e", "r"]
-	var defaults := CHARACTER_SKILL_DATABASE.get_default_loadout(get_leader_id())
-	var migrated: Dictionary = {}
+func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictionary) -> Dictionary:
+	var slots: Array = CHARACTER_SKILL_DATABASE.COMBAT_SLOTS
+	var defaults := CHARACTER_SKILL_DATABASE.get_default_loadout(character_class_id)
+	var class_skill_set := CHARACTER_SKILL_DATABASE.get_skill_set(character_class_id)
+	var result: Dictionary = {}
 	var assigned: Dictionary = {}
 	for slot in slots:
-		var skill_id := CHARACTER_SKILL_DATABASE.canonicalize_skill_id(get_leader_id(), str(saved_loadout.get(slot, "")))
-		if is_combat_skill_owned(skill_id) and str(skill_meta[skill_id].get("cast_type", "passive")) != "passive" and not assigned.has(skill_id):
-			migrated[slot] = skill_id
-			assigned[skill_id] = true
+		result[str(slot)] = ""
 	for slot in slots:
-		if migrated.has(slot):
+		var key := str(slot)
+		var normalized := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
+			character_class_id, key, str(saved_loadout.get(key, "")))
+		if _is_skill_equippable_for_class(character_class_id, normalized, class_skill_set) and not assigned.has(normalized):
+			result[key] = normalized
+			assigned[normalized] = true
+	for slot in slots:
+		var key := str(slot)
+		if not result[key].is_empty():
 			continue
-		var current_skill := str(defaults.get(slot, ""))
-		if is_combat_skill_owned(current_skill) and not assigned.has(current_skill):
-			migrated[slot] = current_skill
-			assigned[current_skill] = true
-	skill_loadout = migrated
+		# D/F were introduced after the old saves. Keep them empty unless the
+		# profile explicitly saved a skill for them.
+		if key in ["d", "f"]:
+			continue
+		var default_skill := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
+			character_class_id, key, str(defaults.get(key, "")))
+		if _is_skill_equippable_for_class(character_class_id, default_skill, class_skill_set) and not assigned.has(default_skill):
+			result[key] = default_skill
+			assigned[default_skill] = true
+	return result
+
+
+func _is_skill_equippable_for_class(character_class_id: String, skill_id: String, class_skill_set: Dictionary) -> bool:
+	if skill_id.is_empty() or not class_skill_set.has(skill_id):
+		return false
+	var meta: Dictionary = class_skill_set[skill_id]
+	if str(meta.get("cast_type", "passive")) in ["passive", "unassigned"]:
+		return false
+	var defaults := CHARACTER_SKILL_DATABASE.get_default_loadout(character_class_id)
+	if defaults.values().has(skill_id):
+		return true
+	var character := CharacterRegistry.get_by_id(character_class_id)
+	if character == null:
+		return false
+	if character.animation_source_path != SKILL_SHOP_SOURCE or character.role.is_empty():
+		return false
+	var clip := CHARACTER_SKILL_DATABASE.get_source_clip(character, str(meta.get("animation_key", "")))
+	return not clip.is_empty() and _owned_skill_motions.has(clip) and get_skill_shop_motion_role(clip) == character.role
+
+
+func _migrate_skill_loadout(saved_loadout: Dictionary):
+	skill_loadout = resolve_profile_loadout(get_leader_id(), saved_loadout)
 
 func get_skill_damage_multiplier(skill_key: String) -> float:
 	if not skill_meta.has(skill_key):
@@ -938,12 +976,8 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 	var base_gold = int(round((kills * 12 + int(time_sec * 3.0)) * (1.0 + get_survival_bonus("gold"))))
 	var growth_earned: int = int(kills / 10.0) + int(time_sec / 60.0)
 	var earned_items: Array[String] = []
-	var earned_cards: Array[String] = []
 
 	if won:
-		var reward_id: String = CardDatabase.all_ids().pick_random()
-		GameManager.card_manager.add_card(reward_id)
-		earned_cards.append(str(CardDatabase.get_card(reward_id).name))
 		growth_earned += 1
 		if first_clear:
 			base_gold += stage.rewards.gold
@@ -982,7 +1016,7 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 		"survival_level": player_level,
 		"gold_earned": base_gold,
 		"growth_currency_earned": growth_earned,
-		"cards_earned": earned_cards,
+		"cards_earned": [],
 		"items_earned": earned_items,
 		"stage_name": stage.name,
 		"difficulty": stage.get("difficulty", ""),
@@ -1344,21 +1378,6 @@ func _serialize_runtime_state() -> Dictionary:
 		"tutorial_flags": tutorial_flags,
 		"monster_kill_counts": monster_kill_counts
 	}
-	var manager := get_node_or_null("/root/GameManager")
-	if manager != null:
-		var card_manager_value: Variant = manager.get("card_manager")
-		if card_manager_value is CardManager:
-			state["cards"] = {
-				"owned": card_manager_value.owned.duplicate(true),
-				"equipped": card_manager_value.equipped.duplicate(true)
-			}
-		var deck_manager_value: Variant = manager.get("deck_manager")
-		if deck_manager_value is DeckManager:
-			state["deck"] = {
-				"cards": deck_manager_value.deck.duplicate(true),
-				"hand": deck_manager_value.hand.duplicate(true),
-				"name": deck_manager_value.deck_name
-			}
 	return state.duplicate(true)
 
 func _apply_runtime_state(data: Dictionary):
@@ -1425,42 +1444,27 @@ func _apply_runtime_state(data: Dictionary):
 			tutorial_flags[key] = data["tutorial_flags"][key]
 	if data.has("monster_kill_counts") and data["monster_kill_counts"] is Dictionary:
 		monster_kill_counts = data["monster_kill_counts"].duplicate(true)
-	_apply_auxiliary_profile_state(data)
 	_migrate_character_attributes()
 	_migrate_direct_gold_growth()
 	_migrate_character_progress()
 	_migrate_skill_loadout(skill_loadout)
 	recalculate_party_stats()
 
-func _apply_auxiliary_profile_state(data: Dictionary):
-	var manager := get_node_or_null("/root/GameManager")
-	if manager == null:
-		return
-	var card_manager_value: Variant = manager.get("card_manager")
-	var card_state: Dictionary = data.get("cards", {})
-	if card_manager_value is CardManager:
-		card_manager_value.owned = card_state.get("owned", {}).duplicate(true)
-		card_manager_value.equipped = card_state.get("equipped", []).duplicate(true)
-	var deck_manager_value: Variant = manager.get("deck_manager")
-	var deck_state: Dictionary = data.get("deck", {})
-	if deck_manager_value is DeckManager:
-		deck_manager_value.deck = deck_state.get("cards", []).duplicate(true)
-		deck_manager_value.hand = deck_state.get("hand", []).duplicate(true)
-		deck_manager_value.deck_name = str(deck_state.get("name", "기본 덱"))
-	if card_manager_value is CardManager and deck_manager_value is DeckManager:
-		card_manager_value.ensure_starter_collection()
-		deck_manager_value.ensure_starter_deck(card_manager_value.owned)
-
-func restore_active_auxiliary_state():
-	if active_character_id.is_empty() or not character_profiles.has(active_character_id):
-		return
-	var profile: Dictionary = character_profiles[active_character_id]
-	_apply_auxiliary_profile_state(profile.get("state", {}))
-
 func get_character_profile(character_id: String) -> Dictionary:
 	if not character_profiles.has(character_id):
 		return {}
 	return character_profiles[character_id]
+
+## Read-only view of a profile's combat loadout. Unlike skill_loadout, this does
+## not depend on which character is currently active, so detail screens can show
+## the correct six slots for any saved profile.
+func get_profile_skill_loadout(profile_id: String) -> Dictionary:
+	var profile := get_character_profile(profile_id)
+	var class_id := str(profile.get("class_id", FIGHTER_ID))
+	var state: Dictionary = profile.get("state", {})
+	var saved: Variant = state.get("skill_loadout", {})
+	var saved_loadout: Dictionary = saved if saved is Dictionary else {}
+	return resolve_profile_loadout(class_id, saved_loadout)
 
 func get_profile_at_slot(slot_index: int) -> Dictionary:
 	var character_id: Variant = character_slot_manager.get_slot(slot_index)
@@ -1577,8 +1581,6 @@ func create_character_profile(slot_index: int, class_id: String, character_name:
 		"last_location": "마을",
 		"best_survival_time": 0.0,
 		"best_survival_level": 1,
-		"card_dungeon_best_floor": 0,
-		"card_dungeon_unlocked": true,
 		"state": _serialize_runtime_state()
 	}
 	character_profiles[character_id] = profile
@@ -1620,6 +1622,8 @@ func activate_character_profile(character_id: String) -> bool:
 	var state: Dictionary = profile.get("state", {})
 	if state.is_empty():
 		return false
+	var saved_skill_loadout: Variant = state.get("skill_loadout", {})
+	var saved_loadout: Dictionary = saved_skill_loadout if saved_skill_loadout is Dictionary else {}
 	_apply_runtime_state(state.duplicate(true))
 	player_gold = shared_gold
 	player_gems = shared_gems
@@ -1627,6 +1631,7 @@ func activate_character_profile(character_id: String) -> bool:
 	var class_id := str(profile.get("class_id", FIGHTER_ID))
 	party_slots.assign([class_id])
 	_set_character_skill_set(class_id)
+	skill_loadout = resolve_profile_loadout(class_id, saved_loadout)
 	active_character_id = character_id
 	last_selected_character_id = character_id
 	profile["last_played_at"] = Time.get_datetime_string_from_system(false, true)
@@ -1750,8 +1755,6 @@ func _commit_active_profile():
 				profile["last_location"] = "전투"
 			GameManager.Location.LOBBY:
 				profile["last_location"] = "마을"
-			GameManager.Location.CARD_DECK:
-				profile["last_location"] = "카드 덱 던전"
 
 func save_to_disk() -> bool:
 	if _save_in_progress:
@@ -1866,8 +1869,6 @@ func load_from_disk() -> bool:
 			"last_location": "마을",
 			"best_survival_time": 0.0,
 			"best_survival_level": 1,
-			"card_dungeon_best_floor": 0,
-			"card_dungeon_unlocked": true,
 			"state": save_data.duplicate(true)
 		}
 		character_slot_manager.initialize()

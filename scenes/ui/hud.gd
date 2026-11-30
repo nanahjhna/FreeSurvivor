@@ -427,9 +427,8 @@ func _style_native_hud() -> void:
 		hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		exp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		exp_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for index in range(4):
-		var key: String = ["q", "w", "e", "r"][index]
-		var panel: Panel = _skill_panels[key]
+	for key in CharacterSkillDatabase.COMBAT_SLOTS:
+		var panel: Panel = _skill_panels[str(key)]
 		panel.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL_DARK, 9, 1))
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var face := UiStyle.TEXT_SURFACE_DARK
@@ -530,7 +529,9 @@ func _style_action_panels():
 		"q": $BottomCenter/SkillContainer/SkillQ,
 		"w": $BottomCenter/SkillContainer/SkillW,
 		"e": $BottomCenter/SkillContainer/SkillE,
-		"r": $BottomCenter/SkillContainer/SkillR
+		"r": $BottomCenter/SkillContainer/SkillR,
+		"d": $BottomCenter/SkillContainer/SkillD,
+		"f": $BottomCenter/SkillContainer/SkillF
 	}
 	for key in _skill_panels:
 		var skill_panel := _skill_panels[key] as Control
@@ -1028,7 +1029,7 @@ func _update_auto_battle_label():
 
 func _on_action_requested(action_id: String):
 	match action_id:
-		"skill_q", "skill_w", "skill_e", "skill_a", "skill_s", "skill_r", "skill_d", "skill_f":
+		"skill_q", "skill_w", "skill_e", "skill_r", "skill_d", "skill_f":
 			_cast_skill(action_id.trim_prefix("skill_"))
 		"auto_battle":
 			_toggle_auto_battle()
@@ -1134,7 +1135,7 @@ func _update_skill_availability():
 		var skill_id := GameData.get_equipped_skill(str(slot))
 		var panel: Control = _skill_panels[slot]
 		var unlocked := GameData.is_survival_skill_unlocked(skill_id)
-		panel.visible = slot in ["q", "w", "e", "r"] or (not skill_id.is_empty() and unlocked)
+		panel.visible = true
 		panel.modulate = Color.WHITE if unlocked else Color(0.58, 0.59, 0.67)
 	if action_dock != null and _hud_preset == 0 and (_hud_editor == null or not _hud_editor.visible):
 		_layout_battle_hud()

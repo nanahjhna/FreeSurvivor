@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="1_skill"]
+[ext_resource type="PackedScene" path="res://scenes/skills/sword_wave.tscn" id="2_effect"]
+
+[resource]
+script = ExtResource("1_skill")
+id = "Sword_Dash_RM"
+display_name = "검 대시"
+description = "검을 앞으로 내질러 빠르게 돌진하며 전방을 베어냅니다."
+icon = "💨"
+cooldown = 3.5
+damage_ratio = 1.1
+range = 7.0
+cast_type = "wave"
+animation_key = "Sword_Dash_RM"
+impact_delay = 0.3
+dash_distance = 4.0
+dash_duration = 0.3
+bonus_type = "area"
+effect_scene = ExtResource("2_effect")
+effect_visual = "sword_cut"
+implemented = true
+support_status = "animation_skill"

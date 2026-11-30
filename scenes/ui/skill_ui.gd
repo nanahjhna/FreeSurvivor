@@ -109,17 +109,17 @@ func _build_approved_skills() -> void:
 		, 22, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE_DARK)
 	slot_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	slot_feedback.max_lines_visible = 2
-	for index in range(4):
-		var slot: String = ["q", "w", "e", "r"][index]
-		var rect := Rect2(34 + index * 126, 666, 96, 82)
+	for index in range(CharacterSkillDatabase.COMBAT_SLOTS.size()):
+		var slot: String = str(CharacterSkillDatabase.COMBAT_SLOTS[index])
+		var rect := Rect2(18 + index * 86, 666, 80, 82)
 		screen.field(Rect2(rect.position, Vector2(rect.size.x, 46)), func():
 			var equipped: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(slot), {})
 			return str(equipped.get("icon", "—"))
-		, 39, HORIZONTAL_ALIGNMENT_CENTER)
+		, 30, HORIZONTAL_ALIGNMENT_CENTER)
 		screen.solid(Rect2(rect.position + Vector2(0, 46), Vector2(rect.size.x, 36)), UiStyle.TEXT_SURFACE_DARK)
-		screen.text(Rect2(rect.position + Vector2(0, 46), Vector2(rect.size.x, 17)), slot.to_upper(), 14, HORIZONTAL_ALIGNMENT_CENTER)
-		screen.live_text(Rect2(rect.position + Vector2(0, 61), Vector2(rect.size.x, 20)), _approved_slot_damage.bind(slot), 17, HORIZONTAL_ALIGNMENT_CENTER, REFERENCE_SCREEN.AMBER)
-		var touch := screen.hit(Rect2(rect.position.x - 1, 653, 118, 138), "%s 슬롯" % slot.to_upper(), _on_loadout_slot_pressed.bind(slot), false)
+		screen.text(Rect2(rect.position + Vector2(0, 46), Vector2(rect.size.x, 17)), slot.to_upper(), 12, HORIZONTAL_ALIGNMENT_CENTER)
+		screen.live_text(Rect2(rect.position + Vector2(0, 61), Vector2(rect.size.x, 20)), _approved_slot_damage.bind(slot), 14, HORIZONTAL_ALIGNMENT_CENTER, REFERENCE_SCREEN.AMBER)
+		var touch := screen.hit(Rect2(rect.position.x - 1, 653, 82, 138), "%s 슬롯" % slot.to_upper(), _on_loadout_slot_pressed.bind(slot), false)
 		var highlight := UiStyle.frame(Color.TRANSPARENT, UiStyle.AMBER, 9, 3)
 		highlight.shadow_size = 0
 		screen.updates.append(func():
@@ -355,13 +355,14 @@ func _build_loadout_controls():
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title)
 	var slots := GridContainer.new()
-	slots.columns = 4
+	slots.columns = CharacterSkillDatabase.COMBAT_SLOTS.size()
 	slots.add_theme_constant_override("h_separation", 8)
 	slots.add_theme_constant_override("v_separation", 8)
 	row.add_child(slots)
-	for slot in ["q", "w", "e", "r"]:
+	for slot_key in CharacterSkillDatabase.COMBAT_SLOTS:
+		var slot := str(slot_key)
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(0, 76)
+		button.custom_minimum_size = Vector2(56, 68)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiStyle.apply_button(button)
 		button.toggle_mode = true

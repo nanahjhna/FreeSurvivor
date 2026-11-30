@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="1_skill"]
+[ext_resource type="PackedScene" path="res://scenes/skills/sword_wave.tscn" id="2_effect"]
+
+[resource]
+script = ExtResource("1_skill")
+id = "Two_Hand_Sword_Combo"
+display_name = "양손 검 콤보"
+description = "양손 검으로 여러 차례 베기를 연속으로 연결해 전방을 공격합니다."
+icon = "⚔️"
+cooldown = 2.8
+damage_ratio = 1.45
+range = 5.8
+cast_type = "wave"
+animation_key = "Two_Hand_Sword_Combo"
+impact_delay = 0.88
+bonus_type = "area"
+effect_scene = ExtResource("2_effect")
+effect_visual = "sword_sweep"
+wave_width_multiplier = 1.7
+implemented = true
+support_status = "animation_skill"

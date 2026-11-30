@@ -1,6 +1,25 @@
 class_name CharacterSkillDatabase
 extends RefCounted
 
+## Single source of truth for active combat slots. Slots 5 and 6 are available
+## but start empty; characters fill them through their own skill data.
+const COMBAT_SLOTS := ["q", "w", "e", "r", "d", "f"]
+
+## Saved IDs replaced when the character's default loadout changed. Entries are
+## slot-aware because the same legacy clip name can mean different skills in
+## different slots (for example Great_Sword_Kick in Q versus W).
+const LEGACY_SLOT_REPLACEMENTS := {
+	"char01": {
+		"q": {"One_Hand_Club_Combo": "Great_Sword_Kick_Attack"},
+		"w": {"Great_Sword_Kick": "Two_Hand_Sword_Combo"},
+		"r": {
+			"Sword_Regular_A_Rec": "Sword_Dash_RM",
+			"Sword_Regular_B_Rec": "Sword_Dash_RM",
+			"Sword_Regular_C_RM": "Sword_Dash_RM",
+		},
+	},
+}
+
 ## Runtime adapter over the skills embedded in each CharacterData resource.
 ## Legacy ID lookup remains for save compatibility; new characters need only
 ## one character .tres with its skill subresources and slot keys.
@@ -90,6 +109,8 @@ static func get_default_levels(character_class_id: String) -> Dictionary:
 static func get_default_loadout(character_class_id: String) -> Dictionary:
 	var character := _get_character(character_class_id)
 	var result: Dictionary = {}
+	for slot in COMBAT_SLOTS:
+		result[slot] = ""
 	if character == null:
 		return result
 	if not character.skills.is_empty():
@@ -97,16 +118,33 @@ static func get_default_loadout(character_class_id: String) -> Dictionary:
 			var skill := character.skills[index]
 			if skill == null or not skill.implemented or skill.cast_type in ["passive", "unassigned"]:
 				continue
-			if skill.slot_key in ["q", "w", "e", "r"]:
+			if skill.slot_key in COMBAT_SLOTS:
 				result[skill.slot_key] = get_runtime_skill_id(character, skill, index)
 		return result
 	for slot in character.skill_loadout:
+		if not COMBAT_SLOTS.has(str(slot)):
+			continue
 		var canonical_id := str(character.skill_loadout[slot])
 		var skill := SkillRegistry.get_by_id(canonical_id)
 		if skill == null or not skill.implemented or skill.cast_type in ["passive", "unassigned"]:
 			continue
 		result[str(slot)] = skill.legacy_id if not skill.legacy_id.is_empty() else skill.id
 	return result
+
+
+static func normalize_saved_skill_id(character_class_id: String, slot: String, skill_id: String) -> String:
+	var candidate := str(skill_id)
+	if candidate.is_empty():
+		return candidate
+	var class_key := character_class_id
+	if not LEGACY_SLOT_REPLACEMENTS.has(class_key):
+		var character := _get_character(class_key)
+		if character != null and not character.id.is_empty():
+			class_key = character.id
+	var replacements: Dictionary = LEGACY_SLOT_REPLACEMENTS.get(class_key, {}).get(str(slot), {})
+	if replacements.has(candidate):
+		candidate = str(replacements[candidate])
+	return canonicalize_skill_id(character_class_id, candidate)
 
 
 static func canonicalize_skill_id(character_class_id: String, skill_id: String) -> String:

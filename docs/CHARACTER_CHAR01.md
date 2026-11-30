@@ -58,28 +58,39 @@
 - 능력치는 `CharacterData.base_str` ~ `base_luk`에, 전투 수치는 `base_hp`, `base_atk`, `base_def`, `base_spd`에 저장됩니다.
 - `scripts/game_data.gd`의 `DEFAULT_CHARACTER_STATS["char01"]`와 값이 일치합니다.
 
-## 4. 스킬 구성 (Q/W/E/R)
+## 4. 스킬 구성 (Q/W/E/R/D/F)
 
-`char01`은 기본공격 없이 Q/W/E/R 스킬로만 공격합니다.
+`char01`은 기본공격 없이 장착한 액티브 스킬로만 공격합니다. 전투 슬롯은 6개이며, 기본 장착도 Q/W/E/R/D/F 6칸을 모두 채웁니다.
 
-- `skill_ids = ["Great_Sword_Attack", "Great_Sword_Slash", "Great_Sword_Jump_Attack", "Sword_Regular_A_Rec"]`
-- `skill_loadout`: Q `Great_Sword_Attack`, W `Great_Sword_Slash`, E `Great_Sword_Jump_Attack`, R `Sword_Regular_A_Rec`
+- `skill_ids = ["Great_Sword_Kick_Attack", "Two_Hand_Sword_Combo", "Great_Sword_Jump_Attack", "Sword_Dash_RM", "Sword_And_Shield_Attack", "Sword_And_Shield_Casting"]`
+- `skill_loadout`: Q `Great_Sword_Kick_Attack`, W `Two_Hand_Sword_Combo`, E `Great_Sword_Jump_Attack`, R `Sword_Dash_RM`, D `Sword_And_Shield_Attack`, F `Sword_And_Shield_Casting`
+- `Great_Sword_Attack`, `Great_Sword_Slash`, `Sword_Regular_A_Rec`, `Sword_Regular_B_Rec`, `Sword_Regular_C_RM`은 기존 세이브 호환을 위해 리소스와 애니메이션 매핑을 유지하지만 char01 기본 장착에서는 제외했습니다.
+- `Great_Sword_Kick`는 기존 `Great_Sword_Slash` 리소스의 legacy ID와 겹쳐 새 Q 스킬 ID는 `Great_Sword_Kick_Attack`를 사용하고, 실제 재생 클립 키만 `Great_Sword_Kick`로 연결합니다.
+- W 슬롯은 원본에 `Two_Hand_Sword_Combo` 클립이 없어 게임 키와 `animation_key`를 `Two_Hand_Sword_Combo`로 두고, 원본 클립 이름 `Sword_Regular_Combo`는 매핑 값으로만 사용합니다. 표시 이름은 `양손 검 콤보`입니다.
+- F 슬롯 표시 이름은 `검과 방패 시전`이지만, 원본 애니메이션에 `Sword_And_Shield_Casting`이 없어 실제 재생 클립은 `Sword_And_Shield_Power_Up`를 사용합니다.
+- 예전 세이브의 장착 ID는 슬롯별로 현재 스킬로 정규화합니다. Q `One_Hand_Club_Combo` → `Great_Sword_Kick_Attack`, W `Great_Sword_Kick` → `Two_Hand_Sword_Combo`, R `Sword_Regular_A_Rec`/`B_Rec`/`C_RM` → `Sword_Dash_RM`이며, E는 기존 규칙대로 `Sword_Attack_Air_Vertical`을 사용합니다.
+- 정규화 결과는 영웅 상세와 전투 HUD·시전에 동일하게 사용되고, 프로필 전환 후에도 저장 장착이 유지됩니다. 저장값이 없는 D/F는 빈 칸으로 둡니다.
+- R `검 대시`는 시전 방향으로 4m 전진한 뒤 도착 지점에서 검기를 생성합니다. 이동 시간은 기준 0.3초이며 스킬 재생 속도에 비례해 단축됩니다. 대시 중에는 조이스틱·키보드·자동이동 입력을 무시하고 `move_and_slide()`로 충돌을 처리합니다. 애니메이션의 수평 루트 모션은 기존대로 제거된 상태입니다.
 
 ### 4.1 스킬 표
 
 | 슬롯 | 스킬 ID | 표시 이름 | legacy ID | 직업 | 쿨다운 | 피해 계수 | 사거리 | 효과 | 구현 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Q | `Great_Sword_Attack` | 대검 베기 | `One_Hand_Club_Combo` | wave | 3.2 | 1.4 | 6.5 | 전방 직선 검기, 물리, `sword_cut`, 관통 2 | true |
-| W | `Great_Sword_Slash` | 대검 횡베기 | `Great_Sword_Kick` | wave | 2.8 | 1.45 | 5.8 | 전방 횡베기, 광역, `sword_sweep`, 폭 1.7 | true |
+| Q | `Great_Sword_Kick_Attack` | 대검 킥 | - | wave | 3.0 | 1.5 | 5.5 | 전방 검기, 광역, `sword_impact` | true |
+| W | `Two_Hand_Sword_Combo` | 양손 검 콤보 | - | wave | 2.8 | 1.45 | 5.8 | 연속 검격, 광역, `sword_sweep`, 폭 1.7 | true |
 | E | `Great_Sword_Jump_Attack` | 대검 도약 참격 | `Sword_Attack_Air_Vertical` | spin | 6.0 | 1.9 | 4.8 | 착지 지점 주변 공격, 광역, `sword_impact`, ground_impact | true |
-| R | `Sword_Regular_A_Rec` | 검기 베기 | - | wave | 3.2 | 0.85 | 6.5 | A→B→C 연속 검격, `sword_combo` | true |
+| R | `Sword_Dash_RM` | 검 대시 | - | wave | 3.5 | 1.1 | 7.0 | 4m/0.3초 전진 후 도착 지점 검기, `sword_cut` | true |
+| D | `Sword_And_Shield_Attack` | 검과 방패 공격 | - | wave | 3.4 | 1.3 | 5.5 | 방패 전방 광역 검기, `sword_sweep`, 폭 1.5 | true |
+| F | `Sword_And_Shield_Casting` | 검과 방패 시전 | - | flame | 6.5 | 1.6 | 7.5 | 마법 충격, `flame_attack`, `uses_magic_power` | true |
 
 ### 4.2 스킬 상세
 
-- Q `대검 베기` (`Great_Sword_Attack`): 전방으로 빠르게 휘둌 검기를 날립니다. 쿨다운 3.2초, 피해 계수 1.4, impact_delay 0.43, 투사체 관통 2.
-- W `대검 횡베기` (`Great_Sword_Slash`): 대검으로 크게 횡베기해 전방 여러 적을 베냅니다. 쿨다운 2.8초, 피해 계수 1.45, 광역 판정, `wave_width_multiplier` 1.7.
-- E `대검 도약 참격` (`Great_Sword_Jump_Attack`): 도약하며 대검을 휘둌 착지 지점 주변의 적을 공격합니다. 쿄다운 6.0초, 피해 계수 1.9, `cast_pattern` `ground_impact`, 자동 대상 최소 1.
-- R `검기 베기` (`Sword_Regular_A_Rec`): 세 번의 검격 애니메이션을 연속 재생해 검기를 차례로 날립니다. `animation_sequence`로 A→B→C 클립을 순서 재생하고 `effect_sequence_delays` / `effect_sequence_damage_ratios`로 각 타격 시점을 제어.
+- Q `대검 킥` (`Great_Sword_Kick_Attack`): 대검으로 강하게 차 전방의 적을 밀어냅니다. 쿨다운 3.0초, 피해 계수 1.5, impact_delay 0.45.
+- W `양손 검 콤보` (`Two_Hand_Sword_Combo`): 양손 검으로 베기를 연속 연결해 전방 여러 적을 공격합니다. `Sword_Regular_Combo` 클립을 재생하고, 쿨다운 2.8초, 피해 계수 1.45, 광역 판정, `wave_width_multiplier` 1.7.
+- E `대검 도약 참격` (`Great_Sword_Jump_Attack`): 도약하며 대검을 휘둘 착지 지점 주변의 적을 공격합니다. 쿨다운 6.0초, 피해 계수 1.9, `cast_pattern` `ground_impact`, 자동 대상 최소 1.
+- R `검 대시` (`Sword_Dash_RM`): 검을 앞으로 내질러 빠르게 돌진하며 전방을 베어냅니다. 쿨다운 3.5초, 피해 계수 1.1, impact_delay 0.3.
+- D `검과 방패 공격` (`Sword_And_Shield_Attack`): 방패를 앞에 두고 검을 휘둘러 전방 여러 적을 공격합니다. 쿨다운 3.4초, 피해 계수 1.3, `wave_width_multiplier` 1.5.
+- F `검과 방패 시전` (`Sword_And_Shield_Casting`): 검과 방패를 들어 힘을 모아 전방에 마법 충격을 발생시킵니다. `Sword_And_Shield_Power_Up` 클립을 사용하고, 쿨다운 6.5초, 피해 계수 1.6, 마법 공격력을 사용합니다.
 
 ## 5. 애니메이션
 
@@ -110,14 +121,21 @@
 | UnarmedRun | `Unarmed_Run_Forward` |
 | Great_Sword_Attack | `Great_Sword_Attack` |
 | Great_Sword_Slash | `Great_Sword_Slash` |
+| Two_Hand_Sword_Combo | `Sword_Regular_Combo` |
 | Great_Sword_Jump_Attack | `Great_Sword_Jump_Attack` |
+| Great_Sword_Kick | `Great_Sword_Kick` |
+| Great_Sword_Kick_Attack | `Great_Sword_Kick` |
+| Sword_Dash_RM | `Sword_Dash_RM` |
+| Sword_And_Shield_Attack | `Sword_And_Shield_Attack` |
+| Sword_And_Shield_Casting | `Sword_And_Shield_Power_Up` |
+| Sword_And_Shield_Power_Up | `Sword_And_Shield_Power_Up` |
 | Sword_Regular_A_Rec | `Sword_Regular_A_Rec` |
 | Sword_Regular_B_Rec | `Sword_Regular_B_Rec` |
 | Sword_Regular_C_RM | `Sword_Regular_C_RM` |
 
 ### 5.2 `animation_aliases`
 
-- 게임 동작 키 → 원본 클립 후보 배열 매핑. 주요 키는 `Idle`, `Walk`, `Run`, `Attack`, `AttackAlt`, `AttackBase`, `Kick`, `AirSlash`, `Hit`, `Death`, `Block`, `Dodge`, `Jump`, `Victory`, `Unarmed*`와 스킬 키(`Great_Sword_*`, `Sword_Regular_*`)입니다.
+- 게임 동작 키 → 원본 클립 후보 배열 매핑. 주요 키는 `Idle`, `Walk`, `Run`, `Attack`, `AttackAlt`, `AttackBase`, `Kick`, `AirSlash`, `Hit`, `Death`, `Block`, `Dodge`, `Jump`, `Victory`, `Unarmed*`와 스킬 키(`Great_Sword_*`, `Sword_Regular_*`, `Sword_Dash_RM`, `Sword_And_Shield_*`, `Two_Hand_Sword_Combo`)입니다. 새 스킬 ID 키는 실제 재생할 클립 키를 가리킵니다.
 
 ## 6. 무기
 

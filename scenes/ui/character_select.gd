@@ -11,6 +11,8 @@ const INVENTORY_COLUMNS := 4
 const INVENTORY_MAX_VISIBLE_ROWS := 4
 const INVENTORY_CELL_MIN_SIZE := Vector2(66.0, 66.0)
 const INVENTORY_GRID_V_SEPARATION := 6.0
+const SKILL_SLOT_BUTTON_SIZE := Vector2(108.0, 48.0)
+const SKILL_SLOT_FONT_SIZE := 13
 const STAT_EXPLANATIONS := {
 	"STR": "힘은 물리 공격력을 높입니다. 현재 적용되는 공격력에는 장비·증강 보너스도 반영됩니다.",
 	"AGI": "민첩은 이동 속도를 높입니다. 전투에서 이동과 회피에 영향을 줍니다.",
@@ -33,6 +35,7 @@ var detail_subtitle: Label
 var detail_name_row: HBoxContainer
 var detail_stats_grid: GridContainer
 var detail_stat_cells: Array[Control] = []
+var detail_skill_row: HFlowContainer
 var detail_slot_buttons: Dictionary = {}
 var inventory_scroll: ScrollContainer
 var inventory_grid: GridContainer
@@ -171,12 +174,13 @@ func _show_intro() -> void:
 	attr_grid.add_theme_constant_override("v_separation", 6)
 	body.add_child(attr_grid)
 	detail_stats_grid = attr_grid
-	body.add_child(MobileChrome.section_label("보유 스킬"))
+	body.add_child(MobileChrome.section_label("전투 스킬 슬롯"))
 	var skills := HFlowContainer.new()
 	skills.add_theme_constant_override("h_separation", 8)
 	skills.add_theme_constant_override("v_separation", 8)
 	skills.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(skills)
+	detail_skill_row = skills
 	_fill_skill_row(skills)
 	_build_inventory_section(body)
 	feedback_label = _add_feedback(body, "")
@@ -199,22 +203,46 @@ func _set_roster_filter(filter_id: String) -> void:
 
 
 func _fill_skill_row(row: HFlowContainer) -> void:
+	if row == null:
+		return
 	for child in row.get_children():
 		row.remove_child(child)
 		child.queue_free()
-	var skills := _get_skill_resources(_selected_class_id())
-	if skills.is_empty():
-		row.add_child(UiStyle.make_label("등록된 스킬이 없습니다.", 13, MobileChrome.MUTED))
-		return
-	for skill in skills:
-		var skill_name := skill.display_name if not skill.display_name.is_empty() else skill.reference_name
-		var button := MobileChrome.ghost_button("%s  %s" % [skill.icon, skill_name], Vector2(140, 56))
+	var class_id := _selected_class_id()
+	var loadout := GameData.get_profile_skill_loadout(selected_character_id)
+	var skill_map := _get_skill_resource_map(class_id)
+	for slot_key in CharacterSkillDatabase.COMBAT_SLOTS:
+		var slot := str(slot_key)
+		var skill_id := str(loadout.get(slot, ""))
+		var skill: SkillData = skill_map.get(skill_id) as SkillData
+		var caption := "비어 있음"
+		var tooltip := "%s 슬롯 · 비어 있습니다. 스킬 화면에서 장착할 수 있습니다." % slot.to_upper()
+		if skill != null:
+			var skill_name := skill.display_name if not skill.display_name.is_empty() else skill.reference_name
+			caption = "%s %s" % [skill.icon, skill_name]
+			var kind := "패시브" if skill.cast_type == "passive" else "액티브"
+			tooltip = "%s · %s · 누르면 미리보기 모션을 재생합니다." % [slot.to_upper(), kind]
+		var button := MobileChrome.ghost_button(
+			"%s  %s" % [slot.to_upper(), caption], SKILL_SLOT_BUTTON_SIZE)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var kind := "패시브" if skill.cast_type == "passive" else "액티브"
-		button.tooltip_text = "%s · 누르면 미리보기 모션을 재생합니다." % kind
-		button.pressed.connect(_play_skill_preview.bind(skill))
+		button.add_theme_font_size_override("font_size", SKILL_SLOT_FONT_SIZE)
+		button.tooltip_text = tooltip
+		if skill != null:
+			button.pressed.connect(_play_skill_preview.bind(skill))
+		else:
+			button.pressed.connect(_on_empty_skill_slot_pressed.bind(slot))
 		row.add_child(button)
+
+
+func _on_empty_skill_slot_pressed(slot: String) -> void:
+	if feedback_label:
+		feedback_label.text = "%s 슬롯은 비어 있습니다. 스킬 화면에서 장착하세요." % slot.to_upper()
+
+
+func _refresh_detail_skill_row() -> void:
+	if is_instance_valid(detail_skill_row):
+		_fill_skill_row(detail_skill_row)
 
 
 func _selected_class_id() -> String:
@@ -224,20 +252,36 @@ func _selected_class_id() -> String:
 	return selected_character_id
 
 
-func _get_skill_resources(class_id: String) -> Array[SkillData]:
-	var result: Array[SkillData] = []
+func _get_skill_resource_map(class_id: String) -> Dictionary:
+	var result := {}
 	var character := CharacterRegistry.get_by_id(class_id)
 	if character == null:
 		return result
 	if not character.skills.is_empty():
-		for skill in character.skills:
-			if skill != null:
-				result.append(skill)
+		for index in range(character.skills.size()):
+			var skill: SkillData = character.skills[index]
+			if skill == null:
+				continue
+			var runtime_id := CharacterSkillDatabase.get_runtime_skill_id(character, skill, index)
+			result[runtime_id] = skill
+			if not skill.id.is_empty():
+				result[skill.id] = skill
+			if not skill.legacy_id.is_empty():
+				result[skill.legacy_id] = skill
 		return result
 	for skill_id in character.skill_ids:
-		var skill := SkillRegistry.get_by_id(str(skill_id))
-		if skill != null:
-			result.append(skill)
+		var canonical_id := str(skill_id)
+		var skill := SkillRegistry.get_by_id(canonical_id)
+		if skill == null:
+			skill = SkillRegistry.get_by_id(
+				CharacterSkillDatabase.canonicalize_skill_id(class_id, canonical_id))
+		if skill == null:
+			continue
+		result[canonical_id] = skill
+		if not skill.id.is_empty():
+			result[skill.id] = skill
+		if not skill.legacy_id.is_empty():
+			result[skill.legacy_id] = skill
 	return result
 
 
@@ -327,6 +371,7 @@ func _clear_screen():
 	preview_skill_index = -1
 	preview_active_clip = &""
 	detail_slot_buttons.clear()
+	detail_skill_row = null
 	inventory_scroll = null
 	inventory_grid = null
 	inventory_count_label = null
@@ -760,6 +805,7 @@ func _update_selected_profile():
 		_refresh_equipment_slots()
 		_refresh_inventory_grid()
 		detail_progress.text = ""
+		_refresh_detail_skill_row()
 		_set_preview_class(GameData.FIGHTER_ID, {})
 		return
 	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID))
@@ -780,6 +826,7 @@ func _update_selected_profile():
 	detail_subtitle.text = role_text
 	detail_subtitle.visible = not role_text.is_empty()
 	_populate_stat_grid(stats, class_id)
+	_refresh_detail_skill_row()
 	_refresh_equipment_slots()
 	_refresh_inventory_grid()
 	if _is_portrait_layout():

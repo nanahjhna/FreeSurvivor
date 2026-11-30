@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="1_skill"]
+[ext_resource type="PackedScene" path="res://scenes/skills/sword_wave.tscn" id="2_effect"]
+
+[resource]
+script = ExtResource("1_skill")
+id = "Great_Sword_Kick_Attack"
+display_name = "대검 킥"
+description = "대검으로 강하게 차 전방의 적을 밀어냅니다."
+icon = "🦵"
+cooldown = 3.0
+damage_ratio = 1.5
+range = 5.5
+cast_type = "wave"
+animation_key = "Great_Sword_Kick"
+impact_delay = 0.45
+bonus_type = "area"
+effect_scene = ExtResource("2_effect")
+effect_visual = "sword_impact"
+implemented = true
+support_status = "animation_skill"

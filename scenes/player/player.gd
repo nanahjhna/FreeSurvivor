@@ -75,6 +75,9 @@ var _next_skill_impact := 0
 var _skill_impact_callback := Callable()
 var _skill_playback_rate := 1.0
 var _skill_facing_direction := Vector3.ZERO
+var _skill_dash_direction := Vector3.ZERO
+var _skill_dash_speed := 0.0
+var _skill_dash_remaining := 0.0
 var _skill_gait_phase := 0.0
 var _hit_flash_tween: Tween
 var _ranged_attack_busy: bool = false
@@ -196,6 +199,9 @@ func _release_aimed_shots() -> void:
 			release.call(direction, target if is_instance_valid(target) else null)
 
 func _handle_movement(delta: float):
+	if _skill_dash_remaining > 0.0:
+		_handle_skill_dash(delta)
+		return
 	# Mobile joystick and PC arrow keys share the same camera-relative movement path.
 	var input_vec: Vector2 = touch_move_vector
 	if input_vec == Vector2.ZERO:
@@ -258,6 +264,56 @@ func _handle_movement(delta: float):
 	# Actual post-collision movement, so the gait also slows when walking into walls.
 	var actual_velocity := get_real_velocity()
 	_animate_character(delta, Vector2(actual_velocity.x, actual_velocity.z).length())
+
+func _handle_skill_dash(delta: float) -> void:
+	_skill_dash_remaining = maxf(0.0, _skill_dash_remaining - delta)
+	if not is_on_floor():
+		velocity.y -= 19.6 * delta
+	else:
+		velocity.y = 0.0
+	velocity.x = _skill_dash_direction.x * _skill_dash_speed
+	velocity.z = _skill_dash_direction.z * _skill_dash_speed
+	move_and_slide()
+
+	# The dash owns movement for its full duration; joystick and auto-move input
+	# are ignored until it finishes.
+	current_move_input = Vector2.ZERO
+	_moving_by_input = false
+	var local_facing := global_basis.transposed() * _skill_dash_direction
+	var heading := atan2(local_facing.x, local_facing.z)
+	visual_root.rotation.y = rotate_toward(visual_root.rotation.y, heading, SKILL_TURN_SPEED * delta)
+	visual_root.rotation.z = lerpf(visual_root.rotation.z, 0.0, 1.0 - exp(-10.0 * delta))
+	var actual_velocity := get_real_velocity()
+	_animate_character(delta, Vector2(actual_velocity.x, actual_velocity.z).length())
+	if _skill_dash_remaining <= 0.0:
+		_stop_skill_dash()
+
+
+func _stop_skill_dash() -> void:
+	_skill_dash_remaining = 0.0
+	_skill_dash_speed = 0.0
+	_skill_dash_direction = Vector3.ZERO
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+
+func is_skill_dashing() -> bool:
+	return _skill_dash_remaining > 0.0
+
+
+func start_skill_dash(direction: Vector3, distance: float, duration: float) -> bool:
+	if is_dead or preview_only or is_skill_animation_busy():
+		return false
+	var flat_direction := direction.slide(Vector3.UP)
+	if flat_direction.is_zero_approx() or distance <= 0.0 or duration <= 0.0:
+		return false
+	_skill_dash_direction = flat_direction.normalized()
+	_skill_dash_speed = distance / duration
+	_skill_dash_remaining = duration
+	velocity.x = _skill_dash_direction.x * _skill_dash_speed
+	velocity.z = _skill_dash_direction.z * _skill_dash_speed
+	return true
+
 
 func _animate_character(delta: float, horizontal_speed: float) -> void:
 	if not is_instance_valid(model_animation_player):
@@ -1011,6 +1067,7 @@ func is_skill_animation_busy() -> bool:
 
 
 func _clear_skill_animation() -> void:
+	_stop_skill_dash()
 	_skill_animation_busy = false
 	_skill_animation_sequence = PackedStringArray()
 	_skill_animation_sequence_index = -1

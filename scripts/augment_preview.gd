@@ -39,7 +39,7 @@ static func skill_damage_changes(upgrade_data: Dictionary) -> Array[Dictionary]:
 	var changes: Array[Dictionary] = []
 	if stat not in damage_stats:
 		return changes
-	for slot in ["q", "w", "e", "r"]:
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
 		var skill_id := GameData.get_equipped_skill(slot)
 		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
 		if meta.is_empty() or str(meta.get("cast_type", "")) in ["heal", "passive"] or not _damage_card_applies(stat, meta):
@@ -71,7 +71,7 @@ static func _skill_application_summary(upgrade_data: Dictionary) -> String:
 		return "예상 스킬 피해\n" + "\n".join(lines)
 	if stat in ["attack_speed", "kill_attack_speed_rate", "cooldown", "attack_range"]:
 		var affected := PackedStringArray()
-		for slot in ["q", "w", "e", "r"]:
+		for slot in CharacterSkillDatabase.COMBAT_SLOTS:
 			var meta: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(slot), {})
 			if meta.is_empty():
 				continue

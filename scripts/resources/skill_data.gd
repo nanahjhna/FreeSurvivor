@@ -28,6 +28,10 @@ extends Resource
 @export var animation_sequence: PackedStringArray = PackedStringArray()
 ## Delay from animation start until the hit effect is created.
 @export var impact_delay: float = 0.0
+## Optional forward movement for dash skills. Zero keeps the caster in place.
+@export_range(0.0, 20.0, 0.1) var dash_distance: float = 0.0
+## Time base for dash_distance. Scaled by skill playback rate at cast time.
+@export_range(0.0, 3.0, 0.01) var dash_duration: float = 0.0
 ## Optional effect timings for a combo skill, measured from cast start.
 @export var effect_sequence_delays: PackedFloat32Array = PackedFloat32Array()
 ## Optional per-effect damage ratios for a combo skill.
@@ -72,6 +76,8 @@ func to_game_dictionary() -> Dictionary:
 		"animation_duration": animation_duration,
 		"animation_sequence": animation_sequence,
 		"impact_delay": impact_delay,
+		"dash_distance": dash_distance,
+		"dash_duration": dash_duration,
 		"effect_sequence_delays": effect_sequence_delays,
 		"effect_sequence_damage_ratios": effect_sequence_damage_ratios,
 		"bonus_type": bonus_type,

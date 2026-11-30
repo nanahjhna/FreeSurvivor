@@ -78,21 +78,13 @@ const ACTIONS := {
 		"label": "R 스킬", "icon": "💥", "key": KEY_R, "input_action": "skill_r",
 		"context": "battle", "rebindable": true, "desc": "R 슬롯에 장착한 스킬을 사용합니다."
 	},
-	"skill_a": {
-		"label": "삼연 기공탄", "icon": "✴️", "key": KEY_A, "input_action": "skill_a",
-		"context": "battle", "rebindable": true, "desc": "서바이벌 Lv.2에 배우는 관통 검기입니다."
-	},
-	"skill_s": {
-		"label": "기혈 회복", "icon": "✚", "key": KEY_S, "input_action": "skill_s",
-		"context": "battle", "rebindable": true, "desc": "서바이벌 Lv.5에 배우는 회복 기술입니다."
-	},
 	"skill_d": {
 		"label": "D 스킬", "icon": "✨", "key": KEY_D, "input_action": "skill_d",
-		"context": "battle", "rebindable": true, "desc": "추가 스킬 슬롯 D입니다."
+		"context": "battle", "rebindable": true, "desc": "5번 스킬 슬롯 D에 장착한 스킬을 사용합니다."
 	},
 	"skill_f": {
 		"label": "F 스킬", "icon": "🌟", "key": KEY_F, "input_action": "skill_f",
-		"context": "battle", "rebindable": true, "desc": "추가 스킬 슬롯 F입니다."
+		"context": "battle", "rebindable": true, "desc": "6번 스킬 슬롯 F에 장착한 스킬을 사용합니다."
 	},
 	"auto_battle": {
 		"label": "자동 스킬 시전", "icon": "🤖", "key": KEY_T, "input_action": "toggle_auto_battle",

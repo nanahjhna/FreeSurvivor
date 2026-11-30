@@ -2,6 +2,141 @@
 
 이 파일은 FreeSurvivor 개발과 관련해 사용자와 합의한 내용을 요약합니다. 채팅 원문 전체가 아니라 구현에 필요한 결정과 보류 사항을 기록합니다.
 
+## 2026-11-30 — 전투 스킬 4개 → 6개 확장
+
+### 요청 요약
+
+- 사용자가 `스킬4개에서 스킬6개로 해줘`를 요청했습니다.
+
+### 결정 사항
+
+- 5·6번 슬롯 키는 D/F로 사용합니다. `GameActions`에 이미 추가 슬롯으로 정의돼 있어 설명을 현재 용도에 맞게 정리했고, 예전 A/S 액션은 전투 슬롯에서 제외했습니다.
+- 5·6번은 빈 슬롯으로 둡니다. 새 스킬 데이터와 이펙트는 만들지 않고, 보유한 기존 스킬을 스킬 화면에서 장착하는 방식으로 채웁니다.
+- `Sword_Regular_B_Rec`, `Sword_Regular_C_RM`은 R 연속 검격의 구성요소라 독립 슬롯에 넣지 않습니다.
+- 슬롯 목록은 `CharacterSkillDatabase.COMBAT_SLOTS`에서 관리하고, 저장·자동 전투·HUD·스킬 화면·증강 미리보기가 같은 목록을 참조합니다.
+- 세이브 스키마 버전과 스킬 장착 버전은 올리지 않습니다. 기존 Q/W/E/R 값은 유지하고 A/S 저장 값은 계속 무시하며, D/F는 빈 값으로 새로 저장합니다.
+- 자동 회복은 특정 키에 고정하지 않고 장착된 회복 스킬을 찾아 사용합니다.
+
+### 보류 사항
+
+- 6칸 HUD와 스킬 화면의 실기기 터치·겹침은 실제 화면에서 추가 확인이 필요합니다.
+
+## 2026-11-30 — 캐릭터 상세 전투 스킬 슬롯 6칸 표시
+
+### 요청 요약
+
+- 사용자가 캐릭터 상세화면의 보유 스킬이 4개만 표시된다고 알렸습니다.
+
+### 결정 사항
+
+- 사용자가 제시한 선택지 중 **6칸 슬롯으로 교체**를 택했습니다. 기존 등록 스킬 4개 목록을 유지하지 않습니다.
+- 섹션 이름은 `전투 스킬 슬롯`으로 바꿉니다. 빈 칸을 보유 스킬이라고 부르지 않기 위해서입니다.
+- Q/W/E/R/D/F 6칸을 표시하고, D/F 등 빈 칸은 `비어 있음`과 장착 안내를 보여줍니다.
+- 상세 화면은 활성 캐릭터가 아닌 프로필도 볼 수 있으므로 `GameData.get_profile_skill_loadout()`로 선택한 프로필의 저장 상태를 읽습니다. 조회 전용이며 저장하거나 활성 캐릭터를 바꾸지 않습니다.
+- 장착된 칸만 기존 `SkillData` 조회와 애니메이션 미리보기를 연결합니다. 새 스킬 데이터와 이펙트는 만들지 않습니다.
+- 세이브 스키마 버전과 스킬 장착 버전은 올리지 않습니다.
+
+### 보류 사항
+
+- 세로 화면에서 6개 버튼의 줄바꿈·겹침은 실기기에서 추가 확인이 필요합니다.
+
+## 2026-11-30 — 전투 화면 전용 BGM
+
+### 요청 요약
+
+- 사용자가 `bgm1_The_Weight_of_Concrete.mp3`를 전투 화면에서만 재생하고, 전투가 끝나면 정지해 달라고 요청했습니다.
+
+### 결정 사항
+
+- 전용 오토로드 `BattleBgmManager`를 추가합니다. 효과음은 사용자 요청으로 비활성화된 상태를 유지하고, `SfxManager` 오토로드는 다시 등록하지 않습니다.
+- 오디오 버스는 `BGM`만 추가합니다. 설정 화면의 기존 `음악` 슬라이더가 이 버스를 사용합니다.
+- 전투 진입 시 BGM을 반복 재생합니다. 패배·승리 결과 화면이 표시되거나 마을·타이틀 등 비전투 화면으로 이동하면 정지합니다.
+- 사용자가 선택한 대로 일시정지·레벨업·보스 선택 오버레이에서는 BGM을 계속 재생합니다. 다시 전투를 시작하면 처음부터 재생합니다.
+- 세이브 스키마, 스킬 장착 버전, 캐릭터 데이터는 변경하지 않습니다.
+
+### 보류 사항
+
+- Godot 4.7.2 headless 검증에서 `.mp3.import` 메타가 생성되어 리소스 로드를 확인했습니다. export 포함 여부와 실제 기기 음량·반복 재생은 실기기에서 확인해야 합니다.
+
+## 2026-11-30 — char01 기본 스킬 6칸 구성 변경
+
+### 요청 요약
+
+- 사용자가 `Sword_Regular_A_Rec` 대신 `Sword Dash RM`, `Great_Sword_Attack` 대신 `Great_Sword_kick`을 쓰고, 5번과 6번 슬롯을 각각 `sword and shield attack`, `sword and shield casting`으로 설정해 달라고 요청했습니다.
+
+### 결정 사항
+
+- Q/R은 기존 ID의 애니메이션만 바꾸지 않고 **새 SkillData를 생성**했습니다. 사용자가 선택한 방식입니다.
+- `Great_Sword_Kick`는 기존 `Great_Sword_Slash` 리소스의 legacy ID와 충돌하므로 새 Q 스킬 ID는 `Great_Sword_Kick_Attack`로 두고, 실제 재생 클립 키만 `Great_Sword_Kick`로 연결했습니다.
+- R 슬롯은 `Sword_Dash_RM`, D 슬롯은 `Sword_And_Shield_Attack`, F 슬롯은 `Sword_And_Shield_Casting` ID를 사용합니다.
+- 원본 애니메이션에 `Sword_And_Shield_Casting`이 없어 사용자가 선택한 대로 F 슬롯 재생 클립은 `Sword_And_Shield_Power_Up`를 사용합니다. 표시 이름은 `검과 방패 시전`으로 유지합니다.
+- **기존 세이브는 변경하지 않고** `data/characters/char01.tres`의 기본 장착만 바꿨습니다. 기존 세이브는 이전 장착을 계속 사용합니다.
+- 예전 세이브에 D/F 값이 없으면 `_migrate_skill_loadout()`이 새 기본 스킬로 채우지 않고 빈 슬롯으로 둡니다. 사용자가 기존 장착 상태를 보존하기로 결정했습니다.
+- 기존 `Great_Sword_Attack`, `Great_Sword_Slash`, `Sword_Regular_A_Rec`, `Sword_Regular_B_Rec`, `Sword_Regular_C_RM` 리소스와 애니메이션 매핑은 저장 호환을 위해 남겼습니다.
+- 새 이펙트·파티클은 만들지 않고 기존 `sword_wave.tscn`, `flame_attack.tscn`을 재사용했습니다.
+
+### 보류 사항
+
+- 새 클립의 실제 자세, 무기 파지, 타격 시점은 실기기에서 확인해야 합니다.
+
+## 2026-11-30 — W 스킬을 양손 검 콤보로 교체
+
+### 요청 요약
+
+- 사용자가 `Great_Sword_Slash` 대신 `two hand sword combo`를 사용해 달라고 요청했습니다.
+
+### 결정 사항
+
+- 기존 ID의 애니메이션만 바꾸지 않고 **새 SkillData `Two_Hand_Sword_Combo`를 생성**했습니다. 사용자가 선택한 방식입니다.
+- 원본 애니메이션에 `Two_Hand_Sword_Combo` 클립이 없어, 사용자가 선택한 대로 기존 `Sword_Regular_Combo` 클립을 재생합니다. 표시 이름은 `양손 검 콤보`입니다.
+- `animation_source_clips`와 `animation_aliases`의 키는 `Two_Hand_Sword_Combo`로 두고, 값에 원본 클립 이름 `Sword_Regular_Combo`를 연결했습니다. 스킬의 `animation_key`도 `Two_Hand_Sword_Combo`로 정리했습니다.
+- 사용자가 지적한 대로 애니메이션 이름 `Sword_Regular_Combo`는 변수명·키가 아니라 매핑 값으로만 사용합니다.
+- 당초 **기존 세이브는 변경하지 않고** `data/characters/char01.tres`의 W 기본 장착만 바꾸기로 했습니다. 아래 `영웅 상세와 전투 스킬 슬롯 일치` 항목에서 legacy W를 현재 스킬로 정규화하는 것으로 변경했습니다.
+- 기존 `Great_Sword_Slash` 리소스와 `Great_Sword_Kick` legacy 매핑은 저장 호환을 위해 남겼습니다.
+- 새 이펙트는 만들지 않고 기존 `sword_wave.tscn`을 재사용했습니다.
+
+### 보류 사항
+
+- `Sword_Regular_Combo`의 실제 자세, 무기 파지, 타격 시점은 실기기에서 확인해야 합니다.
+- 스킬 리소스를 추가한 뒤 Godot 에디터 재시작 전에는 실행 세션이 새 리소스를 못 읽을 수 있습니다. 재실행 후 상세보기 6칸이 정상 표시되는 것을 확인했습니다.
+
+## 2026-11-30 — 영웅 상세와 전투 스킬 슬롯 일치
+
+### 요청 요약
+
+- 사용자가 영웅 상세보기의 전투 슬롯 스킬과 실제 전투에서 사용하는 스킬이 일치하는지 확인해 달라고 요청했습니다.
+
+### 결정 사항
+
+- 프로필을 전환할 때 저장된 장착을 유지합니다. `activate_character_profile()`이 기본 장착으로 덮어쓰지 않습니다.
+- 예전 세이브의 legacy ID는 현재 스킬로 정규화합니다. 슬롯별 매핑은 Q `One_Hand_Club_Combo` → `Great_Sword_Kick_Attack`, W `Great_Sword_Kick` → `Two_Hand_Sword_Combo`, R `Sword_Regular_A_Rec`/`B_Rec`/`C_RM` → `Sword_Dash_RM`입니다. E는 기존 규칙대로 `Sword_Attack_Air_Vertical`을 사용합니다.
+- 정규화 결과는 세이브에도 기록합니다. 세이브 스키마 버전과 스킬 장착 버전 상수는 변경하지 않습니다.
+- 비활성 프로필을 선택했을 때 영웅 상세는 선택한 프로필의 저장값을 계속 보여줍니다. 전투는 활성 캐릭터의 장착을 사용하므로, 다른 프로필을 탭한 상태에서는 두 화면이 다를 수 있습니다.
+- 저장값이 없는 D/F 슬롯은 빈 칸으로 유지합니다. 중복 스킬은 한 슬롯에만 유지합니다.
+
+### 보류 사항
+
+- 실기기에서 프로필 전환 후 HUD, 스킬 화면, 자동전투의 6칸이 동일한지 확인해야 합니다.
+
+## 2026-11-30 — 검 대시 전진
+
+### 요청 요약
+
+- 사용자가 `검 대시`가 앞으로 이동하지 않고 공격만 하는 이유를 묻고 수정을 요청했습니다.
+
+### 결정 사항
+
+- 원인은 `cast_type = "wave"` 이펙트만 전진하고 플레이어 좌표는 유지되던 것입니다. 애니메이션 리타게터도 수평 루트 모션을 제거하므로 클립 자세만으로는 전진하지 않습니다.
+- 대시 거리와 시간은 `4m / 0.3초`로 확정했습니다. 스킬 재생 속도가 올라가면 지속시간도 비례해 짧아져 애니메이션과 이동이 맞습니다.
+- 타격 검기는 대시 끝에 생성합니다. 기존 `impact_delay = 0.3`을 유지합니다.
+- 대시 중 조이스틱·키보드·자동이동 입력은 무시합니다. 충돌은 `move_and_slide()`로 처리합니다.
+- 이동은 컨트롤러가 담당하고 애니메이션 수평 루트 모션 제거는 유지합니다.
+- 세이브 스키마와 장착 버전은 변경하지 않습니다.
+
+### 보류 사항
+
+- 실기기에서 대시 자세, 양손 파지, 도착 지점 타격 타이밍을 확인해야 합니다.
+
 ## 2026-11-26 — UI 개선 범위 및 기록 체계
 
 ### 요청 요약
@@ -1248,3 +1383,31 @@ Godot headless 및 Android 실기기 검증은 현재 실행 파일과 기기 �
 - `hud.gd`의 `GameManager.state_changed` 람다가 씬 재시작 후에도 autoload signal에 남아 오래된 HUD를 참조하면서 null에 `set_meta`를 호출했습니다.
 - 람다를 `Callable` 변수로 보관하고 `tree_exiting`에서 `disconnect()`하며, 콜백 내부에서도 `is_instance_valid()`로 해제된 노드를 방어합니다.
 - HUD의 입력 동작과 전투 상태 전환 흐름은 변경하지 않습니다.
+
+
+## 2026-11-30 — 사용하지 않는 게임 기능 제거
+
+### 요청 요약
+
+- 현재 사용하지 않는 게임 기능을 찾아 제거해 달라는 요청.
+- 코드 참조 기준으로 후보를 확인하고, 사용자가 "안전 후보 + 카드 덱/던전" 범위를 선택했습니다.
+
+### 확정 결정
+
+- 도감, NPC 대화, 파티 편성, 던전 3D 미리보기는 마을 HUD 로드 목록과 다른 코드·씬에 참조가 없어 화면과 스크립트를 삭제합니다.
+- 카드 덱 빌더와 카드 던전은 서로만 연결되어 있고 진입 버튼이 없어 시스템 전체를 삭제합니다. `CardManager`, `DeckManager`, `CardBattleManager`, `CardDatabase`, `CardEffectResolver`와 `GameManager`의 진입 함수·`Location.CARD_DECK`을 함께 제거합니다.
+- 전투 승리 시 카드 보상 지급과 결과 화면의 카드 보상 표시를 제거합니다. 기존 결과 데이터 형식을 위해 `cards_earned` 키는 빈 배열로 유지합니다.
+- 시작·레벨업 증강에 사용하는 `SurvivalCardDatabase`는 유지합니다. 전투 승리 결과를 표시하는 `victory_screen`은 `game_over_screen.gd`를 상속해 실제로 사용하므로 유지합니다.
+- 기존 세이브의 `cards`, `deck`, `card_dungeon_best_floor`, `card_dungeon_unlocked`는 게임 로직에서 읽지 않고 무시하며, 새 상태에는 생성하지 않습니다. 기존 프로필에 남은 키는 삭제하지 않고 보존합니다. 세이브 파일 삭제, 캐릭터 일괄 변경, 스키마 버전 변경은 하지 않습니다.
+- 과거 검토 문서에 남아 있는 카드 덱·도감·파티 항목은 이력으로 보존하고 현재 규격 문서만 정리합니다.
+
+### 반영 파일
+
+- 삭제: `scenes/ui/{collection_ui,npc_dialog_ui,party_formation_ui,stage_preview_world,deck_builder,card_dungeon}.tscn/.gd`, `scripts/{card_manager,deck_manager,card_battle_manager,card_database,card_effect_resolver}.gd`와 각 `.uid`
+- 수정: `scripts/game_manager.gd`, `scripts/game_data.gd`, `scripts/survival_card_database.gd`, `scenes/ui/game_over_screen.gd`, `tests/integration_smoke_test.gd`
+- 문서: `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`, `docs/DATA_SCHEMA.md`, `docs/CHAT_HISTORY.md`
+
+### 보류·검증 제한
+
+- 캐릭터 생성/빈 슬롯과 기본 공격 레거시 코드는 이번 범위에서 변경하지 않았습니다.
+- 실제 안드로이드 기기에서의 화면·터치 검증은 별도로 남아 있습니다.

@@ -1,7 +1,7 @@
 class_name SurvivalCardDatabase
 extends RefCounted
 
-# Survival-only run upgrades. The separate 12-card dungeon deck remains in CardDatabase.
+# Survival-only run upgrades used by the starting draft and level-up choices.
 # Fields: original number, name, rarity, short effect, bonus key, value.
 const CARD_ROWS: Array = [
 	["001", "전투 본능", "일반", "모든 피해 +8%", "damage", 0.08],

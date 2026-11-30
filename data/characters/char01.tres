@@ -23,9 +23,14 @@ animation_source_clips = {
 "Sword_Regular_A_Rec": "Sword_Regular_A_Rec",
 "Sword_Regular_B_Rec": "Sword_Regular_B_Rec",
 "Sword_Regular_C_RM": "Sword_Regular_C_RM",
+"Two_Hand_Sword_Combo": "Sword_Regular_Combo",
 "Great_Sword_Attack": "Great_Sword_Attack",
 "Great_Sword_Slash": "Great_Sword_Slash",
 "Great_Sword_Jump_Attack": "Great_Sword_Jump_Attack",
+"Great_Sword_Kick": "Great_Sword_Kick",
+"Sword_Dash_RM": "Sword_Dash_RM",
+"Sword_And_Shield_Attack": "Sword_And_Shield_Attack",
+"Sword_And_Shield_Power_Up": "Sword_And_Shield_Power_Up",
 "UnarmedIdle": "Standing_Idle",
 "UnarmedWalk": "Unarmed_Walk_Forward",
 "UnarmedRun": "Unarmed_Run_Forward",
@@ -58,9 +63,16 @@ animation_aliases = {
 "Sword_Regular_A_Rec": ["Sword_Regular_A_Rec"],
 "Sword_Regular_B_Rec": ["Sword_Regular_B_Rec"],
 "Sword_Regular_C_RM": ["Sword_Regular_C_RM"],
+"Two_Hand_Sword_Combo": ["Two_Hand_Sword_Combo"],
 "Great_Sword_Attack": ["Great_Sword_Attack"],
 "Great_Sword_Slash": ["Great_Sword_Slash"],
 "Great_Sword_Jump_Attack": ["Great_Sword_Jump_Attack"],
+"Great_Sword_Kick": ["Great_Sword_Kick"],
+"Great_Sword_Kick_Attack": ["Great_Sword_Kick"],
+"Sword_Dash_RM": ["Sword_Dash_RM"],
+"Sword_And_Shield_Attack": ["Sword_And_Shield_Attack"],
+"Sword_And_Shield_Casting": ["Sword_And_Shield_Power_Up"],
+"Sword_And_Shield_Power_Up": ["Sword_And_Shield_Power_Up"],
 "UnarmedIdle": ["UnarmedIdle"],
 "UnarmedRun": ["UnarmedRun"],
 "UnarmedWalk": ["UnarmedWalk"],
@@ -78,12 +90,14 @@ base_hp = 105.0
 base_atk = 18.0
 base_def = 7.0
 base_spd = 7.4
-skill_ids = Array[String](["Great_Sword_Attack", "Great_Sword_Slash", "Great_Sword_Jump_Attack", "Sword_Regular_A_Rec"])
+skill_ids = Array[String](["Great_Sword_Kick_Attack", "Two_Hand_Sword_Combo", "Great_Sword_Jump_Attack", "Sword_Dash_RM", "Sword_And_Shield_Attack", "Sword_And_Shield_Casting"])
 skill_loadout = {
-"q": "Great_Sword_Attack",
-"w": "Great_Sword_Slash",
+"q": "Great_Sword_Kick_Attack",
+"w": "Two_Hand_Sword_Combo",
 "e": "Great_Sword_Jump_Attack",
-"r": "Sword_Regular_A_Rec"
+"r": "Sword_Dash_RM",
+"d": "Sword_And_Shield_Attack",
+"f": "Sword_And_Shield_Casting"
 }
 signature_skill = "삼연 검격"
 weapon_name = "강철 검"

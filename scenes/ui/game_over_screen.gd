@@ -170,8 +170,6 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 	var extra := PackedStringArray()
 	for item in result.get("items_earned", []):
 		extra.append(str(item))
-	for card in result.get("cards_earned", []):
-		extra.append(str(card))
 	screen.solid(Rect2(301, 590, 171, 141), UiStyle.TEXT_SURFACE)
 	screen.text(Rect2(303, 600, 169, 75), "◆" if not extra.is_empty() else "—", 53, HORIZONTAL_ALIGNMENT_CENTER, REFERENCE_SCREEN.AMBER)
 	var reward_title := "추가 보상 없음"
@@ -303,8 +301,6 @@ func _add_reward_items(result: Dictionary) -> void:
 				item["count"] = count
 				break
 		rewards.append(item)
-	for reward in result.get("cards_earned", []):
-		rewards.append({"name": str(reward), "type": "card", "icon": "▤", "count": 1})
 	if rewards.is_empty():
 		return
 	var scroll := ScrollContainer.new()

@@ -12,7 +12,7 @@ func _check(condition: bool, message: String):
 
 func _run():
 	_check(GameData.characters.has(GameData.FIGHTER_ID), "기본 직업 등록 누락")
-	_check(GameData.character_profiles.size() == 1 and GameData.get_profile_at_slot(0).get("class_id") == GameData.FIGHTER_ID, "새 저장의 첫 캐릭터 누락")
+	_check(GameData.character_profiles.size() == 1 and GameData.get_character_profile(GameData.active_character_id).get("class_id") == GameData.FIGHTER_ID, "새 저장의 첫 캐릭터 누락")
 	_check(GameData.get_character_slot_count() == CharacterSlotManager.DEFAULT_SLOTS, "기본 슬롯 수 변경")
 	GameData.character_profiles.clear()
 	GameData.character_slot_manager.initialize()
@@ -37,69 +37,70 @@ func _run():
 	_check(GameData.get_character_total_level(class_id) == first_level, "캐릭터별 영구 레벨이 분리되지 않음")
 	_check(GameData.player_level == 1 and GameData.player_current_xp == 0, "서바이벌 진행도가 영구 저장에서 복원됨")
 
-	GameManager.card_manager.ensure_starter_collection()
-	GameManager.deck_manager.ensure_starter_deck(GameManager.card_manager.owned)
-	_check(GameManager.deck_manager.deck.size() == 12, "기본 덱이 12장이 아님")
-	_check(GameManager.deck_manager.validate_deck(GameManager.card_manager.owned), "보유 수량 대비 덱 검증 실패")
-	var battle := CardBattleManager.new()
-	add_child(battle)
-	_check(battle.start_dungeon(), "카드 던전 시작 실패")
-	_check(battle.hand.size() == 5, "전투 시작 시 5장 드로우 실패")
-	_check(battle.energy == 3, "전투 시작 에너지가 3이 아님")
 	await _check_survival_run(first_id, second_id)
 
 	_check(GameData.delete_character_profile(second_id), "개별 캐릭터 삭제 실패")
 	_check(GameData.character_profiles.has(first_id), "다른 캐릭터 삭제 시 첫 캐릭터 데이터 손상")
 	_check_legacy_slots()
+	_check_six_skill_slots()
 
 	if failures.is_empty():
-		print("SMOKE_TEST_OK: profiles, migration, growth, deck, augment picks and survival rewards")
+		print("SMOKE_TEST_OK: profiles, migration, growth, augment picks and survival rewards")
 		get_tree().quit(0)
 	else:
 		print("SMOKE_TEST_FAILED: ", failures)
 		get_tree().quit(1)
 
 func _check_legacy_slots():
-	var old_profiles := {}
-	for cls in ["warrior", "mage"]:
-		var stats: Dictionary = StatManager.LEGACY_STATS[cls].duplicate()
-		var points := 3 if cls == "mage" else 1
-		stats.INT += points
-		var old_deck := CardDatabase.STARTER_DECK.duplicate()
-		if cls == "mage":
-			old_deck[0] = "burn"
-		old_profiles[cls] = {
-			"id": cls, "class_id": cls, "name": cls, "best_survival_level": 8 + points,
-			"state": {
-				"characters": {cls: {"attributes": stats, "stat_points_spent": points, "growth_migration_v2": true}},
-				"deck": {"cards": old_deck, "name": cls},
-				"player_gold": 100 * points,
-				"party_slots": ["warrior", "mage"]
-			}
+	var legacy := {
+		"schema_version": 2,
+		"character_slots": ["warrior", null, "mage"],
+		"last_selected_character_id": "mage",
+		"character_profiles": {
+			"warrior": {"id": "warrior", "class_id": "warrior", "state": {"deck": {"cards": ["strike"]}}},
+			"mage": {"id": "mage", "class_id": "mage", "state": {"deck": {"cards": ["burn"]}}}
 		}
-	var legacy := {"schema_version": 2, "character_slots": ["warrior", null, "mage"], "last_selected_character_id": "mage", "character_profiles": old_profiles}
+	}
 	var file := FileAccess.open(GameData.SAVE_FILE_PATH, FileAccess.WRITE)
 	file.store_string(JSON.stringify(legacy))
 	file.close()
-	_check(GameData.load_from_disk(), "기존 슬롯 파일 읽기 실패")
-	for index in [0, 2]:
-		var profile := GameData.get_profile_at_slot(index)
-		var old_id := "mage" if index == 2 else "warrior"
-		var points := 3 if index == 2 else 1
-		_check(profile.get("id") == old_id and profile.get("name") == old_id and profile.get("class_id") == GameData.FIGHTER_ID, "슬롯 ID, 이름 또는 무도가 이전 실패")
-		_check(GameData.activate_character_profile(old_id), "이전된 캐릭터 접속 실패")
-		_check(GameData.get_character_stat_manager(GameData.FIGHTER_ID).get_stat("INT") == int(StatManager.FIGHTER_STATS.INT) + points, "투자한 INT 이전 실패")
-		_check(GameData.player_gold == points * 100 and GameManager.deck_manager.deck_name == old_id, "슬롯별 골드 또는 덱 혼합")
-		_check(GameManager.deck_manager.deck[0] == ("burn" if index == 2 else "strike") and profile.best_survival_level == 8 + points, "덱 구성 또는 기록 손실")
-	_check(GameData.character_slot_manager.expand_slots(6) and GameData.save_to_disk(), "슬롯 확장 저장 실패")
-	_check(GameData.load_from_disk() and GameData.get_character_slot_count() == 6, "슬롯 확장 복원 실패")
-	_check(GameData.get_character_stat_manager(GameData.FIGHTER_ID).get_stat("INT") == int(StatManager.FIGHTER_STATS.INT) + 3, "이전 능력치 중복 적용")
+	_check(not GameData.load_from_disk(), "이전 슬롯 저장은 새 스키마에서 무시되어야 함")
+	_check(GameData.save_to_disk(), "새 스키마 저장 실패")
+	_check(GameData.load_from_disk() and GameData.get_character_slot_count() == CharacterSlotManager.DEFAULT_SLOTS, "새 스키마 복원 실패")
+
+func _check_six_skill_slots():
+	var slots: Array = CharacterSkillDatabase.COMBAT_SLOTS
+	_check(slots == ["q", "w", "e", "r", "d", "f"], "전투 스킬 슬롯 구성이 6개가 아님")
+	var defaults: Dictionary = CharacterSkillDatabase.get_default_loadout(GameData.FIGHTER_ID)
+	for key in slots:
+		_check(defaults.has(str(key)), "기본 장착에 슬롯 누락: %s" % str(key))
+	_check(str(defaults.get("q", "x")) == "Great_Sword_Kick_Attack" and str(defaults.get("r", "x")) == "Sword_Dash_RM", "char01 기본 Q/R 스킬이 아님")
+	_check(str(defaults.get("d", "x")) == "Sword_And_Shield_Attack" and str(defaults.get("f", "x")) == "Sword_And_Shield_Casting", "char01 기본 D/F 스킬이 아님")
+	var saved := {
+		"q": "One_Hand_Club_Combo", "w": "Great_Sword_Kick",
+		"e": "Sword_Attack_Air_Vertical", "r": "Sword_Regular_A_Rec",
+		"a": "legacy_a_slot", "s": "legacy_s_slot"
+	}
+	GameData._migrate_skill_loadout(saved)
+	_check(GameData.skill_loadout.has("d") and GameData.skill_loadout.has("f"), "이전 저장 마이그레이션에서 5·6번 슬롯 누락")
+	_check(str(GameData.skill_loadout.get("d", "x")) == "" and str(GameData.skill_loadout.get("f", "x")) == "", "이전 저장의 5·6번 슬롯이 비어 있지 않음")
+	_check(not GameData.skill_loadout.has("a") and not GameData.skill_loadout.has("s"), "예전 A/S 슬롯이 부활함")
+	var movable_id := str(GameData.skill_loadout.get("q", ""))
+	if not movable_id.is_empty():
+		_check(GameData.equip_skill("d", movable_id), "D 슬롯 장착 실패")
+		_check(GameData.get_equipped_skill("d") == movable_id and GameData.get_equipped_skill("q") == "", "D 슬롯 장착 시 기존 슬롯 교체 실패")
+		_check(GameData.equip_skill("f", movable_id), "F 슬롯 장착 실패")
+		_check(GameData.get_equipped_skill("f") == movable_id and GameData.get_equipped_skill("d") == "", "F 슬롯 장착 시 기존 슬롯 교체 실패")
+	GameData._migrate_skill_loadout(defaults)
+	var profile_id := GameData.active_character_id
+	if not GameData.get_character_profile(profile_id).is_empty():
+		var profile_loadout := GameData.get_profile_skill_loadout(profile_id)
+		_check(profile_loadout.size() == slots.size(), "프로필 장착 조회 슬롯 수가 6개가 아님")
+		for key in slots:
+			_check(profile_loadout.has(str(key)), "프로필 장착 조회에 슬롯 누락: %s" % str(key))
+		_check(not profile_loadout.has("a") and not profile_loadout.has("s"), "프로필 장착 조회에 예전 A/S 슬롯 포함")
 
 func _check_survival_run(first_id: String, second_id: String):
-	var deck := GameManager.deck_manager
-	var cards := GameManager.card_manager
-	var custom := ["strike", "strike", "strike", "strike", "guard", "guard", "guard", "guard", "bleed", "bleed", "blood_burst", "burn"]
-	_check(deck.set_deck_checked(custom, cards.owned), "커스텀 덱 편성 실패")
 	GameManager._prepare_battle("stage_1")
 	GameManager.starting_draft_picks = 0
 	var stage = preload("res://scenes/stages/stage_grassland.tscn").instantiate()
@@ -117,7 +118,7 @@ func _check_survival_run(first_id: String, second_id: String):
 		seen[choice.id] = true
 	var chosen_id: String = panel.current_upgrades[0].id
 	panel._apply_upgrade_at(0)
-	_check(not panel.visible and deck.deck == custom, "선택 후 편성 덱 변경")
+	_check(not panel.visible, "증강 선택 후 선택 화면이 닫히지 않음")
 	_check(GameData.survival_card_counts.get(chosen_id, 0) == 1, "선택한 증강 적용 누락")
 	GameManager.add_dungeon_gold(25)
 	var gold_before := GameData.player_gold
@@ -130,7 +131,7 @@ func _check_survival_run(first_id: String, second_id: String):
 	GameManager.current_location = GameManager.Location.LOBBY
 	GameData.end_survival_run()
 	_check(GameData.activate_character_profile(second_id), "테스트 캐릭터 전환 실패")
-	_check(deck.deck != custom, "다른 캐릭터에게 덱이 전달됨")
+	_check(GameData.get_character_profile(second_id).get("best_survival_level", 1) == 1, "다른 캐릭터에게 전투 기록이 전달됨")
 	_check(GameData.activate_character_profile(first_id), "보상 캐릭터 복귀 실패")
-	_check(deck.deck == custom, "커스텀 덱 복원 실패")
+	_check(GameData.get_character_profile(first_id).get("best_survival_level", 1) > 1, "전투 기록이 복원되지 않음")
 	_check(GameData.player_gold == gold_before + 12, "재접속 후 전투 보상 누락")
