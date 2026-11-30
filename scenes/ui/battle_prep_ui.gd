@@ -18,6 +18,8 @@ var start_button: Button
 var hero_container: Control
 var legacy_frame: PanelContainer
 var wallet_label: Label
+var chrome_root: Control
+var chrome_wallet: HBoxContainer
 var standalone_mode := false
 
 
@@ -25,6 +27,18 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
 	standalone_mode = get_tree().current_scene == self
+	if standalone_mode:
+		_build_standalone_layout()
+	else:
+		_build_legacy_layout()
+	get_viewport().size_changed.connect(_fit_layout)
+	_fit_layout()
+	_fit_art_slot.call_deferred()
+	if standalone_mode:
+		call_deferred("open")
+
+
+func _build_legacy_layout() -> void:
 	$Backdrop.color = UiStyle.SCRIM
 	var layout := UiStyle.dialog_layout(self, "")
 	var frame := layout.get_parent().get_parent() as PanelContainer
@@ -121,11 +135,97 @@ func _ready() -> void:
 	start_button.add_theme_font_size_override("font_size", 21)
 	start_button.pressed.connect(_on_start_battle_pressed)
 	layout.add_child(start_button)
-	get_viewport().size_changed.connect(_fit_layout)
-	_fit_layout()
-	_fit_art_slot.call_deferred()
-	if standalone_mode:
-		call_deferred("open")
+
+
+func _build_standalone_layout() -> void:
+	chrome_root = MobileChrome.mount(self)
+	var column := MobileChrome.column_of(chrome_root)
+	var hud := MobileChrome.add_hud(column, "뒤로", close)
+	chrome_wallet = MobileChrome.wallet_in(hud)
+	var body := MobileChrome.add_body(column)
+
+	var tabs_frame := PanelContainer.new()
+	tabs_frame.add_theme_stylebox_override("panel", MobileChrome.surface())
+	body.add_child(tabs_frame)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 4)
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs_frame.add_child(tabs)
+	for id in GameData.stages:
+		var stage: Dictionary = GameData.stages[id]
+		var button := MobileChrome.filter_chip(str(STAGE_TAB_NAMES.get(id, stage.get("name", id))), false)
+		button.pressed.connect(_select_stage.bind(str(id)))
+		tabs.add_child(button)
+		stage_buttons[id] = button
+
+	var art_frame := PanelContainer.new()
+	art_frame.add_theme_stylebox_override("panel", MobileChrome.surface())
+	art_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(art_frame)
+	hero_container = Control.new()
+	hero_container.clip_contents = true
+	hero_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	art_frame.add_child(hero_container)
+	art = TextureRect.new()
+	art.texture = UiStyle.stage_art_texture("grassland", 1024, 576)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.tooltip_text = "던전 배경 · 1024×576"
+	hero_container.add_child(art)
+	hero_container.resized.connect(_fit_art_slot)
+	var shade := TextureRect.new()
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color(UiStyle.ASPHALT, 0.0), UiStyle.ASPHALT])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = Vector2(0, 0.48)
+	texture.fill_to = Vector2(0, 1)
+	shade.texture = texture
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hero_container.add_child(shade)
+	var caption := VBoxContainer.new()
+	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	caption.offset_left = 18
+	caption.offset_right = -18
+	caption.offset_bottom = -16
+	caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hero_container.add_child(caption)
+	chapter = UiStyle.make_label("", 15, UiStyle.GOLD_BRIGHT)
+	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiStyle.ink_outline(chapter)
+	caption.add_child(chapter)
+	stage_name = UiStyle.make_label("", 27, UiStyle.IVORY)
+	stage_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stage_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiStyle.ink_outline(stage_name, 6)
+	caption.add_child(stage_name)
+
+	briefing = PanelContainer.new()
+	briefing.add_theme_stylebox_override("panel", MobileChrome.surface())
+	body.add_child(briefing)
+	var report := VBoxContainer.new()
+	report.add_theme_constant_override("separation", 6)
+	briefing.add_child(report)
+	objective = _briefing_row(report, "목표")
+	enemies = _briefing_row(report, "등장 적")
+	rewards = _briefing_row(report, "보상")
+	record = _briefing_row(report, "최고 기록")
+
+	var footer := MobileChrome.add_footer(column)
+	var growth_button := MobileChrome.ghost_button("영구 강화", Vector2(0, 52))
+	growth_button.pressed.connect(_on_growth_pressed)
+	footer.add_child(growth_button)
+	start_button = MobileChrome.primary_button("던전 입장", Vector2(0, 52))
+	start_button.pressed.connect(_on_start_battle_pressed)
+	footer.add_child(start_button)
+
+
+func _on_growth_pressed() -> void:
+	get_tree().paused = false
+	GameManager.go_to_growth("deploy")
 
 
 func _briefing_row(parent: Control, caption: String) -> Label:
@@ -179,7 +279,8 @@ func open(stage_id: String = "") -> void:
 	show()
 	_refresh_wallet()
 	_select_stage(current_stage_id)
-	legacy_frame.show()
+	if not standalone_mode and legacy_frame != null:
+		legacy_frame.show()
 
 
 func close() -> void:
@@ -193,6 +294,8 @@ func close() -> void:
 
 
 func _refresh_wallet() -> void:
+	if chrome_wallet != null:
+		MobileChrome.update_wallet(chrome_wallet)
 	if wallet_label == null:
 		return
 	wallet_label.text = "골드 %s  ·  젬 %s  ·  성장 재화 %s" % [

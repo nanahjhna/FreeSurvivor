@@ -392,6 +392,8 @@ static func sub_panel_style() -> StyleBoxFlat:
 	return panel_style(INK_SOFT, STEEL_DARK, 1)
 
 static func apply_button(button: Button, accent: bool = false):
+	if button == null:
+		return
 	skin_button(button, CTA if accent else INK_SOFT, CTA_EDGE if accent else STEEL, IVORY)
 	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.22))
 	button.add_theme_font_size_override("font_size", 15)

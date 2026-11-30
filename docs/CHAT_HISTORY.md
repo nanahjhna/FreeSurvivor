@@ -1060,3 +1060,109 @@ Godot headless 및 Android 실기기 검증은 현재 실행 파일과 기기 �
 ## 2026-11-29 — HUD stop null 오류 대응
 
 사용자가 보고한 `Cannot call method 'stop' on a null value`는 HUD 스킬 패널 또는 공통 액션 버튼의 홀드 타이머가 초기화되지 않았거나 제거된 뒤 취소 신호가 실행되는 경로로 판단했습니다. `hud.gd`와 `action_button.gd`의 타이머 stop·start 호출에 유효성 검사를 추가했습니다. Godot에서 실제 오류가 사라졌는지는 아직 확인하지 못했습니다.
+
+
+## 2026-11-30 — HTML v5 레이아웃을 갈색 테마로 적용
+
+### 요청 요약
+
+- `survivor_mobile_ui_v5.html`의 레이아웃과 디자인만 현재 Godot 비전투 화면에 반영합니다.
+- 전투 씬과 그 안의 HUD·레벨업·일시정지·결과 오버레이는 변경하지 않습니다.
+- 화면 색상은 기존 갈색/황동/아이보리 테마를 유지하고, HTML의 남색 팔레트는 가져오지 않습니다.
+- 주요 버튼은 문서 기준의 녹슨 주황 CTA를 사용합니다.
+
+### 확정 결정
+
+- 영웅 선택 카드를 한 번 누르면 같은 씬의 영웅 상세 모드로 진입하고, 하단 `출격 준비`로 출격 준비 씬에 들어갑니다. 새 씬을 추가하지 않습니다.
+- 출격 준비 화면의 단독 모드에서 `영구 강화`를 열 수 있고, 강화 화면의 뒤로가기는 출격 준비로 복귀합니다.
+- 마을 안에서 쓰이는 출격 준비·성장 오버레이 경로는 기존 다이얼로그를 유지합니다.
+- 전투 결과는 전투 씬 오버레이이므로 이번 범위에서 제외합니다.
+
+### 반영 파일
+
+- `scripts/mobile_chrome.gd`, `scenes/ui/title_screen.gd`, `scenes/ui/character_select.gd`
+- `scenes/ui/battle_prep_ui.gd`, `scenes/ui/character_management_ui.gd`
+- `scripts/game_manager.gd`의 미커밋 `growth_return` 변경은 보존했습니다.
+- `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`
+
+### 보류·검증 제한
+
+- 이 장치에서 Godot 실행 파일을 찾지 못해 GDScript 파서 검사만 수행했고, 실제 렌더링·터치·Android 기기 검증은 하지 않았습니다.
+- 결과 화면의 HTML형 카드 레이아웃은 전투 전체 유지 결정에 따라 적용하지 않았습니다.
+
+
+## 2026-11-30 — 선택 화면 모델 미리보기와 스킬 모션 재생
+
+### 요청 요약
+
+- 캐릭터 선택 화면에서도 선택한 캐릭터 모델이 보이도록 합니다.
+- 캐릭터 상세 화면에 스킬이 있는데 "스킬이 없습니다"로 표시되는 문제를 수정합니다.
+- 스킬 아이콘을 누르면 해당 스킬의 모션이 미리보기에서 재생되도록 합니다.
+
+### 원인과 결정
+
+- `char01.tres`는 스킬을 `skills` 하위 리소스가 아니라 구형 `skill_ids`와 `SkillRegistry` 조합으로 보관합니다. 기존 상세 화면은 `skills`만 확인해 빈 목록으로 표시했습니다.
+- 신규 `skills` 배열을 우선 조회하고, 비어 있으면 `skill_ids`를 `SkillRegistry`에서 해석하는 호환 경로를 유지합니다. 기존 캐릭터 데이터나 저장 스킬 상태는 변경하지 않습니다.
+- 선택 화면의 모델 미리보기는 별도 씬을 만들지 않고 `character_select.tscn` 안에서 기존 `PLAYER_SCENE`, `CharacterAnimationSource` 경로를 재사용합니다.
+- 스킬 모션은 전투 이펙트나 데미지 처리를 실행하지 않고, 등록된 애니메이션 클립만 미리보기에서 재생합니다. 시퀀스 스킬은 `animation_sequence` 순서대로 재생합니다.
+
+### 반영 파일
+
+- `scenes/ui/character_select.gd`
+- `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`
+
+### 보류·검증 제한
+
+- `gdparse` 파싱은 통과했습니다.
+- Godot 실행 파일이 없어 실제 모델 렌더링, 스킬 모션 재생, 애니메이션 전환 후 대기 자세 복귀는 화면에서 확인하지 못했습니다.
+- 사용자 정정: 위의 "선택 화면 별도 미리보기 패널" 방식은 요청과 달랐습니다. 아래 카드 내부 모델 결정이 이 방식을 대체합니다.
+
+
+## 2026-11-30 — 영웅 카드 버튼 안에 정적 캐릭터 모델
+
+### 요청 요약
+
+- 캐릭터 선택 화면에서 "검사" 같은 영웅 버튼 카드 안에 캐릭터 모델이 보여야 합니다.
+- 카드 모델은 정적 1프레임으로 표시합니다.
+- 앞서 추가한 선택 화면의 별도 3D 미리보기 패널은 제거합니다.
+
+### 확정 결정
+
+- 영웅 카드는 `MobileChrome.hero_card()`의 갈색·황동 스킨을 유지하되 텍스트만 비우고, 카드 안에 모델 뷰포트와 레벨·이름·역할 라벨을 배치합니다.
+- 모델은 `PLAYER_SCENE`과 `set_character_appearance()`를 재사용해 `CharacterData.model_scene`, 무기 장착, `CharacterAnimationSource` 리타겟 경로를 그대로 사용합니다.
+- 대기 클립을 0프레임으로 고정한 뒤 일시정지하고, `SubViewport`는 `UPDATE_ONCE`로 한 번만 렌더합니다. 별도 Idle 루프는 재생하지 않습니다.
+- 카드의 모든 자식 컨트롤은 입력을 무시해 카드 탭이 기존 `_on_fixed_character_pressed()`로 전달됩니다.
+- 상세 화면의 큰 3D 미리보기와 스킬 모션 재생은 유지합니다.
+
+### 반영 파일
+
+- `scenes/ui/character_select.gd`
+- `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`
+
+### 보류·검증 제한
+
+- `gdparse scenes/ui/character_select.gd` 파싱은 통과했습니다.
+- Godot 실행 파일이 없어 카드 모델의 첫 프레임 렌더, 360×800·390×844 배치, 터치 전달은 화면에서 확인하지 못했습니다.
+
+
+## 2026-11-30 — 전투 결과의 상세 전투 기록 기본 표시
+
+### 요청 요약
+
+- 전투 결과 화면에서 `상세 전투 기록` 버튼을 누르지 않아도 기록이 바로 보이도록 합니다.
+
+### 확정 결정
+
+- 결과 본문에 `상세 전투 기록` 섹션과 피해 제공자별 비율을 기본 표시합니다.
+- 토글 버튼과 숨김 상태를 제거하고, 기록이 없을 때는 안내 문구를 표시합니다.
+- 전투 결과의 계산·보상·씬 전환 로직은 변경하지 않습니다.
+
+### 반영 파일
+
+- `scenes/ui/game_over_screen.gd`
+- `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`
+
+### 보류·검증 제한
+
+- `gdparse scenes/ui/game_over_screen.gd` 파싱은 통과했습니다.
+- Godot 실행 파일이 없어 실제 결과 화면에서 스크롤 배치와 표시 여부는 확인하지 못했습니다.

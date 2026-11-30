@@ -51,12 +51,39 @@ var growth_next_label: Label
 var approved_profile: REFERENCE_SCREEN
 var approved_growth: REFERENCE_SCREEN
 var standalone_mode := false
+var chrome_root: Control
+var chrome_wallet: HBoxContainer
+var chrome_level_label: Label
+var chrome_exp_label: Label
+var chrome_bar: ProgressBar
+var chrome_gain_label: Label
+var chrome_progress_label: Label
+var chrome_next_label: Label
+var chrome_compare_rows: Dictionary = {}
+var chrome_feedback: Label
+var chrome_buy_button: Button
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
 	standalone_mode = get_tree().current_scene == self
+	if standalone_mode:
+		_build_standalone_layout()
+	else:
+		_build_legacy_layout()
+	GameData.data_updated.connect(_refresh_ui)
+	if standalone_mode:
+		GameData.currency_changed.connect(_on_currency_changed)
+		call_deferred("open", true)
+
+
+func _on_currency_changed(_gold: int, _gems: int) -> void:
+	if chrome_wallet != null:
+		MobileChrome.update_wallet(chrome_wallet)
+
+
+func _build_legacy_layout() -> void:
 	$Backdrop.color = UiStyle.SCRIM
 	$Panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2(2, 2)))
 	$Panel/Margin/VBox/Header/Title.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
@@ -78,10 +105,85 @@ func _ready() -> void:
 	_wrap_detail_in_scroll()
 	_build_stats()
 	_fit_screen()
-	GameData.data_updated.connect(_refresh_ui)
 	get_viewport().size_changed.connect(_fit_screen)
-	if standalone_mode:
-		call_deferred("open", true)
+
+
+func _build_standalone_layout() -> void:
+	$Panel.hide()
+	$Backdrop.hide()
+	chrome_root = MobileChrome.mount(self)
+	var column := MobileChrome.column_of(chrome_root)
+	var back_text := "출격으로" if GameManager.growth_return == "deploy" else "뒤로"
+	var hud := MobileChrome.add_hud(column, back_text, close)
+	chrome_wallet = MobileChrome.wallet_in(hud)
+	var body := MobileChrome.add_body(column)
+	body.add_child(MobileChrome.heading("영구 강화"))
+
+	var exp_card := PanelContainer.new()
+	exp_card.add_theme_stylebox_override("panel", MobileChrome.surface())
+	var exp_box := VBoxContainer.new()
+	exp_box.add_theme_constant_override("separation", 8)
+	exp_card.add_child(exp_box)
+	var exp_row := HBoxContainer.new()
+	exp_box.add_child(exp_row)
+	chrome_level_label = UiStyle.make_label("성장 Lv.1", 22, UiStyle.GOLD_BRIGHT)
+	chrome_level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exp_row.add_child(chrome_level_label)
+	chrome_exp_label = UiStyle.make_label("", 13, UiStyle.MUTED)
+	chrome_exp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	exp_row.add_child(chrome_exp_label)
+	chrome_bar = ProgressBar.new()
+	chrome_bar.custom_minimum_size.y = 12
+	chrome_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chrome_bar.show_percentage = false
+	chrome_bar.add_theme_stylebox_override("background", UiStyle.panel_style(UiStyle.ASPHALT, UiStyle.STEEL, 1))
+	chrome_bar.add_theme_stylebox_override("fill", UiStyle.panel_style(UiStyle.AMBER, UiStyle.GOLD_BRIGHT, 1))
+	exp_box.add_child(chrome_bar)
+	body.add_child(exp_card)
+
+	body.add_child(MobileChrome.section_label("이번 구매"))
+	var gain_card := PanelContainer.new()
+	gain_card.add_theme_stylebox_override("panel", MobileChrome.surface())
+	var gain_box := VBoxContainer.new()
+	gain_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	gain_box.add_theme_constant_override("separation", 5)
+	gain_card.add_child(gain_box)
+	chrome_gain_label = UiStyle.make_label("", 26, UiStyle.GOLD_BRIGHT)
+	chrome_gain_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gain_box.add_child(chrome_gain_label)
+	chrome_progress_label = UiStyle.make_label("", 16, UiStyle.IVORY)
+	chrome_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gain_box.add_child(chrome_progress_label)
+	chrome_next_label = UiStyle.make_label("", 13, UiStyle.MUTED)
+	chrome_next_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chrome_next_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gain_box.add_child(chrome_next_label)
+	body.add_child(gain_card)
+
+	body.add_child(MobileChrome.section_label("다음 성장 레벨 능력치"))
+	var compare_card := PanelContainer.new()
+	compare_card.add_theme_stylebox_override("panel", MobileChrome.surface())
+	var compare_box := VBoxContainer.new()
+	compare_card.add_child(compare_box)
+	for entry in [["hp", "최대 체력"], ["atk", "공격력"], ["spd", "이동속도"]]:
+		var row := HBoxContainer.new()
+		compare_box.add_child(row)
+		var caption_label := UiStyle.make_label(str(entry[1]), 14, UiStyle.IVORY)
+		caption_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(caption_label)
+		var value_label := UiStyle.make_label("—", 14, UiStyle.GOLD_BRIGHT)
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(value_label)
+		chrome_compare_rows[str(entry[0])] = value_label
+	body.add_child(compare_card)
+
+	chrome_feedback = UiStyle.make_label("", 13, UiStyle.GOLD_BRIGHT)
+	chrome_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(chrome_feedback)
+	var footer := MobileChrome.add_footer(column)
+	chrome_buy_button = MobileChrome.primary_button("골드 투자", Vector2(0, 52))
+	chrome_buy_button.pressed.connect(_on_purchase_experience)
+	footer.add_child(chrome_buy_button)
 
 
 func _fit_screen() -> void:
@@ -90,6 +192,12 @@ func _fit_screen() -> void:
 
 
 func open(show_growth: bool = false) -> void:
+	if chrome_root != null:
+		growth_enabled = true
+		show()
+		chrome_root.show()
+		_refresh_ui()
+		return
 	growth_enabled = show_growth
 	$Panel/Margin/VBox/Header/Title.text = "캐릭터 성장" if show_growth else "캐릭터 정보"
 	feedback_label.hide()
@@ -169,7 +277,10 @@ func _build_approved_growth() -> void:
 func close() -> void:
 	if standalone_mode:
 		get_tree().paused = false
-		GameManager.go_to_character_select()
+		if GameManager.growth_return == "deploy":
+			GameManager.go_to_deploy(GameData.current_selected_stage_id)
+		else:
+			GameManager.go_to_character_select()
 		return
 	if portrait:
 		portrait.set_portrait_active(false)
@@ -283,6 +394,9 @@ func _stat_cell(
 func _refresh_ui() -> void:
 	if not visible:
 		return
+	if chrome_root != null:
+		_refresh_chrome_ui()
+		return
 	selected_char_id = GameData.get_leader_id()
 	if not GameData.characters.has(selected_char_id):
 		return
@@ -334,6 +448,69 @@ func _refresh_ui() -> void:
 	experience_purchase_button.text = "경험치 구매  ·  %d G" % purchase_cost if purchase_cost > 0 else "최대 성장"
 
 
+func _refresh_chrome_ui() -> void:
+	selected_char_id = GameData.get_leader_id()
+	if not GameData.characters.has(selected_char_id) or chrome_bar == null:
+		return
+	var total_level := GameData.get_character_total_level(selected_char_id)
+	var current_xp := GameData.get_character_current_xp(selected_char_id)
+	var xp_to_next := GameData.get_character_xp_to_next(selected_char_id)
+	var cost := GameData.get_character_experience_purchase_cost(selected_char_id)
+	var xp_gain := GameData.get_character_xp_per_purchase() if cost > 0 else 0
+	chrome_level_label.text = "성장 Lv.%d" % total_level
+	chrome_exp_label.text = "%d / %d EXP" % [current_xp, xp_to_next]
+	chrome_bar.max_value = xp_to_next
+	chrome_bar.value = current_xp
+	chrome_gain_label.text = "+%d EXP" % xp_gain if cost > 0 else "최대 성장"
+	chrome_progress_label.text = "%d → %d" % [current_xp, mini(current_xp + xp_gain, xp_to_next)] if cost > 0 else ""
+	chrome_next_label.text = ""
+	if cost > 0:
+		var after_xp := current_xp + xp_gain
+		if after_xp >= xp_to_next:
+			chrome_next_label.text = "구매 시 Lv.%d 도달" % (total_level + 1)
+		else:
+			chrome_next_label.text = "구매 후 다음 레벨까지 %d EXP" % (xp_to_next - after_xp)
+		if GameData.player_gold < cost:
+			chrome_next_label.text += " · 골드가 부족합니다"
+	chrome_buy_button.text = "골드 투자  ·  %d G → +%d EXP" % [cost, xp_gain] if cost > 0 else "최대 성장"
+	chrome_buy_button.disabled = cost <= 0 or GameData.player_gold < cost
+
+	var current_stats := GameData.get_character_stat_manager(selected_char_id)
+	var projected := GameData.get_character_stat_manager(selected_char_id)
+	var remaining_xp := current_xp + xp_gain
+	var next_requirement := xp_to_next
+	var level_ups := 0
+	while cost > 0 and remaining_xp >= next_requirement:
+		remaining_xp -= next_requirement
+		next_requirement = maxi(1, ceili(float(next_requirement) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
+		level_ups += 1
+	for _level in range(level_ups):
+		for stat_name in GameData.get_character_growth_stats(selected_char_id):
+			projected.set_stat(stat_name, projected.get_stat(stat_name) + 1)
+	var hp_label: Label = chrome_compare_rows.get("hp")
+	var atk_label: Label = chrome_compare_rows.get("atk")
+	var spd_label: Label = chrome_compare_rows.get("spd")
+	if hp_label != null:
+		hp_label.text = "%.0f → %.0f" % [current_stats.max_hp(), projected.max_hp()]
+	if atk_label != null:
+		var current_atk := maxf(current_stats.phys_atk(), current_stats.mag_atk())
+		var projected_atk := maxf(projected.phys_atk(), projected.mag_atk())
+		atk_label.text = "%.0f → %.0f" % [current_atk, projected_atk]
+	if spd_label != null:
+		var current_spd := current_stats.base_spd * current_stats.move_speed_multiplier()
+		var projected_spd := projected.base_spd * projected.move_speed_multiplier()
+		spd_label.text = "%.2f → %.2f" % [current_spd, projected_spd]
+
+
+func _set_growth_feedback(text: String) -> void:
+	if chrome_feedback != null:
+		chrome_feedback.text = text
+		return
+	if feedback_label != null:
+		feedback_label.text = text
+		feedback_label.show()
+
+
 func _show_profile_stat_info(stat_name: String) -> void:
 	var stats := GameData.get_character_stat_manager(selected_char_id)
 	if stats == null:
@@ -366,10 +543,9 @@ func _on_purchase_experience() -> void:
 	var xp_to_next := GameData.get_character_xp_to_next(class_id)
 	if after_level > before_level:
 		UiStyle.play_sfx("level_up", -1.0)
-		feedback_label.text = "캐릭터 레벨업!  Lv.%d  ·  다음 레벨까지 %d / %d EXP" % [after_level, current_xp, xp_to_next]
+		_set_growth_feedback("캐릭터 레벨업!  Lv.%d  ·  다음 레벨까지 %d / %d EXP" % [after_level, current_xp, xp_to_next])
 	else:
-		feedback_label.text = "경험치 +%d  ·  현재 %d / %d EXP  ·  남은 골드 %d G" % [GameData.get_character_xp_per_purchase(), current_xp, xp_to_next, GameData.player_gold]
-	feedback_label.show()
+		_set_growth_feedback("경험치 +%d  ·  현재 %d / %d EXP  ·  남은 골드 %d G" % [GameData.get_character_xp_per_purchase(), current_xp, xp_to_next, GameData.player_gold])
 
 
 func _wrap_detail_in_scroll() -> void:

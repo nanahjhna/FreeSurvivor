@@ -26,6 +26,7 @@ var boss_reward_multiplier: float = 1.0
 var next_boss_time: float = FIRST_BOSS_TIME
 var starting_draft_picks: int = 0
 var level_card_picks: int = 0
+var growth_return := "select"
 var _last_time_signal_second: int = -1
 
 var stat_manager: StatManager = StatManager.new()
@@ -81,10 +82,11 @@ func _prepare_deploy(stage_id: String = "") -> void:
 	_set_playing_location(Location.DEPLOY)
 
 
-func go_to_growth() -> void:
+func go_to_growth(return_to: String = "select") -> void:
 	if GameData.active_character_id.is_empty():
 		go_to_character_select()
 		return
+	growth_return = return_to
 	SceneTransition.change_scene("res://scenes/ui/character_management_ui.tscn", _prepare_growth)
 
 

@@ -122,25 +122,24 @@ func _render_result(result: Dictionary) -> void:
 	if growth > 0:
 		_stat_row(body, "경험치", "+%d" % growth)
 	_add_reward_items(result)
-	if not damage.is_empty():
-		var breakdown := VBoxContainer.new()
-		breakdown.add_theme_constant_override("separation", 8)
-		var toggle := UiStyle.make_button("상세 전투 기록  ▾", Vector2(0, 58))
-		toggle.add_theme_font_size_override("font_size", 20)
-		toggle.pressed.connect(func():
-			breakdown.visible = not breakdown.visible
-			toggle.text = "상세 전투 기록  ▴" if breakdown.visible else "상세 전투 기록  ▾"
-		)
-		body.add_child(toggle)
-		body.add_child(breakdown)
-		var sources := damage.keys()
-		sources.sort_custom(func(a: String, b: String): return float(damage[a]) > float(damage[b]))
-		for source in sources:
-			var amount := float(damage[source])
-			var name := str(GameData.skill_meta.get(source, {}).get("name", source))
-			var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "item": "전투 아이템", "other": "기타"}
-			_stat_row(breakdown, str(captions.get(source, name)), "%.0f  ·  %.1f%%" % [amount, 100.0 * amount / maxf(total, 0.001)])
-		breakdown.hide()
+	UiStyle.divider(body)
+	var details_header := UiStyle.notice_board()
+	details_header.add_child(UiStyle.make_title("상세 전투 기록", 24))
+	body.add_child(details_header)
+	var breakdown := VBoxContainer.new()
+	breakdown.add_theme_constant_override("separation", 8)
+	body.add_child(breakdown)
+	var sources := damage.keys()
+	sources.sort_custom(func(a: String, b: String): return float(damage[a]) > float(damage[b]))
+	for source in sources:
+		var amount := float(damage[source])
+		var name := str(GameData.skill_meta.get(source, {}).get("name", source))
+		var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "item": "전투 아이템", "other": "기타"}
+		_stat_row(breakdown, str(captions.get(source, name)), "%.0f  ·  %.1f%%" % [amount, 100.0 * amount / maxf(total, 0.001)])
+	if sources.is_empty():
+		var empty_detail := UiStyle.make_label("기록된 전투 피해가 없습니다.", 17, UiStyle.MUTED)
+		empty_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		breakdown.add_child(empty_detail)
 	legacy_layout.show()
 
 

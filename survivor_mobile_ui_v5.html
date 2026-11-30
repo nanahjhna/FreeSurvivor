@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
+<title>SURVIVOR | 모바일 세로형 UI</title>
+<style>:root{color-scheme:dark;--bg:#101824;--panel:#192534;--panel-2:#223143;--border:#34465a;--text:#f6f2e9;--muted:#a7b5c5;--accent:#e6bd74;--accent-2:#8dd6b1;--warn:#f7cf79;--service:#c9a3fb;--pad:clamp(12px,4vw,19px)}
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",sans-serif}body{background:#080d15;color:var(--text);display:flex;align-items:center;justify-content:center;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:focus-visible,.hero-card:focus-visible{outline:2px solid #fff;outline-offset:2px}button:active{transform:scale(.98)}button:disabled{opacity:.45;cursor:not-allowed}.phone{width:100%;max-width:430px;height:min(900px,100dvh);position:relative;display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(ellipse at 50% 25%,#26394a 0%,#142131 42%,#101824 78%);isolation:isolate;box-shadow:0 20px 70px #0009;font-variant-numeric:tabular-nums}.phone:before{content:'';position:absolute;inset:0;z-index:-1;opacity:.12;background-image:repeating-linear-gradient(120deg,transparent 0 48px,#9ab2c9 49px,transparent 50px 98px);pointer-events:none}
+@media(min-width:600px){.phone{height:min(900px,calc(100dvh - 32px));border:1px solid #344253;border-radius:24px}}
+.top-bar{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:5px;padding:calc(9px + env(safe-area-inset-top,0px)) var(--pad) 9px;background:#0c1420e8;border-bottom:1px solid #ffffff12;min-height:54px}.brand{font-weight:900;font-size:10px;letter-spacing:1.2px;color:#d8b77e;margin-right:auto;white-space:nowrap}.curr-box{display:flex;align-items:center;justify-content:center;white-space:nowrap;min-height:29px;padding:4px 7px;background:#ffffff08;border:1px solid #ffffff14;border-radius:6px;font-weight:750;font-size:12px}.curr-gold{color:var(--warn)}.curr-gold:before{content:'◈';margin-right:4px}.curr-coin{color:var(--accent-2)}.curr-svc{color:var(--service)}
+.screen-wrap{display:none;flex:1;min-height:0;flex-direction:column;overflow:hidden}.screen-wrap.active{display:flex}.screen-header{flex:none;min-height:64px;padding:7px var(--pad);display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #ffffff10;background:#101a27a8}.header-left{display:flex;align-items:center;gap:10px;min-width:0}.screen-title{font-size:21px;font-weight:850;letter-spacing:-.7px;white-space:nowrap}.screen-header .btn{width:44px;height:44px;padding:0;font-size:31px;line-height:1;border-radius:11px;background:#ffffff07;border:1px solid #ffffff15;color:var(--text)}.screen-header #goHome{font-size:29px}.notice,.coef-note{font-size:12px;color:var(--muted);line-height:1.55}.screen-body{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;padding:var(--pad);scrollbar-width:thin;scrollbar-color:#4a5d70 transparent}.screen-body>*{flex-shrink:0}.screen-actions{flex:none;padding:12px var(--pad) calc(15px + env(safe-area-inset-bottom,0px));display:flex;gap:9px;align-items:center;background:linear-gradient(180deg,#131e2cf5,#0c1420);border-top:1px solid #ffffff14}.screen-actions .btn{flex:1;min-width:0;min-height:55px;font-size:15px;font-weight:850;line-height:1.25}.btn{border:1px solid transparent;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:750;transition:transform .1s,filter .1s}.btn-primary,.btn-invest{background:linear-gradient(180deg,#f4d18f,#dca853);color:#261b0c;border-color:#ffdf9a;box-shadow:inset 0 1px #fff6,0 3px 0 #92622c}.btn-ghost,.btn-upgrade{background:#26384b;border-color:#4a6075;color:var(--text)}.btn-upgrade{background:#263e52;border-color:#6e9bb5}.btn-invest{width:100%}.section-label{font-size:14px;font-weight:800;letter-spacing:-.2px;color:#e5d6bd}
+/* Main menu */
+#screenHome .screen-body{padding:0}.home-center{flex:1;min-height:340px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px;background:radial-gradient(ellipse at 50% 47%,#d3a86620,transparent 55%)}.home-logo{font-size:104px;filter:drop-shadow(0 12px 25px #d8ad5550);position:relative}.home-title{font-size:clamp(25px,7vw,37px);line-height:1.1;font-weight:950;color:#f3d197;letter-spacing:1px;max-width:300px;text-shadow:0 3px 0 #644624}.home-center .notice{max-width:270px}
+/* Hero roster */
+#screenSelect .screen-body{gap:12px}.select-hint{font-size:12px;color:#a7b5c5}.filter-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:4px;background:#0d1723b0;border-radius:10px;border:1px solid #ffffff13}.filter-chip{min-height:42px;border:0;background:transparent;border-radius:7px;color:var(--muted);font-size:13px;font-weight:800;white-space:nowrap}.filter-chip.active{background:#d9b477;color:#251d14;box-shadow:0 2px 5px #0003}.hero-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hero-card{min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:10px 7px 12px;min-height:clamp(145px,23dvh,205px);border:1px solid #41536a;border-radius:13px;cursor:pointer;overflow:hidden;background:linear-gradient(180deg,#2c4058,#172433);box-shadow:0 4px 10px #0003}.hero-card:before{content:'';position:absolute;inset:0 0 46px;background:radial-gradient(ellipse at center,#a5c5e529,transparent 70%);pointer-events:none}.hero-card.selected{border:2px solid #e9c27d;box-shadow:0 0 0 1px #e9c27d44}.hero-card.locked{background:linear-gradient(180deg,#2c2e45,#1b2233);border-color:#53516c}.portrait{display:grid;place-items:center;width:58px;height:58px;border-radius:12px;background:#ffffff0b;font-size:30px;flex:none}.hero-card .portrait{flex:1;width:100%;min-height:75px;background:transparent;font-size:clamp(47px,8dvh,72px);filter:drop-shadow(0 6px 8px #0005);z-index:1}.hero-card.locked .portrait{filter:saturate(.6) drop-shadow(0 6px 8px #0005)}.hero-name{font-size:16px;font-weight:850;z-index:1}.hero-sub,.hero-price{font-size:11px;font-weight:650;color:var(--muted);z-index:1}.hero-price{color:var(--service)}.tag-selected{position:absolute;z-index:2;top:7px;right:7px;padding:3px 6px;border-radius:5px;font-size:10px;font-weight:850;color:#2d210f;background:#e9c27d}
+/* Hero detail and deployment */
+.hero-detail{display:flex;flex-direction:column;gap:14px}.hero-identity{padding:2px 1px}.hero-identity #introName{font-size:26px!important;letter-spacing:-.7px}.hero-identity #introRole{color:var(--accent)!important}.hero-identity #introDesc{line-height:1.5}.model-box,.deploy-center{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#526b845c,transparent 62%),linear-gradient(180deg,#172536,#101a26);border:1px solid #ffffff13;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px}.model-box{height:clamp(165px,30dvh,285px)}.model-box:before,.deploy-center:before,.battle-arena:before{content:'';position:absolute;z-index:-1;left:50%;top:58%;width:66%;height:24%;transform:translate(-50%,-50%) rotateX(55deg);border:2px solid #c9a56a55;box-shadow:0 0 32px #ddb47322,inset 0 0 22px #ddb47316;border-radius:50%;background:radial-gradient(ellipse,#b7a17a16,transparent 65%)}.model-avatar{font-size:clamp(72px,12dvh,110px);filter:drop-shadow(0 8px 12px #0009);animation:bob 2.2s ease-in-out infinite}.model-label{color:var(--muted);font-size:11px}.info-section{padding-top:8px;border-top:1px solid #ffffff16}.info-section>div:first-child{font-size:14px!important;color:#e6d6bf!important;font-weight:800;margin-bottom:8px!important}.attr-icon-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.attr-icon-btn{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;min-height:64px;background:#1c2b3c;border:1px solid #3c4e63;border-radius:8px;color:var(--text);padding:6px 1px}.a-emoji{font-size:18px}.a-code{font-size:10px;color:var(--accent);font-weight:800}.a-val{font-size:14px;font-weight:800}.skill-icon-row{display:flex;gap:8px;flex-wrap:wrap}.skill-icon-btn{display:flex;align-items:center;gap:8px;flex:1;min-width:100px;min-height:53px;background:#1c2b3c;border:1px solid #3c4e63;border-radius:9px;padding:8px;color:var(--text);text-align:left}.skill-icon-btn .emoji{font-size:24px}.mini-txt{font-size:12px;line-height:1.3}.deploy-center{flex:1;min-height:280px;text-align:center;padding:24px 12px;gap:16px}.stage-kicker{font-size:10px;letter-spacing:2.5px;font-weight:850;color:var(--accent)}.deploy-big-avatar{font-size:clamp(100px,19dvh,170px);filter:drop-shadow(0 12px 18px #0009);animation:bob 2.2s ease-in-out infinite}.deploy-center #deployHeroName{font-size:28px!important}.coin-cost-pill{font-size:13px;font-weight:750;color:var(--accent-2);background:#0e1c28;border:1px solid #456351;border-radius:8px;padding:9px 12px}@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+/* Battle: a dedicated HUD and full-size playfield */
+.phone:has(#screenBattle.active) .top-bar{display:none}#screenBattle .screen-header{padding-top:calc(8px + env(safe-area-inset-top,0px));min-height:60px}#battleTimer{font-size:24px!important;font-weight:900;letter-spacing:1px}#screenBattle .screen-body{padding:0;overflow:hidden}.battle-box{flex:1;min-height:0;display:flex;flex-direction:column;gap:0}.battle-arena{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at center,#476b5260,transparent 65%),repeating-linear-gradient(0deg,#ffffff08 0 1px,transparent 1px 32px),repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 32px),#243c35}.battle-arena:before{width:36%;height:15%;top:54%;border-color:#d5dbad70}.battle-arena #battleHeroIcon{font-size:80px!important;filter:drop-shadow(0 8px 12px #0009)}.arena-label{position:absolute;bottom:15px;color:#d4e3d2;font-size:11px;letter-spacing:1px}#battleStatsText{flex:none;background:#111d28;padding:12px 8px;text-align:center;font-size:13px!important;color:#e9f0f2!important;border-bottom:1px solid #ffffff1b}#finishBattle{background:#26384b;border-color:#5c7185;color:#f2f4f6;box-shadow:none}
+/* Reward and growth */
+.result-content{display:flex;flex-direction:column;gap:12px}.summary-hero-row{display:flex;align-items:center;gap:12px;padding:12px 0 18px;border-bottom:1px solid #ffffff19}.summary-hero-row .portrait{background:#d5ac6021;border:1px solid #d5ac6055}.reward-grid,.metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.reward-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#actionModalSub:empty{display:none}.summary-box{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:5px;padding:12px 3px;background:#1a2837;border:1px solid #ffffff12;border-radius:10px}.reward-grid .summary-box{background:linear-gradient(180deg,#34343b,#1d2937);border:1px solid #b5965c55;min-height:92px}.reward-grid .summary-box:before{font-size:23px;line-height:1}.reward-grid .summary-box:nth-child(1):before{content:'◈';color:var(--warn)}.reward-grid .summary-box:nth-child(2):before{content:'💎'}.summary-box .k{font-size:11px;color:var(--muted);line-height:1.25}.summary-box .v{font-size:clamp(14px,4vw,19px);font-weight:850;overflow-wrap:anywhere}.summary-box .gold{color:var(--warn)}.summary-box .green{color:var(--accent-2)}.summary-box .svc{color:var(--service)}.damage-section{padding-top:7px}.damage-section>div:first-child{font-size:14px!important;font-weight:800;color:#e5d6bd!important}.skill-log-item,.compare-row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:10px 3px;border-bottom:1px solid #ffffff12;font-size:13px}.skill-log-item strong{text-align:right;white-space:nowrap;color:#d5e1ed}.card{display:flex;flex-direction:column;gap:10px;padding:12px 0}.growth-card{padding:17px 15px;background:linear-gradient(150deg,#2e4152,#1b2937);border:1px solid #526477;border-radius:12px}.growth-card #expLevelLabel{font-size:22px!important;color:var(--accent)}.exp-bar-bg{height:12px;background:#101a26;border-radius:10px;overflow:hidden;border:1px solid #ffffff19}.exp-bar-fill{height:100%;width:0;background:linear-gradient(90deg,#d6a454,#f5d794);transition:width .35s}.comparison-card{gap:4px}.comparison-card>strong{font-size:16px!important;color:#e5d6bd;margin-bottom:5px}.arrow-val{font-weight:850;color:var(--accent-2);white-space:nowrap}.coef-note{font-size:11px}
+/* Dialogs: centered, scroll-safe, reachable controls */
+.modal-backdrop{display:none;position:absolute;inset:0;background:#05090fbb;align-items:center;justify-content:center;z-index:50;padding:20px;backdrop-filter:blur(4px)}.modal-backdrop.open{display:flex}.modal-card{width:100%;max-height:90%;overflow:auto;background:linear-gradient(160deg,#24364a,#152231);border:1px solid #778397;border-radius:15px;padding:18px;display:flex;flex-direction:column;gap:13px;box-shadow:0 16px 44px #0008}.modal-head{display:flex;align-items:center;gap:12px}.modal-icon{display:grid;place-items:center;width:48px;height:48px;border:1px solid #ffffff18;background:#101a25;border-radius:10px;font-size:25px;flex:none}.modal-title{font-size:18px;font-weight:850}.modal-desc{font-size:13px;line-height:1.6}.modal-dmg{font-size:15px;font-weight:850;color:var(--accent)}.detail-list{display:flex;flex-direction:column;gap:2px}.detail-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #ffffff17;font-size:12px}.detail-row strong{color:var(--accent-2);text-align:right;white-space:nowrap}.modal-actions{display:flex;gap:8px;margin-top:4px}.modal-actions .btn{flex:1;min-height:46px}.ad-box{border:1px dashed var(--accent);padding:15px;border-radius:10px;color:var(--accent);font-size:13px;text-align:center}
+@media(max-width:355px){.brand{display:none}.top-bar{justify-content:flex-end}.screen-title{font-size:19px}.attr-icon-grid{grid-template-columns:repeat(3,1fr)}.screen-actions .btn{font-size:13px}.hero-card{min-height:145px}}@media(max-height:670px){.screen-header{min-height:54px}.screen-body{gap:10px;padding:12px}.screen-actions{padding-top:9px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}.screen-actions .btn{min-height:48px}.hero-card{min-height:140px}.hero-detail{gap:9px}.model-box{height:165px}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+/* Unified, in-screen HUD and visual system */
+:root{--bg:#111b27;--panel:#1b2939;--panel-2:#223345;--border:#3d4e60;--text:#f2f0e9;--muted:#a9b6c5;--accent:#dfbd80;--accent-2:#8bd4ae;--warn:#e8c779;--service:#c4a6eb;--radius:10px;--pad:clamp(12px,3.8vw,18px)}
+.phone{background:radial-gradient(ellipse at 50% 16%,#28394c 0%,#172536 44%,#111b27 85%)}.phone:before{opacity:.045}
+.screen-hud{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(5px + env(safe-area-inset-top,0px)) var(--pad) 0;min-height:49px;background:transparent;border:0}
+.hud-nav{display:flex;align-items:center;flex:none;min-width:0}.hud-nav:empty{display:none}.wallet-slot{display:flex;justify-content:flex-end;flex:1;min-width:0}.wallet{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0;max-width:100%}
+.wallet .curr-box{display:block;min-width:0;min-height:0;max-width:100%;padding:5px 6px;background:#0a14218c;border:1px solid #90a1b21f;border-radius:6px;font-size:11px;line-height:1.3;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:none}.wallet .curr-gold:before{margin-right:3px}.wallet .curr-gold{color:var(--warn)}.wallet .curr-coin{color:var(--accent-2)}.wallet .curr-svc{color:var(--service)}
+.nav-button.btn{display:flex;align-items:center;justify-content:center;gap:4px;min-width:56px;height:44px;padding:0 7px;border:1px solid #ffffff1a;border-radius:var(--radius);background:#182738a6;color:var(--text);box-shadow:none;font-size:12px;font-weight:750;white-space:nowrap}.nav-button svg{width:19px;height:19px;flex:none;color:var(--accent)}
+.screen-body{padding:10px var(--pad) 15px;gap:12px}.content-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;margin:0 0 2px}.content-heading .screen-title{font-size:23px;line-height:1.25;font-weight:850;letter-spacing:-.9px;color:var(--text)}.content-heading .notice{font-size:11px;color:var(--accent);white-space:nowrap}
+.screen-actions{background:linear-gradient(180deg,#111b2700,#111b27 26%);border:0;padding:10px var(--pad) calc(14px + env(safe-area-inset-bottom,0px));gap:8px}.screen-actions .btn{min-height:52px;font-size:14px;border-radius:var(--radius)}
+.btn{border-radius:var(--radius)}.btn-primary,.btn-invest{background:linear-gradient(180deg,#ecd19b,#d0a765);border:1px solid #f2d7a2;color:#2b2116;box-shadow:0 2px 0 #8f7048,inset 0 1px #ffffff42}.btn-ghost,.btn-upgrade,#finishBattle{background:#243547;border:1px solid #43556a;color:var(--text);box-shadow:none}
+.filter-row{padding:3px;background:#0e1925aa;border:1px solid #ffffff13;border-radius:var(--radius);gap:3px}.filter-chip{min-height:40px;border-radius:7px;font-size:12px}.filter-chip.active{background:#dfbd80;color:#231b12;box-shadow:none}
+.hero-card,.model-box,.deploy-center,.growth-card,.modal-card{border-radius:var(--radius);border-color:var(--border);background:linear-gradient(160deg,#26394c,#172535);box-shadow:none}.hero-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px #dfbd8030}.hero-card.locked{background:linear-gradient(160deg,#293447,#1b2635);border-color:var(--border)}.hero-card{min-height:clamp(142px,22dvh,194px)}.tag-selected{background:var(--accent);border-radius:5px}.portrait,.modal-icon,.attr-icon-btn,.skill-icon-btn,.coin-cost-pill,.summary-box,.reward-grid .summary-box{border-radius:var(--radius)}
+.model-box,.deploy-center{background:radial-gradient(ellipse at center,#50668166,transparent 65%),linear-gradient(160deg,#26394c,#172535)}.hero-detail{gap:12px}.info-section{border-color:#ffffff14}.attr-icon-btn,.skill-icon-btn,.coin-cost-pill{background:#1c2b3b;border-color:var(--border)}.section-label,.info-section>div:first-child,.comparison-card>strong,.damage-section>div:first-child{color:var(--accent)!important;font-size:14px!important;font-weight:800}.summary-box,.reward-grid .summary-box{background:#1d2b3a;border:1px solid var(--border)}.reward-grid .summary-box{border-color:#b79a6855}.summary-hero-row .portrait{border-color:#b79a6855}.growth-card{padding:15px}.modal-card{background:linear-gradient(160deg,#26394c,#172535);border-color:#66778b;box-shadow:0 14px 40px #0007}.modal-icon{background:#152332;border-color:var(--border)}.modal-actions .btn{min-height:46px}.detail-row,.compare-row,.skill-log-item{border-color:#ffffff14}
+#screenBattle .screen-header{min-height:49px;padding:calc(5px + env(safe-area-inset-top,0px)) var(--pad) 5px;background:transparent;border:0}#screenBattle .screen-title{font-size:17px}#battleTimer{font-size:22px!important;color:var(--accent)!important}#battleStatsText{background:#162333;border:0;padding:9px;font-size:12px!important}#screenBattle .screen-body{padding:0 var(--pad);gap:0}.battle-arena{border:1px solid var(--border);border-radius:var(--radius)}
+#screenHome .screen-body{padding:0 var(--pad)}.home-center{min-height:260px}.home-title{color:var(--accent)}.home-center .notice{color:var(--muted)}
+@media(max-width:355px){.screen-hud{gap:5px}.nav-button.btn{min-width:49px;padding:0 4px;gap:2px;font-size:11px}.nav-button svg{width:17px}.wallet{gap:3px}.wallet .curr-box{font-size:10px;padding:5px 4px}.content-heading .screen-title{font-size:21px}.screen-actions .btn{font-size:13px}}
+@media(max-height:670px){.screen-hud{min-height:46px;padding-top:calc(2px + env(safe-area-inset-top,0px))}.screen-body{padding-top:6px;gap:9px}.content-heading{min-height:30px}.screen-actions .btn{min-height:48px}.hero-card{min-height:140px}}
+/* Compact title and hero information UI */
+#screenHome .screen-body{padding-top:env(safe-area-inset-top,0px)}
+#screenSelect .screen-body,#screenIntro .screen-body{padding-top:12px}
+.hero-price{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:4px 8px;border:1px solid #c4a6eb42;background:#c4a6eb10;border-radius:6px;font-size:12px;font-weight:800;white-space:nowrap}
+.skill-icon-btn{min-height:62px;gap:9px;justify-content:flex-start}
+.skill-text{display:flex;flex-direction:column;gap:4px;min-width:0;line-height:1.3}
+.skill-text .mini-txt{font-weight:750;color:var(--text);overflow-wrap:anywhere}
+.skill-damage{font-size:12px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="phone">
+<!-- 상단 바: 재화 우측 배치 -->
+
+<!-- 홈 화면 -->
+<section class="screen-wrap" id="screenHome">
+<div class="screen-body"><div class="home-center">
+<div class="home-logo">⚔️</div>
+<div class="home-title">SURVIVOR PROTOTYPE</div>
+
+</div></div><footer class="screen-actions"><button class="btn btn-primary" id="homeGoSelect">영웅 선택</button></footer></section>
+<!-- 1번 화면: 영웅선택 (왼쪽 상단 홈으로 버튼) -->
+<section class="screen-wrap active" id="screenSelect">
+<div class="screen-hud"><div class="hud-nav"><button aria-label="홈으로" class="btn btn-ghost nav-button" id="goHome" title="홈으로"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg><span>홈</span></button></div><div class="wallet-slot"><div aria-label="보유 재화" class="wallet" id="sharedWallet">
+<div class="curr-box curr-gold" id="topGold">450 G</div>
+<div class="curr-box curr-coin" id="topCoin">🪙 0</div>
+<div class="curr-box curr-svc" id="topService">💎 150 P</div>
+</div></div></div>
+<div class="screen-body"><div class="filter-row" id="filterRow">
+<button class="filter-chip active" data-filter="ALL">전체</button>
+<button class="filter-chip" data-filter="OWNED">보유</button>
+<button class="filter-chip" data-filter="MELEE">근접</button>
+<button class="filter-chip" data-filter="RANGED">원거리</button>
+</div><div class="hero-grid" id="heroGrid"></div></div></section>
+<!-- 2번 화면: 영웅소개 (왼쪽 상단 뒤로가기 버튼) -->
+<section class="screen-wrap" id="screenIntro">
+<div class="screen-hud"><div class="hud-nav"><button aria-label="뒤로가기" class="btn btn-ghost nav-button" id="backToSelect" title="뒤로가기"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><path d="m14 5-7 7 7 7"></path></svg><span>뒤로</span></button></div><div class="wallet-slot"></div></div>
+<div class="screen-body"><div class="hero-detail">
+<div class="hero-identity">
+<div style="display:flex; justify-content:space-between; align-items:baseline;">
+<strong id="introName" style="font-size:18px;">기사</strong>
+<span id="introRole" style="font-size:12px; color:var(--muted);">근접 · 수호</span>
+</div>
+
+</div><div class="model-box">
+<div class="model-avatar" id="introAvatar">🛡️</div>
+<div class="model-label" id="introModelLabel">모델링 프리뷰</div>
+</div>
+<div class="info-section">
+<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">기본 능력치</div>
+<div class="attr-icon-grid" id="introAttrIcons"></div>
+</div>
+<div class="info-section">
+<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">보유 스킬</div>
+<div class="skill-icon-row" id="introSkillIcons"></div>
+</div>
+</div></div><footer class="screen-actions"><button class="btn btn-primary" id="goDeploy">출격 준비</button></footer></section>
+<!-- 3번 화면: 영웅출격 (왼쪽 상단 뒤로가기 버튼) -->
+<section class="screen-wrap" id="screenDeploy">
+<div class="screen-hud"><div class="hud-nav"><button aria-label="뒤로가기" class="btn btn-ghost nav-button" id="backToIntro" title="뒤로가기"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><path d="m14 5-7 7 7 7"></path></svg><span>뒤로</span></button></div><div class="wallet-slot"></div></div>
+<div class="screen-body"><div class="deploy-center">
+<div class="deploy-big-avatar" id="deployAvatar">🛡️</div>
+<div id="deployHeroName" style="font-size:18px; font-weight:800;">기사</div>
+<div class="coin-cost-pill" id="deployCoinCost">출격 비용: 🪙 1 코인 (보유: 0)</div>
+</div></div><footer class="screen-actions"><button class="btn btn-upgrade" id="deployGoUpgrade">레벨 강화</button><button class="btn btn-primary" id="startBattle">전투 시작 (🪙 1 소모)</button></footer></section>
+<!-- 인게임 전투 시뮬레이션 -->
+<section class="screen-wrap" id="screenBattle">
+<div class="screen-header">
+<div class="header-left">
+<span class="screen-title">전투 진행 중</span>
+</div>
+<span id="battleTimer" style="font-size:12px; color:var(--warn);">00:00</span>
+</div>
+<div class="screen-body"><div class="battle-box"><div id="battleStatsText" style="font-size:13px; color:var(--muted);">공격력 18 · 처치 0 · 획득 0 G</div>
+<div class="battle-arena">
+<div id="battleHeroIcon" style="font-size:48px;">🛡️</div>
+<span class="arena-label">전투 시뮬레이션</span></div>
+</div></div><footer class="screen-actions"><button class="btn btn-primary" id="finishBattle">전투 종료</button></footer></section>
+<!-- 전투 종료 결과 화면 -->
+<section class="screen-wrap" id="screenResult">
+<div class="screen-hud"><div class="hud-nav"><button aria-label="홈으로" class="btn btn-ghost nav-button" id="resultGoHome" title="홈으로"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg><span>홈</span></button></div><div class="wallet-slot"></div></div>
+<div class="screen-body"><div class="content-heading"><h1 class="screen-title">전투 결과</h1></div><div class="result-content">
+<div class="summary-hero-row">
+<div class="portrait" id="resHeroIcon">🛡️</div>
+<div>
+<div id="resHeroName" style="font-size:16px; font-weight:800;">기사</div>
+<div id="resHeroMeta" style="font-size:12px; color:var(--muted);">전투 공격력 18</div>
+</div>
+</div>
+<h2 class="section-label">획득 보상</h2><div class="reward-grid"><div class="summary-box">
+<span class="k">골드</span>
+<span class="v gold" id="resGold">+0 G</span>
+</div><div class="summary-box">
+<span class="k">서비스 포인트</span>
+<span class="v svc" id="resService">+0 P</span>
+</div></div><h2 class="section-label">전투 기록</h2><div class="metric-grid"><div class="summary-box">
+<span class="k">생존 시간</span>
+<span class="v" id="resTime">00:00</span>
+</div><div class="summary-box">
+<span class="k">처치 수</span>
+<span class="v green" id="resKills">0</span>
+</div><div class="summary-box">
+<span class="k">누적 피해량</span>
+<span class="v" id="resTotalDmg">0</span>
+</div></div>
+<div class="damage-section">
+<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">스킬별 누적 피해</div>
+<div id="resSkillBreakdown" style="display:flex; flex-direction:column; gap:6px;"></div>
+</div>
+</div></div><footer class="screen-actions"><button class="btn btn-upgrade" id="resGoUpgrade">영구 강화</button><button class="btn btn-primary" id="resToDeploy">다시 출격 · 🪙 1</button></footer></section>
+<!-- 영구 강화 화면 (왼쪽 상단 뒤로가기 버튼) -->
+<section class="screen-wrap" id="screenUpgrade">
+<div class="screen-hud"><div class="hud-nav"><button aria-label="뒤로가기" class="btn btn-ghost nav-button" id="backFromUpgrade" title="뒤로가기"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><path d="m14 5-7 7 7 7"></path></svg><span>뒤로</span></button></div><div class="wallet-slot"></div></div>
+<div class="screen-body"><div class="content-heading"><h1 class="screen-title">영구 강화</h1></div><div class="card growth-card">
+<div style="display:flex; justify-content:space-between; align-items:center;">
+<strong id="expLevelLabel" style="font-size:14px;">성장 Lv.1</strong>
+<span id="expDetailLabel" style="font-size:12px; color:var(--muted);">EXP 0 / 100</span>
+</div>
+<div class="exp-bar-bg">
+<div class="exp-bar-fill" id="expBarFill"></div>
+</div>
+<div class="notice" id="expGainNotice">골드 투자 시 EXP가 상승하고 성장 레벨이 오릅니다.</div>
+</div><div class="card comparison-card">
+<strong style="font-size:14px;">다음 성장 레벨 능력치</strong>
+<div class="compare-row">
+<span>최대 체력</span>
+<span class="arrow-val" id="cmpHp">120 → 135</span>
+</div>
+<div class="compare-row">
+<span>공격력</span>
+<span class="arrow-val" id="cmpAtk">18 → 21</span>
+</div>
+<div class="compare-row">
+<span>이동속도</span>
+<span class="arrow-val" id="cmpSpd">5.2 → 5.45</span>
+</div>
+</div><div class="card comparison-card">
+<strong style="font-size:14px;">다음 스킬 데미지</strong>
+<div id="skillCompareList" style="display:flex; flex-direction:column; gap:6px;"></div>
+</div></div><footer class="screen-actions"><button class="btn btn-invest" id="btnInvestGold">골드 투자 (150 G → +60 EXP)</button></footer></section>
+<!-- 스킬 상세설명 팝업 -->
+<div class="modal-backdrop" id="skillModal">
+<div class="modal-card">
+<div class="modal-head">
+<div class="modal-icon" id="modalSkillIcon">⚔️</div>
+<div>
+<div class="modal-title" id="modalSkillName">스킬명</div>
+<div class="coef-note" id="modalSkillCoef">공격력 200% 비례</div>
+</div>
+</div>
+<div class="modal-dmg" id="modalSkillDmg">현재 피해량: 36</div>
+<p class="modal-desc" id="modalSkillDesc">스킬 상세 설명</p>
+<div class="modal-actions">
+<button class="btn btn-ghost" id="closeSkillModal">닫기</button>
+</div>
+</div>
+</div>
+<!-- 스탯 상세능력치 팝업 -->
+<div class="modal-backdrop" id="attrModal">
+<div class="modal-card">
+<div class="modal-head">
+<div class="modal-icon" id="modalAttrIcon">💪</div>
+<div>
+<div class="modal-title" id="modalAttrTitle">STR · 힘</div>
+<div class="coef-note" id="modalAttrVal">현재 수치: 18</div>
+</div>
+</div>
+<p class="modal-desc" id="modalAttrDesc">스탯 설명</p>
+<div class="detail-list" id="modalAttrDetails"></div>
+<div class="modal-actions">
+<button class="btn btn-ghost" id="closeAttrModal">닫기</button>
+</div>
+</div>
+</div>
+<!-- 확인 / 부족 / 광고 시청 팝업 -->
+<div class="modal-backdrop" id="actionModal">
+<div class="modal-card">
+<div class="modal-head">
+<div class="modal-icon" id="actionModalIcon">💎</div>
+<div>
+<div class="modal-title" id="actionModalTitle">안내</div>
+<div class="coef-note" id="actionModalSub">확인 팝업</div>
+</div>
+</div>
+<p class="modal-desc" id="actionModalDesc"></p>
+<div class="ad-box" id="actionAdProgress" style="display:none;">광고 재생 중... 3초</div>
+<div class="modal-actions" id="actionModalButtons"></div>
+</div>
+</div>
+</div>
+
+<script>
+    const ATTR_META = [
+      { key: 'STR', label: '힘', icon: '💪', desc: '물리 공격력과 근접/타격 계열 스킬 피해 계수에 직접 영향을 줍니다.' },
+      { key: 'AGI', label: '민첩', icon: '⚡', desc: '이동속도와 공격 속도·회피율에 반영되는 기동성 스탯입니다.' },
+      { key: 'VIT', label: '체력', icon: '❤️', desc: '최대 체력과 방어/생존력을 끌어올리는 지구력 스탯입니다.' },
+      { key: 'INT', label: '지능', icon: '📘', desc: '광역/마법/특수 스킬 계수와 추가 피해 효율을 높입니다.' },
+      { key: 'DEX', label: '손재주', icon: '🎯', desc: '투사체/타격 정확도와 치명타 확률을 보정합니다.' },
+      { key: 'LUK', label: '행운', icon: '🍀', desc: '치명타 피해 배율과 전리품/재화 드롭 보정에 관여합니다.' }
+    ];
+
+    const HEROES = [
+      {
+        id: 'knight',
+        name: '기사',
+        icon: '🛡️',
+        type: 'MELEE',
+        roleLabel: '근접 · 수호',
+        desc: '전방 부채꼴 참격과 충격파로 근접 무리를 정리하는 기본 영웅',
+        baseHp: 120,
+        baseAtk: 18,
+        baseSpd: 5.2,
+        attrs: { STR: 18, AGI: 11, VIT: 17, INT: 8, DEX: 10, LUK: 9 },
+        owned: true,
+        servicePrice: 0,
+        skills: [
+          { icon: '⚔️', name: '성검 참격', ratio: 2.0, note: '공격력 200% 비례', desc: '전방 넓은 범위에 빛의 검기를 휘둘러 다수의 적에게 피해를 줍니다.' },
+          { icon: '💥', name: '철벽 충격파', ratio: 1.5, note: '공격력 150% 비례', desc: '주변 지면을 내려쳐 접근하는 적들에게 충격파 피해를 입힙니다.' }
+        ]
+      },
+      {
+        id: 'ranger',
+        name: '궁수',
+        icon: '🏹',
+        type: 'RANGED',
+        roleLabel: '원거리 · 속사',
+        desc: '관통 화살과 연발 사격으로 거리 유지에 특화된 영웅',
+        baseHp: 95,
+        baseAtk: 22,
+        baseSpd: 6.0,
+        attrs: { STR: 12, AGI: 19, VIT: 10, INT: 10, DEX: 20, LUK: 14 },
+        owned: true,
+        servicePrice: 0,
+        skills: [
+          { icon: '➳', name: '관통 화살', ratio: 1.8, note: '공격력 180% 비례', desc: '일직선으로 날아가 여러 적을 관통하며 피해를 줍니다.' },
+          { icon: '🌧️', name: '폭풍 화살비', ratio: 1.2, note: '공격력 120% 비례', desc: '목표 지점 상공에서 다수의 화살을 쏟아부어 연속 피해를 줍니다.' }
+        ]
+      },
+      {
+        id: 'mage',
+        name: '마법사',
+        icon: '🔮',
+        type: 'RANGED',
+        roleLabel: '원거리 · 광역',
+        desc: '높은 공격력 계수로 다수의 적을 한 번에 쓸어버리는 영웅',
+        baseHp: 85,
+        baseAtk: 25,
+        baseSpd: 5.4,
+        attrs: { STR: 7, AGI: 12, VIT: 9, INT: 23, DEX: 14, LUK: 13 },
+        owned: false,
+        servicePrice: 150,
+        skills: [
+          { icon: '✨', name: '아케인 오브', ratio: 2.4, note: '공격력 240% 비례', desc: '고밀도 마력 구체를 발사해 넓은 폭발 피해를 입힙니다.' },
+          { icon: '❄️', name: '서리 폭발', ratio: 1.6, note: '공격력 160% 비례', desc: '주변 반경에 냉기 폭발을 일으켜 피해를 줍니다.' }
+        ]
+      },
+      {
+        id: 'berserker',
+        name: '광전사',
+        icon: '🪓',
+        type: 'MELEE',
+        roleLabel: '근접 · 돌격',
+        desc: '높은 체력과 공격력으로 전장을 돌파하는 근접 딜러',
+        baseHp: 140,
+        baseAtk: 24,
+        baseSpd: 5.6,
+        attrs: { STR: 22, AGI: 14, VIT: 19, INT: 6, DEX: 12, LUK: 11 },
+        owned: false,
+        servicePrice: 250,
+        skills: [
+          { icon: '🌀', name: '회전 도끼', ratio: 2.2, note: '공격력 220% 비례', desc: '영웅 주변을 회전하는 도끼로 근접한 적들에게 피해를 줍니다.' },
+          { icon: '🔥', name: '분노 강타', ratio: 1.9, note: '공격력 190% 비례', desc: '강력한 일격으로 전방 적들에게 높은 피해를 줍니다.' }
+        ]
+      }
+    ];
+
+    const INVEST_COST = 150;
+    const INVEST_EXP = 60;
+    const PLAY_COIN_COST = 1;
+    const AD_REWARD_COINS = 2;
+
+    const state = {
+      gold: 450,
+      playCoins: 0,
+      servicePoints: 150,
+      filter: 'ALL',
+      selectedHeroId: 'knight',
+      upgradeLv: 1,
+      exp: 0,
+      lastBattleSummary: null,
+      upgradeReturnScreen: 'screenResult',
+      battleKills: 0,
+      battleSec: 0,
+      battleGold: 0,
+      battleSkillDmg: [],
+      battleInterval: null,
+      adTimer: null
+    };
+
+    function expNeeded(lv) {
+      return 100 + (lv - 1) * 40;
+    }
+
+    function getHeroStatsAtLevel(hero, lv) {
+      const step = lv - 1;
+      return {
+        hp: hero.baseHp + step * 15,
+        atk: hero.baseAtk + step * 3,
+        spd: Number((hero.baseSpd + step * 0.25).toFixed(2))
+      };
+    }
+
+    function getHeroAttrsAtLevel(hero, lv) {
+      const step = lv - 1;
+      const result = {};
+      ATTR_META.forEach(m => {
+        result[m.key] = (hero.attrs[m.key] || 10) + step * 2;
+      });
+      return result;
+    }
+
+    function getCurrentHero() {
+      return HEROES.find(h => h.id === state.selectedHeroId) || HEROES[0];
+    }
+
+    function formatTime(sec) {
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function showScreen(screenId) {
+      document.querySelectorAll('.screen-wrap').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById(screenId);
+      if (target) target.classList.add('active');
+      renderAll();
+    }
+
+    function openAttrModal(attrMeta, hero, lv) {
+      const attrs = getHeroAttrsAtLevel(hero, lv);
+      const stats = getHeroStatsAtLevel(hero, lv);
+      const val = attrs[attrMeta.key];
+      const critRate = Math.min(85, Math.round(5 + attrs.DEX * 0.8 + attrs.LUK * 0.5));
+      const critDmg = Math.round(150 + attrs.LUK * 2.5 + attrs.STR * 1.2);
+      const evadeRate = Math.min(60, Math.round(attrs.AGI * 1.1));
+
+      document.getElementById('modalAttrIcon').textContent = attrMeta.icon;
+      document.getElementById('modalAttrTitle').textContent = `${attrMeta.key} · ${attrMeta.label}`;
+      document.getElementById('modalAttrVal').textContent = `현재 ${attrMeta.key}: ${val} (성장 Lv.${lv})`;
+      document.getElementById('modalAttrDesc').textContent = attrMeta.desc;
+
+      const mainSkillDmg = Math.round(stats.atk * hero.skills[0].ratio);
+      const details = [
+        { k: '환산 최대 체력', v: `${stats.hp}` },
+        { k: '환산 공격력', v: `${stats.atk}` },
+        { k: '환산 이동속도', v: `${stats.spd}` },
+        { k: `대표 스킬(${hero.skills[0].name}) 피해`, v: `${mainSkillDmg}` },
+        { k: '치명타 확률 / 치명 피해', v: `${critRate}% / ${critDmg}%` },
+        { k: '회피율', v: `${evadeRate}%` }
+      ];
+
+      document.getElementById('modalAttrDetails').innerHTML = details.map(d => `
+        <div class="detail-row">
+          <span>${d.k}</span>
+          <strong>${d.v}</strong>
+        </div>
+      `).join('');
+
+      document.getElementById('attrModal').classList.add('open');
+    }
+
+    function closeAttrModal() {
+      document.getElementById('attrModal').classList.remove('open');
+    }
+
+    function closeActionModal() {
+      clearInterval(state.adTimer);
+      document.getElementById('actionAdProgress').style.display = 'none';
+      document.getElementById('actionModal').classList.remove('open');
+    }
+
+    function openActionModal({ icon, title, sub, desc, buttons }) {
+      clearInterval(state.adTimer);
+      document.getElementById('actionAdProgress').style.display = 'none';
+      document.getElementById('actionModalIcon').textContent = icon;
+      document.getElementById('actionModalTitle').textContent = title;
+      document.getElementById('actionModalSub').textContent = sub;
+      document.getElementById('actionModalDesc').textContent = desc;
+
+      const btnWrap = document.getElementById('actionModalButtons');
+      btnWrap.innerHTML = '';
+      buttons.forEach(b => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn ${b.className || 'btn-ghost'}`;
+        btn.textContent = b.label;
+        btn.addEventListener('click', b.onClick);
+        btnWrap.appendChild(btn);
+      });
+
+      document.getElementById('actionModal').classList.add('open');
+    }
+
+    function openAdWatchFlow() {
+      let left = 3;
+      const adBox = document.getElementById('actionAdProgress');
+      const btnWrap = document.getElementById('actionModalButtons');
+      adBox.style.display = 'block';
+      adBox.textContent = `광고 시청 중... ${left}초 남음`;
+      btnWrap.innerHTML = '';
+
+      clearInterval(state.adTimer);
+      state.adTimer = setInterval(() => {
+        left -= 1;
+        if (left > 0) {
+          adBox.textContent = `광고 시청 중... ${left}초 남음`;
+        } else {
+          clearInterval(state.adTimer);
+          state.playCoins += AD_REWARD_COINS;
+          renderAll();
+          adBox.textContent = `광고 시청 완료! 플레이 코인 +${AD_REWARD_COINS} 🪙 지급`;
+          btnWrap.innerHTML = '';
+          const okBtn = document.createElement('button');
+          okBtn.type = 'button';
+          okBtn.className = 'btn btn-primary';
+          okBtn.textContent = '확인 (출격 계속)';
+          okBtn.addEventListener('click', closeActionModal);
+          btnWrap.appendChild(okBtn);
+        }
+      }, 1000);
+    }
+
+    function openSkillModal(skill, atk) {
+      const dmg = Math.round(atk * skill.ratio);
+      document.getElementById('modalSkillIcon').textContent = skill.icon;
+      document.getElementById('modalSkillName').textContent = skill.name;
+      document.getElementById('modalSkillCoef').textContent = skill.note;
+      document.getElementById('modalSkillDmg').textContent = `현재 피해량: ${dmg}`;
+      document.getElementById('modalSkillDesc').textContent = skill.desc;
+      document.getElementById('skillModal').classList.add('open');
+    }
+
+    function closeSkillModal() {
+      document.getElementById('skillModal').classList.remove('open');
+    }
+
+    function renderTopBar() {
+      document.getElementById('topGold').textContent = `${state.gold.toLocaleString()} G`;
+      document.getElementById('topCoin').textContent = `🪙 ${state.playCoins}`;
+      document.getElementById('topService').textContent = `💎 ${state.servicePoints.toLocaleString()} P`;
+    }
+
+    function renderSelectScreen() {
+      const grid = document.getElementById('heroGrid');
+      grid.innerHTML = '';
+
+      const list = HEROES.filter(h => {
+        if (state.filter === 'OWNED') return h.owned;
+        if (state.filter === 'MELEE') return h.type === 'MELEE';
+        if (state.filter === 'RANGED') return h.type === 'RANGED';
+        return true;
+      });
+
+      list.forEach(hero => {
+        const card = document.createElement('div');
+        card.className = `hero-card ${hero.id === state.selectedHeroId ? 'selected' : ''} ${!hero.owned ? 'locked' : ''}`;
+        card.innerHTML = `
+          ${hero.id === state.selectedHeroId ? '<span class="tag-selected">선택됨</span>' : ''}
+          <div class="portrait">${hero.owned ? hero.icon : '🔒'}</div>
+          <div class="hero-name">${hero.name}</div>
+          ${hero.owned
+            ? `<div class="hero-sub">${hero.roleLabel}</div>`
+            : `<div class="hero-price">💎 ${hero.servicePrice}P로 구매</div>`
+          }
+        `;
+        card.addEventListener('click', () => {
+          if (hero.owned) {
+            state.selectedHeroId = hero.id;
+            showScreen('screenIntro');
+            return;
+          }
+
+          if (state.servicePoints < hero.servicePrice) {
+            openActionModal({
+              icon: '💎',
+              title: '서비스 포인트 부족',
+              sub: '영웅 구매 불가',
+              desc: `${hero.name} 구매에 💎 ${hero.servicePrice} P가 필요하지만 현재 💎 ${state.servicePoints} P를 보유하고 있습니다.`,
+              buttons: [
+                { label: '닫기', className: 'btn-ghost', onClick: closeActionModal }
+              ]
+            });
+            return;
+          }
+
+          openActionModal({
+            icon: hero.icon,
+            title: `${hero.name} 영웅 구매`,
+            sub: `비용: 💎 ${hero.servicePrice} P`,
+            desc: `보유 포인트(💎 ${state.servicePoints} P) 중 💎 ${hero.servicePrice} P를 사용해 ${hero.name} 영웅을 구매하시겠습니까?`,
+            buttons: [
+              { label: '취소', className: 'btn-ghost', onClick: closeActionModal },
+              {
+                label: '구매 확인',
+                className: 'btn-primary',
+                onClick: () => {
+                  state.servicePoints -= hero.servicePrice;
+                  hero.owned = true;
+                  state.selectedHeroId = hero.id;
+                  closeActionModal();
+                  showScreen('screenIntro');
+                }
+              }
+            ]
+          });
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderIntroScreen() {
+      const hero = getCurrentHero();
+      const stats = getHeroStatsAtLevel(hero, state.upgradeLv);
+      const attrs = getHeroAttrsAtLevel(hero, state.upgradeLv);
+
+      document.getElementById('introAvatar').textContent = hero.icon;
+      document.getElementById('introModelLabel').textContent = `${hero.name} 모델링 프리뷰`;
+      document.getElementById('introName').textContent = hero.name;
+      document.getElementById('introRole').textContent = hero.roleLabel;
+
+      const attrGrid = document.getElementById('introAttrIcons');
+      attrGrid.innerHTML = '';
+      ATTR_META.forEach(m => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'attr-icon-btn';
+        btn.innerHTML = `
+          <span class="a-emoji">${m.icon}</span>
+          <span class="a-code">${m.key}</span>
+          <span class="a-val">${attrs[m.key]}</span>
+        `;
+        btn.addEventListener('click', () => openAttrModal(m, hero, state.upgradeLv));
+        attrGrid.appendChild(btn);
+      });
+
+      const iconRow = document.getElementById('introSkillIcons');
+      iconRow.innerHTML = '';
+      hero.skills.forEach(sk => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'skill-icon-btn';
+        btn.innerHTML = `<span class="emoji" aria-hidden="true">${sk.icon}</span><span class="skill-text"><span class="mini-txt">${sk.name}</span><span class="skill-damage">피해량 ${Math.round(stats.atk * sk.ratio).toLocaleString()}</span></span>`;
+        btn.addEventListener('click', () => openSkillModal(sk, stats.atk));
+        iconRow.appendChild(btn);
+      });
+    }
+
+    function renderDeployScreen() {
+      const hero = getCurrentHero();
+      document.getElementById('deployAvatar').textContent = hero.icon;
+      document.getElementById('deployHeroName').textContent = hero.name;
+      document.getElementById('deployCoinCost').textContent = `출격 비용: 🪙 ${PLAY_COIN_COST} 코인 (보유: ${state.playCoins})`;
+      document.getElementById('startBattle').textContent = `전투 시작 (🪙 ${PLAY_COIN_COST} 소모)`;
+      document.getElementById('resToDeploy').textContent = `다시 출격 · 🪙 ${PLAY_COIN_COST}`;
+    }
+
+    function renderResultScreen() {
+      const s = state.lastBattleSummary;
+      if (!s) return;
+
+      document.getElementById('resHeroIcon').textContent = s.heroIcon;
+      document.getElementById('resHeroName').textContent = s.heroName;
+      document.getElementById('resHeroMeta').textContent = `전투 공격력 ${s.atk}`;
+      document.getElementById('resTime').textContent = s.timeStr;
+      document.getElementById('resKills').textContent = s.kills.toLocaleString();
+      document.getElementById('resGold').textContent = `+${s.earnedGold.toLocaleString()} G`;
+      document.getElementById('resService').textContent = `+${s.earnedService.toLocaleString()} P`;
+      document.getElementById('resTotalDmg').textContent = s.totalDmg.toLocaleString();
+
+      const breakdownEl = document.getElementById('resSkillBreakdown');
+      breakdownEl.innerHTML = s.skillLogs.map(item => `
+        <div class="skill-log-item">
+          <span>${item.icon} ${item.name}</span>
+          <strong>${item.dmg.toLocaleString()} 피해</strong>
+        </div>
+      `).join('');
+    }
+
+    function renderUpgradeScreen() {
+      const hero = getCurrentHero();
+      const need = expNeeded(state.upgradeLv);
+      const pct = Math.min(100, Math.round((state.exp / need) * 100));
+
+      document.getElementById('expLevelLabel').textContent = `성장 Lv.${state.upgradeLv}`;
+      document.getElementById('expDetailLabel').textContent = `EXP ${state.exp} / ${need}`;
+      document.getElementById('expBarFill').style.width = `${pct}%`;
+
+      const beforeStats = getHeroStatsAtLevel(hero, state.upgradeLv);
+      const afterStats = getHeroStatsAtLevel(hero, state.upgradeLv + 1);
+
+      document.getElementById('cmpHp').textContent = `${beforeStats.hp} → ${afterStats.hp}`;
+      document.getElementById('cmpAtk').textContent = `${beforeStats.atk} → ${afterStats.atk}`;
+      document.getElementById('cmpSpd').textContent = `${beforeStats.spd} → ${afterStats.spd}`;
+
+      const skillListEl = document.getElementById('skillCompareList');
+      skillListEl.innerHTML = hero.skills.map(sk => {
+        const beforeDmg = Math.round(beforeStats.atk * sk.ratio);
+        const afterDmg = Math.round(afterStats.atk * sk.ratio);
+        return `
+          <div class="compare-row">
+            <div>
+              <div>${sk.name} 피해</div>
+              <div class="coef-note">${sk.note}</div>
+            </div>
+            <span class="arrow-val">${beforeDmg} → ${afterDmg}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('btnInvestGold').textContent = `골드 투자 (${INVEST_COST} G → +${INVEST_EXP} EXP)`;
+    }
+
+    function renderAll() {
+      renderTopBar();
+      renderSelectScreen();
+      renderIntroScreen();
+      renderDeployScreen();
+      renderResultScreen();
+      renderUpgradeScreen();
+    }
+
+    document.getElementById('goHome').addEventListener('click', () => showScreen('screenHome'));
+    document.getElementById('homeGoSelect').addEventListener('click', () => showScreen('screenSelect'));
+
+    document.querySelectorAll('.filter-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        state.filter = chip.dataset.filter;
+        renderSelectScreen();
+      });
+    });
+
+    document.getElementById('backToSelect').addEventListener('click', () => showScreen('screenSelect'));
+    document.getElementById('goDeploy').addEventListener('click', () => showScreen('screenDeploy'));
+    document.getElementById('backToIntro').addEventListener('click', () => showScreen('screenIntro'));
+    document.getElementById('closeSkillModal').addEventListener('click', closeSkillModal);
+    document.getElementById('skillModal').addEventListener('click', (e) => {
+      if (e.target.id === 'skillModal') closeSkillModal();
+    });
+    document.getElementById('closeAttrModal').addEventListener('click', closeAttrModal);
+    document.getElementById('attrModal').addEventListener('click', (e) => {
+      if (e.target.id === 'attrModal') closeAttrModal();
+    });
+
+    function goUpgrade(fromScreen) {
+      state.upgradeReturnScreen = fromScreen;
+      document.getElementById('expGainNotice').textContent = '골드 투자 시 EXP가 상승하고 성장 레벨이 오릅니다.';
+      showScreen('screenUpgrade');
+    }
+    document.getElementById('resGoUpgrade').addEventListener('click', () => goUpgrade('screenResult'));
+    document.getElementById('deployGoUpgrade').addEventListener('click', () => goUpgrade('screenDeploy'));
+    document.getElementById('resultGoHome').addEventListener('click', () => showScreen('screenHome'));
+
+    document.getElementById('resToDeploy').addEventListener('click', startBattle);
+
+    document.getElementById('backFromUpgrade').addEventListener('click', () => {
+      showScreen(state.upgradeReturnScreen);
+    });
+
+    document.getElementById('btnInvestGold').addEventListener('click', () => {
+      if (state.gold < INVEST_COST) {
+        openActionModal({
+          icon: '🪙',
+          title: '골드 부족',
+          sub: '영구 강화 불가',
+          desc: `골드 투자에 ${INVEST_COST} G가 필요하지만 현재 ${state.gold} G를 보유하고 있습니다.`,
+          buttons: [
+            { label: '닫기', className: 'btn-ghost', onClick: closeActionModal }
+          ]
+        });
+        return;
+      }
+
+      state.gold -= INVEST_COST;
+      state.exp += INVEST_EXP;
+      let leveledUp = false;
+
+      while (state.exp >= expNeeded(state.upgradeLv)) {
+        state.exp -= expNeeded(state.upgradeLv);
+        state.upgradeLv += 1;
+        leveledUp = true;
+      }
+
+      document.getElementById('expGainNotice').textContent = leveledUp
+        ? `EXP +${INVEST_EXP} 획득! 성장 Lv.${state.upgradeLv} 달성!`
+        : `EXP +${INVEST_EXP} 상승! 다음 레벨까지 ${expNeeded(state.upgradeLv) - state.exp} EXP 남음`;
+
+      renderAll();
+    });
+
+    function startBattle() {
+      if (document.getElementById('screenBattle').classList.contains('active')) return;
+      if (state.playCoins < PLAY_COIN_COST) {
+        openActionModal({
+          icon: '📺',
+          title: '플레이 코인 부족',
+          sub: '',
+          desc: `광고 시청 시 🪙 +${AD_REWARD_COINS} 지급`,
+          buttons: [
+            { label: '취소', className: 'btn-ghost', onClick: closeActionModal },
+            { label: '광고 시청', className: 'btn-primary', onClick: openAdWatchFlow }
+          ]
+        });
+        return;
+      }
+
+      state.playCoins -= PLAY_COIN_COST;
+      const hero = getCurrentHero();
+      const stats = getHeroStatsAtLevel(hero, state.upgradeLv);
+      state.battleSec = 0;
+      state.battleKills = 0;
+      state.battleGold = 0;
+      state.battleSkillDmg = hero.skills.map(sk => ({
+        icon: sk.icon,
+        name: sk.name,
+        ratio: sk.ratio,
+        dmg: 0
+      }));
+
+      document.getElementById('battleHeroIcon').textContent = hero.icon;
+      document.getElementById('battleTimer').textContent = '00:00';
+      document.getElementById('battleStatsText').textContent = `공격력 ${stats.atk} · 처치 0 · 획득 0 G`;
+
+      showScreen('screenBattle');
+
+      clearInterval(state.battleInterval);
+      state.battleInterval = setInterval(() => {
+        state.battleSec += 1;
+        const addedKills = Math.floor(2 + stats.atk * 0.25);
+        state.battleKills += addedKills;
+        state.battleGold += Math.max(5, Math.round(addedKills * 1.4));
+
+        state.battleSkillDmg.forEach((sLog, idx) => {
+          const hitDmg = Math.round(stats.atk * sLog.ratio) * (idx === 0 ? 2 : 1);
+          sLog.dmg += hitDmg;
+        });
+
+        document.getElementById('battleTimer').textContent = formatTime(state.battleSec);
+        document.getElementById('battleStatsText').textContent =
+          `공격력 ${stats.atk} · 처치 ${state.battleKills.toLocaleString()} · 획득 ${state.battleGold.toLocaleString()} G`;
+      }, 500);
+    }
+    document.getElementById('startBattle').addEventListener('click', startBattle);
+
+    document.getElementById('finishBattle').addEventListener('click', () => {
+      clearInterval(state.battleInterval);
+      const hero = getCurrentHero();
+      const stats = getHeroStatsAtLevel(hero, state.upgradeLv);
+      const earnedGold = Math.max(80, state.battleGold);
+      const earnedService = Math.max(25, Math.round(state.battleKills * 0.6));
+      const earnedCoin = state.battleSec >= 5 ? 1 : 0;
+      const totalDmg = state.battleSkillDmg.reduce((acc, cur) => acc + cur.dmg, 0);
+
+      state.gold += earnedGold;
+      state.servicePoints += earnedService;
+      state.playCoins += earnedCoin;
+
+      state.lastBattleSummary = {
+        heroIcon: hero.icon,
+        heroName: hero.name,
+        upgradeLv: state.upgradeLv,
+        atk: stats.atk,
+        timeStr: formatTime(state.battleSec),
+        kills: state.battleKills,
+        earnedGold,
+        earnedService,
+        earnedCoin,
+        totalDmg,
+        skillLogs: state.battleSkillDmg.map(x => ({ ...x }))
+      };
+
+      showScreen('screenResult');
+    });
+
+    renderAll();
+  </script>
+<script>
+// Move the single wallet into the active screen's HUD. No game-state changes.
+(() => {
+  const wallet = document.getElementById('sharedWallet');
+  const screens = [...document.querySelectorAll('.screen-wrap')];
+  const syncWallet = () => {
+    const active = screens.find(el => el.classList.contains('active'));
+    const slot = active && active.querySelector('.wallet-slot');
+    if (slot && wallet.parentElement !== slot) slot.appendChild(wallet);
+  };
+  const observer = new MutationObserver(syncWallet);
+  screens.forEach(screen => observer.observe(screen, {attributes:true,attributeFilter:['class']}));
+  syncWallet();
+})();
+</script>
+</body>
+</html>

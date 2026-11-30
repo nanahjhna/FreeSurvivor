@@ -17,18 +17,18 @@ func _ready() -> void:
 	quit_button.text = "종료"
 	version_label.text = "v1.0.0"
 	UiStyle.skin_button(start_button, UiStyle.CTA, UiStyle.CTA_EDGE, UiStyle.IVORY)
-	UiStyle.button_icon(start_button, "play", 28)
-	start_button.add_theme_font_size_override("font_size", 30)
-	$Center/VBox/TitleGroup/MainTitle.add_theme_color_override("font_color", UiStyle.IVORY)
+	start_button.add_theme_font_size_override("font_size", 18)
+	$Center/VBox/TitleGroup/MainTitle.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	$Center/VBox/TitleGroup/SecondTitle.add_theme_color_override("font_color", UiStyle.IVORY)
 	for label in [$Center/VBox/TitleGroup/MainTitle, $Center/VBox/TitleGroup/SecondTitle]:
 		label.add_theme_color_override("font_outline_color", UiStyle.ASPHALT)
 		label.add_theme_color_override("font_shadow_color", UiStyle.ASPHALT)
+		label.add_theme_constant_override("outline_size", 0)
+		label.add_theme_constant_override("shadow_offset_y", 3)
 	for button in [settings_button, quit_button]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiStyle.skin_button(button, UiStyle.INK_SOFT, UiStyle.RUST, UiStyle.IVORY)
-		button.add_theme_font_size_override("font_size", 25)
-	UiStyle.button_icon(settings_button, "settings", 24)
+		button.add_theme_font_size_override("font_size", 16)
 	start_button.accessibility_name = "게스트로 시작"
 	settings_button.accessibility_name = "환경 설정"
 	quit_button.accessibility_name = "종료"
@@ -40,7 +40,7 @@ func _ready() -> void:
 	add_child(village_background)
 	move_child(village_background, 0)
 	var shade := ColorRect.new()
-	shade.color = Color(0.055, 0.043, 0.034, 0.34)
+	shade.color = Color(UiStyle.ASPHALT, 0.62)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
@@ -59,14 +59,20 @@ func _layout() -> void:
 	var title_box := $Center/VBox as VBoxContainer
 	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	var spacer := $Center/VBox/Spacer as Control
-	spacer.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	spacer.custom_minimum_size.y = clampf(viewport_size.y * 0.028, 20.0, 42.0)
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.custom_minimum_size.y = 12.0
+	if title_box.get_node_or_null("TopSpacer") == null:
+		var top_spacer := Control.new()
+		top_spacer.name = "TopSpacer"
+		top_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		title_box.add_child(top_spacer)
+		title_box.move_child(top_spacer, 0)
 	UiStyle.apply_safe_margins($Center, 24)
 	$Center.add_theme_constant_override("margin_top", ceili(safe.y + viewport_size.y * 0.053))
 	$Center.add_theme_constant_override("margin_bottom", ceili(safe.w + viewport_size.y * 0.065))
 	$Center/VBox/Buttons.custom_minimum_size.x = minf(viewport_size.x - 48 - safe.x - safe.z, 432)
-	start_button.custom_minimum_size.y = clampf(viewport_size.y * 0.082, 60.0, 78.0)
-	settings_button.custom_minimum_size.y = clampf(viewport_size.y * 0.066, 50.0, 62.0)
+	start_button.custom_minimum_size.y = 52.0
+	settings_button.custom_minimum_size.y = 48.0
 	quit_button.custom_minimum_size.y = settings_button.custom_minimum_size.y
 	$Center/VBox/TitleGroup/MainTitle.add_theme_font_size_override("font_size", int(clampf(viewport_size.x * 0.155, 56, 106)))
 	$Center/VBox/TitleGroup/SecondTitle.add_theme_font_size_override("font_size", int(clampf(viewport_size.x * 0.116, 42, 82)))

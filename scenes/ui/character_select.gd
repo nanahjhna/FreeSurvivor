@@ -9,10 +9,15 @@ const STAT_EXPLANATIONS := {
 	"DEX": "손재주는 스킬 시전 속도를 높입니다. 쿨다운 감소와는 별도 능력치입니다.",
 	"LUK": "행운은 치명타 확률을 높입니다. 치명타가 발생하면 피해가 증가합니다."
 }
+static var open_intro := false
+
 var screen_root: Control
+var screen_mode := "roster"
+var roster_filter := "ALL"
+var wallet_box: HBoxContainer
 var selected_character_id := ""
 
-var character_list: HBoxContainer
+var character_list: Container
 var detail_name: Label
 var detail_subtitle: Label
 var detail_name_row: HBoxContainer
@@ -41,13 +46,24 @@ var _dragging := false
 var _last_drag_position := Vector2.ZERO
 var _preview_rotation := 0.0
 var _idle_time := 0.0
+var preview_skill_clips: PackedStringArray = PackedStringArray()
+var preview_skill_index: int = -1
+var preview_active_clip: StringName = &""
 
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameManager.current_location = GameManager.Location.CHARACTER_SELECT
 	GameData.currency_changed.connect(_on_currency_changed)
-	_show_selection(GameData.last_selected_character_id)
+	selected_character_id = GameData.last_selected_character_id
+	if not CharacterRegistry.has(selected_character_id):
+		selected_character_id = _first_profile_id()
+	var show_intro := open_intro and CharacterRegistry.has(selected_character_id)
+	open_intro = false
+	if show_intro:
+		_show_intro()
+	else:
+		_show_roster()
 
 
 func _on_currency_changed(_gold: int, _gems: int) -> void:
@@ -55,49 +71,213 @@ func _on_currency_changed(_gold: int, _gems: int) -> void:
 
 
 func _refresh_wallet() -> void:
-	if not is_instance_valid(wallet_label):
-		return
-	wallet_label.text = "골드 %s  ·  젬 %s  ·  성장 재화 %s" % [
-		String.num_int64(GameData.player_gold),
-		String.num_int64(GameData.player_gems),
-		String.num_int64(GameData.player_growth_currency)
-	]
+	if is_instance_valid(wallet_box):
+		MobileChrome.update_wallet(wallet_box)
+	elif is_instance_valid(wallet_label):
+		wallet_label.text = "골드 %s  ·  젬 %s  ·  성장 재화 %s" % [
+			String.num_int64(GameData.player_gold),
+			String.num_int64(GameData.player_gems),
+			String.num_int64(GameData.player_growth_currency)
+		]
 
 
-func _show_selection(preferred_id: String = ""):
+func _show_roster() -> void:
 	_clear_screen()
-	var layout := _build_shell("캐릭터 선택", "", GameManager.go_to_title)
-	var body := _new_body(layout)
-
-	if _is_portrait_layout():
-		_build_preview(body)
-		_build_portrait_details(body)
-		_build_character_section(body)
-		var management := HBoxContainer.new()
-		management.add_theme_constant_override("separation", 8)
-		body.add_child(management)
-		growth_button = _create_growth_button()
-		management.add_child(growth_button)
-		deploy_button = _create_deploy_button()
-		management.add_child(deploy_button)
-
-	else:
-		_build_character_section(body)
-		_build_preview(_make_section(body, 560, "선택한 캐릭터 · 드래그하여 회전"))
-		var info_section := _make_section(body, 430, "캐릭터 정보")
-		_build_detail_panel(info_section)
-		growth_button = _create_growth_button()
-		info_section.add_child(growth_button)
-		deploy_button = _create_deploy_button()
-		info_section.add_child(deploy_button)
-
-	feedback_label = _add_feedback(layout, "")
-
-	selected_character_id = preferred_id if CharacterRegistry.has(preferred_id) else GameData.last_selected_character_id
-	if not CharacterRegistry.has(selected_character_id):
-		selected_character_id = _first_profile_id()
+	screen_mode = "roster"
+	var column := _mount_chrome()
+	var hud := MobileChrome.add_hud(column, "홈", GameManager.go_to_title)
+	wallet_box = MobileChrome.wallet_in(hud)
+	_refresh_wallet()
+	var body := MobileChrome.add_body(column)
+	var filters := HBoxContainer.new()
+	filters.add_theme_constant_override("separation", 4)
+	body.add_child(filters)
+	for entry in [["ALL", "전체"], ["OWNED", "보유"], ["MELEE", "근접"], ["RANGED", "원거리"]]:
+		var chip := MobileChrome.filter_chip(entry[1], roster_filter == entry[0])
+		chip.pressed.connect(_set_roster_filter.bind(str(entry[0])))
+		filters.add_child(chip)
+	var grid := GridContainer.new()
+	grid.name = "HeroGrid"
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	body.add_child(grid)
+	character_list = grid
+	feedback_label = _add_feedback(body, "")
 	_populate_characters()
+
+
+func _show_intro() -> void:
+	_clear_screen()
+	open_intro = false
+	screen_mode = "intro"
+	var column := _mount_chrome()
+	var hud := MobileChrome.add_hud(column, "뒤로", _show_roster)
+	wallet_box = MobileChrome.wallet_in(hud)
+	_refresh_wallet()
+	var body := MobileChrome.add_body(column)
+	var identity := VBoxContainer.new()
+	body.add_child(identity)
+	_build_detail_panel(identity, false)
+	detail_progress_block.visible = false
+	var preview_host := PanelContainer.new()
+	preview_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_host.custom_minimum_size.y = clampf(get_viewport_rect().size.y * 0.3, 190.0, 320.0)
+	preview_host.add_theme_stylebox_override("panel", MobileChrome.surface())
+	body.add_child(preview_host)
+	_build_preview(preview_host)
+	body.add_child(MobileChrome.section_label("기본 능력치"))
+	var attr_grid := GridContainer.new()
+	attr_grid.columns = 3 if get_viewport_rect().size.x < 420.0 else 6
+	attr_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	attr_grid.add_theme_constant_override("h_separation", 6)
+	attr_grid.add_theme_constant_override("v_separation", 6)
+	body.add_child(attr_grid)
+	detail_stats_grid = attr_grid
+	body.add_child(MobileChrome.section_label("보유 스킬"))
+	var skills := HFlowContainer.new()
+	skills.add_theme_constant_override("h_separation", 8)
+	skills.add_theme_constant_override("v_separation", 8)
+	skills.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(skills)
+	_fill_skill_row(skills)
+	feedback_label = _add_feedback(body, "")
+	var footer := MobileChrome.add_footer(column)
+	deploy_button = MobileChrome.primary_button("출격 준비")
+	deploy_button.tooltip_text = "선택한 영웅의 던전 출격 준비 화면으로 이동합니다."
+	deploy_button.pressed.connect(_enter_selected_character)
+	footer.add_child(deploy_button)
 	_update_selected_profile()
+
+
+func _mount_chrome() -> VBoxContainer:
+	screen_root = MobileChrome.mount(self)
+	return MobileChrome.column_of(screen_root)
+
+
+func _set_roster_filter(filter_id: String) -> void:
+	roster_filter = filter_id
+	_show_roster()
+
+
+func _fill_skill_row(row: HFlowContainer) -> void:
+	for child in row.get_children():
+		row.remove_child(child)
+		child.queue_free()
+	var skills := _get_skill_resources(_selected_class_id())
+	if skills.is_empty():
+		row.add_child(UiStyle.make_label("등록된 스킬이 없습니다.", 13, MobileChrome.MUTED))
+		return
+	for skill in skills:
+		var skill_name := skill.display_name if not skill.display_name.is_empty() else skill.reference_name
+		var button := MobileChrome.ghost_button("%s  %s" % [skill.icon, skill_name], Vector2(140, 56))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var kind := "패시브" if skill.cast_type == "passive" else "액티브"
+		button.tooltip_text = "%s · 누르면 미리보기 모션을 재생합니다." % kind
+		button.pressed.connect(_play_skill_preview.bind(skill))
+		row.add_child(button)
+
+
+func _selected_class_id() -> String:
+	var profile := GameData.get_character_profile(selected_character_id)
+	if not profile.is_empty():
+		return str(profile.get("class_id", selected_character_id))
+	return selected_character_id
+
+
+func _get_skill_resources(class_id: String) -> Array[SkillData]:
+	var result: Array[SkillData] = []
+	var character := CharacterRegistry.get_by_id(class_id)
+	if character == null:
+		return result
+	if not character.skills.is_empty():
+		for skill in character.skills:
+			if skill != null:
+				result.append(skill)
+		return result
+	for skill_id in character.skill_ids:
+		var skill := SkillRegistry.get_by_id(str(skill_id))
+		if skill != null:
+			result.append(skill)
+	return result
+
+
+func _connect_preview_animation_finished() -> void:
+	if preview_player == null or not is_instance_valid(preview_player.model_animation_player):
+		return
+	if not preview_player.model_animation_player.animation_finished.is_connected(_on_preview_animation_finished):
+		preview_player.model_animation_player.animation_finished.connect(_on_preview_animation_finished)
+
+
+func _play_skill_preview(skill: SkillData) -> void:
+	if skill == null:
+		return
+	var skill_name := skill.display_name if not skill.display_name.is_empty() else skill.reference_name
+	if preview_player == null or not is_instance_valid(preview_player.model_animation_player):
+		if feedback_label:
+			feedback_label.text = "미리보기를 먼저 불러와야 합니다."
+		return
+	var player := preview_player.model_animation_player
+	var clips := preview_player.model_clips
+	var sequence := PackedStringArray()
+	if not skill.animation_sequence.is_empty():
+		for key in skill.animation_sequence:
+			var clip_key := str(key)
+			if clips.has(clip_key) and player.has_animation(str(clips[clip_key])):
+				sequence.append(clip_key)
+	else:
+		var clip_key := skill.animation_key
+		if clip_key.is_empty():
+			var character := CharacterRegistry.get_by_id(_selected_class_id())
+			if character != null and not character.animation_aliases.is_empty():
+				clip_key = str(character.animation_aliases.keys().front())
+		if not clip_key.is_empty() and clips.has(clip_key) and player.has_animation(str(clips[clip_key])):
+			sequence.append(clip_key)
+	if sequence.is_empty():
+		if feedback_label:
+			feedback_label.text = "%s 모션을 찾을 수 없습니다." % skill_name
+		return
+	preview_skill_clips = sequence
+	preview_skill_index = 0
+	_play_preview_skill_clip()
+	if feedback_label:
+		feedback_label.text = "스킬 모션 재생: %s" % skill_name
+
+
+func _play_preview_skill_clip() -> void:
+	if preview_player == null or not is_instance_valid(preview_player.model_animation_player):
+		return
+	if preview_skill_index < 0 or preview_skill_index >= preview_skill_clips.size():
+		return
+	var clip_key := str(preview_skill_clips[preview_skill_index])
+	var clip_name := str(preview_player.model_clips.get(clip_key, ""))
+	if clip_name.is_empty() or not preview_player.model_animation_player.has_animation(clip_name):
+		return
+	var animation := preview_player.model_animation_player.get_animation(clip_name)
+	if animation != null:
+		animation.loop_mode = Animation.LOOP_NONE
+	preview_active_clip = StringName(clip_name)
+	preview_player.model_animation_player.stop()
+	preview_player.model_animation_player.play(preview_active_clip, 0.1)
+
+
+func _on_preview_animation_finished(animation_name: StringName) -> void:
+	if preview_player == null or not is_instance_valid(preview_player.model_animation_player):
+		return
+	if animation_name != preview_active_clip:
+		return
+	if preview_skill_index >= 0 and preview_skill_index + 1 < preview_skill_clips.size():
+		preview_skill_index += 1
+		_play_preview_skill_clip()
+		return
+	preview_skill_clips.clear()
+	preview_skill_index = -1
+	preview_active_clip = &""
+	var idle_clip := str(preview_player.model_clips.get("Idle", ""))
+	if not idle_clip.is_empty() and preview_player.model_animation_player.has_animation(idle_clip):
+		preview_player.model_animation_player.play(StringName(idle_clip), 0.18)
 
 
 func _clear_screen():
@@ -106,6 +286,9 @@ func _clear_screen():
 	preview_visual = null
 	preview_viewport = null
 	preview_container = null
+	preview_skill_clips.clear()
+	preview_skill_index = -1
+	preview_active_clip = &""
 	_dragging = false
 	if is_instance_valid(screen_root):
 		remove_child(screen_root)
@@ -237,7 +420,7 @@ func _build_portrait_details(parent: Control) -> void:
 	_build_detail_panel(content)
 
 
-func _build_detail_panel(panel: VBoxContainer):
+func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	var portrait := _is_portrait_layout()
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 8)
@@ -251,13 +434,17 @@ func _build_detail_panel(panel: VBoxContainer):
 	detail_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_row.add_child(detail_subtitle)
 	UiStyle.divider(panel)
-	var stats_grid := GridContainer.new()
-	stats_grid.add_theme_constant_override("h_separation", 6)
-	stats_grid.add_theme_constant_override("v_separation", 2)
-	stats_grid.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	panel.add_child(stats_grid)
-	detail_stats_grid = stats_grid
-	detail_stats_grid.columns = 3
+	if include_stats:
+		var stats_grid := GridContainer.new()
+		stats_grid.add_theme_constant_override("h_separation", 6)
+		stats_grid.add_theme_constant_override("v_separation", 2)
+		stats_grid.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		panel.add_child(stats_grid)
+		detail_stats_grid = stats_grid
+		detail_stats_grid.columns = 3
+	else:
+		detail_stats_grid = null
+	detail_stat_cells.clear()
 	var equipment_row := HBoxContainer.new()
 	equipment_row.add_theme_constant_override("separation", 12)
 	# Equipment text is intentionally hidden on the character selection screen;
@@ -342,34 +529,181 @@ func _is_portrait_layout() -> bool:
 	var viewport_size := get_viewport_rect().size
 	return viewport_size.y >= viewport_size.x
 
+func _character_level(id: String) -> int:
+	var profile := GameData.get_character_profile(id)
+	var class_id := str(profile.get("class_id", id))
+	var state: Dictionary = profile.get("state", {})
+	var by_class: Dictionary = state.get("characters", {})
+	var saved: Dictionary = by_class.get(class_id, {})
+	return maxi(1, int(saved.get("level", int(saved.get("growth_level", 0)) + 1)))
+
+
 func _populate_characters():
 	for child in character_list.get_children():
 		character_list.remove_child(child)
 		child.queue_free()
+	var shown := 0
 	for character in CharacterRegistry.all():
 		var id := character.id
-		var class_data := GameData.get_class_template_data(id)
-		var caption := "%s  %s" % [class_data.get("icon", "⚔"), class_data.get("name", class_data.get("role", id))]
-		var button := UiStyle.make_button(caption, Vector2(124 if _is_portrait_layout() else 144, 62), id == selected_character_id)
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.add_theme_font_size_override("font_size", 18)
-		button.tooltip_text = "고정 영웅 %s" % str(class_data.get("name", id))
+		if roster_filter == "OWNED" and GameData.get_character_profile(id).is_empty():
+			continue
+		if roster_filter == "MELEE" and character.attack_style != "melee":
+			continue
+		if roster_filter == "RANGED" and character.attack_style != "ranged":
+			continue
+		var display_name := character.display_name if not character.display_name.is_empty() else character.id
+		var style_text := "근접" if character.attack_style == "melee" else "원거리"
+		var subtitle := style_text if character.role.is_empty() else "%s · %s" % [style_text, character.role]
+		var button := _build_character_card(character, character.icon, display_name, _character_level(id), subtitle, id == selected_character_id)
+		button.tooltip_text = "고정 영웅 %s" % display_name
 		button.pressed.connect(_on_fixed_character_pressed.bind(id))
 		character_list.add_child(button)
+		_setup_card_model(button, character)
+		shown += 1
+	if shown == 0:
+		character_list.add_child(UiStyle.make_label("조건에 맞는 영웅이 없습니다.", 14, MobileChrome.MUTED))
+
+
+func _build_character_card(character: CharacterData, icon: String, display_name: String, level: int, subtitle: String, selected: bool) -> Button:
+	var button := MobileChrome.hero_card("", "", "", selected)
+	button.text = ""
+	button.custom_minimum_size = Vector2(0, 176)
+	var content := MarginContainer.new()
+	content.name = "CardContent"
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("margin_left", 6)
+	content.add_theme_constant_override("margin_right", 6)
+	content.add_theme_constant_override("margin_top", 6)
+	content.add_theme_constant_override("margin_bottom", 6)
+	button.add_child(content)
+	var stack := VBoxContainer.new()
+	stack.name = "CardStack"
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_theme_constant_override("separation", 3)
+	content.add_child(stack)
+	stack.add_child(_build_card_model_slot())
+	var name_label := UiStyle.make_label("%s LV.%d  %s" % [icon, level, display_name], 13, MobileChrome.TEXT)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.clip_text = true
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(name_label)
+	var role_label := UiStyle.make_label(subtitle, 11, MobileChrome.MUTED)
+	role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	role_label.clip_text = true
+	role_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(role_label)
+	return button
+
+
+func _build_card_model_slot() -> SubViewportContainer:
+	var host := SubViewportContainer.new()
+	host.name = "CardModel"
+	host.stretch = true
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	host.custom_minimum_size.y = 92
+	if OS.has_feature("android"):
+		host.stretch_shrink = 2
+	var viewport := SubViewport.new()
+	viewport.name = "ModelViewport"
+	viewport.own_world_3d = true
+	viewport.size = Vector2i(176, 104)
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	host.add_child(viewport)
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = UiStyle.INK_SOFT
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.96, 0.78, 0.58)
+	environment.ambient_light_energy = 1.05
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	viewport.add_child(world_environment)
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-42, -28, 0)
+	key_light.light_color = Color(1.0, 0.77, 0.48)
+	key_light.light_energy = 1.35
+	viewport.add_child(key_light)
+	var rim_light := DirectionalLight3D.new()
+	rim_light.rotation_degrees = Vector3(-18, 149, 0)
+	rim_light.light_color = Color("#df9f61")
+	rim_light.light_energy = 1.1
+	viewport.add_child(rim_light)
+	var floor := MeshInstance3D.new()
+	var floor_mesh := CylinderMesh.new()
+	floor_mesh.top_radius = 0.95
+	floor_mesh.bottom_radius = 1.02
+	floor_mesh.height = 0.1
+	floor.mesh = floor_mesh
+	floor.position.y = -0.05
+	var floor_material := StandardMaterial3D.new()
+	floor_material.albedo_color = UiStyle.WOOD
+	floor_material.roughness = 0.94
+	floor.material_override = floor_material
+	viewport.add_child(floor)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 2.55
+	camera.look_at_from_position(Vector3(0.6, 1.75, 4.2), Vector3(0, 1.1, 0))
+	viewport.add_child(camera)
+	camera.make_current()
+	return host
+
+
+func _setup_card_model(card_button: Button, character: CharacterData) -> void:
+	if card_button == null or character == null:
+		return
+	var host := card_button.get_node_or_null("CardContent/CardStack/CardModel") as SubViewportContainer
+	if host == null:
+		return
+	var viewport := host.get_node_or_null("ModelViewport") as SubViewport
+	if viewport == null:
+		return
+	var card_player := PLAYER_SCENE.instantiate() as PlayerCharacter
+	if card_player == null:
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
+	card_player.name = "CardPlayer"
+	card_player.preview_only = true
+	card_player.process_mode = Node.PROCESS_MODE_DISABLED
+	card_player.is_combat_enabled = false
+	viewport.add_child(card_player)
+	card_player.set_character_appearance(character.id)
+	var visual := card_player.get_node_or_null("VisualRoot") as Node3D
+	if visual != null:
+		visual.rotation.y = deg_to_rad(28.0) if character.id in ["archer", "char01"] else 0.0
+	var animation_player := card_player.model_animation_player
+	if is_instance_valid(animation_player):
+		var idle_clip := str(card_player.model_clips.get("Idle", ""))
+		if idle_clip.is_empty() and animation_player.has_animation("Idle"):
+			idle_clip = "Idle"
+		if animation_player.has_animation(idle_clip):
+			animation_player.play(StringName(idle_clip))
+			animation_player.seek(0.0, true)
+			animation_player.pause()
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _on_fixed_character_pressed(id: String) -> void:
-	if selected_character_id == id:
-		_enter_selected_character()
+	if selected_character_id != id:
+		selected_character_id = id
+		if not GameData.select_character_profile(id):
+			feedback_label.text = "캐릭터 선택을 저장하지 못했습니다."
+			return
+	_open_intro_for_selected()
+
+
+func _open_intro_for_selected() -> void:
+	if selected_character_id.is_empty():
+		if feedback_label:
+			feedback_label.text = "선택된 캐릭터가 없습니다."
 		return
-	selected_character_id = id
-	if not GameData.select_character_profile(id):
-		feedback_label.text = "캐릭터 선택을 저장하지 못했습니다."
+	if GameData.get_character_profile(selected_character_id).is_empty():
+		if feedback_label:
+			feedback_label.text = "선택한 캐릭터의 저장 데이터를 찾을 수 없습니다."
 		return
-	_populate_characters()
-	_update_selected_profile()
-	if feedback_label:
-		feedback_label.text = "영웅을 선택했습니다. 다시 누르면 출격 준비로 이동합니다."
+	_show_intro()
 
 
 func _update_selected_profile():
@@ -406,8 +740,12 @@ func _update_selected_profile():
 		maxi(1, saved_level),
 		str(class_data.get("icon", "⚔️"))
 	)
-	detail_subtitle.text = ""
-	detail_subtitle.visible = false
+	var registered := CharacterRegistry.get_by_id(class_id)
+	var role_text := registered.role if registered != null else ""
+	if role_text.is_empty():
+		role_text = "근접" if (registered != null and registered.attack_style == "melee") else "원거리"
+	detail_subtitle.text = role_text
+	detail_subtitle.visible = not role_text.is_empty()
 	_populate_stat_grid(stats, class_id)
 	var equipment := _get_profile_equipment(profile)
 	detail_equipment_cells[0].text = str(equipment.weapon)
@@ -587,16 +925,21 @@ func _build_preview(parent: Control):
 	preview_camera.look_at_from_position(Vector3(0, 1.9, 5), Vector3(0, 1.25, 0))
 	preview_camera.make_current()
 	_apply_preview_zoom()
+	_connect_preview_animation_finished()
 
 
 func _set_preview_class(class_id: String, character: Dictionary):
 	if not is_instance_valid(preview_visual) or not is_instance_valid(preview_player):
 		return
+	preview_skill_clips.clear()
+	preview_skill_index = -1
+	preview_active_clip = &""
 	var fallback := GameData.get_class_template_data(class_id)
 	var color_value: Variant = character.get("color", fallback.get("color", Color(0.25, 0.55, 0.9)))
 	preview_player.set_character_appearance(class_id)
 	if is_instance_valid(preview_player.model_animation_player):
 		preview_player.model_animation_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	_connect_preview_animation_finished()
 	if class_id == "fighter_2d":
 		_update_preview_color(color_value if color_value is Color else Color(0.25, 0.55, 0.9))
 	_update_preview_weapon(class_id)
@@ -708,8 +1051,14 @@ func _on_preview_input(event: InputEvent):
 
 func _unhandled_input(event: InputEvent):
 	if event.is_action_pressed("ui_cancel"):
-		GameManager.go_to_title()
+		if screen_mode == "intro":
+			_show_roster()
+		else:
+			GameManager.go_to_title()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_accept"):
-		_enter_selected_character()
+		if screen_mode == "intro":
+			_enter_selected_character()
+		else:
+			_open_intro_for_selected()
 		get_viewport().set_input_as_handled()
