@@ -22,8 +22,10 @@ var dungeon_gold_label: Label
 var top_status_panel: PanelContainer
 var action_dock: PanelContainer
 var bottom_stats_panel: PanelContainer
+var _action_scrim: TextureRect
 var camera_zoom_control: HBoxContainer
 var encounter_strip: VBoxContainer
+var battle_title_label: Label
 var encounter_label: Label
 var boss_health: ProgressBar
 var boss_target: Node3D
@@ -49,6 +51,10 @@ var _skill_manager_resolve_timer := 0.0
 const SKILL_MANAGER_RESOLVE_INTERVAL := 0.25
 
 const VIRTUAL_DPAD: PackedScene = preload("res://scenes/ui/virtual_dpad.tscn")
+const HUD_SURFACE := Color("#162333")
+const HUD_SKILL_SURFACE := Color("#1c2b3b")
+const HUD_BORDER := Color("#3d4e60")
+const HUD_ACCENT := Color("#dfbd80")
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -110,6 +116,12 @@ func _resolve_skill_manager() -> Node:
 	if skill_manager and not _skill_manager_signal_connected and skill_manager.has_signal("skill_cooldown_updated"):
 		skill_manager.skill_cooldown_updated.connect(_on_skill_cooldown_updated)
 		_skill_manager_signal_connected = true
+	if skill_manager and skill_manager.has_signal("ultimate_charge_updated"):
+		if not skill_manager.ultimate_charge_updated.is_connected(_on_ultimate_charge_updated):
+			skill_manager.ultimate_charge_updated.connect(_on_ultimate_charge_updated)
+			_on_ultimate_charge_updated(
+				float(skill_manager.call("get_ultimate_charge")),
+				float(skill_manager.call("get_ultimate_charge_max")))
 	return skill_manager
 
 func _process(delta: float):
@@ -132,7 +144,7 @@ func _process(delta: float):
 func _build_infinite_dungeon_controls():
 	dungeon_gold_label = Label.new()
 	dungeon_gold_label.name = "DungeonGoldLabel"
-	dungeon_gold_label.add_theme_font_size_override("font_size", 14)
+	dungeon_gold_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
 	dungeon_gold_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.28))
 	dungeon_gold_label.text = "💰 0"
 	add_child(dungeon_gold_label)
@@ -357,12 +369,14 @@ func _layout_battle_hud() -> void:
 	var reference_width := usable_width if screen.y >= screen.x else minf(usable_width, 630.0)
 	var reference_scale := reference_width / 552.0
 	var reference_left := safe.x + (usable_width - reference_width) * 0.5
-	top_status_panel.offset_left = reference_left + 70.0 * reference_scale
-	top_status_panel.offset_right = top_status_panel.offset_left + 387.0 * reference_scale - screen.x
+	top_status_panel.offset_left = reference_left + 14.0 * reference_scale
+	top_status_panel.offset_right = reference_left + reference_width - 14.0 * reference_scale - screen.x
 	top_status_panel.offset_top = roundf(73.0 * reference_scale) + safe.y
-	top_status_panel.offset_bottom = top_status_panel.offset_top + 64.0
-	bottom_stats_panel.offset_right = reference_left + reference_width - screen.x - 18.0 * reference_scale
-	bottom_stats_panel.offset_left = bottom_stats_panel.offset_right - 154.0
+	top_status_panel.offset_bottom = top_status_panel.offset_top + 72.0
+	var top_stats_width := maxf(96.0, 154.0 * reference_scale)
+	var top_stats_right := maxf(10.0, 18.0 * reference_scale)
+	bottom_stats_panel.offset_right = reference_left + reference_width - screen.x - top_stats_right
+	bottom_stats_panel.offset_left = bottom_stats_panel.offset_right - top_stats_width
 	bottom_stats_panel.offset_top = 13 + safe.y
 	bottom_stats_panel.offset_bottom = 67 + safe.y
 	# Keep the combat controls compact so the playfield remains visible on a
@@ -381,25 +395,21 @@ func _layout_battle_hud() -> void:
 	action_dock.offset_right = dock_width * 0.5
 	action_dock.offset_bottom = -32.0 * reference_scale - safe.w
 	action_dock.offset_top = action_dock.offset_bottom - action_dock.get_combined_minimum_size().y
-	encounter_strip.offset_top = 14 + safe.y
-	encounter_strip.offset_bottom = 114 + safe.y
+	_layout_encounter_strip()
 	$MinimapContainer.offset_top = 112 + safe.y
 	$MinimapContainer.offset_bottom = 272 + safe.y
 	$MinimapContainer.offset_left = -176 - safe.z
 	$MinimapContainer.offset_right = -16 - safe.z
 	camera_zoom_control.offset_top = 184 + safe.y
 	camera_zoom_control.offset_bottom = 228 + safe.y
+	if is_instance_valid(_action_scrim):
+		_action_scrim.offset_top = -clampf(screen.y * 0.31, 190.0, 360.0)
 
 
 func _style_native_hud() -> void:
 	var timer := time_label.get_parent() as PanelContainer
-	timer.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL_DARK, 8, 1))
-	var gap := Control.new()
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gap.custom_minimum_size.y = 37
-	encounter_strip.add_child(gap)
-	encounter_strip.move_child(gap, 1)
-	encounter_label.add_theme_font_size_override("font_size", 22)
+	timer.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 10))
+	encounter_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
 	boss_health.custom_minimum_size.y = 12
 	exp_bar.custom_minimum_size.y = 10
 	var stats := exp_bar.get_parent() as VBoxContainer
@@ -429,18 +439,10 @@ func _style_native_hud() -> void:
 		exp_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for key in CharacterSkillDatabase.COMBAT_SLOTS:
 		var panel: Panel = _skill_panels[str(key)]
-		panel.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL_DARK, 9, 1))
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var face := UiStyle.TEXT_SURFACE_DARK
-		if state == "hover":
-			face = face.lightened(0.12)
-		elif state == "pressed":
-			face = face.darkened(0.14)
-		elif state == "disabled":
-			face = face.darkened(0.30)
-		pause_button.add_theme_stylebox_override(state, UiStyle.frame(face, UiStyle.STEEL, 8, 1))
+		panel.add_theme_stylebox_override("panel", _flat_style(HUD_SKILL_SURFACE, HUD_BORDER, 1, 9))
+	MobileChrome.style_screen_secondary_action(pause_button)
 	pause_button.text = "Ⅱ"
-	pause_button.add_theme_font_size_override("font_size", 22)
+	pause_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	pause_button.accessibility_name = "전투 일시정지"
 	hp_bar.add_theme_stylebox_override("background", _flat_style(Color("#291915"), UiStyle.STEEL, 2, 6))
 	hp_bar.add_theme_stylebox_override("fill", _flat_style(Color("#ab392e"), Color("#e16c4c"), 2, 6))
@@ -538,6 +540,18 @@ func _style_action_panels():
 		skill_panel.custom_minimum_size = Vector2(87, 83)
 		if skill_panel is Panel:
 			skill_panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2.ZERO, 0.93))
+		if str(key) == "r":
+			var gauge := ColorRect.new()
+			gauge.name = "UltimateGauge"
+			gauge.anchors_preset = Control.PRESET_TOP_WIDE
+			gauge.offset_left = 3
+			gauge.offset_right = 0
+			gauge.offset_top = 2
+			gauge.offset_bottom = 6
+			gauge.color = UiStyle.GOLD
+			gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			gauge.visible = false
+			skill_panel.add_child(gauge)
 		_add_skill_damage_label(skill_panel)
 		var action_id: String = "skill_" + str(key)
 		_setup_panel(skill_panel, action_id, Callable(self, "_cast_skill").bind(str(key)), _skill_tooltip.bind(str(key)))
@@ -561,12 +575,12 @@ func _create_runtime_skill_panel(key: String) -> Panel:
 	icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	icon.add_theme_font_size_override("font_size", 20)
+	icon.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	stack.add_child(icon)
 	var key_label := Label.new()
 	key_label.name = "KeyLabel"
 	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	key_label.add_theme_font_size_override("font_size", 10)
+	key_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(10))
 	stack.add_child(key_label)
 	_add_skill_damage_label(panel)
 	$BottomCenter/SkillContainer.add_child(panel)
@@ -582,7 +596,7 @@ func _add_skill_damage_label(panel: Control) -> void:
 		icon.offset_top = 3
 		icon.offset_bottom = -64
 		icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		icon.add_theme_font_size_override("font_size", 33)
+		icon.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(33))
 	if key:
 		key.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		key.offset_left = 4
@@ -591,7 +605,7 @@ func _add_skill_damage_label(panel: Control) -> void:
 		key.offset_bottom = -3
 		key.grow_vertical = Control.GROW_DIRECTION_END
 		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		key.add_theme_font_size_override("font_size", 18)
+		key.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 		key.add_theme_color_override("font_color", UiStyle.MUTED)
 		key.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var overlay := panel.get_node_or_null("CDOverlay") as Control
@@ -602,7 +616,7 @@ func _add_skill_damage_label(panel: Control) -> void:
 		cooldown.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 		cooldown.offset_top = 6
 		cooldown.offset_bottom = 36
-		cooldown.add_theme_font_size_override("font_size", 22)
+		cooldown.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
 		cooldown.add_theme_color_override("font_color", UiStyle.IVORY)
 	var damage_row := HBoxContainer.new()
 	damage_row.name = "DamageRow"
@@ -620,7 +634,7 @@ func _add_skill_damage_label(panel: Control) -> void:
 	damage_type.custom_minimum_size = Vector2(44, 0)
 	damage_type.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	damage_type.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	damage_type.add_theme_font_size_override("font_size", 9)
+	damage_type.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(9))
 	damage_type.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	damage_type.add_theme_color_override("font_outline_color", Color("#171016"))
 	damage_type.add_theme_constant_override("outline_size", 2)
@@ -645,7 +659,7 @@ func _fit_skill_damage_label(label: Label) -> void:
 	var font_size := clampi(roundi(available_width * 0.34), 18, 32)
 	while font_size > 12 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > available_width:
 		font_size -= 1
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(font_size))
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tooltip_builder: Callable):
@@ -665,11 +679,13 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 			return
 		panel.set_meta("long_pressed", true)
 		var skill_key := action_id.trim_prefix("skill_")
-		if skill_manager and skill_manager.has_method("toggle_skill_auto") and skill_manager.get("skill_auto_enabled").has(skill_key):
+		if skill_key != "r" and skill_manager and skill_manager.has_method("toggle_skill_auto") and skill_manager.get("skill_auto_enabled").has(skill_key):
 			skill_manager.call("toggle_skill_auto", skill_key)
 		var info_value: Variant = tooltip_builder.call()
 		var info: Dictionary = info_value if info_value is Dictionary else {}
-		if skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(skill_key):
+		if skill_key == "r":
+			info["body"] = str(info.get("body", "")) + " · 필살 (게이지 충전 시 수동 사용)"
+		elif skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(skill_key):
 			info["body"] = str(info.get("body", "")) + " · 자동 사용: " + ("ON" if bool(skill_manager.call("is_skill_auto_enabled", skill_key)) else "OFF")
 		UiFeedback.show_tooltip(str(info.get("title", "")), str(info.get("body", "")), panel.get_global_rect().position + Vector2(0, panel.size.y + 8))
 	)
@@ -682,6 +698,7 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 			hold_timer.stop()
 		if not is_instance_valid(panel):
 			return
+		UiStyle.press_feedback(panel, false)
 		panel.set_meta("long_pressed", false)
 		UiFeedback.hide_tooltip()
 	var state_changed_cb: Callable = func(_state): cancel_touch.call()
@@ -697,14 +714,17 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 	panel.gui_input.connect(func(event: InputEvent):
 		if get_tree().paused:
 			return
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
-			on_activate.call()
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+			UiStyle.press_feedback(panel, event.pressed)
+			if event.pressed:
+				on_activate.call()
 			panel.accept_event()
 		elif event is InputEventScreenTouch:
 			if event.pressed and touch.index == -1:
 				touch.index = event.index
 				touch.origin = event.position
 				panel.set_meta("long_pressed", false)
+				UiStyle.press_feedback(panel, true)
 				hold_timer.start()
 			elif not event.pressed and event.index == touch.index:
 				var tapped: bool = not event.canceled and not bool(panel.get_meta("long_pressed", false))
@@ -725,12 +745,24 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 		var info: Dictionary = info_value if info_value is Dictionary else {}
 		UiFeedback.show_tooltip(str(info.get("title", "")), str(info.get("body", "")), panel.get_global_rect().position + Vector2(0, panel.size.y + 8))
 	)
-	panel.mouse_exited.connect(func(): UiFeedback.hide_tooltip())
+	panel.mouse_exited.connect(func():
+		UiStyle.press_feedback(panel, false)
+		UiFeedback.hide_tooltip()
+	)
 	panel.set_meta("action_id", action_id)
 
 func _build_battle_action_bar():
 	_build_top_status_panel()
 	_build_bottom_stats_panel()
+	_action_scrim = TextureRect.new()
+	_action_scrim.name = "ActionDockScrim"
+	_action_scrim.texture = UiStyle.tint_gradient(Color("#111b27", 0.0), Color("#111b27", 0.92))
+	_action_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_action_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	_action_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_action_scrim.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_action_scrim.offset_top = -260.0
+	add_child(_action_scrim)
 	action_dock = PanelContainer.new()
 	action_dock.name = "ActionDock"
 	action_dock.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -756,6 +788,7 @@ func _build_battle_action_bar():
 	auto_battle_button.name = "AutoBattleButton"
 	auto_battle_button.custom_minimum_size = Vector2(112, 48)
 	auto_battle_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	UiStyle.apply_button(auto_battle_button)
 	auto_battle_button.toggle_mode = true
 	auto_battle_button.pressed.connect(_toggle_auto_battle)
 	auto_battle_button.mouse_entered.connect(func(): UiFeedback.show_tooltip("자동 스킬 시전", "준비된 액티브 스킬을 자동 시전합니다. · HP 70% 이하일 때 회복 스킬을 우선 사용합니다.", auto_battle_button.global_position + Vector2(0, 46)))
@@ -770,7 +803,7 @@ func _build_battle_action_bar():
 	var exp_caption := UiStyle.make_label("EXP", 11, UiStyle.MUTED)
 	exp_caption.name = "ExpCaption"
 	exp_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	exp_caption.add_theme_font_size_override("font_size", 13)
+	exp_caption.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
 	exp_caption.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	UiStyle.ink_outline(exp_caption, 3)
 	controls.add_child(exp_caption)
@@ -778,14 +811,14 @@ func _build_battle_action_bar():
 	controls.move_child(exp_bar, 3)
 	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_label.add_theme_font_size_override("font_size", 16)
+	hp_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
 	UiStyle.ink_outline(hp_label, 5)
 	$BottomRight.visible = false
 	var old_containers: Array[Control] = [$TopLeft, $TopRight, $BottomCenter, $BottomRight]
 	for old_container in old_containers:
 		old_container.visible = false
 	_style_hud_buttons()
-	auto_battle_button.add_theme_font_size_override("font_size", 16)
+	auto_battle_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
 	_update_auto_battle_label()
 	_layout_minimap()
 	_build_camera_zoom_control()
@@ -841,7 +874,7 @@ func _build_top_status_panel():
 	top_status_panel = PanelContainer.new()
 	top_status_panel.name = "TopStatusPanel"
 	top_status_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_status_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	top_status_panel.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 8))
 	top_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top_status_panel)
 	var stats := VBoxContainer.new()
@@ -852,13 +885,13 @@ func _build_top_status_panel():
 	exp_bar.show_percentage = false
 	exp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	exp_bar.custom_minimum_size = Vector2(0, 9)
-	exp_bar.add_theme_stylebox_override("background", _flat_style(UiStyle.INK, UiStyle.STEEL_DARK, 2, 5))
-	exp_bar.add_theme_stylebox_override("fill", _flat_style(UiStyle.AMBER, UiStyle.GOLD_BRIGHT, 1, 5))
+	exp_bar.add_theme_stylebox_override("background", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 5))
+	exp_bar.add_theme_stylebox_override("fill", _flat_style(Color("#8bd4ae"), Color("#b5f2d1"), 1, 5))
 	for label in [level_label, dungeon_gold_label]:
 		_reparent_control(label, stats)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		label.add_theme_font_size_override("font_size", 21)
+		label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
 		label.add_theme_color_override("font_color", UiStyle.IVORY if label == level_label else UiStyle.GOLD_BRIGHT)
 		UiStyle.ink_outline(label, 6)
 	$TopCenter.visible = false
@@ -867,7 +900,7 @@ func _build_bottom_stats_panel():
 	bottom_stats_panel = PanelContainer.new()
 	bottom_stats_panel.name = "KillPausePanel"
 	bottom_stats_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	bottom_stats_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	bottom_stats_panel.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 8))
 	bottom_stats_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bottom_stats_panel)
 	var row := HBoxContainer.new()
@@ -877,12 +910,12 @@ func _build_bottom_stats_panel():
 	bottom_stats_panel.add_child(row)
 	_reparent_control(kill_label, row)
 	kill_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	kill_label.add_theme_font_size_override("font_size", 21)
+	kill_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
 	kill_label.add_theme_color_override("font_outline_color", Color("#151019"))
 	kill_label.add_theme_constant_override("outline_size", 5)
 	_on_kill_count_changed(GameManager.kill_count)
 	_reparent_control(pause_button, row)
-	pause_button.custom_minimum_size = Vector2(58, 52)
+	pause_button.custom_minimum_size = Vector2(42, 40)
 	pause_button.text = "Ⅱ"
 
 func _layout_dungeon_gold():
@@ -903,21 +936,29 @@ func _build_encounter_strip():
 	encounter_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	encounter_strip.add_theme_constant_override("separation", 2)
 	add_child(encounter_strip)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	encounter_strip.add_child(header)
+	battle_title_label = UiStyle.make_label("전투 진행 중", 14, UiStyle.IVORY)
+	battle_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	battle_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header.add_child(battle_title_label)
 	var timer_plate := PanelContainer.new()
 	timer_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	timer_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	timer_plate.custom_minimum_size.x = 150
-	timer_plate.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2(13, 8), 0.91))
-	encounter_strip.add_child(timer_plate)
+	timer_plate.custom_minimum_size.x = 100
+	timer_plate.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 10))
+	header.add_child(timer_plate)
 	_reparent_control(time_label, timer_plate)
 	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	time_label.add_theme_font_size_override("font_size", 32)
-	time_label.add_theme_color_override("font_outline_color", Color("#151019"))
-	time_label.add_theme_constant_override("outline_size", 6)
+	time_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
+	time_label.add_theme_color_override("font_color", HUD_ACCENT)
+	time_label.add_theme_color_override("font_outline_color", Color("#101824"))
+	time_label.add_theme_constant_override("outline_size", 3)
 	encounter_label = UiStyle.make_label("", 15)
 	encounter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	encounter_label.add_theme_color_override("font_outline_color", Color("#151019"))
-	encounter_label.add_theme_constant_override("outline_size", 5)
+	encounter_label.add_theme_color_override("font_outline_color", Color("#101824"))
+	encounter_label.add_theme_constant_override("outline_size", 3)
 	encounter_strip.add_child(encounter_label)
 	boss_health = ProgressBar.new()
 	boss_health.custom_minimum_size.y = 9
@@ -929,9 +970,26 @@ func _build_encounter_strip():
 	_update_encounter_strip()
 
 func _layout_encounter_strip():
-	encounter_strip.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	encounter_strip.offset_left = -126
-	encounter_strip.offset_right = 126
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var safe := UiStyle.safe_insets(viewport)
+	var screen := viewport.get_visible_rect().size
+	var usable_width := screen.x - safe.x - safe.z
+	var reference_width := usable_width if screen.y >= screen.x else minf(usable_width, 630.0)
+	var reference_scale := reference_width / 552.0
+	var reference_left := safe.x + (usable_width - reference_width) * 0.5
+	var reserved_width := maxf(110.0, 174.0 * reference_scale)
+	var compact := screen.x < 390.0
+	encounter_strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	encounter_strip.offset_left = reference_left + 14.0 * reference_scale
+	encounter_strip.offset_right = reference_left + reference_width - reserved_width - screen.x
+	encounter_strip.offset_top = safe.y + 14.0 * reference_scale
+	encounter_strip.offset_bottom = safe.y + 70.0 * reference_scale
+	battle_title_label.text = "전투 중" if compact else "전투 진행 중"
+	battle_title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12 if compact else 14))
+	var timer_plate := time_label.get_parent() as PanelContainer
+	timer_plate.custom_minimum_size.x = clampf(100.0 * reference_scale, 70.0, 100.0)
 
 func _update_encounter_strip():
 	if (boss_target == null or not is_instance_valid(boss_target) or bool(boss_target.get("is_dead"))) and _boss_scan_timer <= 0.0:
@@ -968,8 +1026,8 @@ func _layout_minimap():
 	minimap_container.visible = false
 
 func _style_hud_buttons():
-	UiStyle.skin_button(pause_button, UiStyle.INK_SOFT, UiStyle.RUST, UiStyle.IVORY)
-	pause_button.add_theme_font_size_override("font_size", 27)
+	MobileChrome.style_screen_secondary_action(pause_button)
+	pause_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 
 func _flat_style(bg: Color, border: Color, border_width: int, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -1024,8 +1082,10 @@ func _update_auto_battle_label():
 	var enabled := bool(skill_manager.get("auto_battle_enabled")) if skill_manager else true
 	auto_battle_button.set_pressed_no_signal(enabled)
 	auto_battle_button.text = "자동 시전: %s" % ("켜짐" if enabled else "꺼짐")
-	UiStyle.skin_button(auto_battle_button, UiStyle.SELECTED if enabled else UiStyle.INK_SOFT,
-		UiStyle.AMBER if enabled else UiStyle.STEEL, UiStyle.IVORY)
+	if enabled:
+		MobileChrome.style_screen_primary_action(auto_battle_button)
+	else:
+		MobileChrome.style_screen_secondary_action(auto_battle_button)
 
 func _on_action_requested(action_id: String):
 	match action_id:
@@ -1058,7 +1118,14 @@ func _skill_tooltip(key: String) -> Dictionary:
 		current = float(skill_manager.call("get_cooldown", key))
 	if current > 0.05:
 		body += " · ⏳ 쿨타임 %.1f초 남음" % current
-	if skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(key):
+	if key == "r":
+		var charge := 0.0
+		var charge_max := 1.0
+		if skill_manager and is_instance_valid(skill_manager):
+			charge = float(skill_manager.call("get_ultimate_charge"))
+			charge_max = float(skill_manager.call("get_ultimate_charge_max"))
+		body += " · 필살 게이지 %d%% (충전 시 수동 사용)" % int(100.0 * charge / maxf(0.001, charge_max))
+	elif skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(key):
 		body += " · 자동 사용: %s (길게 눌러 전환)" % ("ON" if bool(skill_manager.call("is_skill_auto_enabled", key)) else "OFF")
 	body = UiStyle.single_line_text(body)
 	return {"title": "%s %s" % [meta.name, GameActions.get_shortcut_text("skill_" + key)], "body": body}
@@ -1077,6 +1144,8 @@ func _update_skill_slot_labels():
 				key_label.text = "—"
 			elif not GameData.is_survival_skill_unlocked(skill_id):
 				key_label.text = "Lv.%d" % int(meta.get("unlock_level", 1))
+			elif str(slot) == "r":
+				key_label.text = "필살 R"
 			else:
 				key_label.text = str(slot).to_upper() if GameActions.is_mobile() else GameActions.get_key_name("skill_" + str(slot))
 		panel.tooltip_text = str(meta.get("name", "빈 스킬 슬롯"))
@@ -1195,6 +1264,24 @@ func _on_skill_cooldown_updated(skill_key: String, current_cd: float, max_cd: fl
 		else:
 			overlay.visible = false
 			label.visible = false
+
+func _on_ultimate_charge_updated(current: float, max_charge: float) -> void:
+	var panel := _skill_panels.get("r") as Control
+	if panel == null:
+		return
+	var gauge := panel.get_node_or_null("UltimateGauge") as ColorRect
+	if gauge:
+		var ratio := clampf(current / maxf(0.001, max_charge), 0.0, 1.0)
+		gauge.visible = ratio > 0.001
+		gauge.anchor_right = ratio
+		gauge.offset_right = 0.0
+		gauge.color = UiStyle.GOLD_BRIGHT if ratio >= 0.999 else UiStyle.GOLD
+	var ready := current >= max_charge - 0.001
+	if panel is Panel and ready != bool(panel.get_meta("ultimate_ready", false)):
+		panel.set_meta("ultimate_ready", ready)
+		panel.add_theme_stylebox_override("panel", _flat_style(
+			HUD_SKILL_SURFACE, HUD_ACCENT if ready else HUD_BORDER, 2 if ready else 1, 9))
+
 
 func _on_pause_button_pressed():
 	GameManager.toggle_pause()

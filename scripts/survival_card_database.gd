@@ -125,7 +125,9 @@ static func get_category_name(stat: String) -> String:
 static func get_recommendation(card: Dictionary, class_id: String) -> Dictionary:
 	var stat := str(card.get("stat", ""))
 	var card_id := str(card.get("id", ""))
-	if class_id == "fighter":
+	var character := CharacterRegistry.get_by_id(class_id)
+	var is_melee := class_id == "fighter" or (character != null and character.role == "검사")
+	if is_melee:
 		if card_id in ["013", "018", "081", "082", "083", "085", "086", "089", "090"]:
 			return {"score": 1, "reason": "원거리 중심"}
 		if stat in ["physical_damage", "attack_speed", "extra_attack", "crit_chance", "crit_damage", "lifesteal", "skill_damage", "cooldown", "area_damage", "kill_explosion"]:

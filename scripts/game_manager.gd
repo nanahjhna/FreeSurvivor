@@ -9,6 +9,7 @@ signal boss_defeated(defeated_count: int, next_reward_multiplier: float)
 const FIRST_BOSS_TIME := 180.0
 const VILLAGE_SCENE := "res://scenes/stages/village_lobby.tscn"
 const VILLAGE_ANIMATION_SOURCE := "res://assets/rig/exported-model.glb"
+const CHARACTER_MANAGEMENT_SCENE: PackedScene = preload("res://scenes/ui/character_management_ui.tscn")
 
 enum GameState { PLAYING, PAUSED, LEVEL_UP, BOSS_DECISION, GAME_OVER, VICTORY }
 enum Location { TITLE, CHARACTER_SELECT, DEPLOY, GROWTH, LOBBY, BATTLE }
@@ -27,13 +28,19 @@ var next_boss_time: float = FIRST_BOSS_TIME
 var starting_draft_picks: int = 0
 var level_card_picks: int = 0
 var growth_return := "select"
+var _growth_overlay: CanvasLayer
+var _growth_opener: Control
 var _last_time_signal_second: int = -1
+var _pending_battle_entry_id := ""
+var _pending_battle_target_path := ""
 
 var stat_manager: StatManager = StatManager.new()
 var skill_loadout: SkillLoadoutManager = SkillLoadoutManager.new()
 var tutorial: TutorialGuideManager = TutorialGuideManager.new()
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if not SceneTransition.transition_completed.is_connected(_on_scene_transition_completed):
+		SceneTransition.transition_completed.connect(_on_scene_transition_completed)
 	for manager in [skill_loadout, tutorial]:
 		add_child(manager)
 	if GameData.ensure_fixed_character_profiles():
@@ -81,13 +88,41 @@ func go_to_growth(return_to: String = "select") -> void:
 	if GameData.active_character_id.is_empty():
 		go_to_character_select()
 		return
+	if SceneTransition.is_transitioning:
+		return
 	growth_return = return_to
-	SceneTransition.change_scene("res://scenes/ui/character_management_ui.tscn", _prepare_growth)
-
-
-func _prepare_growth() -> void:
+	if is_instance_valid(_growth_overlay):
+		return
+	var current_scene := get_tree().current_scene
+	if current_scene == null:
+		push_error("Cannot open growth modal without an active scene.")
+		return
+	var overlay := CHARACTER_MANAGEMENT_SCENE.instantiate() as CanvasLayer
+	if overlay == null or not overlay.has_method("open") or not overlay.has_signal("closed"):
+		if overlay:
+			overlay.free()
+		push_error("Character management scene does not provide the growth modal interface.")
+		return
+	var connect_error := overlay.connect("closed", _on_growth_overlay_closed.bind(overlay), CONNECT_ONE_SHOT)
+	if connect_error != OK:
+		overlay.free()
+		push_error("Could not connect the growth modal close signal.")
+		return
+	_growth_opener = get_viewport().gui_get_focus_owner()
+	_growth_overlay = overlay
+	current_scene.add_child(overlay)
 	GameData.save_to_disk()
-	_set_playing_location(Location.GROWTH)
+	overlay.call("open", true)
+
+
+func _on_growth_overlay_closed(overlay: CanvasLayer) -> void:
+	if _growth_overlay == overlay:
+		_growth_overlay = null
+	if is_instance_valid(_growth_opener) and _growth_opener.is_visible_in_tree():
+		_growth_opener.grab_focus()
+	_growth_opener = null
+	if is_instance_valid(overlay):
+		overlay.queue_free()
 
 
 func go_to_lobby():
@@ -112,12 +147,36 @@ func _set_playing_location(location: Location) -> void:
 
 func go_to_battle(stage_id: String = "") -> bool:
 	var target_id := stage_id if not stage_id.is_empty() else GameData.current_selected_stage_id
-	if SceneTransition.is_transitioning or not GameData.is_stage_unlocked(target_id):
+	if (
+		SceneTransition.is_transitioning
+		or not _pending_battle_entry_id.is_empty()
+		or not GameData.is_stage_unlocked(target_id)
+	):
+		return false
+	if not GameData.can_enter_dungeon():
+		UiFeedback.show_error("플레이 코인이 부족합니다. 출격 준비에서 광고 보상을 받거나 회복을 기다려 주세요.")
+		if current_location == Location.BATTLE and current_state in [GameState.GAME_OVER, GameState.VICTORY]:
+			go_to_deploy(target_id)
 		return false
 	var stage_info: Dictionary = GameData.stages.get(target_id, GameData.stages["stage_1"])
 	var scene_path := str(stage_info.get("scene", "res://scenes/stages/stage_grassland.tscn"))
+	var transaction_id := "%s:%d" % [target_id, Time.get_ticks_msec()]
+	if not GameData.begin_battle_entry_transaction(transaction_id):
+		UiFeedback.show_error("입장 코인을 저장하지 못해 던전에 입장하지 않았습니다.")
+		return false
+	_pending_battle_entry_id = transaction_id
+	_pending_battle_target_path = scene_path
 	SceneTransition.change_scene(scene_path, _prepare_battle.bind(target_id))
-	return true
+	return SceneTransition.is_transitioning
+
+func _on_scene_transition_completed(target_path: String, succeeded: bool) -> void:
+	if _pending_battle_entry_id.is_empty() or target_path != _pending_battle_target_path:
+		return
+	var transaction_id := _pending_battle_entry_id
+	_pending_battle_entry_id = ""
+	_pending_battle_target_path = ""
+	if not GameData.finish_battle_entry_transaction(transaction_id, succeeded):
+		UiFeedback.show_error("던전 입장 재화 상태를 저장하지 못했습니다.")
 
 func _prepare_battle(stage_id: String) -> void:
 	GameData.current_selected_stage_id = stage_id

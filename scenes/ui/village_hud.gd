@@ -170,8 +170,9 @@ func _build_bottom_menu():
 	margin.add_child(row)
 	for item in [["캐릭터", "character", "person"], ["장비", "equipment", "shield"], ["스킬", "skill", "skill"]]:
 		var button := UiStyle.make_button(str(item[0]), Vector2(64, 76))
+		MobileChrome.style_screen_secondary_action(button)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 18)
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 		UiStyle.button_icon(button, item[2], 25, false)
 		button.pressed.connect(open_screen.bind(str(item[1])))
 		row.add_child(button)
@@ -205,7 +206,7 @@ func _build_bottom_menu():
 		for child in row.get_children():
 			var menu_button := child as Button
 			menu_button.custom_minimum_size = Vector2(maxf(56.0, per_button), 76.0 if normal else 64.0)
-			menu_button.add_theme_font_size_override("font_size", menu_font)
+			menu_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(menu_font))
 			menu_button.add_theme_constant_override("icon_max_width", menu_icon)
 			menu_button.add_theme_constant_override("h_separation", 8 if normal else 3)
 			if menu_button == auto_move_button:
@@ -237,7 +238,8 @@ func _build_objective_card() -> void:
 	objective_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	labels.add_child(objective_title)
 	objective_button = UiStyle.make_button("던전으로 이동   ›", Vector2(0, 58), true)
-	objective_button.add_theme_font_size_override("font_size", 23)
+	MobileChrome.style_screen_primary_action(objective_button)
+	objective_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(23))
 	objective_button.pressed.connect(_on_objective_pressed)
 	column.add_child(objective_button)
 
@@ -288,8 +290,9 @@ func _build_fast_travel_menu():
 	header.add_child(close)
 	for destination in TRAVEL_DESTINATIONS:
 		var button := UiStyle.make_button(destination[0] + "   ›", Vector2(0, 63))
+		MobileChrome.style_screen_secondary_action(button)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size", 22)
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
 		UiStyle.button_icon(button, destination[2], 27)
 		button.pressed.connect(_auto_move_to.bind(destination[1], destination[0]))
 		box.add_child(button)
@@ -324,7 +327,7 @@ func _refresh_attention_badges() -> void:
 		if any_destination_attention:
 			UiStyle.skin_button(auto_move_button, Color("#762f2a"), Color("#ef766a"), UiStyle.IVORY)
 		else:
-			UiStyle.skin_button(auto_move_button, UiStyle.INK_SOFT, UiStyle.RUST, UiStyle.IVORY)
+			MobileChrome.style_screen_secondary_action(auto_move_button)
 	var npc_destinations := {
 		"npc_merchant": "shop",
 		"npc_innkeeper": "inn",
@@ -338,8 +341,9 @@ func _refresh_attention_badges() -> void:
 
 func _build_auto_move_button(parent: Control = null):
 	auto_move_button = UiStyle.make_button("자동 이동", Vector2(64, 76))
+	MobileChrome.style_screen_secondary_action(auto_move_button)
 	auto_move_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	auto_move_button.add_theme_font_size_override("font_size", 18)
+	auto_move_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 	UiStyle.button_icon(auto_move_button, "compass", 25, false)
 	auto_move_button.pressed.connect(_on_auto_move_button_pressed)
 	if parent == null:
@@ -424,6 +428,7 @@ func _build_interaction_prompt():
 	row.add_child(interaction_label)
 
 	interaction_button = UiStyle.make_button("이용하기", Vector2(96, 48))
+	MobileChrome.style_screen_secondary_action(interaction_button)
 	interaction_button.pressed.connect(func(): GameActions.trigger("interact"))
 	row.add_child(interaction_button)
 	interaction_panel.visible = false

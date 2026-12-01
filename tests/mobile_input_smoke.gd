@@ -218,6 +218,12 @@ func _check_battle() -> void:
 		_check(cards.title_label.text == "시작 카드 · %d / 10" % (11 - picks), "start card title did not show the current pick")
 		if not _check(cards.cards_container.get_child_count() >= 3, "start card choices were not shown"):
 			break
+		var recommendation_badges := 0
+		for card_node in cards.cards_container.get_children():
+			for label in card_node.find_children("*", "Label", true, false):
+				if (label as Label).text == "추천":
+					recommendation_badges += 1
+		_check(recommendation_badges >= 1, "start card recommendation badge missing")
 		await _tap(cards.cards_container.get_child(0) as Button)
 	if not _check(not paused and not cards.visible and manager.starting_draft_picks == 0 and manager.current_state == manager.GameState.PLAYING, "combat did not start after the draft"):
 		return

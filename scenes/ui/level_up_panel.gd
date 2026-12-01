@@ -21,12 +21,12 @@ func _ready():
 	visible = false
 	var content := $CenterContainer/VBoxContainer as VBoxContainer
 	content.add_theme_constant_override("separation", 10)
-	title_label.add_theme_font_size_override("font_size", 40)
+	title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(40))
 	title_label.add_theme_color_override("font_color", UiStyle.IVORY)
 	UiStyle.ink_outline(title_label, 4)
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_label.max_lines_visible = 2
-	subtitle.add_theme_font_size_override("font_size", 20)
+	subtitle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	subtitle.add_theme_color_override("font_color", UiStyle.MUTED)
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.max_lines_visible = 2
@@ -98,6 +98,18 @@ func _render_cards():
 	call_deferred("_fit_card_heights")
 	_fit_card_scroll.call_deferred()
 
+func _top_recommendation_index() -> int:
+	var best_score := -1
+	var best_index := 0
+	for index in range(current_upgrades.size()):
+		var recommendation := SurvivalCardDatabase.get_recommendation(current_upgrades[index], GameData.get_leader_id())
+		var score := int(recommendation.get("score", 0))
+		if score > best_score:
+			best_score = score
+			best_index = index
+	return best_index
+
+
 func _on_reroll_pressed():
 	if not visible or rerolls_left <= 0:
 		return
@@ -124,9 +136,13 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 	var grade := str(upgrade_data.get("grade", "일반"))
 	var category := SurvivalCardDatabase.get_category(str(upgrade_data.get("stat", "")))
 	var color := UiStyle.category_tint(category)
-	UiStyle.apply_button(card)
-	UiStyle.skin_button(card, UiStyle.INK_SOFT, color, UiStyle.IVORY)
 	var recommendation := SurvivalCardDatabase.get_recommendation(upgrade_data, GameData.get_leader_id())
+	var recommended := index == _top_recommendation_index()
+	UiStyle.apply_button(card)
+	if recommended:
+		UiStyle.skin_button(card, UiStyle.INK_SOFT.lerp(UiStyle.GOLD, 0.22), UiStyle.GOLD_BRIGHT, UiStyle.IVORY)
+	else:
+		UiStyle.skin_button(card, UiStyle.INK_SOFT, color, UiStyle.IVORY)
 	card.tooltip_text = UiStyle.single_line_text(str(recommendation.get("reason", "")))
 	var margin := UiStyle.make_margin(card, 12)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -158,6 +174,13 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 	var description := _card_label(copy, str(upgrade_data.get("description", "")), 18, UiStyle.MUTED)
 	description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	description.max_lines_visible = 3
+	if recommended:
+		var badge := UiStyle.status_badge("추천", UiStyle.GOLD_BRIGHT)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var badge_label := badge.get_child(0) as Control
+		if badge_label != null:
+			badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		heading.add_child(badge)
 	var chevron := _card_label(heading, "›", 28, UiStyle.RUST)
 	chevron.autowrap_mode = TextServer.AUTOWRAP_OFF
 	chevron.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -168,7 +191,8 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 		UiStyle.divider(column)
 		var application_label := _card_label(column, application, 20, UiStyle.IVORY)
 		application_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		application_label.max_lines_visible = 3
+		# Header plus three paired skill rows keeps Q/W/E/R/D/F visible.
+		application_label.max_lines_visible = 4
 	margin.minimum_size_changed.connect(func():
 		card.custom_minimum_size.y = maxf(122.0, margin.get_combined_minimum_size().y)
 	)

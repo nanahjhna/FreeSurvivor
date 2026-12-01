@@ -27,6 +27,7 @@ func _ready() -> void:
 	hide()
 	_build_ui()
 	GameData.skill_shop_updated.connect(_refresh_purchase)
+	GameData.currency_changed.connect(_on_currency_changed)
 	get_viewport().size_changed.connect(_fit_preview)
 
 
@@ -84,7 +85,7 @@ func _build_ui() -> void:
 	_list = ItemList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.custom_minimum_size.y = 92
-	_list.add_theme_font_size_override("font_size", 17)
+	_list.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17))
 	_list.add_theme_constant_override("v_separation", 17)
 	_list.add_theme_stylebox_override("panel", UiStyle.sub_panel_style())
 	_list.item_selected.connect(_select_motion)
@@ -105,7 +106,7 @@ func _build_ui() -> void:
 	_status.custom_minimum_size.y = 22
 	selection.add_child(_status)
 	_buy = UiStyle.make_button("", Vector2(132, 56), true)
-	_buy.add_theme_font_size_override("font_size", 20)
+	_buy.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	_buy.pressed.connect(_buy_selected)
 	footer.add_child(_buy)
 
@@ -117,9 +118,9 @@ func _fit_preview() -> void:
 	if _preview:
 		_preview.set_framing(3.35, 1.35, 2.0 if compact else 2.1)
 	if _search:
-		_search.add_theme_font_size_override("font_size", 15 if compact else 17)
+		_search.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15 if compact else 17))
 	if _list:
-		_list.add_theme_font_size_override("font_size", 15 if compact else 17)
+		_list.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15 if compact else 17))
 
 
 func open() -> void:
@@ -218,12 +219,12 @@ func _select_motion(index: int) -> void:
 func _refresh_purchase() -> void:
 	if not visible:
 		return
-	_coins_label.text = "스킬 코인 %d" % GameData.skill_coins
+	_coins_label.text = "다이아 %d" % GameData.player_gems
 	var owned := GameData.has_skill_shop_motion(_selected_motion)
 	var blocked := GameData.get_skill_shop_purchase_error(_selected_motion)
 	_selected_label.text = GameData.get_skill_shop_motion_name(_selected_motion) if not _selected_motion.is_empty() else "동작 선택"
 	_selected_label.tooltip_text = UiStyle.single_line_text(_selected_label.text)
-	_buy.text = "보유 중" if owned else "구매 · %d 코인" % GameData.SKILL_MOTION_PRICE
+	_buy.text = "보유 중" if owned else "구매 · %d 💎" % GameData.SKILL_MOTION_PRICE
 	_buy.disabled = not _preview_ready or not blocked.is_empty()
 	if _source == null:
 		_status.text = "동작 목록을 불러오지 못했습니다."
@@ -235,6 +236,10 @@ func _refresh_purchase() -> void:
 		_status.text = ""
 	else:
 		_status.text = blocked
+
+
+func _on_currency_changed(_gold: int, _gems: int) -> void:
+	_refresh_purchase()
 
 
 func _buy_selected() -> void:

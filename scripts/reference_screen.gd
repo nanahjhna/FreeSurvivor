@@ -144,7 +144,7 @@ func show_label(source: Control, rect: Rect2, font_size: int, align: HorizontalA
 func styled_button(rect: Rect2, title: String, action: Callable, primary: bool = false) -> Button:
 	var button := UiStyle.make_clean_button(title, Vector2.ZERO, false, primary)
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	button.add_theme_font_size_override("font_size", 20 if rect.size.x < 160.0 else 22)
+	button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20 if rect.size.x < 160.0 else 22))
 	button.pressed.connect(action)
 	page.add_child(button)
 	place(button, rect)
@@ -165,7 +165,7 @@ func text(rect: Rect2, caption: String, font_size: int, align: HorizontalAlignme
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.add_theme_color_override("font_color", color)
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(font_size))
 	label.add_theme_constant_override("outline_size", 1)
 	label.add_theme_color_override("font_outline_color", color)
 	label.text = caption

@@ -72,7 +72,7 @@ func _ready() -> void:
 	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var close_button := UiStyle.make_button("×", Vector2(56, 52))
 	close_button.tooltip_text = "닫기"
-	close_button.add_theme_font_size_override("font_size", 27)
+	close_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(27))
 	close_button.pressed.connect(close)
 	modes.add_child(close_button)
 
@@ -127,7 +127,7 @@ func _ready() -> void:
 	owned_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	owned_header.add_child(owned_title)
 	auto_equip = UiStyle.make_button("추천 장비 장착", Vector2(0, 48))
-	auto_equip.add_theme_font_size_override("font_size", 18)
+	auto_equip.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 	auto_equip.pressed.connect(_auto_equip_recommended)
 	owned_header.add_child(auto_equip)
 
@@ -200,7 +200,7 @@ func _layout_equipment() -> void:
 		var font_size := 22
 		while font_size > 14 and font.get_string_size(SLOT_TITLES[type], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > slot_side - 14.0:
 			font_size -= 1
-		slot.add_theme_font_size_override("font_size", font_size)
+		slot.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(font_size))
 	if portrait != null and is_instance_valid(portrait) and _approved_forge == null:
 		var portrait_side := clampf(workbench_width - 24.0, 120.0, 640.0)
 		var portrait_height := maxf(110.0, panel_height - row_height - 14.0)
@@ -248,7 +248,7 @@ func _refresh() -> void:
 	_refresh_gear_comparison()
 	for mode in mode_buttons:
 		_skin_tab(mode_buttons[mode], mode == current_mode)
-		mode_buttons[mode].add_theme_font_size_override("font_size", 19)
+		mode_buttons[mode].add_theme_font_size_override("font_size", UiStyle.scaled_font_size(19))
 	if not equipment_mode:
 		if portrait:
 			portrait.set_portrait_active(false)
@@ -430,9 +430,9 @@ func _build_reference_tabs(screen: REFERENCE_SCREEN, forge_screen: bool) -> void
 	var first := screen.styled_button(Rect2(18, 13, first_width, 52), "장비 관리", func(): _show_mode("equipment"))
 	var second := screen.styled_button(Rect2(second_x, 13, second_width, 52), "증강 카드", func(): _show_mode("cards"))
 	var close_button := screen.styled_button(Rect2(close_x, 15, 46, 48), "×", close)
-	first.add_theme_font_size_override("font_size", 18 if forge_screen else 20)
-	second.add_theme_font_size_override("font_size", 18 if forge_screen else 20)
-	close_button.add_theme_font_size_override("font_size", 24)
+	first.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18 if forge_screen else 20))
+	second.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18 if forge_screen else 20))
+	close_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(24))
 	if forge_screen:
 		_approved_forge_heading = first
 		_approved_forge_cards_tab = second
@@ -619,7 +619,7 @@ func _add_equipment_comparison_marker(button: Button, item: Dictionary) -> void:
 	marker.text = "↑" if candidate_score > equipped_score else "↓"
 	marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	marker.add_theme_font_size_override("font_size", 26)
+	marker.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(26))
 	marker.add_theme_color_override("font_color", Color("#ff3f45") if candidate_score > equipped_score else Color("#4c9cff"))
 	marker.add_theme_color_override("font_outline_color", Color("#170d0d") if candidate_score > equipped_score else Color("#071529"))
 	marker.add_theme_constant_override("outline_size", 5)
@@ -671,7 +671,7 @@ func _build_gear_comparison(layout: VBoxContainer) -> void:
 	comparison_values = VBoxContainer.new()
 	details.add_child(comparison_values)
 	item_action = UiStyle.make_button("장착", Vector2(0, 60), true)
-	item_action.add_theme_font_size_override("font_size", 23)
+	item_action.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(23))
 	item_action.pressed.connect(_on_item_action)
 	layout.add_child(item_action)
 

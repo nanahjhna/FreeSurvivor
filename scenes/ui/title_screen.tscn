@@ -79,7 +79,7 @@ mouse_filter = 2
 [node name="VersionLabel" type="Label" parent="BottomLeft"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.64, 0.56, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 18
 
 [node name="SettingsUI" parent="." instance=ExtResource("2_settings")]
 

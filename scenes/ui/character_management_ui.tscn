@@ -93,7 +93,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.85, 0.35, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 31
 text = "🥋 캐릭터 성장"
 
 [node name="CloseBtn" type="Button" parent="Panel/Margin/VBox/Header"]
@@ -134,7 +134,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 52
 text = "⚔️"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -151,19 +151,19 @@ theme_override_constants/separation = 10
 [node name="NameLabel" type="Label" parent="Panel/Margin/VBox/Body/RightDetail/Content/Header/TextInfo/TopRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.95, 0.7, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 29
 text = "무도가"
 
 [node name="GradeBadge" type="Label" parent="Panel/Margin/VBox/Body/RightDetail/Content/Header/TextInfo/TopRow"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("StyleBoxFlat_badge")
 text = " R • 무도가 "
 
 [node name="TitleLabel" type="Label" parent="Panel/Margin/VBox/Body/RightDetail/Content/Header/TextInfo"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.8, 0.9, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 18
 text = "권법 수련자"
 
 [node name="HSep" type="HSeparator" parent="Panel/Margin/VBox/Body/RightDetail/Content"]

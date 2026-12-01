@@ -76,10 +76,10 @@ func _ready():
 	if confirm_btn:
 		confirm_btn.custom_minimum_size = Vector2(0, 56 if portrait else 46)
 		confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		confirm_btn.add_theme_font_size_override("font_size", 20)
+		confirm_btn.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	var title := $CenterContainer/Panel/Margin/VBox/Header/TitleLabel as Label
 	title.text = "환경 설정"
-	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(32))
 	title.add_theme_color_override("font_color", UiStyle.IVORY)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiStyle.ink_outline(title, 2)
@@ -135,7 +135,7 @@ func _style_audio_slider(slider: HSlider, bus: String, connect_change: bool = tr
 	row.add_theme_constant_override("separation", 12)
 	var caption := row.get_node("Lbl") as Label
 	caption.text = {"Master": "전체 음량", "BGM": "음악", "SFX": "효과음"}.get(bus, bus)
-	caption.add_theme_font_size_override("font_size", 20)
+	caption.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	var icon := UiStyle.icon_view("skill" if bus == "BGM" else "settings", 22)
 	row.add_child(icon)
 	row.move_child(icon, 0)
@@ -171,7 +171,7 @@ func _build_controls_section():
 
 	_advanced_button = UiStyle.make_button("조작 설정   ›", Vector2(0, 54))
 	UiStyle.button_icon(_advanced_button, "compass")
-	_advanced_button.add_theme_font_size_override("font_size", 19)
+	_advanced_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(19))
 	_advanced_button.pressed.connect(func(): _set_advanced_open(not _advanced_box.visible))
 	content_box.add_child(_advanced_button)
 

@@ -74,7 +74,8 @@ func _check_six_skill_slots():
 	var defaults: Dictionary = CharacterSkillDatabase.get_default_loadout(GameData.FIGHTER_ID)
 	for key in slots:
 		_check(defaults.has(str(key)), "기본 장착에 슬롯 누락: %s" % str(key))
-	_check(str(defaults.get("q", "x")) == "Great_Sword_Kick_Attack" and str(defaults.get("r", "x")) == "Sword_Dash_RM", "char01 기본 Q/R 스킬이 아님")
+	_check(str(defaults.get("q", "x")) == "Great_Sword_Kick_Attack" and str(defaults.get("e", "x")) == "Sword_Dash_RM"
+		and str(defaults.get("r", "x")) == "Sword_Attack_Air_Vertical", "char01 기본 Q/E/R 스킬이 아님")
 	_check(str(defaults.get("d", "x")) == "Sword_And_Shield_Attack" and str(defaults.get("f", "x")) == "Sword_And_Shield_Casting", "char01 기본 D/F 스킬이 아님")
 	var saved := {
 		"q": "One_Hand_Club_Combo", "w": "Great_Sword_Kick",

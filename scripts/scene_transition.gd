@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+signal transition_completed(target_path: String, succeeded: bool)
+
 const FADE_OUT_DURATION := 0.18
 const FADE_IN_DURATION := 0.20
 const LOAD_TIMEOUT_MSEC := 45000
@@ -39,7 +41,7 @@ func _ready() -> void:
 	loading_label.text = "불러오는 중…"
 	loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	loading_label.add_theme_color_override("font_color", Color.WHITE)
-	loading_label.add_theme_font_size_override("font_size", 22)
+	loading_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
 	loading_box.add_child(loading_label)
 
 	loading_bar = ProgressBar.new()
@@ -67,6 +69,7 @@ func change_scene(target_path: String, before_scene_ready: Callable = Callable()
 		return
 	if target_path.is_empty() or not ResourceLoader.exists(target_path):
 		_show_load_failure(target_path)
+		transition_completed.emit(target_path, false)
 		return
 
 	is_transitioning = true
@@ -99,6 +102,7 @@ func change_scene(target_path: String, before_scene_ready: Callable = Callable()
 		tree.paused = was_paused
 		await _finish_transition()
 		_show_load_failure(target_path)
+		transition_completed.emit(target_path, false)
 		return
 
 	await _show_loading_step(72.0, "새 화면 준비 중…")
@@ -108,6 +112,7 @@ func change_scene(target_path: String, before_scene_ready: Callable = Callable()
 		tree.paused = was_paused
 		await _finish_transition()
 		_show_load_failure(target_path)
+		transition_completed.emit(target_path, false)
 		return
 	tree.paused = false
 	if before_scene_ready.is_valid():
@@ -123,6 +128,7 @@ func change_scene(target_path: String, before_scene_ready: Callable = Callable()
 	if shared_source != null:
 		_prepared_shared_resources[shared_key] = true
 		shared_source = null
+	transition_completed.emit(target_path, true)
 	await _show_loading_step(100.0, "준비 완료")
 	await _finish_transition()
 

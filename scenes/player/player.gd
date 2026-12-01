@@ -138,7 +138,7 @@ func _ready():
 		slash_effect.visible = false
 
 func _physics_process(delta: float):
-	if is_dead:
+	if preview_only or is_dead:
 		return
 	if _attack_animation_recovery_remaining > 0.0:
 		_attack_animation_recovery_remaining = maxf(0.0, _attack_animation_recovery_remaining - delta)

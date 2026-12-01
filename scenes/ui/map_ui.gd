@@ -65,7 +65,7 @@ func _ready() -> void:
 		var entry: Array = LANDMARKS[id]
 		var button := UiStyle.make_button(entry[0], Vector2(98, 48))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 17)
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17))
 		UiStyle.button_icon(button, entry[1], 22)
 		button.pressed.connect(_set_landmark.bind(id))
 		choices.add_child(button)
@@ -80,7 +80,7 @@ func _ready() -> void:
 	destination_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	selected_row.add_child(destination_label)
 	var travel_button := UiStyle.make_button("자동 이동   ›", Vector2(0, 56), true)
-	travel_button.add_theme_font_size_override("font_size", 22)
+	travel_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
 	travel_button.pressed.connect(_confirm_landmark)
 	layout.add_child(travel_button)
 

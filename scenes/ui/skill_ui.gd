@@ -379,9 +379,9 @@ func _update_loadout_controls():
 		var skill_id := GameData.get_equipped_skill(str(slot))
 		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
 		var button: Button = slot_buttons[slot]
-		button.text = "%s\n%s" % [str(meta.get("icon", "—")), str(slot).to_upper()]
+		button.text = "%s\n%s" % [str(meta.get("icon", "—")), "R · 필살" if str(slot) == "r" else str(slot).to_upper()]
 		button.button_pressed = str(slot) == selected_slot
-		button.add_theme_font_size_override("font_size", 21)
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
 		UiStyle.skin_button(button, UiStyle.SELECTED if button.button_pressed else UiStyle.INK_SOFT,
 			UiStyle.AMBER if button.button_pressed else UiStyle.STEEL, UiStyle.IVORY)
 		button.tooltip_text = "현재 장착: %s. 선택한 스킬을 장착하거나 교체합니다." % str(meta.get("name", ""))
@@ -480,13 +480,13 @@ func _create_skill_card(key: String, meta: Dictionary, lvl: int) -> PanelContain
 	var unlock_label := Label.new()
 	unlock_label.text = "스테이지 시작 시 습득" if unlock_level == 1 else "서바이벌 Lv.%d에 습득" % unlock_level
 	unlock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	unlock_label.add_theme_font_size_override("font_size", 14 if compact_row else 16)
+	unlock_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14 if compact_row else 16))
 	unlock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(unlock_label)
 	
 	var desc = Label.new()
 	desc.text = meta.get("desc", "")
-	desc.add_theme_font_size_override("font_size", 17 if compact_row else 19)
+	desc.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17 if compact_row else 19))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(desc)
@@ -497,7 +497,7 @@ func _create_skill_card(key: String, meta: Dictionary, lvl: int) -> PanelContain
 	select_button.disabled = false
 	select_button.tooltip_text = "스킬을 선택한 후 원하는 슬롯을 눌러 장착합니다."
 	UiStyle.apply_button(select_button, true)
-	select_button.add_theme_font_size_override("font_size", 21)
+	select_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
 	select_button.pressed.connect(_on_skill_selected.bind(key))
 	select_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_child(select_button)

@@ -24,9 +24,10 @@ GameData="*res://scripts/game_data.gd"
 GameActions="*res://scripts/game_actions.gd"
 UiFeedback="*res://scenes/ui/ui_feedback.gd"
 HintManager="*res://scripts/hint_manager.gd"
+SceneTransition="*res://scripts/scene_transition.gd"
 GameManager="*res://scripts/game_manager.gd"
 BattleBgmManager="*res://scripts/battle_bgm_manager.gd"
-SceneTransition="*res://scripts/scene_transition.gd"
+RewardedAdService="*res://scripts/rewarded_ad_service.gd"
 PlayerManager="*res://scripts/player_manager.gd"
 MonsterManager="*res://scripts/monster_manager.gd"
 
@@ -64,3 +65,13 @@ renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 scaling_3d/scale.android=0.8
 lights_and_shadows/directional_shadow/size.android=1024
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/admob/plugin.cfg")
+
+[admob]
+
+general/android/enabled=true
+general/android/app_id="ca-app-pub-3940256099942544~3347511713"
+general/ios/enabled=false

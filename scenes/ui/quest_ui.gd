@@ -185,7 +185,8 @@ func _refresh_approved_quests(quests: Array) -> void:
 		stack.add_child(progress)
 		var reward := HBoxContainer.new()
 		stack.add_child(reward)
-		var coins := UiStyle.make_label("%d G  ·  젬 %d" % [int(quest.get("reward_gold", 0)), int(quest.get("reward_gems", 0))], 20)
+		var reward_gold := int(quest.get("reward_gold", 0)) + int(quest.get("reward_gems", 0)) * 10
+		var coins := UiStyle.make_label("%d G" % reward_gold, 20)
 		coins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		reward.add_child(coins)
 		if claimable:
@@ -239,10 +240,8 @@ func _make_quest_card(quest: Dictionary) -> PanelContainer:
 	vbox.add_child(bottom)
 
 	bottom.add_child(UiStyle.icon_view("coin", 23, UiStyle.GOLD_BRIGHT))
-	var reward := UiStyle.make_label(
-		"%d G · 💎 %d" % [int(quest.get("reward_gold", 0)), int(quest.get("reward_gems", 0))],
-		16, UiStyle.GOLD_BRIGHT
-	)
+	var reward_gold := int(quest.get("reward_gold", 0)) + int(quest.get("reward_gems", 0)) * 10
+	var reward := UiStyle.make_label("%d G" % reward_gold, 16, UiStyle.GOLD_BRIGHT)
 	reward.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reward.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bottom.add_child(reward)
@@ -260,10 +259,9 @@ func _claim_quest(quest_id: String):
 			break
 	if quest.is_empty():
 		return
-	var gold := int(quest.get("reward_gold", 0))
-	var gems := int(quest.get("reward_gems", 0))
+	var gold := int(quest.get("reward_gold", 0)) + int(quest.get("reward_gems", 0)) * 10
 	if GameData.claim_quest(quest_id):
-		UiFeedback.show_reward("퀘스트 보상 획득!", ["💰 골드 +%d" % gold, "💎 젬 +%d" % gems])
+		UiFeedback.show_reward("퀘스트 보상 획득!", ["💰 골드 +%d" % gold])
 		_refresh()
 	else:
 		UiFeedback.show_error("아직 보상을 받을 수 없습니다.")

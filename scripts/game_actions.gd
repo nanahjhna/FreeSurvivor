@@ -35,7 +35,7 @@ const ACTIONS := {
 	"shop": {
 		"label": "스킬 상점", "icon": "🪙", "key": KEY_O, "input_action": "menu_shop",
 		"context": "lobby", "rebindable": true,
-		"desc": "영웅 동작을 미리 보고 스킬 코인으로 구매합니다."
+		"desc": "영웅 동작을 미리 보고 다이아로 구매합니다."
 	},
 	"map": {
 		"label": "지도", "icon": "🗺️", "key": KEY_M, "input_action": "menu_map",

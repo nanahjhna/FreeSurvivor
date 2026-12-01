@@ -45,6 +45,7 @@ var character_exp_bar: ProgressBar
 var character_exp_label: Label
 var stat_table: Control
 var growth_preview: PanelContainer
+var growth_footer: VBoxContainer
 var growth_gain_label: Label
 var growth_progress_label: Label
 var growth_next_label: Label
@@ -75,6 +76,7 @@ func _ready() -> void:
 	GameData.data_updated.connect(_refresh_ui)
 	if standalone_mode:
 		GameData.currency_changed.connect(_on_currency_changed)
+		GameData.play_coin_wallet_changed.connect(_on_play_coin_wallet_changed)
 		call_deferred("open", true)
 
 
@@ -82,16 +84,25 @@ func _on_currency_changed(_gold: int, _gems: int) -> void:
 	if chrome_wallet != null:
 		MobileChrome.update_wallet(chrome_wallet)
 
+func _on_play_coin_wallet_changed() -> void:
+	if chrome_wallet != null:
+		MobileChrome.update_wallet(chrome_wallet)
+
 
 func _build_legacy_layout() -> void:
-	$Backdrop.color = UiStyle.SCRIM
-	$Panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2(2, 2)))
+	var backdrop := $Backdrop as ColorRect
+	backdrop.color = UiStyle.SCRIM
+	backdrop.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			close()
+	)
+	$Panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.RUST, Vector2(4, 4)))
 	$Panel/Margin/VBox/Header/Title.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	detail_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	portrait_panel.add_theme_stylebox_override("panel", UiStyle.art_panel())
 	var margin := $Panel/Margin as MarginContainer
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 14)
 	var close_button := $Panel/Margin/VBox/Header/CloseBtn as Button
 	UiStyle.apply_button(close_button)
 	close_button.custom_minimum_size = Vector2(52, 48)
@@ -104,6 +115,7 @@ func _build_legacy_layout() -> void:
 
 	_wrap_detail_in_scroll()
 	_build_stats()
+	_build_growth_footer()
 	_fit_screen()
 	get_viewport().size_changed.connect(_fit_screen)
 
@@ -181,14 +193,28 @@ func _build_standalone_layout() -> void:
 	chrome_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(chrome_feedback)
 	var footer := MobileChrome.add_footer(column)
-	chrome_buy_button = MobileChrome.primary_button("골드 투자", Vector2(0, 52))
+	chrome_buy_button = MobileChrome.screen_primary_button("골드 투자", Vector2(0, 52))
 	chrome_buy_button.pressed.connect(_on_purchase_experience)
 	footer.add_child(chrome_buy_button)
 
 
 func _fit_screen() -> void:
 	var safe := UiStyle.safe_insets(get_viewport())
-	UiStyle.fit_modal($Panel, Vector2(680, 920), Vector2(16 + maxf(safe.x, safe.z), 24 + maxf(safe.y, safe.w)))
+	UiStyle.fit_modal($Panel, Vector2(680, 920), Vector2(16 + maxf(safe.x, safe.z), 16 + maxf(safe.y, safe.w)))
+
+
+func _build_growth_footer() -> void:
+	growth_footer = VBoxContainer.new()
+	growth_footer.name = "GrowthFooter"
+	growth_footer.add_theme_constant_override("separation", 8)
+	growth_footer.visible = false
+	detail_content.remove_child(experience_purchase_button)
+	detail_content.remove_child(feedback_label)
+	var outer := $Panel/Margin/VBox as VBoxContainer
+	UiStyle.divider(outer)
+	outer.add_child(growth_footer)
+	growth_footer.add_child(experience_purchase_button)
+	growth_footer.add_child(feedback_label)
 
 
 func open(show_growth: bool = false) -> void:
@@ -196,6 +222,7 @@ func open(show_growth: bool = false) -> void:
 		growth_enabled = true
 		show()
 		chrome_root.show()
+		UiStyle.polish_screen_in(chrome_root)
 		_refresh_ui()
 		return
 	growth_enabled = show_growth
@@ -214,6 +241,9 @@ func open(show_growth: bool = false) -> void:
 			portrait.show_character(GameData.get_leader_id())
 	_refresh_ui()
 	$Panel.show()
+	UiStyle.polish_popup_in($Panel, $Backdrop)
+	if not standalone_mode:
+		($Panel/Margin/VBox/Header/CloseBtn as Button).grab_focus()
 
 
 func _build_approved_profile() -> void:
@@ -344,7 +374,7 @@ func _build_stats() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		growth_column.add_child(label)
 	experience_purchase_button = UiStyle.make_button("경험치 구매", Vector2(0, 54), true)
-	experience_purchase_button.add_theme_font_size_override("font_size", 22)
+	experience_purchase_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
 	experience_purchase_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	experience_purchase_button.pressed.connect(_on_purchase_experience)
 	detail_content.add_child(experience_purchase_button)
@@ -431,6 +461,7 @@ func _refresh_ui() -> void:
 	var purchase_cost := GameData.get_character_experience_purchase_cost(selected_char_id)
 	stat_table.visible = not growth_enabled
 	growth_preview.visible = growth_enabled
+	growth_footer.visible = growth_enabled
 	experience_purchase_button.visible = growth_enabled
 	experience_purchase_button.disabled = not growth_enabled or purchase_cost <= 0 or GameData.player_gold < purchase_cost
 	var xp_gain := GameData.get_character_xp_per_purchase()
@@ -516,9 +547,20 @@ func _show_profile_stat_info(stat_name: String) -> void:
 	if stats == null:
 		return
 	var value := int(stats.get_stat(stat_name))
+	var stat_icon := "i"
+	match stat_name:
+		"STR": stat_icon = "💪"
+		"AGI": stat_icon = "⚡"
+		"VIT": stat_icon = "❤️"
+		"INT": stat_icon = "📘"
+		"DEX": stat_icon = "🎯"
+		"LUK": stat_icon = "🍀"
 	UiFeedback.show_detail_popup(
-		"%s  %d" % [ATTRIBUTE_NAMES.get(stat_name, stat_name), value],
-		"%s · 현재 적용값: %s" % [STAT_EXPLANATIONS.get(stat_name, ""), _linked_value_text(stats, stat_name)]
+		"%s · %s" % [stat_name, ATTRIBUTE_NAMES.get(stat_name, stat_name)],
+		str(STAT_EXPLANATIONS.get(stat_name, "")),
+		stat_icon,
+		"현재 수치: %d" % value,
+		[{"label": "적용 효과", "value": str(_linked_value_text(stats, stat_name))}]
 	)
 
 
@@ -568,3 +610,38 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and not GameActions.is_capturing() and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
+
+
+func _input(event: InputEvent) -> void:
+	var panel := $Panel as Control
+	if standalone_mode or not panel.is_visible_in_tree() or GameActions.is_capturing():
+		return
+	if not event is InputEventKey:
+		return
+	var key_event := event as InputEventKey
+	if not key_event.pressed or key_event.echo or key_event.keycode != KEY_TAB:
+		return
+	var focusable: Array[Control] = []
+	_collect_modal_focusables($Panel, focusable)
+	if focusable.is_empty():
+		return
+	var current_index := focusable.find(get_viewport().gui_get_focus_owner())
+	var next_index := 0
+	if current_index < 0:
+		next_index = focusable.size() - 1 if key_event.shift_pressed else 0
+	elif key_event.shift_pressed:
+		next_index = (current_index - 1 + focusable.size()) % focusable.size()
+	else:
+		next_index = (current_index + 1) % focusable.size()
+	focusable[next_index].grab_focus()
+	get_viewport().set_input_as_handled()
+
+
+func _collect_modal_focusables(node: Node, result: Array[Control]) -> void:
+	for child in node.get_children():
+		if child is Control:
+			var control := child as Control
+			var enabled := not (control is BaseButton and (control as BaseButton).disabled)
+			if control.is_visible_in_tree() and control.focus_mode != Control.FOCUS_NONE and enabled:
+				result.append(control)
+		_collect_modal_focusables(child, result)

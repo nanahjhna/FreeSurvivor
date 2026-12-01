@@ -2,6 +2,7 @@ extends Node
 
 signal skill_cooldown_updated(skill_key: String, current_cd: float, max_cd: float)
 signal skill_auto_cast(skill_key: String)
+signal ultimate_charge_updated(current: float, max_charge: float)
 
 var cooldowns: Dictionary = {
 	"q": 0.0,
@@ -19,12 +20,18 @@ var skill_auto_enabled: Dictionary = {
 	"q": true, "w": true, "e": true, "r": true, "d": true, "f": true
 }
 var _auto_battle_timer: float = 0.0
+var ultimate_charge: float = 0.0
 var _cooldown_ui_timer: float = 0.0
 var _manual_priority_timer: float = 0.0
 var _queued_skill_key: String = ""
 var _queued_skill_is_auto := false
 const AUTO_BATTLE_INTERVAL := 0.10
 const MANUAL_SKILL_PRIORITY_SECONDS := 1.25
+## R is the charged ultimate slot. Q/W/E/D/F stay as the basic auto-cast skills.
+const ULTIMATE_SLOT := "r"
+const ULTIMATE_CHARGE_MAX := 100.0
+const ULTIMATE_CHARGE_PER_SECOND := 2.0
+const ULTIMATE_CHARGE_PER_KILL := 10.0
 const ENEMY_SCAN_INTERVAL := 0.10
 var _enemy_scan_timer := 0.0
 var _enemy_snapshot: Array[Node3D] = []
@@ -32,6 +39,8 @@ var _effect_scene_cache: Dictionary = {}
 
 func _ready():
 	player = get_parent() as Node3D
+	if GameManager.has_signal("kill_count_changed"):
+		GameManager.kill_count_changed.connect(_on_kill_count_changed)
 
 func _process(delta: float):
 	if GameManager.current_location != GameManager.Location.BATTLE:
@@ -44,6 +53,9 @@ func _process(delta: float):
 		return
 	if player.is_dead:
 		return
+	if ultimate_charge < ULTIMATE_CHARGE_MAX:
+		ultimate_charge = minf(ULTIMATE_CHARGE_MAX, ultimate_charge + ULTIMATE_CHARGE_PER_SECOND * delta)
+		emit_signal("ultimate_charge_updated", ultimate_charge, ULTIMATE_CHARGE_MAX)
 	_refresh_enemy_snapshot(delta)
 	_manual_priority_timer = maxf(0.0, _manual_priority_timer - delta)
 	
@@ -99,6 +111,10 @@ func try_cast(skill_key: String, target: Node3D = null, is_automatic: bool = fal
 		return false
 	if cooldowns[skill_key] > 0.0:
 		return false
+	if skill_key == ULTIMATE_SLOT and ultimate_charge < ULTIMATE_CHARGE_MAX - 0.001:
+		if not is_automatic:
+			UiFeedback.show_info("필살 게이지 %d%% — 가득 차면 사용할 수 있습니다." % int(ultimate_charge))
+		return false
 	var meta: Dictionary = GameData.skill_meta[ability_id]
 	var cast_type := str(meta.get("cast_type", ""))
 	if cast_type == "heal" and player.current_hp >= player.max_hp:
@@ -115,6 +131,9 @@ func try_cast(skill_key: String, target: Node3D = null, is_automatic: bool = fal
 		return false
 	_queued_skill_key = ""
 	cooldowns[skill_key] = float(GameData.skill_cooldowns.get(ability_id, meta.get("base_cd", 1.0)))
+	if skill_key == ULTIMATE_SLOT:
+		ultimate_charge = 0.0
+		emit_signal("ultimate_charge_updated", ultimate_charge, ULTIMATE_CHARGE_MAX)
 	emit_signal("skill_cooldown_updated", skill_key, cooldowns[skill_key], get_max_cooldown(skill_key))
 	var playback_rate: float = player.get_skill_playback_rate()
 	if cast_type == "heal":
@@ -302,12 +321,12 @@ func set_auto_battle(enabled: bool):
 	UiFeedback.show_info("자동 스킬 시전 %s" % ("ON" if enabled else "OFF"))
 
 func set_skill_auto_enabled(skill_key: String, enabled: bool) -> void:
-	if not skill_auto_enabled.has(skill_key):
+	if not skill_auto_enabled.has(skill_key) or skill_key == ULTIMATE_SLOT:
 		return
 	skill_auto_enabled[skill_key] = enabled
 
 func toggle_skill_auto(skill_key: String) -> bool:
-	if not skill_auto_enabled.has(skill_key):
+	if not skill_auto_enabled.has(skill_key) or skill_key == ULTIMATE_SLOT:
 		return false
 	var enabled := not bool(skill_auto_enabled[skill_key])
 	set_skill_auto_enabled(skill_key, enabled)
@@ -315,7 +334,25 @@ func toggle_skill_auto(skill_key: String) -> bool:
 	return enabled
 
 func is_skill_auto_enabled(skill_key: String) -> bool:
+	if skill_key == ULTIMATE_SLOT:
+		return false
 	return bool(skill_auto_enabled.get(skill_key, true))
+
+
+func get_ultimate_charge() -> float:
+	return ultimate_charge
+
+
+func get_ultimate_charge_max() -> float:
+	return ULTIMATE_CHARGE_MAX
+
+
+func _on_kill_count_changed(count: int) -> void:
+	if count <= 0:
+		ultimate_charge = 0.0
+	elif ultimate_charge < ULTIMATE_CHARGE_MAX:
+		ultimate_charge = minf(ULTIMATE_CHARGE_MAX, ultimate_charge + ULTIMATE_CHARGE_PER_KILL)
+	emit_signal("ultimate_charge_updated", ultimate_charge, ULTIMATE_CHARGE_MAX)
 
 func _run_auto_battle(delta: float):
 	_auto_battle_timer += delta
@@ -326,6 +363,8 @@ func _run_auto_battle(delta: float):
 		return
 	if player.current_hp <= player.max_hp * 0.7:
 		for key in CharacterSkillDatabase.COMBAT_SLOTS:
+			if key == ULTIMATE_SLOT:
+				continue
 			if not is_skill_auto_enabled(key):
 				continue
 			var heal_id := GameData.get_equipped_skill(key)
@@ -339,6 +378,8 @@ func _run_auto_battle(delta: float):
 	var distance := player.global_position.distance_to(target.global_position)
 	var candidates: Array[Dictionary] = []
 	for key in CharacterSkillDatabase.COMBAT_SLOTS:
+		if key == ULTIMATE_SLOT:
+			continue
 		if not is_skill_auto_enabled(key):
 			continue
 		if cooldowns[key] > 0.0:

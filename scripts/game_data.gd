@@ -6,6 +6,7 @@ extends Node
 
 signal data_updated()
 signal currency_changed(gold: int, gems: int)
+signal play_coin_wallet_changed()
 signal skill_shop_updated()
 signal party_updated()
 signal save_status_changed(status: String)
@@ -14,9 +15,17 @@ const SAVE_FILE_PATH = "user://freesurvivor_save.json"
 const SAVE_TEMP_PATH = "user://freesurvivor_save.tmp"
 const SAVE_BACKUP_PATH = "user://freesurvivor_save.backup.json"
 const SAVE_BACKUP_TEMP_PATH = "user://freesurvivor_save.backup.tmp"
-const SAVE_SCHEMA_VERSION = 4
+const SAVE_SCHEMA_VERSION = 5
+const MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 4
 const SKILL_LOADOUT_VERSION = 2
 const FIGHTER_ID := "char01"
+const PLAY_COIN_CAP := 12
+const PLAY_COIN_REGEN_SECONDS := 1800
+const REWARDED_AD_DAILY_LIMIT := 5
+const REWARDED_AD_COIN_REWARD := 1
+const REWARDED_AD_GEM_REWARD := 5
+const CURRENCY_MIGRATION_VERSION := 1
+const KST_UTC_OFFSET_SECONDS := 9 * 60 * 60
 const CHARACTER_SKILL_DATABASE = preload("res://scripts/character_skill_database.gd")
 const CHARACTER_NAME_MAX_LENGTH = 20
 const DEFAULT_INVENTORY: Array[Dictionary] = [
@@ -120,6 +129,12 @@ var player_current_xp: int = 0
 var player_xp_to_next: int = 10
 var player_gold: int = 1500
 var player_gems: int = 100
+var play_coins: int = PLAY_COIN_CAP
+var play_coin_last_regen_at: int = 0
+var rewarded_ad_day_key: String = ""
+var rewarded_ad_views_today: int = 0
+var currency_migration_version: int = CURRENCY_MIGRATION_VERSION
+var pending_battle_entry_id: String = ""
 var skill_coins: int = 0
 var _owned_skill_motions: Dictionary = {}
 var _skill_shop_clips := PackedStringArray()
@@ -250,7 +265,7 @@ var stages: Dictionary = {
 		"difficulty": "★★★★★",
 		"desc": "봉인된 심연의 문에서 쏟아져 나오는 몬스터 군단. 수련한 무공으로 군단을 돌파하세요.",
 		"monster_types": ["감염자", "거대 감염자 (보스)"],
-		"rewards": {"gold": 2500, "xp": 350, "items": ["다이아몬드 x50"]},
+		"rewards": {"gold": 3000, "xp": 350, "items": []},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	}
@@ -311,10 +326,10 @@ var all_upgrades: Array[Dictionary] = [
 
 # --- Quests & Achievements ---
 var quests: Array[Dictionary] = [
-	{"id": "q_first_battle", "title": "첫 출격 준비", "desc": "전투 스테이지에 1회 출격하여 몬스터 10마리 처치", "target": 10, "current": 0, "reward_gold": 300, "reward_gems": 20, "claimed": false},
-	{"id": "q_slay_50", "title": "몬스터 사냥꾼", "desc": "누적 몬스터 50마리 처치", "target": 50, "current": 0, "reward_gold": 800, "reward_gems": 40, "claimed": false},
-	{"id": "q_upgrade_char", "title": "성장의 첫걸음", "desc": "캐릭터 1회 레벨업 진행하기", "target": 1, "current": 0, "reward_gold": 500, "reward_gems": 30, "claimed": false},
-	{"id": "q_reach_time", "title": "생존의 달인", "desc": "전투에서 2분 이상 생존하기", "target": 120, "current": 0, "reward_gold": 1000, "reward_gems": 50, "claimed": false}
+	{"id": "q_first_battle", "title": "첫 출격 준비", "desc": "전투 스테이지에 1회 출격하여 몬스터 10마리 처치", "target": 10, "current": 0, "reward_gold": 500, "reward_gems": 0, "claimed": false},
+	{"id": "q_slay_50", "title": "몬스터 사냥꾼", "desc": "누적 몬스터 50마리 처치", "target": 50, "current": 0, "reward_gold": 1200, "reward_gems": 0, "claimed": false},
+	{"id": "q_upgrade_char", "title": "성장의 첫걸음", "desc": "캐릭터 1회 레벨업 진행하기", "target": 1, "current": 0, "reward_gold": 800, "reward_gems": 0, "claimed": false},
+	{"id": "q_reach_time", "title": "생존의 달인", "desc": "전투에서 2분 이상 생존하기", "target": 120, "current": 0, "reward_gold": 1500, "reward_gems": 0, "claimed": false}
 ]
 
 # --- Last Battle Summary Cache ---
@@ -343,6 +358,9 @@ var _profile_playtime_accumulator: float = 0.0
 var _save_in_progress := false
 var _primary_save_valid := false
 var _direct_growth_migration_pending := false
+var _economy_migration_pending := false
+var _processed_rewarded_ad_requests: Dictionary = {}
+var _pending_rewarded_ad_requests: Dictionary = {}
 
 func _ready():
 	for character in CharacterRegistry.all():
@@ -356,6 +374,8 @@ func _ready():
 	_ensure_character_equipment_entries()
 	_ensure_default_boots_item()
 	_set_character_skill_set(get_leader_id())
+	play_coin_last_regen_at = _now_unix()
+	rewarded_ad_day_key = _get_kst_day_key(play_coin_last_regen_at)
 	_default_runtime_template = _serialize_runtime_state()
 	add_child(character_slot_manager)
 	_direct_growth_migration_pending = false
@@ -367,7 +387,7 @@ func _ready():
 	_ensure_character_equipment_entries()
 	_ensure_default_boots_item()
 	recalculate_party_stats()
-	if loaded_existing_save and _direct_growth_migration_pending:
+	if loaded_existing_save and (_direct_growth_migration_pending or _economy_migration_pending):
 		call_deferred("save_to_disk")
 
 func _process(delta: float):
@@ -908,6 +928,18 @@ func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictiona
 	var slots: Array = CHARACTER_SKILL_DATABASE.COMBAT_SLOTS
 	var defaults := CHARACTER_SKILL_DATABASE.get_default_loadout(character_class_id)
 	var class_skill_set := CHARACTER_SKILL_DATABASE.get_skill_set(character_class_id)
+	var source := saved_loadout.duplicate(true)
+	# char01's E/R defaults were swapped: E is the basic dash, R is the charged
+	# ultimate. Old saves keep E=jump and R=dash, so convert only that known
+	# legacy combination. The save schema version stays unchanged.
+	if character_class_id in ["char01", "archer"]:
+		var saved_e := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
+			character_class_id, "e", str(source.get("e", "")))
+		var saved_r := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
+			character_class_id, "r", str(source.get("r", "")))
+		if saved_e == "Sword_Attack_Air_Vertical" and saved_r == "Sword_Dash_RM":
+			source["e"] = "Sword_Dash_RM"
+			source["r"] = "Sword_Attack_Air_Vertical"
 	var result: Dictionary = {}
 	var assigned: Dictionary = {}
 	for slot in slots:
@@ -915,7 +947,7 @@ func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictiona
 	for slot in slots:
 		var key := str(slot)
 		var normalized := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
-			character_class_id, key, str(saved_loadout.get(key, "")))
+			character_class_id, key, str(source.get(key, "")))
 		if _is_skill_equippable_for_class(character_class_id, normalized, class_skill_set) and not assigned.has(normalized):
 			result[key] = normalized
 			assigned[normalized] = true
@@ -1075,7 +1107,7 @@ func _grant_reward_item(reward: String):
 					item["count"] = item.get("count", 0) + count
 					return
 		"다이아몬드":
-			player_gems += count
+			player_gold += count * 10
 			return
 	for item in inventory:
 		if item.get("name", "") == item_name:
@@ -1125,7 +1157,7 @@ func _add_player_xp(amount: int):
 		player_current_xp -= player_xp_to_next
 		player_level += 1
 		player_xp_to_next = int(player_xp_to_next * 1.4) + 20
-		player_gems += 15 # Level up reward
+		player_gold += 150
 
 func _update_quest_progress(quest_id: String, amount: int):
 	for q in quests:
@@ -1138,7 +1170,7 @@ func claim_quest(quest_id: String) -> bool:
 			if q.current >= q.target:
 				q.claimed = true
 				player_gold += q.reward_gold
-				player_gems += q.reward_gems
+				player_gold += int(q.get("reward_gems", 0)) * 10
 				currency_changed.emit(player_gold, player_gems)
 				data_updated.emit()
 				save_to_disk()
@@ -1207,7 +1239,7 @@ func has_skill_shop_motion(clip_name: String) -> bool:
 	return owns_skill_motion(clip_name) or _built_in_motions.has(clip_name)
 
 func has_skill_shop_purchase_available() -> bool:
-	if skill_coins < SKILL_MOTION_PRICE:
+	if player_gems < SKILL_MOTION_PRICE:
 		return false
 	if _skill_shop_clips.is_empty():
 		get_skill_shop_library()
@@ -1235,8 +1267,8 @@ func get_skill_shop_purchase_error(clip_name: String) -> String:
 		return "미리보기용 동작입니다."
 	if role != get_skill_shop_player_role():
 		return "%s만 구매할 수 있습니다." % role
-	if skill_coins < SKILL_MOTION_PRICE:
-		return "스킬 코인이 부족합니다."
+	if player_gems < SKILL_MOTION_PRICE:
+		return "다이아가 부족합니다."
 	return ""
 
 func buy_skill_motion(clip_name: String) -> String:
@@ -1248,12 +1280,14 @@ func buy_skill_motion(clip_name: String) -> String:
 	if not blocked.is_empty():
 		return blocked
 
-	skill_coins -= SKILL_MOTION_PRICE
+	var previous_gems := player_gems
+	player_gems -= SKILL_MOTION_PRICE
 	_owned_skill_motions[clip_name] = true
 	if not save_to_disk():
 		_owned_skill_motions.erase(clip_name)
-		skill_coins += SKILL_MOTION_PRICE
+		player_gems = previous_gems
 		return "구매를 저장하지 못했습니다."
+	currency_changed.emit(player_gold, player_gems)
 	skill_shop_updated.emit()
 	return ""
 
@@ -1379,6 +1413,180 @@ func _serialize_runtime_state() -> Dictionary:
 		"monster_kill_counts": monster_kill_counts
 	}
 	return state.duplicate(true)
+
+func _now_unix() -> int:
+	return int(Time.get_unix_time_from_system())
+
+func _get_kst_day_key(unix_time: int) -> String:
+	var date := Time.get_datetime_dict_from_unix_time(unix_time + KST_UTC_OFFSET_SECONDS)
+	return "%04d-%02d-%02d" % [date.year, date.month, date.day]
+
+func _advance_play_coin_wallet(now_unix: int) -> bool:
+	var changed := false
+	var clamped_coins := clampi(play_coins, 0, PLAY_COIN_CAP)
+	if clamped_coins != play_coins:
+		play_coins = clamped_coins
+		changed = true
+	if play_coin_last_regen_at <= 0:
+		play_coin_last_regen_at = now_unix
+		changed = true
+
+	var reserved_coin_rewards := 0
+	for reward_type in _pending_rewarded_ad_requests.values():
+		if str(reward_type) == "play_coin":
+			reserved_coin_rewards += 1
+	var effective_cap := maxi(0, PLAY_COIN_CAP - reserved_coin_rewards)
+	if play_coins >= effective_cap or now_unix <= play_coin_last_regen_at:
+		return changed
+
+	var elapsed := now_unix - play_coin_last_regen_at
+	var recovered := floori(float(elapsed) / float(PLAY_COIN_REGEN_SECONDS))
+	if recovered <= 0:
+		return changed
+	play_coins = mini(effective_cap, play_coins + recovered)
+	if effective_cap == PLAY_COIN_CAP and play_coins == PLAY_COIN_CAP:
+		play_coin_last_regen_at = now_unix
+	else:
+		play_coin_last_regen_at += recovered * PLAY_COIN_REGEN_SECONDS
+	changed = true
+	return changed
+
+func _refresh_account_economy(now_unix: int) -> bool:
+	var changed := _advance_play_coin_wallet(now_unix)
+	var today_key := _get_kst_day_key(now_unix)
+	if rewarded_ad_day_key != today_key:
+		rewarded_ad_day_key = today_key
+		rewarded_ad_views_today = 0
+		changed = true
+	var clamped_views := clampi(rewarded_ad_views_today, 0, REWARDED_AD_DAILY_LIMIT)
+	if clamped_views != rewarded_ad_views_today:
+		rewarded_ad_views_today = clamped_views
+		changed = true
+	return changed
+
+func _save_refreshed_account_economy(now_unix: int) -> void:
+	if _refresh_account_economy(now_unix):
+		play_coin_wallet_changed.emit()
+		if not save_to_disk():
+			push_error("Could not persist refreshed currency wallet.")
+
+func get_play_coin_wallet_info(now_unix: int = -1) -> Dictionary:
+	var timestamp := _now_unix() if now_unix < 0 else now_unix
+	_save_refreshed_account_economy(timestamp)
+	var seconds_to_next := 0
+	if play_coins < PLAY_COIN_CAP:
+		seconds_to_next = maxi(0, PLAY_COIN_REGEN_SECONDS - (timestamp - play_coin_last_regen_at))
+	return {
+		"balance": play_coins,
+		"cap": PLAY_COIN_CAP,
+		"seconds_to_next": seconds_to_next,
+		"ads_used": rewarded_ad_views_today,
+		"ads_limit": REWARDED_AD_DAILY_LIMIT,
+		"ads_remaining": maxi(0, REWARDED_AD_DAILY_LIMIT - rewarded_ad_views_today)
+	}
+
+func can_enter_dungeon() -> bool:
+	get_play_coin_wallet_info()
+	return play_coins > 0
+
+func reserve_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
+	var now_unix := _now_unix()
+	_save_refreshed_account_economy(now_unix)
+	if request_id <= 0 or _processed_rewarded_ad_requests.has(request_id):
+		return false
+	if _pending_rewarded_ad_requests.has(request_id):
+		return false
+	if reward_type not in ["play_coin", "diamonds"]:
+		return false
+	if rewarded_ad_views_today + _pending_rewarded_ad_requests.size() >= REWARDED_AD_DAILY_LIMIT:
+		return false
+	if reward_type == "play_coin" and play_coins >= PLAY_COIN_CAP:
+		return false
+	_pending_rewarded_ad_requests[request_id] = reward_type
+	play_coin_wallet_changed.emit()
+	return true
+
+func cancel_rewarded_ad_reward(request_id: int) -> void:
+	if not _pending_rewarded_ad_requests.erase(request_id):
+		return
+	_save_refreshed_account_economy(_now_unix())
+	play_coin_wallet_changed.emit()
+
+func grant_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
+	if _processed_rewarded_ad_requests.has(request_id):
+		return false
+	if str(_pending_rewarded_ad_requests.get(request_id, "")) != reward_type:
+		return false
+	var now_unix := _now_unix()
+	_save_refreshed_account_economy(now_unix)
+	if rewarded_ad_views_today >= REWARDED_AD_DAILY_LIMIT:
+		cancel_rewarded_ad_reward(request_id)
+		return false
+	if reward_type == "play_coin" and play_coins >= PLAY_COIN_CAP:
+		cancel_rewarded_ad_reward(request_id)
+		return false
+
+	var previous_coins := play_coins
+	var previous_last_regen := play_coin_last_regen_at
+	var previous_gems := player_gems
+	var previous_views := rewarded_ad_views_today
+	_pending_rewarded_ad_requests.erase(request_id)
+	if reward_type == "play_coin":
+		play_coins += REWARDED_AD_COIN_REWARD
+	elif reward_type == "diamonds":
+		player_gems += REWARDED_AD_GEM_REWARD
+	else:
+		push_error("Unsupported rewarded-ad reward type: %s" % reward_type)
+		return false
+	rewarded_ad_views_today += 1
+	_processed_rewarded_ad_requests[request_id] = true
+	play_coin_wallet_changed.emit()
+	if reward_type == "diamonds":
+		currency_changed.emit(player_gold, player_gems)
+	if not save_to_disk():
+		play_coins = previous_coins
+		play_coin_last_regen_at = previous_last_regen
+		player_gems = previous_gems
+		rewarded_ad_views_today = previous_views
+		_processed_rewarded_ad_requests.erase(request_id)
+		play_coin_wallet_changed.emit()
+		currency_changed.emit(player_gold, player_gems)
+		return false
+	return true
+
+func begin_battle_entry_transaction(transaction_id: String) -> bool:
+	if transaction_id.is_empty() or not pending_battle_entry_id.is_empty():
+		return false
+	var now_unix := _now_unix()
+	_save_refreshed_account_economy(now_unix)
+	if play_coins <= 0:
+		return false
+	var previous_coins := play_coins
+	var previous_last_regen := play_coin_last_regen_at
+	play_coins -= 1
+	if previous_coins == PLAY_COIN_CAP:
+		play_coin_last_regen_at = now_unix
+	pending_battle_entry_id = transaction_id
+	play_coin_wallet_changed.emit()
+	if not save_to_disk():
+		play_coins = previous_coins
+		play_coin_last_regen_at = previous_last_regen
+		pending_battle_entry_id = ""
+		play_coin_wallet_changed.emit()
+		return false
+	return true
+
+func finish_battle_entry_transaction(transaction_id: String, succeeded: bool) -> bool:
+	if transaction_id.is_empty() or pending_battle_entry_id != transaction_id:
+		return false
+	pending_battle_entry_id = ""
+	if not succeeded:
+		play_coins = mini(PLAY_COIN_CAP, play_coins + 1)
+	play_coin_wallet_changed.emit()
+	if not save_to_disk():
+		push_error("Could not persist battle-entry transaction completion.")
+		return false
+	return true
 
 func _apply_runtime_state(data: Dictionary):
 	begin_survival_run()
@@ -1761,6 +1969,8 @@ func save_to_disk() -> bool:
 		return false
 	_save_in_progress = true
 	save_status_changed.emit("saving")
+	if _refresh_account_economy(_now_unix()):
+		play_coin_wallet_changed.emit()
 	_commit_active_profile()
 	var profile := get_character_profile(active_character_id)
 	var save_dict: Dictionary = _serialize_runtime_state() if profile.is_empty() else profile["state"].duplicate()
@@ -1768,6 +1978,17 @@ func save_to_disk() -> bool:
 	save_dict["character_profiles"] = character_profiles
 	save_dict["last_selected_character_id"] = last_selected_character_id
 	save_dict["skill_shop"] = {"coins": skill_coins, "owned_motions": _owned_skill_motions}
+	save_dict["account_economy"] = {
+		"player_gold": player_gold,
+		"player_gems": player_gems,
+		"player_growth_currency": player_growth_currency,
+		"play_coins": play_coins,
+		"play_coin_last_regen_at": play_coin_last_regen_at,
+		"rewarded_ad_day_key": rewarded_ad_day_key,
+		"rewarded_ad_views_today": rewarded_ad_views_today,
+		"currency_migration_version": currency_migration_version,
+		"pending_battle_entry_id": pending_battle_entry_id
+	}
 	save_dict["saved_at"] = Time.get_datetime_string_from_system(false, true)
 	var error := _write_save(JSON.stringify(save_dict))
 	_save_in_progress = false
@@ -1804,6 +2025,55 @@ func _write_save(json_str: String) -> Error:
 		error = directory.rename(SAVE_TEMP_PATH.get_file(), primary_name)
 	return error
 
+func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
+	var now_unix := _now_unix()
+	var changed := schema_version < SAVE_SCHEMA_VERSION
+	var saved_economy: Variant = save_data.get("account_economy", {})
+	if schema_version >= SAVE_SCHEMA_VERSION and saved_economy is Dictionary and not saved_economy.is_empty():
+		player_gold = maxi(0, int(saved_economy.get("player_gold", player_gold)))
+		player_gems = maxi(0, int(saved_economy.get("player_gems", player_gems)))
+		player_growth_currency = maxi(0, int(saved_economy.get("player_growth_currency", player_growth_currency)))
+		play_coins = int(saved_economy.get("play_coins", 0))
+		play_coin_last_regen_at = int(saved_economy.get("play_coin_last_regen_at", now_unix))
+		rewarded_ad_day_key = str(saved_economy.get("rewarded_ad_day_key", ""))
+		rewarded_ad_views_today = int(saved_economy.get("rewarded_ad_views_today", 0))
+		currency_migration_version = int(saved_economy.get("currency_migration_version", 0))
+		pending_battle_entry_id = str(saved_economy.get("pending_battle_entry_id", ""))
+	elif schema_version < SAVE_SCHEMA_VERSION:
+		play_coins = PLAY_COIN_CAP
+		play_coin_last_regen_at = now_unix
+		rewarded_ad_day_key = _get_kst_day_key(now_unix)
+		rewarded_ad_views_today = 0
+		currency_migration_version = 0
+		pending_battle_entry_id = ""
+	else:
+		push_error("Save schema 5 is missing account economy data; initializing the wallet without a migration grant.")
+		play_coins = 0
+		play_coin_last_regen_at = now_unix
+		rewarded_ad_day_key = _get_kst_day_key(now_unix)
+		rewarded_ad_views_today = 0
+		currency_migration_version = 0
+		pending_battle_entry_id = ""
+		changed = true
+
+	if currency_migration_version < CURRENCY_MIGRATION_VERSION:
+		player_gems += skill_coins
+		skill_coins = 0
+		currency_migration_version = CURRENCY_MIGRATION_VERSION
+		changed = true
+
+	_pending_rewarded_ad_requests.clear()
+	_processed_rewarded_ad_requests.clear()
+	if not pending_battle_entry_id.is_empty():
+		play_coins = mini(PLAY_COIN_CAP, play_coins + 1)
+		pending_battle_entry_id = ""
+		changed = true
+	if _refresh_account_economy(now_unix):
+		changed = true
+	play_coin_wallet_changed.emit()
+	currency_changed.emit(player_gold, player_gems)
+	return changed
+
 func load_from_disk() -> bool:
 	var save_data := _read_save_dictionary(SAVE_FILE_PATH) if FileAccess.file_exists(SAVE_FILE_PATH) else {}
 	_primary_save_valid = not save_data.is_empty()
@@ -1814,7 +2084,8 @@ func load_from_disk() -> bool:
 		return false
 	# Version 4 intentionally starts the new one-account/multi-character model.
 	# Older slot-based saves are not migrated or restored by design.
-	if int(save_data.get("schema_version", 0)) < SAVE_SCHEMA_VERSION:
+	var loaded_schema_version := int(save_data.get("schema_version", 0))
+	if loaded_schema_version < MIN_SUPPORTED_SAVE_SCHEMA_VERSION:
 		push_warning("이전 슬롯 저장 데이터는 새 계정 캐릭터 구조에서 사용하지 않습니다. 새 저장을 시작합니다.")
 		_primary_save_valid = false
 		return false
@@ -1825,7 +2096,7 @@ func load_from_disk() -> bool:
 	_owned_skill_motions = owned.duplicate() if owned is Dictionary else {}
 
 	character_profiles.clear()
-	if int(save_data.get("schema_version", 1)) >= 2 and save_data.get("character_profiles", {}) is Dictionary:
+	if loaded_schema_version >= 2 and save_data.get("character_profiles", {}) is Dictionary:
 		character_profiles = save_data.get("character_profiles", {}).duplicate(true)
 		for profile_id in character_profiles:
 			var profile: Dictionary = character_profiles[profile_id]
@@ -1875,6 +2146,7 @@ func load_from_disk() -> bool:
 		character_slot_manager.set_slot(0, legacy_id)
 		active_character_id = legacy_id
 		last_selected_character_id = legacy_id
+	_economy_migration_pending = _load_account_economy(save_data, loaded_schema_version)
 	return true
 
 func _migrate_to_fighter(state: Dictionary, old_class: String, saved_name: String):
@@ -1939,6 +2211,14 @@ func reset_save():
 	player_xp_to_next = 10
 	player_gold = 1500
 	player_gems = 100
+	play_coins = PLAY_COIN_CAP
+	play_coin_last_regen_at = _now_unix()
+	rewarded_ad_day_key = _get_kst_day_key(play_coin_last_regen_at)
+	rewarded_ad_views_today = 0
+	currency_migration_version = CURRENCY_MIGRATION_VERSION
+	pending_battle_entry_id = ""
+	_pending_rewarded_ad_requests.clear()
+	_processed_rewarded_ad_requests.clear()
 	player_growth_currency = 0
 	player_current_hp = 100.0
 	attack_damage_mult = 1.0

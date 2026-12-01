@@ -19,11 +19,17 @@ func _ready() -> void:
 	var scrim := ColorRect.new()
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.color = UiStyle.SCRIM
+	scrim.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			hide()
+	)
 	add_child(scrim)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	card = UiStyle.make_panel()
+	card.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.RUST, Vector2(4, 4)))
 	center.add_child(card)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 14)
@@ -41,7 +47,7 @@ func _ready() -> void:
 	header.add_child(title)
 	var close_button := UiStyle.make_button("×", Vector2(58, 54))
 	close_button.tooltip_text = "닫기"
-	close_button.add_theme_font_size_override("font_size", 26)
+	close_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(26))
 	close_button.pressed.connect(hide)
 	header.add_child(close_button)
 
@@ -81,7 +87,7 @@ func _ready() -> void:
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stat_plate.add_child(stats)
 	action = UiStyle.make_button("", Vector2(0, 60), true)
-	action.add_theme_font_size_override("font_size", 23)
+	action.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(23))
 	action.pressed.connect(func(): action_requested.emit())
 	content.add_child(action)
 	get_viewport().size_changed.connect(_fit)
@@ -98,9 +104,9 @@ func _fit() -> void:
 		maxf(1.0, minf(760.0, viewport_size.y - safe.y - safe.w - 28.0))
 	)
 	emblem.custom_minimum_size = Vector2(104 if compact else 146, 104 if compact else 146)
-	title.add_theme_font_size_override("font_size", 25 if compact else 33)
-	stats.add_theme_font_size_override("font_size", 18 if compact else 22)
-	description.add_theme_font_size_override("font_size", 17 if compact else 21)
+	title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(25 if compact else 33))
+	stats.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18 if compact else 22))
+	description.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17 if compact else 21))
 
 
 func show_item(item: Dictionary, action_text: String = "", comparison: String = "") -> void:
@@ -130,6 +136,7 @@ func show_item(item: Dictionary, action_text: String = "", comparison: String = 
 	action.text = action_text
 	action.visible = not action_text.is_empty()
 	show()
+	UiStyle.polish_popup_in(card, get_child(0) as Control)
 
 
 func _input(event: InputEvent) -> void:

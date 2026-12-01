@@ -49,6 +49,9 @@ func _run() -> void:
 	if player == null:
 		_fail_and_quit("player scene unavailable")
 		return
+	_check(player.model_animation_player != null and player.model_animation_player.has_animation("Two_Hand_Sword_Combo"), "W runtime animation key")
+	_check(player.model_animation_player != null and player.model_animation_player.has_animation("Sword_And_Shield_Casting"), "F runtime animation key")
+	_check(str(player.model_clips.get("Sword_And_Shield_Casting", "")) == "Sword_And_Shield_Casting", "F runtime clip alias")
 
 	# Direct controller check: fixed direction, input ignored, fixed stop.
 	player.global_position = Vector3.ZERO
@@ -99,6 +102,15 @@ func _run() -> void:
 	player.add_child(manager)
 	await _wait_physics_frames(2)
 
+	_check(not manager.is_skill_auto_enabled("r"), "R excluded from auto battle")
+	_check(not manager.try_cast("r", target, true), "R blocked before charge")
+	manager.ultimate_charge = 0.0
+	manager._on_kill_count_changed(1)
+	_check(float(manager.call("get_ultimate_charge")) >= 9.9, "kill charges ultimate")
+	manager._on_kill_count_changed(0)
+	_check(is_zero_approx(float(manager.call("get_ultimate_charge"))), "battle reset clears ultimate")
+	manager.ultimate_charge = float(manager.call("get_ultimate_charge_max"))
+
 	var effect_times: Array[int] = []
 	var scene_root := get_tree().current_scene
 	var on_child_entered := func(node: Node) -> void:
@@ -108,6 +120,7 @@ func _run() -> void:
 	var cast_ms := Time.get_ticks_msec()
 	var playback_rate: float = player.get_skill_playback_rate()
 	_check(manager.try_cast("r", target), "SkillManager cast R")
+	_check(is_zero_approx(float(manager.call("get_ultimate_charge"))), "R charge consumed after cast")
 	_check(player.is_skill_dashing(), "SkillManager started dash")
 	var effect_wait_frames := _frames_for(0.3) + 12
 	for _i in range(effect_wait_frames):

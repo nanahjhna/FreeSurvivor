@@ -30,6 +30,7 @@ animation_source_clips = {
 "Great_Sword_Kick": "Great_Sword_Kick",
 "Sword_Dash_RM": "Sword_Dash_RM",
 "Sword_And_Shield_Attack": "Sword_And_Shield_Attack",
+"Sword_And_Shield_Casting": "Sword_And_Shield_Power_Up",
 "Sword_And_Shield_Power_Up": "Sword_And_Shield_Power_Up",
 "UnarmedIdle": "Standing_Idle",
 "UnarmedWalk": "Unarmed_Walk_Forward",
@@ -71,7 +72,7 @@ animation_aliases = {
 "Great_Sword_Kick_Attack": ["Great_Sword_Kick"],
 "Sword_Dash_RM": ["Sword_Dash_RM"],
 "Sword_And_Shield_Attack": ["Sword_And_Shield_Attack"],
-"Sword_And_Shield_Casting": ["Sword_And_Shield_Power_Up"],
+"Sword_And_Shield_Casting": ["Sword_And_Shield_Casting"],
 "Sword_And_Shield_Power_Up": ["Sword_And_Shield_Power_Up"],
 "UnarmedIdle": ["UnarmedIdle"],
 "UnarmedRun": ["UnarmedRun"],
@@ -94,8 +95,8 @@ skill_ids = Array[String](["Great_Sword_Kick_Attack", "Two_Hand_Sword_Combo", "G
 skill_loadout = {
 "q": "Great_Sword_Kick_Attack",
 "w": "Two_Hand_Sword_Combo",
-"e": "Great_Sword_Jump_Attack",
-"r": "Sword_Dash_RM",
+"e": "Sword_Dash_RM",
+"r": "Great_Sword_Jump_Attack",
 "d": "Sword_And_Shield_Attack",
 "f": "Sword_And_Shield_Casting"
 }

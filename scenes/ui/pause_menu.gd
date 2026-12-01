@@ -9,6 +9,7 @@ var approved: REFERENCE_SCREEN
 @onready var settings_button: Button = $CenterContainer/VBoxContainer/SettingsButton
 @onready var lobby_button: Button = $CenterContainer/VBoxContainer/LobbyButton
 var pause_content: VBoxContainer
+var pause_panel: PanelContainer
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -21,7 +22,11 @@ func _style_buttons():
 	for button in [resume_button, restart_button, settings_button, lobby_button]:
 		UiStyle.apply_button(button, button == resume_button)
 		button.custom_minimum_size.y = 60
-		button.add_theme_font_size_override("font_size", 21)
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
+		if button == resume_button:
+			MobileChrome.style_screen_primary_action(button)
+		else:
+			MobileChrome.style_screen_secondary_action(button)
 	resume_button.text = "전투 계속"
 	restart_button.text = "다시 시작"
 	settings_button.text = "환경 설정"
@@ -38,7 +43,7 @@ func _build_pause_panel() -> void:
 	pause_content = content
 	var title := content.get_node("Title") as Label
 	title.add_theme_color_override("font_color", UiStyle.IVORY)
-	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(34))
 	UiStyle.ink_outline(title, 2)
 	var band := UiStyle.notice_board()
 	content.add_child(band)
@@ -47,12 +52,13 @@ func _build_pause_panel() -> void:
 	content.add_theme_constant_override("separation", 12)
 	UiStyle.divider(content)
 	content.move_child(content.get_child(-1), 1)
-	var card := UiStyle.make_panel()
-	center.add_child(card)
-	content.reparent(UiStyle.make_margin(card, 24), false)
+	pause_panel = UiStyle.make_panel()
+	pause_panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.RUST, Vector2(4, 4)))
+	center.add_child(pause_panel)
+	content.reparent(UiStyle.make_margin(pause_panel, 24), false)
 	var fit := func():
 		var safe := UiStyle.safe_insets(get_viewport())
-		card.custom_minimum_size.x = minf(420, get_viewport().get_visible_rect().size.x - safe.x - safe.z - 48)
+		pause_panel.custom_minimum_size.x = minf(420, get_viewport().get_visible_rect().size.x - safe.x - safe.z - 48)
 		center.offset_left = safe.x
 		center.offset_right = -safe.z
 		center.offset_top = safe.y
@@ -70,6 +76,7 @@ func _on_state_changed(new_state):
 	if new_state == GameManager.GameState.PAUSED:
 		visible = true
 		$CenterContainer.show()
+		UiStyle.polish_popup_in(pause_panel, $ColorRect)
 	else:
 		visible = false
 

@@ -8,7 +8,6 @@ var body: VBoxContainer
 var detail: ITEM_DETAIL
 var approved: REFERENCE_SCREEN
 var legacy_layout: Control
-var details_return: Button
 var current_result: Dictionary = {}
 var combat_log_popup: Control
 
@@ -16,33 +15,22 @@ var combat_log_popup: Control
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
-	$ColorRect.color = UiStyle.SCRIM
-	var layout := UiStyle.dialog_layout(self, "", 660)
-	legacy_layout = layout.get_parent().get_parent().get_parent() as Control
-	var header := UiStyle.notice_board()
-	header.add_child(UiStyle.make_title("전투 결과", 30))
-	layout.add_child(header)
-	body = UiStyle.scroll_column(layout)
-	UiStyle.divider(layout)
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 8)
-	layout.add_child(actions)
-	var lobby := UiStyle.make_button("영웅 선택", Vector2(0, 64))
-	lobby.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiStyle.button_icon(lobby, "home", 25)
-	lobby.pressed.connect(GameManager.go_to_character_select)
-	actions.add_child(lobby)
-	var retry := UiStyle.make_button("다시 도전", Vector2(0, 64), true)
-	retry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	$ColorRect.hide()
+	var chrome_root := MobileChrome.mount(self)
+	legacy_layout = chrome_root
+	var column := MobileChrome.column_of(chrome_root)
+	var hud := MobileChrome.add_hud(column, "홈", GameManager.go_to_title)
+	MobileChrome.wallet_in(hud).hide()
+	body = MobileChrome.add_body(column)
+	body.add_child(MobileChrome.heading("전투 결과"))
+	var footer := MobileChrome.add_footer(column)
+	var growth := MobileChrome.screen_secondary_button("영구 강화", Vector2(0, 52))
+	growth.pressed.connect(func(): GameManager.go_to_growth("result"))
+	footer.add_child(growth)
+	var retry := MobileChrome.screen_primary_button("다시 도전", Vector2(0, 52))
 	UiStyle.button_icon(retry, "restart", 25)
 	retry.pressed.connect(GameManager.restart)
-	actions.add_child(retry)
-	for button in [lobby, retry]:
-		button.add_theme_font_size_override("font_size", 22)
-	details_return = UiStyle.make_button("결과 요약", Vector2(0, 45))
-	details_return.pressed.connect(_show_approved_summary)
-	details_return.hide()
-	layout.add_child(details_return)
+	footer.add_child(retry)
 	detail = ITEM_DETAIL.new()
 	add_child(detail)
 	GameManager.state_changed.connect(_on_state_changed)
@@ -60,6 +48,7 @@ func _on_state_changed(state: int) -> void:
 	visible = state == _result_state()
 	if visible:
 		_render_result(GameData.last_battle_result)
+		UiStyle.polish_screen_in(legacy_layout)
 
 
 func _render_result(result: Dictionary) -> void:
@@ -70,72 +59,65 @@ func _render_result(result: Dictionary) -> void:
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
+	body.add_child(MobileChrome.heading("전투 결과"))
 	var won := bool(result.get("won", false))
 	var heading := "생존 실패"
 	if won:
 		heading = "생존 귀환" if result.get("returned", false) else "생존 성공"
-	var crest := RESULT_CREST.new()
-	crest.successful = won
-	crest.custom_minimum_size.y = clampf(get_viewport().get_visible_rect().size.y * 0.25, 185.0, 320.0)
-	body.add_child(crest)
-	var hero := VBoxContainer.new()
-	hero.alignment = BoxContainer.ALIGNMENT_CENTER
-	hero.add_theme_constant_override("separation", 3)
-	var crest_inset := UiStyle.make_margin(crest, 24)
-	crest_inset.add_child(hero)
-	hero.add_child(UiStyle.icon_view("shield", 43, UiStyle.GOLD_BRIGHT if won else UiStyle.DANGER_EDGE))
-	var title := UiStyle.make_label(heading, 36, UiStyle.GOLD_BRIGHT if won else UiStyle.IVORY)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hero.add_child(title)
-	var context := UiStyle.make_label("%s  ·  %s" % [result.get("stage_name", ""), result.get("difficulty", "")], 18, UiStyle.MUTED)
-	context.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	context.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hero.add_child(context)
-	UiStyle.divider(hero)
-	var time_title := UiStyle.make_label("생존 시간", 18, UiStyle.MUTED)
-	time_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hero.add_child(time_title)
-	var time := UiStyle.make_label(UiStyle.format_time(float(result.get("time", 0))), 47)
-	time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hero.add_child(time)
+	var hero_id := GameData.get_leader_id()
+	var hero_data := CharacterRegistry.get_by_id(hero_id)
+	var hero_name := hero_data.display_name if hero_data != null else hero_id
+	var hero_icon := hero_data.icon if hero_data != null else "◆"
+	var hero_row := HBoxContainer.new()
+	hero_row.add_theme_constant_override("separation", 10)
+	body.add_child(hero_row)
+	var portrait := PanelContainer.new()
+	portrait.custom_minimum_size = Vector2(58, 58)
+	portrait.add_theme_stylebox_override("panel", MobileChrome.surface())
+	hero_row.add_child(portrait)
+	var portrait_icon := UiStyle.make_label(hero_icon, 30, UiStyle.GOLD_BRIGHT)
+	portrait_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	portrait_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	portrait.add_child(portrait_icon)
+	var identity := VBoxContainer.new()
+	identity.alignment = BoxContainer.ALIGNMENT_CENTER
+	identity.add_theme_constant_override("separation", 3)
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_row.add_child(identity)
+	identity.add_child(UiStyle.make_label(hero_name, 16, UiStyle.IVORY))
+	identity.add_child(UiStyle.make_label("%s  ·  %s" % [result.get("stage_name", ""), result.get("difficulty", "")], 12, UiStyle.MUTED))
+	identity.add_child(UiStyle.make_label(heading, 13, UiStyle.GOLD_BRIGHT if won else UiStyle.DANGER_EDGE))
+
 	if result.get("new_stage_record", false) or result.get("new_best_time", false) or result.get("new_best_level", false):
 		var record := UiStyle.make_label("신규 기록", 19, UiStyle.GOLD_BRIGHT)
-		record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hero.add_child(record)
-	var metrics := HBoxContainer.new()
-	metrics.add_theme_constant_override("separation", 10)
-	hero.add_child(metrics)
-
-	UiStyle.divider(body)
+		record.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		body.add_child(record)
 	var damage: Dictionary = result.get("damage_by_source", {})
 	var total := 0.0
 	for amount in damage.values():
 		total += float(amount)
-	UiStyle.metric_card(metrics, "처치 수", str(result.get("kills", 0)))
-	UiStyle.metric_card(metrics, "도달 레벨", "Lv.%d" % int(result.get("survival_level", 1)))
-	UiStyle.metric_card(metrics, "총 피해량", "%.0f" % total)
-	UiStyle.divider(body)
-	var rewards_header := UiStyle.notice_board()
-	rewards_header.add_child(UiStyle.make_title("획득 보상", 26))
-	body.add_child(rewards_header)
+	body.add_child(MobileChrome.section_label("획득 보상"))
 	var growth := int(result.get("growth_currency_earned", 0))
 	if growth > 0:
 		_stat_row(body, "경험치", "+%d" % growth)
 	_add_reward_items(result)
-	UiStyle.divider(body)
-	var details_header := UiStyle.notice_board()
-	details_header.add_child(UiStyle.make_title("상세 전투 기록", 24))
-	body.add_child(details_header)
+	body.add_child(MobileChrome.section_label("전투 기록"))
+	var metrics := HBoxContainer.new()
+	metrics.add_theme_constant_override("separation", 10)
+	UiStyle.metric_card(metrics, "생존 시간", UiStyle.format_time(float(result.get("time", 0))))
+	UiStyle.metric_card(metrics, "처치 수", str(result.get("kills", 0)))
+	UiStyle.metric_card(metrics, "총 피해량", "%.0f" % total)
+	body.add_child(metrics)
+	body.add_child(MobileChrome.section_label("누적 피해 상세"))
 	var breakdown := VBoxContainer.new()
 	breakdown.add_theme_constant_override("separation", 8)
 	body.add_child(breakdown)
 	var sources := damage.keys()
 	sources.sort_custom(func(a: String, b: String): return float(damage[a]) > float(damage[b]))
+	var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "item": "전투 아이템", "other": "기타"}
 	for source in sources:
 		var amount := float(damage[source])
-		var name := str(GameData.skill_meta.get(source, {}).get("name", source))
-		var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "item": "전투 아이템", "other": "기타"}
-		_stat_row(breakdown, str(captions.get(source, name)), "%.0f  ·  %.1f%%" % [amount, 100.0 * amount / maxf(total, 0.001)])
+		_stat_row(breakdown, _damage_source_label(source, captions), "%.0f  ·  %.1f%%" % [amount, 100.0 * amount / maxf(total, 0.001)])
 	if sources.is_empty():
 		var empty_detail := UiStyle.make_label("기록된 전투 피해가 없습니다.", 17, UiStyle.MUTED)
 		empty_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -180,7 +162,7 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 	screen.text(Rect2(295, 683, 188, 56), reward_title, 23, HORIZONTAL_ALIGNMENT_CENTER)
 	screen.hit(Rect2(69, 576, 423, 173), "획득 보상 상세", _show_result_details)
 	var detail_button := screen.styled_button(Rect2(124, 746, 304, 48), "상세 전투 기록", _show_result_details)
-	detail_button.add_theme_font_size_override("font_size", 21)
+	detail_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
 	screen.hit(Rect2(19, 797, 236, 102), "영웅 선택", GameManager.go_to_character_select)
 	screen.hit(Rect2(269, 797, 264, 102), "다시 도전", GameManager.restart)
 	_show_approved_summary()
@@ -221,6 +203,7 @@ func _build_combat_log_popup() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	combat_log_popup.add_child(center)
 	var panel := UiStyle.make_panel()
+	panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.GOLD, Vector2(4, 4)))
 	var viewport_size := get_viewport().get_visible_rect().size
 	panel.custom_minimum_size = Vector2(minf(520.0, viewport_size.x - 32.0), minf(620.0, viewport_size.y - 48.0))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -255,8 +238,7 @@ func _build_combat_log_popup() -> void:
 	scroll.add_child(rows)
 	for source in sources:
 		var amount := float(damage[source])
-		var name := str(GameData.skill_meta.get(source, {}).get("name", source))
-		_stat_row(rows, str(captions.get(source, name)), "%.0f  ·  %.1f%%" % [amount, 100.0 * amount / maxf(total, 0.001)])
+		_stat_row(rows, _damage_source_label(source, captions), "%.0f  ·  %.1f%%" % [amount, 100.0 * amount / maxf(total, 0.001)])
 	if sources.is_empty():
 		var empty := UiStyle.make_label("기록된 전투 피해가 없습니다.", 19, UiStyle.MUTED)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -273,6 +255,19 @@ func _build_combat_log_popup() -> void:
 	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.pressed.connect(_show_approved_summary)
 	column.add_child(close)
+	UiStyle.polish_popup_in(panel, scrim)
+
+
+func _damage_source_label(source: String, captions: Dictionary) -> String:
+	var caption := str(captions.get(source, ""))
+	if not caption.is_empty():
+		return caption
+	var skill_name := str(GameData.skill_meta.get(source, {}).get("name", source))
+	for slot_key in CharacterSkillDatabase.COMBAT_SLOTS:
+		var slot := str(slot_key)
+		if str(GameData.skill_loadout.get(slot, "")) == source:
+			return "%s  %s" % [slot, skill_name]
+	return skill_name
 
 
 func _stat_row(parent: Control, caption: String, value: String) -> void:
@@ -303,29 +298,22 @@ func _add_reward_items(result: Dictionary) -> void:
 		rewards.append(item)
 	if rewards.is_empty():
 		return
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
 	var grid := GridContainer.new()
-	var viewport_size := get_viewport().get_visible_rect().size
-	var safe := UiStyle.safe_insets(get_viewport())
-	var available_width := viewport_size.x - safe.x - safe.z - 48.0
-	# Rewards stay on one scrollable row; each item keeps a readable width.
-	grid.columns = maxi(1, rewards.size())
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
-	scroll.add_child(grid)
-	var reward_width := clampf(
-		(available_width - float(rewards.size() - 1) * 8.0) / float(maxi(1, rewards.size())),
-		64.0,
-		96.0
-	)
+	body.add_child(grid)
 	for item in rewards:
-		var button := UiStyle.make_button("%s\n×%d" % [item.get("icon", "◆"), item.get("count", 1)], Vector2(reward_width, 96))
+		var button := UiStyle.make_button(
+			"%s  %s\n×%d" % [str(item.get("icon", "◆")), str(item.get("name", "보상")), int(item.get("count", 1))],
+			Vector2(0, 78)
+		)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		button.tooltip_text = str(item.name)
-		button.add_theme_font_size_override("font_size", 24)
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
 		var trim := UiStyle.AMBER if item.name == "골드" else UiStyle.grade_color(str(item.get("grade", "")))
 		UiStyle.skin_button(button, UiStyle.INK_SOFT, trim, UiStyle.IVORY)
 		button.pressed.connect(func(): detail.show_item(item))
