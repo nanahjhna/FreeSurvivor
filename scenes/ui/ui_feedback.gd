@@ -2,8 +2,12 @@ extends CanvasLayer
 ## Global feedback layer: toast messages, tooltips and confirmation dialogs.
 
 var _toast_panel: PanelContainer
+var _toast_container: CenterContainer
 var _toast_label: Label
 var _toast_timer: Timer
+var _toast_tween: Tween
+var _toast_base_top: float
+var _toast_base_bottom: float
 
 var _tooltip_panel: PanelContainer
 var _tooltip_title: Label
@@ -13,12 +17,19 @@ var _confirm_root: Control
 var _confirm_panel: PanelContainer
 var _confirm_callback: Callable
 var _confirm_cancel_callback: Callable
+var _confirm_icon: Label
 var _confirm_title: Label
+var _confirm_subtitle: Label
 var _confirm_body: Label
 var _detail_root: Control
+var _detail_center: CenterContainer
 var _detail_panel: PanelContainer
+var _detail_scroll: ScrollContainer
+var _detail_icon: Label
 var _detail_title: Label
+var _detail_subtitle: Label
 var _detail_body: Label
+var _detail_rows: VBoxContainer
 var _save_label: Label
 var _save_timer: Timer
 
@@ -37,22 +48,35 @@ func _ready():
 func _fit_feedback_layout() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var safe := UiStyle.safe_insets(get_viewport())
-	if _toast_panel:
-		var toast_width := minf(620.0, viewport_size.x - safe.x - safe.z - 24.0)
-		_toast_panel.offset_left = -toast_width * 0.5
-		_toast_panel.offset_right = toast_width * 0.5
-		_toast_panel.offset_top = safe.y + 72.0
-		_toast_panel.offset_bottom = safe.y + 140.0
+	if _toast_container:
+		_toast_container.offset_left = safe.x + 12.0
+		_toast_container.offset_right = -safe.z - 12.0
+		_toast_base_top = -safe.w - 122.0
+		_toast_base_bottom = -safe.w - 84.0
+		_toast_container.offset_top = _toast_base_top
+		_toast_container.offset_bottom = _toast_base_bottom
+		var toast_width := minf(620.0, viewport_size.x - safe.x - safe.z - 52.0)
+		_toast_label.custom_maximum_size.x = maxf(1.0, toast_width)
 	if _tooltip_panel:
 		var tooltip_width := minf(300.0, viewport_size.x - safe.x - safe.z - 24.0)
 		_tooltip_panel.custom_minimum_size.x = maxf(220.0, tooltip_width)
 		_tooltip_body.custom_minimum_size.x = 0.0
 	if _confirm_panel:
 		var confirm_width := minf(520.0, viewport_size.x - safe.x - safe.z - 28.0)
-		_confirm_panel.custom_minimum_size.x = maxf(260.0, confirm_width)
+		_confirm_panel.custom_minimum_size.x = maxf(1.0, confirm_width)
 	if _detail_panel:
 		var detail_width := minf(520.0, viewport_size.x - safe.x - safe.z - 28.0)
-		_detail_panel.custom_minimum_size.x = maxf(280.0, detail_width)
+		_detail_panel.custom_minimum_size.x = maxf(1.0, detail_width)
+		_detail_panel.custom_maximum_size.y = maxf(1.0, viewport_size.y - safe.y - safe.w - 24.0)
+	if _detail_scroll:
+		_detail_scroll.custom_minimum_size.y = clampf(viewport_size.y * 0.34, 140.0, 360.0)
+	if _detail_root and _detail_center:
+		_detail_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_detail_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_detail_center.offset_left = safe.x + 12.0
+		_detail_center.offset_top = safe.y + 12.0
+		_detail_center.offset_right = -safe.z - 12.0
+		_detail_center.offset_bottom = -safe.w - 12.0
 
 func _build_save_status():
 	_save_label = UiStyle.make_label("", 13, UiStyle.MUTED)
@@ -87,43 +111,69 @@ func _on_save_status_changed(status: String):
 # ------------------------------------------------------------
 
 func _build_toast():
+	_toast_container = CenterContainer.new()
+	_toast_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_toast_container.anchor_top = 1.0
+	_toast_container.anchor_bottom = 1.0
+	_toast_container.offset_top = -122.0
+	_toast_container.offset_bottom = -84.0
+	_toast_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_container.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	_toast_container.visible = false
+	add_child(_toast_container)
+
 	_toast_panel = PanelContainer.new()
-	_toast_panel.visible = false
+	_toast_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
-	_toast_panel.anchor_left = 0.5
-	_toast_panel.anchor_right = 0.5
-	_toast_panel.offset_left = -310.0
-	_toast_panel.offset_right = 310.0
-	_toast_panel.offset_top = 108.0
-	_toast_panel.offset_bottom = 176.0
-	_toast_panel.add_theme_stylebox_override("panel", UiStyle.text_panel_style())
-	add_child(_toast_panel)
+	var toast_style := StyleBoxFlat.new()
+	toast_style.bg_color = UiStyle.TEXT_SURFACE
+	toast_style.border_color = UiStyle.RUST
+	toast_style.set_border_width_all(1)
+	toast_style.set_corner_radius_all(999)
+	toast_style.shadow_color = Color(0, 0, 0, 0.38)
+	toast_style.shadow_size = 8
+	toast_style.shadow_offset = Vector2(0, 4)
+	_toast_panel.add_theme_stylebox_override("panel", toast_style)
+	_toast_container.add_child(_toast_panel)
 
-	var margin := UiStyle.make_margin(_toast_panel, 14)
+	var margin := UiStyle.make_margin(_toast_panel, 8)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
 	var vbox := VBoxContainer.new()
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	margin.add_child(vbox)
-	_toast_label = UiStyle.make_label("", 15, UiStyle.IVORY)
+	_toast_label = UiStyle.make_label("", 13, UiStyle.IVORY)
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_toast_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vbox.add_child(_toast_label)
 
 	_toast_timer = Timer.new()
 	_toast_timer.one_shot = true
-	_toast_timer.wait_time = 2.6
+	_toast_timer.wait_time = 1.8
 	_toast_timer.timeout.connect(_hide_toast)
 	add_child(_toast_timer)
 
-func toast(text: String, color: Color = UiStyle.IVORY, duration: float = 2.6):
+func toast(text: String, color: Color = UiStyle.IVORY, duration: float = 1.8):
 	if _toast_panel == null:
 		return
+	if _toast_tween and _toast_tween.is_running():
+		_toast_tween.kill()
 	_toast_label.text = UiStyle.single_line_text(text)
 	_toast_label.add_theme_color_override("font_color", color)
-	_toast_panel.visible = true
-	_toast_panel.modulate = Color(1, 1, 1, 0.0)
-	var tween := create_tween()
-	tween.tween_property(_toast_panel, "modulate:a", 1.0, 0.15)
+	_fit_feedback_layout()
+	_toast_container.visible = true
+	_toast_container.modulate.a = 0.0
+	_toast_container.offset_top = _toast_base_top + 10.0
+	_toast_container.offset_bottom = _toast_base_bottom + 10.0
+	_toast_tween = create_tween()
+	_toast_tween.set_parallel(true)
+	_toast_tween.tween_property(_toast_container, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_toast_tween.tween_property(_toast_container, "offset_top", _toast_base_top, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_toast_tween.tween_property(_toast_container, "offset_bottom", _toast_base_bottom, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_toast_timer.wait_time = duration
 	_toast_timer.start()
 
@@ -148,18 +198,51 @@ func show_reward(title: String, lines: Array = []):
 func _hide_toast():
 	if _toast_panel == null:
 		return
-	var tween := create_tween()
-	tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.2)
-	tween.tween_callback(func(): _toast_panel.visible = false)
+	if _toast_tween and _toast_tween.is_running():
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.set_parallel(true)
+	_toast_tween.tween_property(_toast_container, "modulate:a", 0.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_toast_tween.tween_property(_toast_container, "offset_top", _toast_base_top + 10.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_toast_tween.tween_property(_toast_container, "offset_bottom", _toast_base_bottom + 10.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_toast_tween.chain().tween_callback(func(): _toast_container.visible = false)
 
-func show_detail_popup(title: String, body: String) -> void:
+func show_detail_popup(title: String, body: String, icon_text: String = "i", subtitle: String = "", details: Array = []) -> void:
 	if _detail_root == null:
 		return
+	_detail_icon.text = icon_text
 	_detail_title.text = title
+	_detail_subtitle.text = subtitle
+	_detail_subtitle.visible = not subtitle.is_empty()
 	_detail_body.text = UiStyle.single_line_text(body)
+	_detail_body.visible = not _detail_body.text.is_empty()
+	for child in _detail_rows.get_children():
+		_detail_rows.remove_child(child)
+		child.queue_free()
+	for entry in details:
+		if not entry is Dictionary:
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var label := UiStyle.make_label(str(entry.get("label", "")), 14, UiStyle.IVORY)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var value := UiStyle.make_label(str(entry.get("value", "")), 14, UiStyle.GOLD_BRIGHT)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(value)
+		_detail_rows.add_child(row)
+	_detail_rows.visible = not details.is_empty()
+	if _detail_scroll != null:
+		_detail_scroll.visible = _detail_rows.visible
+		_detail_scroll.scroll_vertical = 0
 	_detail_root.visible = true
 	_detail_root.move_to_front()
 	_fit_feedback_layout()
+	await get_tree().process_frame
+	if not is_instance_valid(_detail_root) or not _detail_root.visible:
+		return
+	UiStyle.polish_popup_in(_detail_panel, _detail_root.get_child(0) as Control)
 	UiStyle.play_sfx("ui_confirm", -3.0)
 
 func _build_detail_popup() -> void:
@@ -173,36 +256,82 @@ func _build_detail_popup() -> void:
 	var backdrop := ColorRect.new()
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.color = UiStyle.SCRIM
+	backdrop.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_close_detail_popup()
+	)
 	_detail_root.add_child(backdrop)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_detail_root.add_child(center)
+	_detail_center = CenterContainer.new()
+	_detail_center.name = "Center"
+	_detail_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_detail_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail_root.add_child(_detail_center)
 
 	_detail_panel = PanelContainer.new()
-	_detail_panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.AMBER, Vector2(4, 4)))
-	center.add_child(_detail_panel)
-	var margin := UiStyle.make_margin(_detail_panel, 22)
+	var detail_style := UiStyle.modal_panel_style(UiStyle.GOLD_BRIGHT, Vector2(6, 6))
+	detail_style.bg_color = UiStyle.ASPHALT
+	detail_style.border_width_left = 2
+	detail_style.border_width_top = 2
+	detail_style.border_width_right = 2
+	detail_style.border_width_bottom = 2
+	detail_style.shadow_size = 14
+	_detail_panel.add_theme_stylebox_override("panel", detail_style)
+	_detail_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_detail_center.add_child(_detail_panel)
+	var margin := UiStyle.make_margin(_detail_panel, 18)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 14)
 	margin.add_child(box)
 
 	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
 	box.add_child(header)
-	_detail_title = UiStyle.make_title("능력치 설명", 25)
+	var icon_panel := UiStyle.make_panel(UiStyle.INK_SOFT)
+	icon_panel.custom_minimum_size = Vector2(48, 48)
+	icon_panel.add_theme_stylebox_override("panel", UiStyle.sub_panel_style())
+	header.add_child(icon_panel)
+	_detail_icon = UiStyle.make_label("i", 24, UiStyle.GOLD_BRIGHT)
+	_detail_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_detail_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon_panel.add_child(_detail_icon)
+	var title_column := VBoxContainer.new()
+	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	header.add_child(title_column)
+	_detail_title = UiStyle.make_title("능력치 설명", 18)
+	_detail_title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
 	_detail_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_detail_title)
-	var close := UiStyle.make_button("×", Vector2(44, 42))
-	close.add_theme_font_size_override("font_size", 22)
-	close.pressed.connect(_close_detail_popup)
-	header.add_child(close)
+	title_column.add_child(_detail_title)
+	_detail_subtitle = UiStyle.make_label("", 14, UiStyle.GOLD_BRIGHT)
+	title_column.add_child(_detail_subtitle)
 	UiStyle.divider(box)
-	_detail_body = UiStyle.make_label("", 18, UiStyle.IVORY)
+	# The description stays outside the scroll area so it is never pushed out of
+	# view or collapsed when the detail rows are scrolled.
+	_detail_body = UiStyle.make_label("", 15, UiStyle.IVORY)
+	_detail_body.name = "DetailDescription"
 	_detail_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_body.custom_minimum_size.y = 142
+	_detail_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(_detail_body)
-	var confirm := UiStyle.make_button("확인", Vector2(140, 44), true)
-	confirm.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_detail_scroll = ScrollContainer.new()
+	_detail_scroll.name = "DetailContentScroll"
+	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_detail_scroll.custom_minimum_size.y = 96.0
+	box.add_child(_detail_scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 10)
+	_detail_scroll.add_child(content)
+	_detail_rows = VBoxContainer.new()
+	_detail_rows.add_theme_constant_override("separation", 2)
+	content.add_child(_detail_rows)
+	UiStyle.divider(box)
+	var confirm := UiStyle.make_button("닫기", Vector2(0, 46), true)
+	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm.pressed.connect(_close_detail_popup)
 	box.add_child(confirm)
 
@@ -279,33 +408,52 @@ func _build_confirm():
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(0, 0)
-	panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2(4, 4)))
+	panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.RUST, Vector2(4, 4)))
 	_confirm_panel = panel
 	center.add_child(panel)
 
-	var margin := UiStyle.make_margin(panel, 26)
+	var margin := UiStyle.make_margin(panel, 18)
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 16)
+	vbox.add_theme_constant_override("separation", 13)
 	margin.add_child(vbox)
 
-	_confirm_title = UiStyle.make_title("확인", 24)
-	vbox.add_child(_confirm_title)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	vbox.add_child(header)
+	var icon_panel := UiStyle.make_panel(UiStyle.INK_SOFT)
+	icon_panel.custom_minimum_size = Vector2(48, 48)
+	icon_panel.add_theme_stylebox_override("panel", UiStyle.sub_panel_style())
+	header.add_child(icon_panel)
+	_confirm_icon = UiStyle.make_label("!", 24, UiStyle.AMBER)
+	_confirm_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon_panel.add_child(_confirm_icon)
+	var title_column := VBoxContainer.new()
+	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	header.add_child(title_column)
+	_confirm_title = UiStyle.make_title("확인", 18)
+	title_column.add_child(_confirm_title)
+	_confirm_subtitle = UiStyle.make_label("진행 여부 확인", 12, UiStyle.MUTED)
+	title_column.add_child(_confirm_subtitle)
+	UiStyle.divider(vbox)
 
-	_confirm_body = UiStyle.make_label("", 15, UiStyle.MUTED)
+	_confirm_body = UiStyle.make_label("", 13, UiStyle.MUTED)
 	_confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_confirm_body.custom_minimum_size = Vector2(0, 0)
 	vbox.add_child(_confirm_body)
 
 	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override("separation", 12)
 	vbox.add_child(buttons)
 
-	var cancel := UiStyle.make_button("취소", Vector2(120, 44))
+	var cancel := UiStyle.make_button("취소", Vector2(0, 46))
+	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel.pressed.connect(_cancel_confirm)
 	buttons.add_child(cancel)
 
-	var ok := UiStyle.make_button("확인", Vector2(140, 44), true)
+	var ok := UiStyle.make_button("확인", Vector2(0, 46), true)
+	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ok.pressed.connect(_accept_confirm)
 	buttons.add_child(ok)
 
@@ -320,6 +468,7 @@ func confirm_with_cancel(title: String, body: String, on_confirm: Callable, on_c
 	_fit_feedback_layout()
 	_confirm_root.visible = true
 	_confirm_root.move_to_front()
+	UiStyle.polish_popup_in(_confirm_panel, _confirm_root.get_child(0) as Control)
 
 func _accept_confirm():
 	_confirm_root.visible = false

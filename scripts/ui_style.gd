@@ -28,6 +28,7 @@ const AMBER := Color("#eeb45f")
 const ATTACK := Color("#fa9467")
 const DEFENSE := Color("#8bc6fc")
 const RECOVERY := Color("#a2df99")
+const UI_TEXT_SCALE := 1.3
 
 const ICON_PATHS := {
 	"person": "M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8m0 2c-5 0-9 3-9 7v1h18v-1c0-4-4-7-9-7",
@@ -47,12 +48,17 @@ const ICON_PATHS := {
 	"play": "M5 3l16 9L5 21z",
 	"restart": "M20 2v7h-7l2.6-2.6A7 7 0 1 0 19 14h3a10 10 0 1 1-4.2-9.8z",
 	"home": "M12 2l11 9h-3v10h-6v-6h-4v6H4V11H1z",
+	"back": "M15.5 3.5L7 12l8.5 8.5l2-2L11 12l6.5-6.5z",
 	"settings": "M10 1h4l1 4l3-1l3 3l-2 3l4 1v4l-4 1l1 3l-3 3l-3-2l-1 3h-4l-1-4l-3 1l-3-3l2-3l-3-1v-4l4-1l-1-3l3-3l3 2zm2 7a4 4 0 1 0 0 8a4 4 0 0 0 0-8",
 	"coin": "M12 1a11 11 0 1 0 0 22a11 11 0 0 0 0-22m0 2a9 9 0 1 1 0 18a9 9 0 0 1 0-18m-2 3h4l3 6l-5 6l-5-6z",
 }
 
 static var _icon_cache: Dictionary = {}
 static var _stage_art_cache: Dictionary = {}
+
+static func scaled_font_size(size: float) -> int:
+	return maxi(1, roundi(size * UI_TEXT_SCALE))
+
 
 static func character_identity_text(character_name: String, character_level: int, character_icon: String = "") -> String:
 	var level_and_name := "LV.%d  %s" % [maxi(1, character_level), character_name]
@@ -175,6 +181,13 @@ static func art_panel(edge: Color = RUST, padding: Vector2 = Vector2(13, 8), opa
 	style.shadow_size = 4
 	return style
 
+static func modal_panel_style(edge: Color = RUST, padding: Vector2 = Vector2(4, 4)) -> StyleBoxFlat:
+	var style := art_panel(edge, padding)
+	style.set_corner_radius_all(15)
+	style.border_width_bottom = 1
+	style.shadow_size = 10
+	return style
+
 static func notice_board() -> PanelContainer:
 	var board := PanelContainer.new()
 	board.add_theme_stylebox_override("panel", art_panel())
@@ -220,7 +233,7 @@ static func metric_card(parent: Control, caption: String, value: String) -> Pane
 static func apply_tab_state(button: Button, selected: bool, font_size: int = 18) -> void:
 	button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 48.0)
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_font_size_override("font_size", scaled_font_size(font_size))
 	style_clean_button(button, selected, false)
 
 static func status_badge(caption: String, tone: Color) -> PanelContainer:
@@ -239,9 +252,14 @@ static func status_badge(caption: String, tone: Color) -> PanelContainer:
 	return badge
 
 static func skin_button(button: Button, face: Color, edge: Color, ink: Color = Color.WHITE) -> void:
+	if button == null:
+		return
+	bind_press_feedback(button)
 	var normal := frame(face, edge, 9, 1)
 	var hover := frame(face.lightened(0.11), edge.lightened(0.12), 9, 1)
 	var pressed := frame(face.darkened(0.14), edge, 9, 1)
+	pressed.shadow_size = 0
+	pressed.border_width_bottom = 1
 	var disabled := frame(face.darkened(0.38), edge.darkened(0.30), 9, 1)
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
@@ -344,6 +362,16 @@ static func dialog_layout(layer: CanvasLayer, title: String, max_width: float = 
 		divider(content)
 	return content
 
+static func hide_scrollbars(scroll: ScrollContainer) -> void:
+	if scroll == null:
+		return
+	# Keep touch/mouse scrolling, but hide the default scrollbar grips.
+	if scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	if scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+
+
 static func scroll_column(parent: Control) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -351,6 +379,7 @@ static func scroll_column(parent: Control) -> VBoxContainer:
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.follow_focus = true
 	scroll.scroll_deadzone = 12
+	hide_scrollbars(scroll)
 	parent.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -396,12 +425,73 @@ static func apply_button(button: Button, accent: bool = false):
 		return
 	skin_button(button, CTA if accent else INK_SOFT, CTA_EDGE if accent else STEEL, IVORY)
 	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.22))
-	button.add_theme_font_size_override("font_size", 15)
+	button.add_theme_font_size_override("font_size", scaled_font_size(15))
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	bind_press_feedback(button)
 	if not button.has_meta("_sfx_click_bound"):
 		button.pressed.connect(func(): play_sfx("ui_click"))
 		button.set_meta("_sfx_click_bound", true)
+
+static func bind_press_feedback(button: Button) -> void:
+	if button == null or button.has_meta("_ui_press_feedback_bound"):
+		return
+	button.pivot_offset = button.size * 0.5
+	button.resized.connect(func(): button.pivot_offset = button.size * 0.5)
+	button.button_down.connect(func(): press_feedback(button, true))
+	button.button_up.connect(func(): press_feedback(button, false))
+	button.set_meta("_ui_press_feedback_bound", true)
+
+static func press_feedback(control: Control, pressed: bool) -> void:
+	if not is_instance_valid(control):
+		return
+	var base_scale: Vector2 = control.get_meta("_ui_press_base_scale", control.scale)
+	control.set_meta("_ui_press_base_scale", base_scale)
+	var previous: Variant = control.get_meta("_ui_press_tween", null)
+	if previous is Tween and previous.is_running():
+		previous.kill()
+	var tween := control.create_tween()
+	control.set_meta("_ui_press_tween", tween)
+	var target_scale := base_scale * (0.98 if pressed else 1.0)
+	tween.tween_property(control, "scale", target_scale, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+static func polish_screen_in(control: Control) -> void:
+	if not is_instance_valid(control):
+		return
+	control.modulate.a = 0.84
+	var tween := control.create_tween()
+	tween.tween_property(control, "modulate:a", 1.0, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+static func polish_popup_in(control: Control, backdrop: Control = null) -> void:
+	if not is_instance_valid(control):
+		return
+	var tree := control.get_tree()
+	if is_instance_valid(backdrop):
+		var old_backdrop_tween: Variant = backdrop.get_meta("_popup_entry_tween", null)
+		if old_backdrop_tween is Tween and old_backdrop_tween.is_running():
+			old_backdrop_tween.kill()
+		backdrop.modulate.a = 1.0
+	if control.size.x <= 1.0 or control.size.y <= 1.0:
+		if tree:
+			await tree.process_frame
+	if not is_instance_valid(control):
+		return
+	var previous: Variant = control.get_meta("_popup_entry_tween", null)
+	var rest_position := control.position
+	if previous is Tween and previous.is_running():
+		rest_position = control.get_meta("_popup_rest_position", rest_position)
+		previous.kill()
+	control.set_meta("_popup_rest_position", rest_position)
+	control.pivot_offset = control.size * 0.5
+	control.modulate.a = 0.0
+	control.scale = Vector2(0.985, 0.985)
+	control.position = rest_position + Vector2(0.0, 3.0)
+	var tween := control.create_tween()
+	control.set_meta("_popup_entry_tween", tween)
+	tween.set_parallel(true)
+	tween.tween_property(control, "modulate:a", 1.0, 0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(control, "scale", Vector2.ONE, 0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(control, "position", rest_position, 0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 static func play_sfx(sound_id: String, volume_db: float = 0.0) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
@@ -414,7 +504,7 @@ static func play_sfx(sound_id: String, volume_db: float = 0.0) -> void:
 static func make_label(text: String, size: int = 14, color: Color = IVORY) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_font_size_override("font_size", scaled_font_size(size))
 	label.add_theme_color_override("font_color", color)
 	return label
 
@@ -437,7 +527,7 @@ static func make_clean_button(text: String, min_size: Vector2 = Vector2(140, 44)
 	button.custom_minimum_size = min_size
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_font_size_override("font_size", scaled_font_size(18))
 	style_clean_button(button, selected, accent)
 	if not button.has_meta("_sfx_click_bound"):
 		button.pressed.connect(func(): play_sfx("ui_click"))
@@ -445,6 +535,7 @@ static func make_clean_button(text: String, min_size: Vector2 = Vector2(140, 44)
 	return button
 
 static func style_clean_button(button: Button, selected: bool = false, accent: bool = false) -> void:
+	bind_press_feedback(button)
 	var face := CTA if accent else (SELECTED if selected else INK_SOFT)
 	var edge := CTA_EDGE if accent else (AMBER if selected else STEEL)
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
@@ -489,7 +580,9 @@ static func attention_button(diameter: float = 30.0) -> Button:
 	button.custom_minimum_size = Vector2(diameter, diameter)
 	button.tooltip_text = "설명 보기"
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.add_theme_font_size_override("font_size", maxi(17, roundi(diameter * 0.58)))
+	button.add_theme_font_size_override(
+		"font_size", scaled_font_size(maxi(17, roundi(diameter * 0.58)))
+	)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var face := Color("#30251f") if state != "hover" else Color("#4a3024")
 		var state_style := frame(face, Color("#e7a951"), 99, 2)
@@ -501,6 +594,7 @@ static func attention_button(diameter: float = 30.0) -> Button:
 		button.add_theme_stylebox_override(state, state_style)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
 		button.add_theme_color_override(state, GOLD_BRIGHT)
+	bind_press_feedback(button)
 	return button
 
 static func make_panel(bg: Color = INK) -> PanelContainer:
