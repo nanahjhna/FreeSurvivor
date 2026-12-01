@@ -1558,11 +1558,13 @@ func _open_item_modal(item_id: String) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(center)
+	UiStyle.center_modal(center, Vector2(12, 12))
 	var viewport_size := get_viewport_rect().size
+	var safe := UiStyle.safe_insets(get_viewport())
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(
-		minf(430.0, viewport_size.x - 28.0),
-		minf(600.0, maxf(320.0, viewport_size.y - 90.0))
+		minf(430.0, viewport_size.x - safe.x - safe.z - 24.0),
+		minf(600.0, maxf(320.0, viewport_size.y - safe.y - safe.w - 24.0))
 	)
 	panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.GOLD, Vector2(18, 18)))
 	center.add_child(panel)

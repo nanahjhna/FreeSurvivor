@@ -1,6 +1,9 @@
 extends CanvasLayer
 ## Global feedback layer: toast messages, tooltips and confirmation dialogs.
 
+const UI_CLICK_SOUND_PATH := "res://assets/audio/UI/click1.ogg"
+
+var _ui_click_stream: AudioStream
 var _toast_panel: PanelContainer
 var _toast_container: CenterContainer
 var _toast_label: Label
@@ -14,6 +17,7 @@ var _tooltip_title: Label
 var _tooltip_body: Label
 
 var _confirm_root: Control
+var _confirm_center: CenterContainer
 var _confirm_panel: PanelContainer
 var _confirm_callback: Callable
 var _confirm_cancel_callback: Callable
@@ -36,6 +40,9 @@ var _save_timer: Timer
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 100
+	var tree := get_tree()
+	tree.node_added.connect(_on_ui_node_added)
+	_bind_existing_button_sounds(tree.root)
 	_build_toast()
 	_build_tooltip()
 	_build_confirm()
@@ -44,6 +51,39 @@ func _ready():
 	GameData.save_status_changed.connect(_on_save_status_changed)
 	get_viewport().size_changed.connect(_fit_feedback_layout)
 	_fit_feedback_layout()
+
+func _on_ui_node_added(node: Node) -> void:
+	_bind_button_sound(node)
+
+func _bind_existing_button_sounds(node: Node) -> void:
+	_bind_button_sound(node)
+	for child in node.get_children():
+		_bind_existing_button_sounds(child)
+
+func _bind_button_sound(node: Node) -> void:
+	if not node is BaseButton:
+		return
+	var button := node as BaseButton
+	if button.has_meta("_sfx_click_bound"):
+		return
+	button.pressed.connect(play_button_click)
+	button.set_meta("_sfx_click_bound", true)
+
+func play_button_click() -> void:
+	if _ui_click_stream == null:
+		if not ResourceLoader.exists(UI_CLICK_SOUND_PATH):
+			push_warning("UI 클릭 사운드 리소스를 찾을 수 없습니다: %s" % UI_CLICK_SOUND_PATH)
+			return
+		_ui_click_stream = ResourceLoader.load(UI_CLICK_SOUND_PATH) as AudioStream
+		if _ui_click_stream == null:
+			push_warning("UI 클릭 사운드 리소스를 불러오지 못했습니다: %s" % UI_CLICK_SOUND_PATH)
+			return
+	var player := AudioStreamPlayer.new()
+	player.stream = _ui_click_stream
+	player.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
 
 func _fit_feedback_layout() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
@@ -64,19 +104,24 @@ func _fit_feedback_layout() -> void:
 	if _confirm_panel:
 		var confirm_width := minf(520.0, viewport_size.x - safe.x - safe.z - 28.0)
 		_confirm_panel.custom_minimum_size.x = maxf(1.0, confirm_width)
+	if _confirm_center:
+		UiStyle.center_modal(_confirm_center, Vector2(12, 12))
 	if _detail_panel:
 		var detail_width := minf(520.0, viewport_size.x - safe.x - safe.z - 28.0)
-		_detail_panel.custom_minimum_size.x = maxf(1.0, detail_width)
+		var minimum_detail_width := minf(280.0, maxf(1.0, viewport_size.x - 24.0))
+		_detail_panel.custom_minimum_size.x = maxf(minimum_detail_width, detail_width)
 		_detail_panel.custom_maximum_size.y = maxf(1.0, viewport_size.y - safe.y - safe.w - 24.0)
 	if _detail_scroll:
 		_detail_scroll.custom_minimum_size.y = clampf(viewport_size.y * 0.34, 140.0, 360.0)
 	if _detail_root and _detail_center:
 		_detail_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_detail_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_detail_center.offset_left = safe.x + 12.0
-		_detail_center.offset_top = safe.y + 12.0
-		_detail_center.offset_right = -safe.z - 12.0
-		_detail_center.offset_bottom = -safe.w - 12.0
+		UiStyle.center_modal(_detail_center, Vector2(12, 12))
+	if _save_label:
+		var save_width := maxf(1.0, minf(210.0, viewport_size.x - safe.x - safe.z - 24.0))
+		_save_label.offset_left = -12.0 - safe.z - save_width
+		_save_label.offset_right = -12.0 - safe.z
+		_save_label.offset_top = 12.0 + safe.y
+		_save_label.offset_bottom = 42.0 + safe.y
 
 func _build_save_status():
 	_save_label = UiStyle.make_label("", 13, UiStyle.MUTED)
@@ -404,7 +449,9 @@ func _build_confirm():
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_confirm_center = center
 	_confirm_root.add_child(center)
+	UiStyle.center_modal(center, Vector2(12, 12))
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(0, 0)

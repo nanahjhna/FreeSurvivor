@@ -306,10 +306,56 @@ static func safe_insets(viewport: Viewport) -> Vector4:
 	var start := to_viewport * Vector2(area.position)
 	var end := to_viewport * Vector2(area.end)
 	var rect := viewport.get_visible_rect()
-	return Vector4(
-		maxf(0.0, start.x - rect.position.x), maxf(0.0, start.y - rect.position.y),
-		maxf(0.0, rect.end.x - end.x), maxf(0.0, rect.end.y - end.y)
+	return safe_area_insets_for_viewport_rect(rect, Rect2(start, end - start))
+
+static func safe_area_insets_for_viewport_rect(viewport_rect: Rect2, safe_rect: Rect2) -> Vector4:
+	var clipped_start := Vector2(
+		maxf(viewport_rect.position.x, safe_rect.position.x),
+		maxf(viewport_rect.position.y, safe_rect.position.y)
 	)
+	var clipped_end := Vector2(
+		minf(viewport_rect.end.x, safe_rect.end.x),
+		minf(viewport_rect.end.y, safe_rect.end.y)
+	)
+	if clipped_end.x <= clipped_start.x or clipped_end.y <= clipped_start.y:
+		return Vector4.ZERO
+	return Vector4(
+		clipped_start.x - viewport_rect.position.x,
+		clipped_start.y - viewport_rect.position.y,
+		viewport_rect.end.x - clipped_end.x,
+		viewport_rect.end.y - clipped_end.y
+	)
+
+static func safe_center_offset(viewport: Viewport) -> Vector2:
+	var safe := safe_insets(viewport)
+	return Vector2((safe.x - safe.z) * 0.5, (safe.y - safe.w) * 0.5)
+
+static func center_modal(center: CenterContainer, padding: Vector2 = Vector2(12, 12)) -> void:
+	if not is_instance_valid(center):
+		return
+	var viewport := center.get_viewport()
+	center.set_meta("_safe_center_padding", padding)
+	var existing: Variant = center.get_meta("_safe_center_refresh", null)
+	if existing is Callable:
+		existing.call()
+		return
+	var refresh := func():
+		if not is_instance_valid(center):
+			return
+		var safe := safe_insets(viewport)
+		var inset: Vector2 = center.get_meta("_safe_center_padding", Vector2(12, 12))
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		center.offset_left = safe.x + inset.x
+		center.offset_top = safe.y + inset.y
+		center.offset_right = -safe.z - inset.x
+		center.offset_bottom = -safe.w - inset.y
+	center.set_meta("_safe_center_refresh", refresh)
+	viewport.size_changed.connect(refresh)
+	center.tree_exiting.connect(func():
+		if is_instance_valid(viewport) and viewport.size_changed.is_connected(refresh):
+			viewport.size_changed.disconnect(refresh)
+	, CONNECT_ONE_SHOT)
+	refresh.call()
 
 static func apply_safe_margins(margin: MarginContainer, base: int = 24) -> void:
 	var safe := safe_insets(margin.get_viewport())
@@ -497,6 +543,11 @@ static func play_sfx(sound_id: String, volume_db: float = 0.0) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null:
 		return
+	if sound_id == "ui_click":
+		var feedback := tree.root.get_node_or_null("UiFeedback")
+		if feedback and feedback.has_method("play_button_click"):
+			feedback.play_button_click()
+			return
 	var sfx := tree.root.get_node_or_null("SfxManager")
 	if sfx and sfx.has_method("play"):
 		sfx.play(sound_id, volume_db)
@@ -632,10 +683,11 @@ static func fit_modal(panel: Control, maximum_size: Vector2, padding: Vector2 = 
 	)
 	panel.custom_minimum_size = target
 	if panel.get_parent() is CanvasLayer:
-		panel.offset_left = -target.x * 0.5
-		panel.offset_right = target.x * 0.5
-		panel.offset_top = -target.y * 0.5
-		panel.offset_bottom = target.y * 0.5
+		var center_shift := safe_center_offset(panel.get_viewport())
+		panel.offset_left = center_shift.x - target.x * 0.5
+		panel.offset_right = center_shift.x + target.x * 0.5
+		panel.offset_top = center_shift.y - target.y * 0.5
+		panel.offset_bottom = center_shift.y + target.y * 0.5
 	return portrait
 
 static func fit_centered_panel(panel: Control, maximum_size: Vector2, padding: Vector2 = Vector2(16, 16)) -> bool:

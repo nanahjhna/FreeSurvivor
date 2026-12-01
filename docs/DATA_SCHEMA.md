@@ -51,6 +51,12 @@
 
 ## 계정 재화
 
+### 카메라 설정
+
+- `camera_view_mode`는 `quarter` 또는 `shoulder`를 저장합니다. 필드가 없거나 알 수 없는 값이면 `quarter`로 복원합니다.
+- 쿼터뷰 조절값(`camera_elevation_degrees`, `camera_azimuth_degrees`, `camera_distance`)과 추적 숄더뷰 조절값(`camera_shoulder_elevation_degrees`, `camera_shoulder_azimuth_degrees`, `camera_shoulder_distance`)은 별도 최상위 저장 필드입니다.
+- 이전 저장에 숄더뷰 조절값이 없으면 기울기 28°, 좌우 방향 0°, 거리 4.6m의 기본값을 적용합니다. 세이브 스키마 버전 변경 없이 선택 필드를 추가합니다.
+
 ### 현재 저장 구조
 
 - `player_gold`, `player_gems`, `player_growth_currency`는 계정 공용 런타임 재화입니다. 현재 신규 기본값은 각각 골드 1,500, 젬 100, 성장 재화 0입니다.

@@ -46,9 +46,6 @@ var character_exp_label: Label
 var stat_table: Control
 var growth_preview: PanelContainer
 var growth_footer: VBoxContainer
-var growth_gain_label: Label
-var growth_progress_label: Label
-var growth_next_label: Label
 var approved_profile: REFERENCE_SCREEN
 var approved_growth: REFERENCE_SCREEN
 var standalone_mode := false
@@ -57,12 +54,12 @@ var chrome_wallet: HBoxContainer
 var chrome_level_label: Label
 var chrome_exp_label: Label
 var chrome_bar: ProgressBar
-var chrome_gain_label: Label
-var chrome_progress_label: Label
-var chrome_next_label: Label
 var chrome_compare_rows: Dictionary = {}
 var chrome_feedback: Label
 var chrome_buy_button: Button
+var growth_compare_box: GridContainer
+var growth_skill_box: GridContainer
+var growth_animation_running := false
 
 
 func _ready() -> void:
@@ -153,25 +150,6 @@ func _build_standalone_layout() -> void:
 	exp_box.add_child(chrome_bar)
 	body.add_child(exp_card)
 
-	body.add_child(MobileChrome.section_label("이번 구매"))
-	var gain_card := PanelContainer.new()
-	gain_card.add_theme_stylebox_override("panel", MobileChrome.surface())
-	var gain_box := VBoxContainer.new()
-	gain_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	gain_box.add_theme_constant_override("separation", 5)
-	gain_card.add_child(gain_box)
-	chrome_gain_label = UiStyle.make_label("", 26, UiStyle.GOLD_BRIGHT)
-	chrome_gain_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gain_box.add_child(chrome_gain_label)
-	chrome_progress_label = UiStyle.make_label("", 16, UiStyle.IVORY)
-	chrome_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gain_box.add_child(chrome_progress_label)
-	chrome_next_label = UiStyle.make_label("", 13, UiStyle.MUTED)
-	chrome_next_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	chrome_next_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	gain_box.add_child(chrome_next_label)
-	body.add_child(gain_card)
-
 	body.add_child(MobileChrome.section_label("다음 성장 레벨 능력치"))
 	var compare_card := PanelContainer.new()
 	compare_card.add_theme_stylebox_override("panel", MobileChrome.surface())
@@ -188,6 +166,7 @@ func _build_standalone_layout() -> void:
 		row.add_child(value_label)
 		chrome_compare_rows[str(entry[0])] = value_label
 	body.add_child(compare_card)
+	_build_growth_detail_sections(body)
 
 	chrome_feedback = UiStyle.make_label("", 13, UiStyle.GOLD_BRIGHT)
 	chrome_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -293,11 +272,6 @@ func _build_approved_growth() -> void:
 	growth_card.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE, UiStyle.RUST, 2))
 	screen.page.add_child(growth_card)
 	screen.place(growth_card, Rect2(28, 347, 496, 349))
-	screen.text(Rect2(54, 370, 444, 30), "이번 구매", 18, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.GOLD_BRIGHT)
-	screen.live_text(Rect2(54, 404, 444, 61), func(): return growth_gain_label.text, 38, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.IVORY)
-	screen.text(Rect2(54, 477, 444, 29), "현재 EXP  →  구매 후 EXP", 16, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.MUTED)
-	screen.live_text(Rect2(54, 510, 444, 58), func(): return growth_progress_label.text, 34, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.GOLD_BRIGHT)
-	screen.live_text(Rect2(54, 595, 444, 60), func(): return growth_next_label.text, 18, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	screen.mask(Rect2(52, 823, 448, 57), Rect2(38, 823, 57, 57))
 	screen.live_text(Rect2(46, 825, 460, 53), func(): return experience_purchase_button.text, 34, HORIZONTAL_ALIGNMENT_CENTER)
 	screen.relay(Rect2(18, 807, 518, 93), experience_purchase_button)
@@ -305,6 +279,8 @@ func _build_approved_growth() -> void:
 
 
 func close() -> void:
+	if growth_animation_running:
+		return
 	if standalone_mode:
 		get_tree().paused = false
 		if GameManager.growth_return == "deploy":
@@ -366,13 +342,7 @@ func _build_stats() -> void:
 	var growth_column := VBoxContainer.new()
 	growth_column.add_theme_constant_override("separation", 11)
 	UiStyle.make_margin(growth_preview, 22).add_child(growth_column)
-	growth_gain_label = UiStyle.make_title("", 38)
-	growth_progress_label = UiStyle.make_label("", 28, UiStyle.GOLD_BRIGHT)
-	growth_next_label = UiStyle.make_label("", 19, UiStyle.MUTED)
-	for label in [growth_gain_label, growth_progress_label, growth_next_label]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		growth_column.add_child(label)
+	_build_growth_detail_sections(growth_column)
 	experience_purchase_button = UiStyle.make_button("경험치 구매", Vector2(0, 54), true)
 	experience_purchase_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
 	experience_purchase_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -444,8 +414,9 @@ func _refresh_ui() -> void:
 	var xp_to_next := GameData.get_character_xp_to_next(selected_char_id)
 	total_level_label.text = "경험치"
 	character_exp_label.text = "%d / %d EXP" % [current_xp, xp_to_next]
-	character_exp_bar.max_value = xp_to_next
-	character_exp_bar.value = current_xp
+	if not growth_animation_running:
+		character_exp_bar.max_value = xp_to_next
+		character_exp_bar.value = current_xp
 
 	for stat_name in StatManager.STAT_KEYS:
 		var row: Dictionary = stat_rows[stat_name]
@@ -463,20 +434,9 @@ func _refresh_ui() -> void:
 	growth_preview.visible = growth_enabled
 	growth_footer.visible = growth_enabled
 	experience_purchase_button.visible = growth_enabled
-	experience_purchase_button.disabled = not growth_enabled or purchase_cost <= 0 or GameData.player_gold < purchase_cost
-	var xp_gain := GameData.get_character_xp_per_purchase()
-	var after_xp := current_xp + xp_gain
-	growth_gain_label.text = "+%d EXP" % xp_gain if purchase_cost > 0 else "최대 성장"
-	growth_progress_label.text = "%d → %d" % [current_xp, mini(after_xp, xp_to_next)] if purchase_cost > 0 else ""
-	growth_next_label.text = ""
-	if purchase_cost > 0:
-		if after_xp >= xp_to_next:
-			growth_next_label.text = "구매 시 Lv.%d 도달" % (total_level + 1)
-		else:
-			growth_next_label.text = "구매 후 다음 레벨까지 %d EXP" % (xp_to_next - after_xp)
-		if GameData.player_gold < purchase_cost:
-			growth_next_label.text += " · 골드가 부족합니다"
-	experience_purchase_button.text = "경험치 구매  ·  %d G" % purchase_cost if purchase_cost > 0 else "최대 성장"
+	experience_purchase_button.disabled = growth_animation_running or not growth_enabled or purchase_cost <= 0 or GameData.player_gold <= 0
+	experience_purchase_button.text = "경험치 구매 (%d G → +%d EXP)" % [purchase_cost, GameData.get_character_xp_per_purchase()] if purchase_cost > 0 else "최대 성장"
+	_refresh_growth_detail_sections(stats, _projected_stats_for_purchase(selected_char_id, stats))
 
 
 func _refresh_chrome_ui() -> void:
@@ -490,21 +450,11 @@ func _refresh_chrome_ui() -> void:
 	var xp_gain := GameData.get_character_xp_per_purchase() if cost > 0 else 0
 	chrome_level_label.text = "성장 Lv.%d" % total_level
 	chrome_exp_label.text = "%d / %d EXP" % [current_xp, xp_to_next]
-	chrome_bar.max_value = xp_to_next
-	chrome_bar.value = current_xp
-	chrome_gain_label.text = "+%d EXP" % xp_gain if cost > 0 else "최대 성장"
-	chrome_progress_label.text = "%d → %d" % [current_xp, mini(current_xp + xp_gain, xp_to_next)] if cost > 0 else ""
-	chrome_next_label.text = ""
-	if cost > 0:
-		var after_xp := current_xp + xp_gain
-		if after_xp >= xp_to_next:
-			chrome_next_label.text = "구매 시 Lv.%d 도달" % (total_level + 1)
-		else:
-			chrome_next_label.text = "구매 후 다음 레벨까지 %d EXP" % (xp_to_next - after_xp)
-		if GameData.player_gold < cost:
-			chrome_next_label.text += " · 골드가 부족합니다"
-	chrome_buy_button.text = "골드 투자  ·  %d G → +%d EXP" % [cost, xp_gain] if cost > 0 else "최대 성장"
-	chrome_buy_button.disabled = cost <= 0 or GameData.player_gold < cost
+	if not growth_animation_running:
+		chrome_bar.max_value = xp_to_next
+		chrome_bar.value = current_xp
+	chrome_buy_button.text = "경험치 구매 (%d G → +%d EXP)" % [cost, GameData.get_character_xp_per_purchase()] if cost > 0 else "최대 성장"
+	chrome_buy_button.disabled = growth_animation_running or cost <= 0 or GameData.player_gold <= 0
 
 	var current_stats := GameData.get_character_stat_manager(selected_char_id)
 	var projected := GameData.get_character_stat_manager(selected_char_id)
@@ -531,6 +481,137 @@ func _refresh_chrome_ui() -> void:
 		var current_spd := current_stats.base_spd * current_stats.move_speed_multiplier()
 		var projected_spd := projected.base_spd * projected.move_speed_multiplier()
 		spd_label.text = "%.2f → %.2f" % [current_spd, projected_spd]
+	_refresh_growth_detail_sections(current_stats, projected)
+
+
+func _build_growth_detail_sections(parent: Control) -> void:
+	var stats_title := MobileChrome.section_label("기본 능력치 · 강화 전 → 후")
+	parent.add_child(stats_title)
+	var stats_card := PanelContainer.new()
+	stats_card.add_theme_stylebox_override("panel", MobileChrome.surface())
+	growth_compare_box = GridContainer.new()
+	growth_compare_box.columns = 3
+	growth_compare_box.add_theme_constant_override("h_separation", 5)
+	growth_compare_box.add_theme_constant_override("v_separation", 5)
+	growth_compare_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats_card.add_child(growth_compare_box)
+	parent.add_child(stats_card)
+	var skills_title := MobileChrome.section_label("보유 스킬 · 예상 피해 비교")
+	parent.add_child(skills_title)
+	var skills_card := PanelContainer.new()
+	skills_card.add_theme_stylebox_override("panel", MobileChrome.surface())
+	growth_skill_box = GridContainer.new()
+	growth_skill_box.columns = 3
+	growth_skill_box.add_theme_constant_override("h_separation", 5)
+	growth_skill_box.add_theme_constant_override("v_separation", 5)
+	growth_skill_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	skills_card.add_child(growth_skill_box)
+	parent.add_child(skills_card)
+
+
+func _projected_stats_for_purchase(char_id: String, _current: StatManager) -> StatManager:
+	var projected := GameData.get_character_stat_manager(char_id)
+	var cost := GameData.get_character_experience_purchase_cost(char_id)
+	var xp := GameData.get_character_current_xp(char_id) + GameData.get_character_xp_per_purchase()
+	var requirement := GameData.get_character_xp_to_next(char_id)
+	var level_ups := 0
+	while cost > 0 and xp >= requirement:
+		xp -= requirement
+		requirement = maxi(1, ceili(float(requirement) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
+		level_ups += 1
+	for _level in range(level_ups):
+		for stat_name in GameData.get_character_growth_stats(char_id):
+			projected.set_stat(stat_name, projected.get_stat(stat_name) + 1)
+	return projected
+
+
+func _refresh_growth_detail_sections(current: StatManager, projected: StatManager) -> void:
+	if growth_compare_box == null or growth_skill_box == null:
+		return
+	for child in growth_compare_box.get_children():
+		child.queue_free()
+	for child in growth_skill_box.get_children():
+		child.queue_free()
+	for stat_name in StatManager.STAT_KEYS:
+		var stat_card := PanelContainer.new()
+		stat_card.custom_minimum_size = Vector2(0, 56)
+		stat_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stat_card.add_theme_stylebox_override("panel", UiStyle.sub_panel_style())
+		var stat_content := VBoxContainer.new()
+		stat_content.alignment = BoxContainer.ALIGNMENT_CENTER
+		stat_content.add_theme_constant_override("separation", 1)
+		stat_card.add_child(stat_content)
+		var name_label := UiStyle.make_label("%s %s" % [stat_name, ATTRIBUTE_NAMES.get(stat_name, stat_name)], 11, UiStyle.MUTED)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stat_content.add_child(name_label)
+		var value_label := UiStyle.make_label("%d → %d" % [current.get_stat(stat_name), projected.get_stat(stat_name)], 14, UiStyle.GOLD_BRIGHT)
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stat_content.add_child(value_label)
+		growth_compare_box.add_child(stat_card)
+
+	var shown := 0
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		var skill_id := str(GameData.get_equipped_skill(str(slot)))
+		if skill_id.is_empty():
+			continue
+		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
+		if meta.is_empty():
+			continue
+		var skill_card := PanelContainer.new()
+		skill_card.custom_minimum_size = Vector2(0, 72)
+		skill_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		skill_card.add_theme_stylebox_override("panel", UiStyle.sub_panel_style())
+		var skill_content := VBoxContainer.new()
+		skill_content.alignment = BoxContainer.ALIGNMENT_CENTER
+		skill_content.add_theme_constant_override("separation", 2)
+		skill_card.add_child(skill_content)
+		var skill_name := str(meta.get("name", meta.get("display_name", skill_id)))
+		var slot_label := UiStyle.make_label("%s  %s" % [str(slot).to_upper(), skill_name], 11, UiStyle.IVORY)
+		slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		skill_content.add_child(slot_label)
+		var result := UiStyle.make_label(_growth_skill_compare_text(skill_id, meta, current, projected), 12, UiStyle.GOLD_BRIGHT)
+		result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		skill_content.add_child(result)
+		growth_skill_box.add_child(skill_card)
+		shown += 1
+	if shown == 0:
+		growth_skill_box.add_child(UiStyle.make_label("장착된 스킬이 없습니다.", 12, UiStyle.MUTED))
+
+
+func _growth_skill_compare_text(skill_id: String, meta: Dictionary, current: StatManager, projected: StatManager) -> String:
+	var cast_type := str(meta.get("cast_type", ""))
+	if cast_type == "heal":
+		return "회복 스킬"
+	if cast_type == "passive":
+		return "패시브"
+	var uses_magic := bool(meta.get("uses_magic_power", false))
+	var before := _growth_skill_damage(skill_id, meta, current)
+	var after := _growth_skill_damage(skill_id, meta, projected)
+	return "%s %.0f → %.0f" % ["마법" if uses_magic else "물리", before, after]
+
+
+func _growth_skill_damage(skill_id: String, meta: Dictionary, stats: StatManager) -> float:
+	var uses_magic := bool(meta.get("uses_magic_power", false))
+	var power := stats.mag_atk() if uses_magic else stats.phys_atk()
+	power *= GameData.attack_damage_mult
+	var level := int(GameData.skill_levels.get(skill_id, 1))
+	var ratio := float(meta.get("base_dmg_ratio", 0.0)) + float(meta.get("dmg_step", 0.0)) * float(level - 1)
+	var multiplier := 1.0 + GameData.get_survival_bonus("damage") + GameData.get_survival_bonus("damage_reckless") + GameData.get_survival_bonus("skill_damage")
+	multiplier += GameData.get_survival_bonus("magic_damage") if uses_magic else GameData.get_survival_bonus("physical_damage")
+	if str(meta.get("bonus_type", "")) == "fire":
+		multiplier += GameData.get_survival_bonus("fire_damage")
+	if str(meta.get("bonus_type", "")) == "area":
+		multiplier += GameData.get_survival_bonus("area_damage")
+	var sequence := PackedFloat32Array(meta.get("effect_sequence_damage_ratios", PackedFloat32Array()))
+	if sequence.size() > 0:
+		var base_ratio := maxf(0.001, float(meta.get("base_dmg_ratio", 1.0)))
+		var sequence_total := 0.0
+		for hit_ratio in sequence:
+			sequence_total += float(hit_ratio) * ratio / base_ratio
+		return power * sequence_total * multiplier
+	return power * ratio * multiplier
 
 
 func _set_growth_feedback(text: String) -> void:
@@ -576,18 +657,78 @@ func _linked_value_text(stats: StatManager, stat_name: String) -> String:
 	return str(LINKED_STATS[stat_name][1]) % value
 
 func _on_purchase_experience() -> void:
-	var class_id := selected_char_id
-	var before_level := GameData.get_character_total_level(class_id)
-	if not GameData.purchase_character_experience(class_id):
+	if growth_animation_running:
 		return
-	var after_level := GameData.get_character_total_level(class_id)
-	var current_xp := GameData.get_character_current_xp(class_id)
-	var xp_to_next := GameData.get_character_xp_to_next(class_id)
-	if after_level > before_level:
-		UiStyle.play_sfx("level_up", -1.0)
-		_set_growth_feedback("캐릭터 레벨업!  Lv.%d  ·  다음 레벨까지 %d / %d EXP" % [after_level, current_xp, xp_to_next])
-	else:
-		_set_growth_feedback("경험치 +%d  ·  현재 %d / %d EXP  ·  남은 골드 %d G" % [GameData.get_character_xp_per_purchase(), current_xp, xp_to_next, GameData.player_gold])
+	var class_id := selected_char_id
+	var segments: Array[Dictionary] = []
+	var purchase_count := 0
+	growth_animation_running = true
+	while GameData.player_gold > 0:
+		var cost := GameData.get_character_experience_purchase_cost(class_id)
+		if cost <= 0 or GameData.player_gold < cost:
+			break
+		var before_level := GameData.get_character_total_level(class_id)
+		var before_xp := GameData.get_character_current_xp(class_id)
+		var before_need := GameData.get_character_xp_to_next(class_id)
+		if not GameData.purchase_character_experience(class_id):
+			break
+		purchase_count += 1
+		var remaining := GameData.get_character_xp_per_purchase()
+		var segment_level := before_level
+		var segment_xp := before_xp
+		var segment_need := before_need
+		while remaining > 0:
+			var applied := mini(remaining, segment_need - segment_xp)
+			segments.append({"level": segment_level, "from": segment_xp, "to": segment_xp + applied, "need": segment_need})
+			remaining -= applied
+			if remaining > 0:
+				segment_level += 1
+				segment_xp = 0
+				segment_need = maxi(1, ceili(float(segment_need) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
+			else:
+				segment_xp += applied
+	if purchase_count == 0:
+		growth_animation_running = false
+		_refresh_ui()
+		return
+	_animate_growth_segments(segments)
+
+
+func _animate_growth_segments(segments: Array[Dictionary]) -> void:
+	var reduce_motion := false
+	var bar: ProgressBar = chrome_bar if chrome_bar != null else character_exp_bar
+	if bar == null:
+		growth_animation_running = false
+		_refresh_ui()
+		return
+	for index in range(segments.size()):
+		var segment: Dictionary = segments[index]
+		var level := int(segment["level"])
+		var from_xp := int(segment["from"])
+		var to_xp := int(segment["to"])
+		var need := int(segment["need"])
+		bar.max_value = need
+		bar.value = from_xp
+		if chrome_bar != null:
+			chrome_level_label.text = "성장 Lv.%d" % level
+			chrome_exp_label.text = "%d / %d EXP" % [from_xp, need]
+		else:
+			total_level_label.text = "경험치"
+			character_exp_label.text = "%d / %d EXP" % [from_xp, need]
+		var duration := 0.16 if reduce_motion else 0.52
+		var tween := create_tween()
+		tween.tween_property(bar, "value", to_xp, duration)
+		await tween.finished
+		if chrome_bar != null:
+			chrome_exp_label.text = "%d / %d EXP" % [to_xp, need]
+		else:
+			character_exp_label.text = "%d / %d EXP" % [to_xp, need]
+		if to_xp >= need and index < segments.size() - 1:
+			await get_tree().create_timer(0.10 if reduce_motion else 0.20).timeout
+			bar.max_value = int(segments[index + 1]["need"])
+			bar.value = 0
+	growth_animation_running = false
+	_refresh_ui()
 
 
 func _wrap_detail_in_scroll() -> void:

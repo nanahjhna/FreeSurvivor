@@ -202,10 +202,15 @@ func _build_combat_log_popup() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	combat_log_popup.add_child(center)
+	UiStyle.center_modal(center, Vector2(12, 12))
 	var panel := UiStyle.make_panel()
 	panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.GOLD, Vector2(4, 4)))
 	var viewport_size := get_viewport().get_visible_rect().size
-	panel.custom_minimum_size = Vector2(minf(520.0, viewport_size.x - 32.0), minf(620.0, viewport_size.y - 48.0))
+	var safe := UiStyle.safe_insets(get_viewport())
+	panel.custom_minimum_size = Vector2(
+		minf(520.0, viewport_size.x - safe.x - safe.z - 24.0),
+		minf(620.0, viewport_size.y - safe.y - safe.w - 24.0)
+	)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(panel)
 	var margin := UiStyle.make_margin(panel, 18)

@@ -12,9 +12,11 @@ var _stick_radius: float = 1.0
 var _deadzone: float = 0.14
 var _floating_mode: bool = false
 var _touch_bounds: Rect2 = Rect2()
+const TOUCH_UI_PADDING := 6.0
 var reserved_bottom := 108.0
 var use_combat_layout := false
 var _rest_position := Vector2.ZERO
+var _touch_exclusion_controls: Array[Control] = []
 var _active_touch_id: int = -1
 var _mouse_pressed: bool = false
 var _move_vector: Vector2 = Vector2.ZERO
@@ -65,6 +67,8 @@ func _relayout() -> void:
 	var safe := UiStyle.safe_insets(get_viewport())
 	var left_margin: float = maxf(16.0, viewport_size.x * 0.035)
 	var bottom_margin: float = clampf(viewport_size.y * 0.12, 100.0, 175.0)
+	if use_combat_layout:
+		bottom_margin = maxf(bottom_margin, reserved_bottom)
 	_touch_bounds = Rect2(
 		visible_rect.position + Vector2(safe.x, safe.y),
 		viewport_size - Vector2(safe.x + safe.z, safe.y + safe.w)
@@ -79,6 +83,19 @@ func _relayout() -> void:
 	_knob.size = Vector2.ONE * knob_side
 	_reset_visual()
 
+
+func set_reserved_bottom(value: float) -> void:
+	reserved_bottom = maxf(0.0, value)
+	if is_inside_tree():
+		_relayout()
+
+func set_touch_exclusion_controls(controls: Array[Control]) -> void:
+	_touch_exclusion_controls.clear()
+	for control in controls:
+		if is_instance_valid(control):
+			_touch_exclusion_controls.append(control)
+
+
 func _reset_visual() -> void:
 	_base.position = _rest_position
 	_base.modulate.a = 0.55 if _floating_mode and use_combat_layout else 1.0
@@ -90,19 +107,50 @@ func _base_contains(viewport_position: Vector2) -> bool:
 	return _base.get_global_rect().has_point(viewport_position)
 
 func _can_start_touch(viewport_position: Vector2) -> bool:
+	if not _gameplay_input_enabled():
+		return false
 	if not _floating_mode:
 		return _base_contains(viewport_position)
 	if not use_combat_layout:
 		# In the village the whole safe screen is a movement surface. The stick
 		# follows the initial touch, so it can also be created on the right side.
 		return _touch_bounds.has_point(viewport_position)
-	# Keep movement on the left side, where no combat/action buttons are placed.
-	var top := _touch_bounds.size.y * 0.34
-	var left_control_area := Rect2(
-		_touch_bounds.position + Vector2(0, top),
-		Vector2(_touch_bounds.size.x * 0.55, maxf(0.0, _touch_bounds.size.y - top - reserved_bottom))
+	return _combat_touch_footprint_is_clear(viewport_position)
+
+func _gameplay_input_enabled() -> bool:
+	if get_tree().paused:
+		return false
+	return not use_combat_layout or GameManager.current_state == GameManager.GameState.PLAYING
+
+func _combat_touch_footprint_is_clear(viewport_position: Vector2) -> bool:
+	if not _touch_bounds.has_point(viewport_position):
+		return false
+	var base_rect := _floating_base_rect(viewport_position)
+	var knob_extent := maxf(0.0, _stick_radius - _knob.size.x * 0.5 - 3.0) + _knob.size.x * 0.5
+	var knob_motion_rect := Rect2(
+		viewport_position - Vector2.ONE * knob_extent,
+		Vector2.ONE * knob_extent * 2.0
 	)
-	return left_control_area.has_point(viewport_position)
+	if not _touch_bounds.encloses(base_rect) or not _touch_bounds.encloses(knob_motion_rect):
+		return false
+	for control in _touch_exclusion_controls:
+		if not is_instance_valid(control) or not control.is_visible_in_tree():
+			continue
+		var exclusion_rect := control.get_global_rect()
+		if exclusion_rect.size.x <= 0.0 or exclusion_rect.size.y <= 0.0:
+			continue
+		exclusion_rect = exclusion_rect.grow(TOUCH_UI_PADDING)
+		if base_rect.intersects(exclusion_rect) or knob_motion_rect.intersects(exclusion_rect):
+			return false
+	return true
+
+func _floating_base_rect(viewport_position: Vector2) -> Rect2:
+	var max_position := _touch_bounds.end - _base.size
+	var base_position := Vector2(
+		clampf(viewport_position.x - _base.size.x * 0.5, _touch_bounds.position.x, max_position.x),
+		clampf(viewport_position.y - _base.size.y * 0.5, _touch_bounds.position.y, max_position.y)
+	)
+	return Rect2(base_position, _base.size)
 
 func _place_floating_base(viewport_position: Vector2) -> void:
 	var max_position := _touch_bounds.end - _base.size
@@ -177,14 +225,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
-	if get_tree().paused and (_active_touch_id >= 0 or _mouse_pressed):
+	var input_enabled := _gameplay_input_enabled()
+	if not input_enabled and (_active_touch_id >= 0 or _mouse_pressed):
 		_active_touch_id = -1
 		_mouse_pressed = false
 		_move_vector = Vector2.ZERO
 		_reset_visual()
 	# Keep the mobile stick visible as a visual affordance even before the first
 	# touch. On touch, floating mode still moves it to the finger position.
-	_base.visible = not get_tree().paused
+	_base.visible = input_enabled
 	if not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("player") as PlayerCharacter
 		if _player == null:

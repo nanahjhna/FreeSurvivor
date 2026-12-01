@@ -3,6 +3,7 @@ extends Control
 signal action_requested
 
 var card: PanelContainer
+var _center: CenterContainer
 var banner: PanelContainer
 var emblem: PanelContainer
 var stat_section: VBoxContainer
@@ -25,9 +26,11 @@ func _ready() -> void:
 	)
 	add_child(scrim)
 	var center := CenterContainer.new()
+	_center = center
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
+	UiStyle.center_modal(center, Vector2(12, 12))
 	card = UiStyle.make_panel()
 	card.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.RUST, Vector2(4, 4)))
 	center.add_child(card)
@@ -99,9 +102,10 @@ func _fit() -> void:
 	var safe := UiStyle.safe_insets(get_viewport())
 	var viewport_size := get_viewport_rect().size
 	var compact := viewport_size.y >= viewport_size.x and viewport_size.x < 600.0
+	UiStyle.center_modal(_center, Vector2(12, 12))
 	card.custom_minimum_size = Vector2(
-		maxf(1.0, minf(620.0, viewport_size.x - safe.x - safe.z - 28.0)),
-		maxf(1.0, minf(760.0, viewport_size.y - safe.y - safe.w - 28.0))
+		maxf(1.0, minf(620.0, viewport_size.x - safe.x - safe.z - 24.0)),
+		maxf(1.0, minf(760.0, viewport_size.y - safe.y - safe.w - 24.0))
 	)
 	emblem.custom_minimum_size = Vector2(104 if compact else 146, 104 if compact else 146)
 	title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(25 if compact else 33))

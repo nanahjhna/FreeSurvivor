@@ -161,6 +161,16 @@ func _register_hud_controls():
 	for control_name in _hud_controls:
 		var control: Control = _hud_controls[control_name]
 		_hud_defaults[control_name] = _capture_hud_control(control)
+	_update_mobile_dpad_touch_exclusions()
+
+func _update_mobile_dpad_touch_exclusions() -> void:
+	if not is_instance_valid(dpad) or not dpad.has_method("set_touch_exclusion_controls"):
+		return
+	var controls: Array[Control] = []
+	for control_value in _hud_controls.values():
+		if control_value is Control:
+			controls.append(control_value)
+	dpad.call("set_touch_exclusion_controls", controls)
 
 func _capture_hud_control(control: Control) -> Dictionary:
 	return {"position": control.position, "size": control.size, "scale": control.scale, "modulate": control.modulate, "visible": control.visible, "mouse_filter": control.mouse_filter, "anchors": [control.anchor_left, control.anchor_top, control.anchor_right, control.anchor_bottom], "offsets": [control.offset_left, control.offset_top, control.offset_right, control.offset_bottom]}
@@ -248,12 +258,13 @@ func _fit_hud_editor() -> void:
 		return
 	var viewport_size := viewport.get_visible_rect().size
 	var safe := UiStyle.safe_insets(viewport)
+	var center_shift := UiStyle.safe_center_offset(viewport)
 	var width := minf(360.0, viewport_size.x - safe.x - safe.z - 24.0)
 	var height := minf(500.0, viewport_size.y - safe.y - safe.w - 32.0)
-	_hud_editor.offset_left = -width * 0.5
-	_hud_editor.offset_right = width * 0.5
-	_hud_editor.offset_top = -height * 0.5
-	_hud_editor.offset_bottom = height * 0.5
+	_hud_editor.offset_left = center_shift.x - width * 0.5
+	_hud_editor.offset_right = center_shift.x + width * 0.5
+	_hud_editor.offset_top = center_shift.y - height * 0.5
+	_hud_editor.offset_bottom = center_shift.y + height * 0.5
 	_hud_editor.custom_minimum_size = Vector2(width, height)
 
 func _make_hud_slider(parent: VBoxContainer, caption: String, minimum: float, maximum: float, initial: float) -> HSlider:
@@ -400,10 +411,27 @@ func _layout_battle_hud() -> void:
 	$MinimapContainer.offset_bottom = 272 + safe.y
 	$MinimapContainer.offset_left = -176 - safe.z
 	$MinimapContainer.offset_right = -16 - safe.z
-	camera_zoom_control.offset_top = 184 + safe.y
-	camera_zoom_control.offset_bottom = 228 + safe.y
+	var compact_portrait := screen.y >= screen.x and screen.x < 600.0
+	camera_zoom_control.offset_top = (284.0 if compact_portrait else 184.0) + safe.y
+	camera_zoom_control.offset_bottom = camera_zoom_control.offset_top + 44.0
+	_update_mobile_dpad_reserved_bottom()
 	if is_instance_valid(_action_scrim):
 		_action_scrim.offset_top = -clampf(screen.y * 0.31, 190.0, 360.0)
+
+
+func _update_mobile_dpad_reserved_bottom() -> void:
+	if dpad == null or not is_instance_valid(dpad) or action_dock == null:
+		return
+	if not dpad.has_method("set_reserved_bottom"):
+		return
+	var viewport := get_viewport()
+	var screen := viewport.get_visible_rect().size
+	var safe := UiStyle.safe_insets(viewport)
+	var usable_width := screen.x - safe.x - safe.z
+	var reference_width := usable_width if screen.y >= screen.x else minf(usable_width, 630.0)
+	var reference_scale := reference_width / 552.0
+	dpad.call("set_reserved_bottom",
+		action_dock.get_combined_minimum_size().y + 32.0 * reference_scale + 12.0)
 
 
 func _style_native_hud() -> void:
@@ -1062,6 +1090,8 @@ func _build_mobile_dpad():
 	dpad = VIRTUAL_DPAD.instantiate()
 	dpad.set("use_combat_layout", true)
 	add_child(dpad)
+	call_deferred("_update_mobile_dpad_reserved_bottom")
+	call_deferred("_update_mobile_dpad_touch_exclusions")
 
 func _cast_skill(key: String):
 	_resolve_skill_manager()

@@ -28,6 +28,7 @@ var _camera_angle_value: Label
 var _camera_direction_value: Label
 var _camera_distance_value: Label
 var _camera_settings_changed := false
+var _updating_camera_controls := false
 var _approved_settings: REFERENCE_SCREEN
 
 func _ready():
@@ -245,6 +246,7 @@ func _build_camera_section():
 	_camera_mode_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_camera_mode_option.custom_minimum_size.y = 40
 	_camera_mode_option.add_item("고정 쿼터뷰", 0)
+	_camera_mode_option.add_item("캐릭터 추적 숄더뷰", 1)
 	_camera_mode_option.item_selected.connect(_on_camera_settings_changed)
 	mode_row.add_child(_camera_mode_option)
 	_camera_angle_slider = _add_camera_slider("기울기", 20.0, 75.0, 1.0)
@@ -283,29 +285,46 @@ func _refresh_camera_controls():
 	var player := _get_camera_player()
 	if _camera_box == null:
 		return
-	# The village intentionally stays first-person. Camera tuning is only
-	# exposed in combat, where the existing quarter-view camera is used.
+	# The village uses its own shoulder camera; these controls apply to stages.
 	_camera_box.visible = player != null and GameManager.current_location != GameManager.Location.LOBBY
 	if player == null:
 		return
-	# 캐릭터 추적뷰는 임시 비활성화 상태다.
-	GameData.camera_view_mode = "quarter"
-	_camera_mode_option.select(0)
-	_camera_angle_slider.set_value_no_signal(GameData.camera_elevation_degrees)
-	_camera_direction_slider.set_value_no_signal(GameData.camera_azimuth_degrees)
-	_camera_distance_slider.set_value_no_signal(GameData.camera_distance)
-	_update_camera_value_labels()
+	_camera_mode_option.select(1 if GameData.camera_view_mode == "shoulder" else 0)
+	_sync_camera_controls()
 
 func _get_camera_player() -> Node:
 	var scene := get_tree().current_scene
 	return scene.find_child("Player", true, false) if scene else null
 
-func _on_camera_settings_changed(_index: int):
+func _on_camera_settings_changed(index: int):
+	GameData.camera_view_mode = "shoulder" if _camera_mode_option.get_item_id(index) == 1 else "quarter"
+	_sync_camera_controls()
 	_apply_camera_settings()
 
 func _on_camera_slider_changed(_value: float):
+	if _updating_camera_controls:
+		return
 	_update_camera_value_labels()
 	_apply_camera_settings()
+
+func _sync_camera_controls():
+	var shoulder_view := GameData.camera_view_mode == "shoulder"
+	_updating_camera_controls = true
+	_camera_angle_slider.min_value = 25.0 if shoulder_view else 20.0
+	_camera_angle_slider.max_value = 55.0 if shoulder_view else 75.0
+	_camera_distance_slider.min_value = 4.0 if shoulder_view else 8.0
+	_camera_distance_slider.max_value = 12.0 if shoulder_view else 24.0
+	_camera_angle_slider.set_value_no_signal(
+		GameData.camera_shoulder_elevation_degrees if shoulder_view else GameData.camera_elevation_degrees
+	)
+	_camera_direction_slider.set_value_no_signal(
+		GameData.camera_shoulder_azimuth_degrees if shoulder_view else GameData.camera_azimuth_degrees
+	)
+	_camera_distance_slider.set_value_no_signal(
+		GameData.camera_shoulder_distance if shoulder_view else GameData.camera_distance
+	)
+	_updating_camera_controls = false
+	_update_camera_value_labels()
 
 func _update_camera_value_labels():
 	if _camera_angle_value: _camera_angle_value.text = "%d°" % roundi(_camera_angle_slider.value)
@@ -326,22 +345,26 @@ func _apply_camera_settings():
 		camera.set("first_person_fov", 72.0)
 		camera.call("snap_to_target")
 		return
-	# 캐릭터 추적뷰는 다시 활성화하기 전까지 설정할 수 없게 한다.
-	GameData.camera_view_mode = "quarter"
-	GameData.camera_elevation_degrees = _camera_angle_slider.value
-	GameData.camera_azimuth_degrees = _camera_direction_slider.value
-	GameData.camera_distance = _camera_distance_slider.value
-	camera.set("quarter_view_enabled", true)
-	camera.set("back_view_enabled", false)
+	var shoulder_view := GameData.camera_view_mode == "shoulder"
+	if shoulder_view:
+		GameData.camera_shoulder_elevation_degrees = _camera_angle_slider.value
+		GameData.camera_shoulder_azimuth_degrees = _camera_direction_slider.value
+		GameData.camera_shoulder_distance = _camera_distance_slider.value
+	else:
+		GameData.camera_elevation_degrees = _camera_angle_slider.value
+		GameData.camera_azimuth_degrees = _camera_direction_slider.value
+		GameData.camera_distance = _camera_distance_slider.value
+	camera.set("quarter_view_enabled", not shoulder_view)
+	camera.set("back_view_enabled", shoulder_view)
 	camera.set("first_person_enabled", false)
 	camera.set("quarter_elevation_degrees", GameData.camera_elevation_degrees)
-	camera.set("back_elevation_degrees", GameData.camera_elevation_degrees)
 	camera.set("quarter_azimuth_degrees", GameData.camera_azimuth_degrees)
-	camera.set("back_yaw_offset_degrees", 180.0 + GameData.camera_azimuth_degrees)
 	camera.set("quarter_distance", GameData.camera_distance)
-	camera.set("back_distance", GameData.camera_distance)
+	camera.set("back_elevation_degrees", GameData.camera_shoulder_elevation_degrees)
+	camera.set("back_yaw_offset_degrees", GameData.camera_shoulder_azimuth_degrees)
+	camera.set("back_distance", GameData.camera_shoulder_distance)
 	camera.set("min_back_distance", 4.0)
-	camera.set("max_back_distance", 24.0)
+	camera.set("max_back_distance", 12.0)
 	camera.call("snap_to_target")
 	_camera_settings_changed = true
 

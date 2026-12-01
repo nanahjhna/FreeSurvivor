@@ -31,13 +31,17 @@ func _build_ui():
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
+	UiStyle.center_modal(center, Vector2(12, 12))
 
 	var panel := UiStyle.make_panel()
 	center.add_child(panel)
-	var portrait := UiStyle.fit_modal(panel, Vector2(700, 1050))
+	var safe := UiStyle.safe_insets(get_viewport())
+	var modal_padding := Vector2(16 + maxf(safe.x, safe.z), 24 + maxf(safe.y, safe.w))
+	var portrait := UiStyle.fit_modal(panel, Vector2(700, 1050), modal_padding)
 	get_viewport().size_changed.connect(func():
 		var safe := UiStyle.safe_insets(get_viewport())
 		UiStyle.fit_modal(panel, Vector2(700, 1050), Vector2(16 + maxf(safe.x, safe.z), 24 + maxf(safe.y, safe.w)))
+		UiStyle.center_modal(center, Vector2(12, 12))
 	)
 
 	var margin := UiStyle.make_margin(panel, 16 if portrait else 24)

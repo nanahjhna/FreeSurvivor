@@ -70,6 +70,8 @@ func _run() -> void:
 		_check(UiFeedback._detail_scroll.scroll_vertical == 0, "popup opened scrolled away from the top")
 	_check(not UiFeedback._detail_rows.get_children().is_empty(), "popup detail rows are empty")
 	_check(UiFeedback._detail_panel.size.y > 0.0, "popup panel has no visible height")
+	var minimum_popup_width := minf(280.0, maxf(1.0, get_viewport().get_visible_rect().size.x - 24.0))
+	_check(UiFeedback._detail_panel.size.x >= minimum_popup_width - 1.0, "skill popup width collapsed and would stack text vertically")
 	var popup_height_limit := get_viewport().get_visible_rect().size.y - 24.0
 	_check(UiFeedback._detail_panel.size.y <= popup_height_limit + 1.0, "popup exceeds the visible viewport")
 	UiFeedback.call("_close_detail_popup")

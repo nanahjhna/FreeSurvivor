@@ -271,10 +271,15 @@ func _build_fast_travel_menu():
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fast_travel_root.add_child(center)
+	UiStyle.center_modal(center, Vector2(12, 12))
 	var panel := UiStyle.make_panel()
 	var viewport_size := get_viewport().get_visible_rect().size
+	var safe := UiStyle.safe_insets(get_viewport())
 	var portrait := viewport_size.y >= viewport_size.x
-	panel.custom_minimum_size = Vector2(minf(viewport_size.x - 32.0, 620.0), 0)
+	panel.custom_minimum_size = Vector2(
+		minf(viewport_size.x - safe.x - safe.z - 24.0, 620.0),
+		0
+	)
 	center.add_child(panel)
 	var margin := UiStyle.make_margin(panel, 18 if portrait else 24)
 	var box := VBoxContainer.new()

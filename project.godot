@@ -8,6 +8,10 @@
 
 config_version=5
 
+[admob]
+
+general/ios/enabled=false
+
 [application]
 
 config/name="FreeSurvivor"
@@ -41,6 +45,10 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/admob/plugin.cfg")
+
 [filesystem]
 
 import/blender/enabled=false
@@ -65,13 +73,3 @@ renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 scaling_3d/scale.android=0.8
 lights_and_shadows/directional_shadow/size.android=1024
-
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/admob/plugin.cfg")
-
-[admob]
-
-general/android/enabled=true
-general/android/app_id="ca-app-pub-3940256099942544~3347511713"
-general/ios/enabled=false
