@@ -271,8 +271,11 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 		row.add_theme_constant_override("separation", 10)
 		var label := UiStyle.make_label(str(entry.get("label", "")), 14, UiStyle.IVORY)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(label)
 		var value := UiStyle.make_label(str(entry.get("value", "")), 14, UiStyle.GOLD_BRIGHT)
+		value.custom_minimum_size.x = 96.0
+		value.size_flags_horizontal = Control.SIZE_SHRINK_END
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(value)
@@ -487,7 +490,8 @@ func _build_confirm():
 
 	_confirm_body = UiStyle.make_label("", 13, UiStyle.MUTED)
 	_confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_confirm_body.custom_minimum_size = Vector2(0, 0)
+	_confirm_body.custom_minimum_size = Vector2(220, 42)
+	_confirm_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_child(_confirm_body)
 
 	var buttons := HBoxContainer.new()

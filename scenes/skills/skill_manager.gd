@@ -36,6 +36,11 @@ const ENEMY_SCAN_INTERVAL := 0.10
 var _enemy_scan_timer := 0.0
 var _enemy_snapshot: Array[Node3D] = []
 var _effect_scene_cache: Dictionary = {}
+var _skill_sound_streams: Dictionary = {}
+var _missing_skill_sounds: Dictionary = {}
+## These slots sound better at the moment of impact. W/F use the cast start.
+const SKILL_SOUND_AT_IMPACT_SLOTS := ["q", "e", "d", "r"]
+const SKILL_SOUND_VOLUME_DB := -3.0
 
 func _ready():
 	player = get_parent() as Node3D
@@ -145,9 +150,7 @@ func try_cast(skill_key: String, target: Node3D = null, is_automatic: bool = fal
 		if is_automatic:
 			skill_auto_cast.emit(skill_key)
 		return true
-	var skill_sfx := get_tree().root.get_node_or_null("SfxManager")
-	if skill_sfx and skill_sfx.has_method("play"):
-		skill_sfx.play("skill_%s" % skill_key.to_lower(), -3.0)
+	_play_character_skill_sound(skill_key, meta, playback_rate)
 	_play_attack_skill(skill_key, ability_id, meta, target, playback_rate)
 	if is_automatic:
 		skill_auto_cast.emit(skill_key)
@@ -291,6 +294,67 @@ func _spawn_registered_effect(
 		effect.set_meta("effect_range", float(definition.get("effect_range", 0.0)))
 		get_tree().current_scene.add_child(effect)
 		effect.cast(player, target, direction.rotated(Vector3.UP, angle), damage_multiplier, definition)
+
+func _play_character_skill_sound(skill_key: String, meta: Dictionary, playback_rate: float) -> void:
+	var character := _get_active_character_data()
+	if character == null or character.skill_sounds.is_empty():
+		return
+	var sound_path := str(character.skill_sounds.get(skill_key, ""))
+	if sound_path.is_empty():
+		return
+	var stream := _get_skill_sound_stream(sound_path)
+	if stream == null:
+		return
+	var delay := _get_skill_sound_delay(skill_key, meta, playback_rate)
+	if delay <= 0.0:
+		_spawn_skill_sound(stream)
+		return
+	get_tree().create_timer(delay, false).timeout.connect(_spawn_skill_sound.bind(stream))
+
+func _get_active_character_data() -> CharacterData:
+	var character_id := GameData.get_leader_id()
+	if character_id.is_empty():
+		character_id = GameData.active_character_id
+	if character_id.is_empty():
+		return null
+	return CharacterRegistry.get_by_id(character_id)
+
+func _get_skill_sound_delay(skill_key: String, meta: Dictionary, playback_rate: float) -> float:
+	if not SKILL_SOUND_AT_IMPACT_SLOTS.has(skill_key):
+		return 0.0
+	var impact_times := PackedFloat32Array(meta.get("effect_sequence_delays", PackedFloat32Array()))
+	var impact_delay := float(meta.get("impact_delay", 0.0))
+	if not impact_times.is_empty():
+		impact_delay = impact_times[0]
+	return maxf(0.0, impact_delay) / maxf(0.01, playback_rate)
+
+func _spawn_skill_sound(stream: AudioStream) -> void:
+	if stream == null or not is_inside_tree():
+		return
+	var audio := AudioStreamPlayer.new()
+	audio.stream = stream
+	audio.volume_db = SKILL_SOUND_VOLUME_DB
+	audio.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	add_child(audio)
+	audio.finished.connect(audio.queue_free)
+	audio.play()
+
+func _get_skill_sound_stream(sound_path: String) -> AudioStream:
+	if _skill_sound_streams.has(sound_path):
+		return _skill_sound_streams[sound_path] as AudioStream
+	if not ResourceLoader.exists(sound_path):
+		if not _missing_skill_sounds.has(sound_path):
+			_missing_skill_sounds[sound_path] = true
+			push_warning("캐릭터 스킬 사운드를 찾을 수 없습니다: %s" % sound_path)
+		return null
+	var stream := ResourceLoader.load(sound_path) as AudioStream
+	if stream == null:
+		if not _missing_skill_sounds.has(sound_path):
+			_missing_skill_sounds[sound_path] = true
+			push_warning("캐릭터 스킬 사운드를 불러오지 못했습니다: %s" % sound_path)
+		return null
+	_skill_sound_streams[sound_path] = stream
+	return stream
 
 func get_cooldown(skill_key: String) -> float:
 	return float(cooldowns.get(skill_key, 0.0))

@@ -681,8 +681,18 @@ static func fit_modal(panel: Control, maximum_size: Vector2, padding: Vector2 = 
 		minf(maximum_size.x, viewport_size.x - padding.x * 2.0),
 		minf(maximum_size.y, viewport_size.y - padding.y * 2.0)
 	)
+	target = Vector2(maxf(1.0, target.x), maxf(1.0, target.y))
 	panel.custom_minimum_size = target
 	if panel.get_parent() is CanvasLayer:
+		# CanvasLayer 직속 Control은 씬에 저장된 좌상단/중앙 앵커가
+		# 섞여 있을 수 있으므로, 매번 중앙 앵커를 명시해 좌상단으로
+		# 튀는 팝업을 방지합니다.
+		panel.anchor_left = 0.5
+		panel.anchor_top = 0.5
+		panel.anchor_right = 0.5
+		panel.anchor_bottom = 0.5
+		panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 		var center_shift := safe_center_offset(panel.get_viewport())
 		panel.offset_left = center_shift.x - target.x * 0.5
 		panel.offset_right = center_shift.x + target.x * 0.5
@@ -698,4 +708,16 @@ static func fit_centered_panel(panel: Control, maximum_size: Vector2, padding: V
 		minf(maximum_size.y, viewport_size.y - safe.y - safe.w - padding.y * 2.0)
 	)
 	panel.custom_minimum_size = Vector2(maxf(1.0, target.x), maxf(1.0, target.y))
+	if panel.get_parent() is CanvasLayer:
+		panel.anchor_left = 0.5
+		panel.anchor_top = 0.5
+		panel.anchor_right = 0.5
+		panel.anchor_bottom = 0.5
+		panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+		var center_shift := safe_center_offset(panel.get_viewport())
+		panel.offset_left = center_shift.x - target.x * 0.5
+		panel.offset_right = center_shift.x + target.x * 0.5
+		panel.offset_top = center_shift.y - target.y * 0.5
+		panel.offset_bottom = center_shift.y + target.y * 0.5
 	return viewport_size.y >= viewport_size.x

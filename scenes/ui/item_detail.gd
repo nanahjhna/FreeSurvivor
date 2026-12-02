@@ -104,7 +104,7 @@ func _fit() -> void:
 	var compact := viewport_size.y >= viewport_size.x and viewport_size.x < 600.0
 	UiStyle.center_modal(_center, Vector2(12, 12))
 	card.custom_minimum_size = Vector2(
-		maxf(1.0, minf(620.0, viewport_size.x - safe.x - safe.z - 24.0)),
+		maxf(280.0, minf(620.0, viewport_size.x - safe.x - safe.z - 24.0)),
 		maxf(1.0, minf(760.0, viewport_size.y - safe.y - safe.w - 24.0))
 	)
 	emblem.custom_minimum_size = Vector2(104 if compact else 146, 104 if compact else 146)

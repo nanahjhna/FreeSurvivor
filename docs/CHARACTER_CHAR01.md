@@ -93,6 +93,24 @@
 - D `검과 방패 공격` (`Sword_And_Shield_Attack`): 방패를 앞에 두고 검을 휘둘러 전방 여러 적을 공격합니다. 쿨다운 3.4초, 피해 계수 1.3, `wave_width_multiplier` 1.5.
 - F `검과 방패 시전` (`Sword_And_Shield_Casting`): 검과 방패를 들어 힘을 모아 전방에 마법 충격을 발생시킵니다. `animation_key`는 스킬 ID `Sword_And_Shield_Casting`이고 실제 재생 클립은 매핑 값 `Sword_And_Shield_Power_Up`입니다. 쿨다운 6.5초, 피해 계수 1.6, 마법 공격력을 사용합니다.
 
+### 4.3 스킬 사운드
+
+- `char01.tres`의 `skill_sounds`에 슬롯별 사운드 경로를 저장합니다. 다른 캐릭터나 공통 스킬 리소스에는 영향을 주지 않습니다.
+- 시전에 성공하면 `scenes/skills/skill_manager.gd`가 현재 리더의 `CharacterData.skill_sounds`를 읽어 재생합니다. 파일은 경로별로 한 번만 로드해 캐시하고, `SFX` 버스가 없으면 `Master`로 재생하며 볼륨은 `-3 dB`입니다.
+- Q/E/D/R은 `impact_delay`(또는 `effect_sequence_delays` 첫 값)에 맞춰 재생하고 스킬 재생 속도로 나눕니다. W/F는 시전 시작과 동시에 재생합니다.
+
+| 슬롯 | 사운드 파일 | 재생 시점 |
+| --- | --- | --- |
+| Q | `assets/audio/char01/q_universfield-punch-impact-hit-567196.mp3` | impact 0.45초 |
+| W | `assets/audio/char01/W_freesound_gamestudio-rpg-sword-attack-combo-28-388957.mp3` | 시전 시작 |
+| E | `assets/audio/char01/E_freesound_gamestudio-rpg-sword-attack-combo-39-388951.mp3` | impact 0.3초 |
+| R | `assets/audio/char01/R_freesound_community-medium-explosion-40472.mp3` | impact 0.96초 |
+| D | `assets/audio/char01/d_daviddumaisaudio-sword-slash-with-a-designed-impact-185434.mp3` | impact 0.5초 |
+| F | `assets/audio/char01/f_phatphrogstudio-rpg-female-attack-grunt-no-ai-481720.mp3` | 시전 시작 |
+
+- mp3 6개는 Godot에서 임포트되어 `.import` 사이드카가 생성되었습니다. 파일이 없거나 로드에 실패하면 경고를 경로당 1회만 출력하고 재생하지 않습니다.
+- 실제 편집기/Android 기기에서의 재생 타이밍과 볼륨은 아직 확인하지 않았습니다.
+
 ## 5. 애니메이션
 
 - `animation_profile = "swordsman"`
@@ -168,6 +186,7 @@
 - `assets/char/char01/char01.glb` (+ `char01.glb.import`, `sword_grip_import.gd`, `char01_*.png`)
 - `assets/rig/exported-model.glb`
 - `assets/weapon/SteelSword.fbx`
+- `assets/audio/char01/` (Q/W/E/R/D/F 스킬 mp3 6개)
 - `assets/ui/char01_reference.png`
 
 ### 7.3 코드
@@ -205,7 +224,7 @@
   - combat_style: `대검 베기와 연속 검격` vs `근접 검술`
 - 충돌은 임의로 코드를 고치지 않고 `docs/CHAT_HISTORY.md`, `docs/IMPLEMENTATION_STATUS.md`에 기록한 뒤 사용자 결정을 받습니다.
 
-## 9. 구현 상태 요약 (2026-11-26 기준)
+## 9. 구현 상태 요약 (2026-12-02 기준)
 
-- 구현: 검사 Q/W/E/R 스킬과 실제 GLB 클립 연결, R A→B→C 연속 검격, 기본공격 제거 후 액티브 스킬 전투로 전환, 자동 스킬 시전 연동.
-- 미확인: 실기기/에디터 화면에서의 타격 타이밍·검기 방향·시각 검증, Android 실기기 검증.
+- 구현: 검사 Q/W/E/R 스킬과 실제 GLB 클립 연결, R A→B→C 연속 검격, 기본공격 제거 후 액티브 스킬 전투로 전환, 자동 스킬 시전 연동, Q/W/E/R/D/F 슬롯별 스킬 사운드 재생.
+- 미확인: 실기기/에디터 화면에서의 타격 타이밍·검기 방향·시각 검증, 스킬 사운드 타이밍·볼륨, Android 실기기 검증.

@@ -44,6 +44,9 @@ extends Resource
 # Legacy migration fields. New characters should fill `skills` instead.
 @export_storage var skill_ids: Array[String] = []
 @export_storage var skill_loadout: Dictionary = {}
+## Combat slot -> sound file path played when this character casts that slot.
+## Example: {"q": "res://assets/audio/char01/q_example.mp3"}
+@export var skill_sounds: Dictionary = {}
 @export var signature_skill: String = ""
 @export var weapon_name: String = ""
 @export_enum("melee", "ranged") var attack_style: String = "melee"
