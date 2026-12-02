@@ -97,9 +97,6 @@ func _render_result(result: Dictionary) -> void:
 	for amount in damage.values():
 		total += float(amount)
 	body.add_child(MobileChrome.section_label("획득 보상"))
-	var growth := int(result.get("growth_currency_earned", 0))
-	if growth > 0:
-		_stat_row(body, "경험치", "+%d" % growth)
 	_add_reward_items(result)
 	body.add_child(MobileChrome.section_label("전투 기록"))
 	var metrics := HBoxContainer.new()

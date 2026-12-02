@@ -10,7 +10,6 @@ const BORDER := UiStyle.STEEL
 const TEXT := UiStyle.IVORY
 const MUTED := UiStyle.MUTED
 const ACCENT := UiStyle.GOLD_BRIGHT
-const MINT := UiStyle.RECOVERY
 const GOLD := UiStyle.GOLD_BRIGHT
 const GEM := UiStyle.GOLD
 const INK := UiStyle.PAPER_INK
@@ -327,7 +326,6 @@ static func make_wallet() -> HBoxContainer:
 	row.add_theme_constant_override("separation", 4)
 	row.add_child(_currency_chip("gold", GOLD))
 	row.add_child(_currency_chip("gems", GEM))
-	row.add_child(_currency_chip("growth", MINT))
 	row.add_child(_currency_chip("play_coins", GOLD))
 	return row
 
@@ -341,7 +339,6 @@ static func update_wallet(wallet: HBoxContainer) -> void:
 		return
 	_set_chip(wallet, "gold", "%s G" % _format_currency(GameData.player_gold))
 	_set_chip(wallet, "gems", "💎%s" % _format_currency(GameData.player_gems))
-	_set_chip(wallet, "growth", "✦%s" % _format_currency(GameData.player_growth_currency))
 	_set_chip(wallet, "play_coins", "🪙%d/%d" % [GameData.play_coins, GameData.PLAY_COIN_CAP])
 
 

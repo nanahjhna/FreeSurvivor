@@ -144,7 +144,6 @@ var _skill_shop_clips := PackedStringArray()
 var _built_in_motions: Dictionary = {}
 var _starting_combat_skills: Dictionary = {}
 var _shop_combat_skills: Dictionary = {}
-var player_growth_currency: int = 0
 var player_current_hp: float = 100.0
 var survival_bonuses: Dictionary = {}
 var survival_card_counts: Dictionary = {}
@@ -345,7 +344,6 @@ var last_battle_result: Dictionary = {
 	"kills": 0,
 	"survival_level": 1,
 	"gold_earned": 0,
-	"growth_currency_earned": 0,
 	"items_earned": []
 }
 
@@ -1012,14 +1010,11 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 	var first_clear = won and not stage.get("cleared", false)
 
 	var base_gold = int(round((kills * 12 + int(time_sec * 3.0)) * (1.0 + get_survival_bonus("gold"))))
-	var growth_earned: int = int(kills / 10.0) + int(time_sec / 60.0)
 	var earned_items: Array[String] = []
 
 	if won:
-		growth_earned += 1
 		if first_clear:
 			base_gold += stage.rewards.gold
-			growth_earned += 2
 			for itm in stage.rewards.items:
 				earned_items.append(str(itm))
 				_grant_reward_item(str(itm))
@@ -1030,7 +1025,6 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 
 	# Apply currencies
 	player_gold += base_gold
-	player_growth_currency += growth_earned
 
 	# Update Quests
 	_update_quest_progress("q_first_battle", kills)
@@ -1053,7 +1047,6 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 		"kills": kills,
 		"survival_level": player_level,
 		"gold_earned": base_gold,
-		"growth_currency_earned": growth_earned,
 		"cards_earned": [],
 		"items_earned": earned_items,
 		"stage_name": stage.name,
@@ -1088,7 +1081,7 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 	last_battle_result = {
 		"won": returned_to_town, "returned": returned_to_town, "time": time_sec,
 		"kills": kills, "survival_level": player_level, "gold_earned": paid_gold,
-		"gold_found": GameManager.dungeon_gold, "growth_currency_earned": 0,
+		"gold_found": GameManager.dungeon_gold,
 		"cards_earned": [], "items_earned": [], "stage_name": stage.get("name", "무한 던전"),
 		"difficulty": stage.get("difficulty", ""),
 		"damage_by_source": battle_damage_by_source.duplicate(),
@@ -1398,8 +1391,6 @@ func _serialize_runtime_state() -> Dictionary:
 	var state := {
 		"player_gold": player_gold,
 		"player_gems": player_gems,
-		"player_growth_currency": player_growth_currency,
-		"growth_system_version": 2,
 		"skill_loadout_version": SKILL_LOADOUT_VERSION,
 		"class_id": get_leader_id(),
 		"skill_loadout": skill_loadout,
@@ -1601,11 +1592,6 @@ func _apply_runtime_state(data: Dictionary):
 	begin_survival_run()
 	player_gold = int(data.get("player_gold", player_gold))
 	player_gems = int(data.get("player_gems", player_gems))
-	player_growth_currency = int(data.get("player_growth_currency", 0))
-	if int(data.get("growth_system_version", 1)) < 2:
-		# Legacy account level no longer grants combat power. Preserve its earned
-		# value as growth currency that can be exchanged for attribute points.
-		player_growth_currency += max(0, int(data.get("player_level", 1)) - 1)
 	player_current_hp = get_max_player_hp()
 
 	party_slots.assign([str(data.get("class_id", FIGHTER_ID))])
@@ -1848,7 +1834,6 @@ func activate_character_profile(character_id: String) -> bool:
 		return false
 	var shared_gold := player_gold
 	var shared_gems := player_gems
-	var shared_growth_currency := player_growth_currency
 	if not active_character_id.is_empty() and active_character_id != character_id:
 		_commit_active_profile()
 	var profile: Dictionary = character_profiles[character_id]
@@ -1860,7 +1845,6 @@ func activate_character_profile(character_id: String) -> bool:
 	_apply_runtime_state(state.duplicate(true))
 	player_gold = shared_gold
 	player_gems = shared_gems
-	player_growth_currency = shared_growth_currency
 	var class_id := str(profile.get("class_id", FIGHTER_ID))
 	party_slots.assign([class_id])
 	_set_character_skill_set(class_id)
@@ -2006,7 +1990,6 @@ func save_to_disk() -> bool:
 	save_dict["account_economy"] = {
 		"player_gold": player_gold,
 		"player_gems": player_gems,
-		"player_growth_currency": player_growth_currency,
 		"play_coins": play_coins,
 		"play_coin_last_regen_at": play_coin_last_regen_at,
 		"rewarded_ad_day_key": rewarded_ad_day_key,
@@ -2057,7 +2040,6 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 	if schema_version >= SAVE_SCHEMA_VERSION and saved_economy is Dictionary and not saved_economy.is_empty():
 		player_gold = maxi(0, int(saved_economy.get("player_gold", player_gold)))
 		player_gems = maxi(0, int(saved_economy.get("player_gems", player_gems)))
-		player_growth_currency = maxi(0, int(saved_economy.get("player_growth_currency", player_growth_currency)))
 		play_coins = int(saved_economy.get("play_coins", 0))
 		play_coin_last_regen_at = int(saved_economy.get("play_coin_last_regen_at", now_unix))
 		rewarded_ad_day_key = str(saved_economy.get("rewarded_ad_day_key", ""))
@@ -2244,7 +2226,6 @@ func reset_save():
 	pending_battle_entry_id = ""
 	_pending_rewarded_ad_requests.clear()
 	_processed_rewarded_ad_requests.clear()
-	player_growth_currency = 0
 	player_current_hp = 100.0
 	attack_damage_mult = 1.0
 	attack_speed_mult = 1.0
@@ -2291,7 +2272,6 @@ func reset_save():
 		"kills": 0,
 		"survival_level": 1,
 		"gold_earned": 0,
-		"growth_currency_earned": 0,
 		"cards_earned": [],
 		"items_earned": []
 	}

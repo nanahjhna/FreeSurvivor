@@ -180,13 +180,22 @@ func _build_standalone_layout() -> void:
 	var tabs_frame := PanelContainer.new()
 	tabs_frame.add_theme_stylebox_override("panel", MobileChrome.surface())
 	body.add_child(tabs_frame)
+	var tabs_scroll := ScrollContainer.new()
+	tabs_scroll.name = "StageTabsScroll"
+	tabs_scroll.custom_minimum_size.y = 46
+	tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UiStyle.hide_scrollbars(tabs_scroll)
+	tabs_frame.add_child(tabs_scroll)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 4)
-	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs_frame.add_child(tabs)
+	tabs.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tabs_scroll.add_child(tabs)
 	for id in GameData.stages:
 		var stage: Dictionary = GameData.stages[id]
 		var button := MobileChrome.filter_chip(str(STAGE_TAB_NAMES.get(id, stage.get("name", id))), false)
+		button.custom_minimum_size.x = 96
+		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		button.pressed.connect(_select_stage.bind(str(id)))
 		tabs.add_child(button)
 		stage_buttons[id] = button
@@ -377,10 +386,9 @@ func _refresh_wallet() -> void:
 	if chrome_wallet != null:
 		MobileChrome.update_wallet(chrome_wallet)
 	if wallet_label != null:
-		wallet_label.text = "골드 %s  ·  젬 %s  ·  성장 재화 %s" % [
+		wallet_label.text = "골드 %s  ·  젬 %s" % [
 			String.num_int64(GameData.player_gold),
-			String.num_int64(GameData.player_gems),
-			String.num_int64(GameData.player_growth_currency)
+			String.num_int64(GameData.player_gems)
 		]
 
 func _on_currency_changed(_gold: int, _gems: int) -> void:
