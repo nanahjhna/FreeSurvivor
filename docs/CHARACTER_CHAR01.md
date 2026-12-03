@@ -71,7 +71,7 @@
 - 예전 세이브의 장착 ID는 슬롯별로 현재 스킬로 정규화합니다. Q `One_Hand_Club_Combo` → `Great_Sword_Kick_Attack`, W `Great_Sword_Kick` → `Two_Hand_Sword_Combo`, R `Sword_Regular_A_Rec`/`B_Rec`/`C_RM` → `Sword_Dash_RM`이며, E는 기존 규칙대로 `Sword_Attack_Air_Vertical`을 사용합니다. 예전 기본 조합(E `Sword_Attack_Air_Vertical`, R `Sword_Dash_RM`)으로 저장된 세이브는 로드할 때 E `Sword_Dash_RM`, R `Sword_Attack_Air_Vertical`로 바꿉니다.
 - 정규화 결과는 영웅 상세와 전투 HUD·시전에 동일하게 사용되고, 프로필 전환 후에도 저장 장착이 유지됩니다. 저장값이 없는 D/F는 빈 칸으로 둡니다.
 - E `검 대시`는 시전 방향으로 4m 전진한 뒤 도착 지점에서 검기를 생성합니다. 이동 시간은 기준 0.3초이며 스킬 재생 속도에 비례해 단축됩니다. 대시 중에는 조이스틱·키보드·자동이동 입력을 무시하고 `move_and_slide()`로 충돌을 처리합니다. 애니메이션의 수평 루트 모션은 기존대로 제거된 상태입니다.
-- R `대검 도약 참격`은 게이지 충전 필살입니다. 전투 시간 1초당 2, 적 처치 1회당 10을 충전하고 100이 되면 수동으로만 시전할 수 있습니다. 시전 시 게이지를 소모하고, 전투 시작과 전투 재개 시 0으로 초기화합니다. Q/W/E/D/F는 자동 시전 대상이고 R은 자동 후보에서 제외됩니다.
+- R `대검 도약 참격`은 게이지 충전 필살입니다. 전투 시간 1초당 2, 적 처치 1회당 10을 충전하고, 게이지가 100이며 전투 `PLAYING` 상태이면 주변 적 수와 무관하게 즉시 자동 시전합니다. 수동 입력으로는 시전하지 않습니다. 시전 직전에 게이지·쿨다운·생존 상태를 다시 확인하며, 대기 중 조건이 깨지면 게이지와 쿨다운을 소모하지 않고 취소합니다. 시전 시 게이지를 소모하고, 전투 시작과 전투 재개 시 0으로 초기화합니다. Q/W/E/D/F는 기존 자동 시전 규칙을 유지합니다.
 
 ### 4.1 스킬 표
 
@@ -89,7 +89,7 @@
 - Q `대검 킥` (`Great_Sword_Kick_Attack`): 대검으로 강하게 차 전방의 적을 밀어냅니다. 쿨다운 3.0초, 피해 계수 1.5, impact_delay 0.45.
 - W `양손 검 콤보` (`Two_Hand_Sword_Combo`): 양손 검으로 베기를 연속 연결해 전방 여러 적을 공격합니다. `Sword_Regular_Combo` 클립을 재생하고, 쿨다운 2.8초, 피해 계수 1.45, 광역 판정, `wave_width_multiplier` 1.7.
 - E `검 대시` (`Sword_Dash_RM`): 검을 앞으로 내질러 빠르게 돌진하며 전방을 베어냅니다. 쿨다운 3.5초, 피해 계수 1.1, impact_delay 0.3.
-- R `대검 도약 참격` (`Great_Sword_Jump_Attack`): 도약하며 대검을 휘둘 착지 지점 주변의 적을 공격합니다. 쿨다운 6.0초, 피해 계수 1.9, `cast_pattern` `ground_impact`, 게이지 충전 필살.
+- R `대검 도약 참격` (`Great_Sword_Jump_Attack`): 도약하며 대검을 휘둘 착지 지점 주변의 적을 공격합니다. 쿨다운 6.0초, 피해 계수 1.9, `cast_pattern` `ground_impact`, 게이지 충전 필살. 게이지가 가득 차면 주변 적 수와 무관하게 자동 시전하며, `area_damage`는 피해만 높이고 범위는 `attack_range`만 늘립니다.
 - D `검과 방패 공격` (`Sword_And_Shield_Attack`): 방패를 앞에 두고 검을 휘둘러 전방 여러 적을 공격합니다. 쿨다운 3.4초, 피해 계수 1.3, `wave_width_multiplier` 1.5.
 - F `검과 방패 시전` (`Sword_And_Shield_Casting`): 검과 방패를 들어 힘을 모아 전방에 마법 충격을 발생시킵니다. `animation_key`는 스킬 ID `Sword_And_Shield_Casting`이고 실제 재생 클립은 매핑 값 `Sword_And_Shield_Power_Up`입니다. 쿨다운 6.5초, 피해 계수 1.6, 마법 공격력을 사용합니다.
 
@@ -98,14 +98,15 @@
 - `char01.tres`의 `skill_sounds`에 슬롯별 사운드 경로를 저장합니다. 다른 캐릭터나 공통 스킬 리소스에는 영향을 주지 않습니다.
 - 시전에 성공하면 `scenes/skills/skill_manager.gd`가 현재 리더의 `CharacterData.skill_sounds`를 읽어 재생합니다. 파일은 경로별로 한 번만 로드해 캐시하고, `SFX` 버스가 없으면 `Master`로 재생하며 볼륨은 `-3 dB`입니다.
 - Q/E/D/R은 `impact_delay`(또는 `effect_sequence_delays` 첫 값)에 맞춰 재생하고 스킬 재생 속도로 나눕니다. W/F는 시전 시작과 동시에 재생합니다.
+- 영웅 상세의 장착 스킬 카드를 누를 때도 선택 프로필의 슬롯 사운드를 같은 시점에 재생합니다. 상세 미리보기 애니메이션은 기본 속도 1.0으로 재생하며, `?` 상세 팝업과 다른 화면은 변경하지 않습니다.
 
 | 슬롯 | 사운드 파일 | 재생 시점 |
 | --- | --- | --- |
 | Q | `assets/audio/char01/q_universfield-punch-impact-hit-567196.mp3` | impact 0.45초 |
-| W | `assets/audio/char01/W_freesound_gamestudio-rpg-sword-attack-combo-28-388957.mp3` | 시전 시작 |
-| E | `assets/audio/char01/E_freesound_gamestudio-rpg-sword-attack-combo-39-388951.mp3` | impact 0.3초 |
-| R | `assets/audio/char01/R_freesound_community-medium-explosion-40472.mp3` | impact 0.96초 |
-| D | `assets/audio/char01/d_daviddumaisaudio-sword-slash-with-a-designed-impact-185434.mp3` | impact 0.5초 |
+| W | `assets/audio/char01/w_u_xg7ssi08yr-cartoon-punch-404407.mp3` | 시전 시작 |
+| E | `assets/audio/char01/e_freesounds-4u-explosion-1-422786.mp3` | impact 0.3초 |
+| R | `assets/audio/char01/r_freesound_community-medium-explosion-40472.mp3` | impact 0.96초 |
+| D | `assets/audio/char01/d_universfield-cartoon-explosion-impact-352744.mp3` | impact 0.5초 |
 | F | `assets/audio/char01/f_phatphrogstudio-rpg-female-attack-grunt-no-ai-481720.mp3` | 시전 시작 |
 
 - mp3 6개는 Godot에서 임포트되어 `.import` 사이드카가 생성되었습니다. 파일이 없거나 로드에 실패하면 경고를 경로당 1회만 출력하고 재생하지 않습니다.

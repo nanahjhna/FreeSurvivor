@@ -49,6 +49,14 @@ const HUD_CONFIG_PATH := "user://hud_layout.cfg"
 var _skill_panels: Dictionary = {}
 var _skill_manager_resolve_timer := 0.0
 const SKILL_MANAGER_RESOLVE_INTERVAL := 0.25
+var _ultimate_status_timer: float = 0.0
+var _ultimate_flash_until: int = 0
+var _ultimate_style_normal: StyleBoxFlat
+var _ultimate_style_ready: StyleBoxFlat
+var _ultimate_style_queued_on: StyleBoxFlat
+var _ultimate_style_queued_off: StyleBoxFlat
+var speed_button: Button
+var settings_button: Button
 
 const VIRTUAL_DPAD: PackedScene = preload("res://scenes/ui/virtual_dpad.tscn")
 const HUD_SURFACE := Color("#162333")
@@ -85,6 +93,10 @@ func _ready():
 	_update_skill_slot_labels()
 	_on_time_updated(GameManager.battle_time)
 	_on_leveled_up(GameData.player_level)
+	tree_exiting.connect(func():
+		if is_equal_approx(Engine.time_scale, 2.0):
+			Engine.time_scale = 1.0
+	)
 
 func _connect_signals():
 	GameManager.time_updated.connect(_on_time_updated)
@@ -122,6 +134,10 @@ func _resolve_skill_manager() -> Node:
 			_on_ultimate_charge_updated(
 				float(skill_manager.call("get_ultimate_charge")),
 				float(skill_manager.call("get_ultimate_charge_max")))
+	if skill_manager and skill_manager.has_signal("skill_auto_cast"):
+		if not skill_manager.skill_auto_cast.is_connected(_on_skill_auto_cast):
+			skill_manager.skill_auto_cast.connect(_on_skill_auto_cast)
+	_update_ultimate_status()
 	return skill_manager
 
 func _process(delta: float):
@@ -140,6 +156,10 @@ func _process(delta: float):
 		_indicator_update_timer = 0.0
 		indicator_overlay.queue_redraw()
 		_update_encounter_strip()
+	_ultimate_status_timer += delta
+	if _ultimate_status_timer >= 0.10:
+		_ultimate_status_timer = 0.0
+		_update_ultimate_status()
 
 func _build_infinite_dungeon_controls():
 	dungeon_gold_label = Label.new()
@@ -381,10 +401,10 @@ func _layout_battle_hud() -> void:
 	var reference_scale := reference_width / 552.0
 	var reference_left := safe.x + (usable_width - reference_width) * 0.5
 	top_status_panel.offset_left = reference_left + 14.0 * reference_scale
-	top_status_panel.offset_right = reference_left + reference_width - 14.0 * reference_scale - screen.x
-	top_status_panel.offset_top = roundf(73.0 * reference_scale) + safe.y
-	top_status_panel.offset_bottom = top_status_panel.offset_top + 72.0
-	var top_stats_width := maxf(96.0, 154.0 * reference_scale)
+	top_status_panel.offset_right = top_status_panel.offset_left + maxf(112.0, 132.0 * reference_scale)
+	top_status_panel.offset_top = roundf(18.0 * reference_scale) + safe.y
+	top_status_panel.offset_bottom = top_status_panel.offset_top + maxf(58.0, 66.0 * reference_scale)
+	var top_stats_width := maxf(140.0, 190.0 * reference_scale)
 	var top_stats_right := maxf(10.0, 18.0 * reference_scale)
 	bottom_stats_panel.offset_right = reference_left + reference_width - screen.x - top_stats_right
 	bottom_stats_panel.offset_left = bottom_stats_panel.offset_right - top_stats_width
@@ -563,11 +583,18 @@ func _style_action_panels():
 		"d": $BottomCenter/SkillContainer/SkillD,
 		"f": $BottomCenter/SkillContainer/SkillF
 	}
+	_ultimate_style_normal = UiStyle.art_panel(UiStyle.RUST, Vector2.ZERO, 0.93)
+	_ultimate_style_ready = _flat_style(HUD_SKILL_SURFACE, UiStyle.GOLD_BRIGHT, 2, 9)
+	_ultimate_style_queued_on = _flat_style(HUD_SKILL_SURFACE, UiStyle.GOLD, 2, 9)
+	_ultimate_style_queued_off = _flat_style(HUD_SKILL_SURFACE, HUD_BORDER, 1, 9)
 	for key in _skill_panels:
 		var skill_panel := _skill_panels[key] as Control
 		skill_panel.custom_minimum_size = Vector2(87, 83)
 		if skill_panel is Panel:
-			skill_panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2.ZERO, 0.93))
+			if str(key) == "r":
+				skill_panel.add_theme_stylebox_override("panel", _ultimate_style_normal)
+			else:
+				skill_panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2.ZERO, 0.93))
 		if str(key) == "r":
 			var gauge := ColorRect.new()
 			gauge.name = "UltimateGauge"
@@ -712,7 +739,7 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 		var info_value: Variant = tooltip_builder.call()
 		var info: Dictionary = info_value if info_value is Dictionary else {}
 		if skill_key == "r":
-			info["body"] = str(info.get("body", "")) + " · 필살 (게이지 충전 시 수동 사용)"
+			info["body"] = str(info.get("body", "")) + " · 자동 전용 (게이지 100% + 범위 내 적 8명)"
 		elif skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(skill_key):
 			info["body"] = str(info.get("body", "")) + " · 자동 사용: " + ("ON" if bool(skill_manager.call("is_skill_auto_enabled", skill_key)) else "OFF")
 		UiFeedback.show_tooltip(str(info.get("title", "")), str(info.get("body", "")), panel.get_global_rect().position + Vector2(0, panel.size.y + 8))
@@ -915,12 +942,12 @@ func _build_top_status_panel():
 	exp_bar.custom_minimum_size = Vector2(0, 9)
 	exp_bar.add_theme_stylebox_override("background", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 5))
 	exp_bar.add_theme_stylebox_override("fill", _flat_style(Color("#8bd4ae"), Color("#b5f2d1"), 1, 5))
-	for label in [level_label, dungeon_gold_label]:
+	for label in [dungeon_gold_label, level_label, kill_label]:
 		_reparent_control(label, stats)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
-		label.add_theme_color_override("font_color", UiStyle.IVORY if label == level_label else UiStyle.GOLD_BRIGHT)
+		label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(24 if label == dungeon_gold_label else 12))
+		label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT if label == dungeon_gold_label else UiStyle.MUTED)
 		UiStyle.ink_outline(label, 6)
 	$TopCenter.visible = false
 
@@ -934,17 +961,21 @@ func _build_bottom_stats_panel():
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 5)
 	bottom_stats_panel.add_child(row)
-	_reparent_control(kill_label, row)
-	kill_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	kill_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
-	kill_label.add_theme_color_override("font_outline_color", Color("#151019"))
-	kill_label.add_theme_constant_override("outline_size", 5)
-	_on_kill_count_changed(GameManager.kill_count)
+	speed_button = UiStyle.make_button("×1", Vector2(44, 40))
+	speed_button.name = "BattleSpeedButton"
+	speed_button.tooltip_text = "전투 배속 전환"
+	speed_button.pressed.connect(_toggle_battle_speed)
+	row.add_child(speed_button)
 	_reparent_control(pause_button, row)
 	pause_button.custom_minimum_size = Vector2(42, 40)
 	pause_button.text = "Ⅱ"
+	settings_button = UiStyle.make_button("⚙", Vector2(42, 40))
+	settings_button.name = "BattleSettingsButton"
+	settings_button.tooltip_text = "전투 설정"
+	settings_button.pressed.connect(_open_battle_settings)
+	row.add_child(settings_button)
 
 func _layout_dungeon_gold():
 	if dungeon_gold_label:
@@ -1007,17 +1038,18 @@ func _layout_encounter_strip():
 	var reference_width := usable_width if screen.y >= screen.x else minf(usable_width, 630.0)
 	var reference_scale := reference_width / 552.0
 	var reference_left := safe.x + (usable_width - reference_width) * 0.5
-	var reserved_width := maxf(110.0, 174.0 * reference_scale)
+	var center_x := screen.x * 0.5
+	var strip_width := clampf(166.0 * reference_scale, 142.0, 190.0)
 	var compact := screen.x < 390.0
-	encounter_strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	encounter_strip.offset_left = reference_left + 14.0 * reference_scale
-	encounter_strip.offset_right = reference_left + reference_width - reserved_width - screen.x
-	encounter_strip.offset_top = safe.y + 14.0 * reference_scale
-	encounter_strip.offset_bottom = safe.y + 70.0 * reference_scale
+	encounter_strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	encounter_strip.offset_left = center_x - strip_width * 0.5
+	encounter_strip.offset_right = center_x + strip_width * 0.5
+	encounter_strip.offset_top = safe.y + 12.0 * reference_scale
+	encounter_strip.offset_bottom = safe.y + 88.0 * reference_scale
 	battle_title_label.text = "전투 중" if compact else "전투 진행 중"
-	battle_title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12 if compact else 14))
+	battle_title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11 if compact else 12))
 	var timer_plate := time_label.get_parent() as PanelContainer
-	timer_plate.custom_minimum_size.x = clampf(100.0 * reference_scale, 70.0, 100.0)
+	timer_plate.custom_minimum_size.x = clampf(110.0 * reference_scale, 88.0, 120.0)
 
 func _update_encounter_strip():
 	if (boss_target == null or not is_instance_valid(boss_target) or bool(boss_target.get("is_dead"))) and _boss_scan_timer <= 0.0:
@@ -1056,6 +1088,12 @@ func _layout_minimap():
 func _style_hud_buttons():
 	MobileChrome.style_screen_secondary_action(pause_button)
 	pause_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
+	if speed_button:
+		MobileChrome.style_screen_secondary_action(speed_button)
+		speed_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
+	if settings_button:
+		MobileChrome.style_screen_secondary_action(settings_button)
+		settings_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(19))
 
 func _flat_style(bg: Color, border: Color, border_width: int, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -1117,6 +1155,22 @@ func _update_auto_battle_label():
 	else:
 		MobileChrome.style_screen_secondary_action(auto_battle_button)
 
+func _toggle_battle_speed() -> void:
+	Engine.time_scale = 1.0 if is_equal_approx(Engine.time_scale, 2.0) else 2.0
+	if speed_button:
+		speed_button.text = "×2" if is_equal_approx(Engine.time_scale, 2.0) else "×1"
+		speed_button.tooltip_text = "현재 전투 배속: %s" % speed_button.text
+
+func _open_battle_settings() -> void:
+	if GameManager.current_state == GameManager.GameState.PLAYING:
+		GameManager.pause_game()
+	var pause_menu := get_tree().get_first_node_in_group("pause_menu")
+	if pause_menu == null and get_tree().current_scene:
+		pause_menu = get_tree().current_scene.get_node_or_null("PauseMenu")
+	var settings_ui := pause_menu.get_node_or_null("SettingsUI") if pause_menu else null
+	if settings_ui and settings_ui.has_method("open"):
+		settings_ui.call("open")
+
 func _on_action_requested(action_id: String):
 	match action_id:
 		"skill_q", "skill_w", "skill_e", "skill_r", "skill_d", "skill_f":
@@ -1154,7 +1208,7 @@ func _skill_tooltip(key: String) -> Dictionary:
 		if skill_manager and is_instance_valid(skill_manager):
 			charge = float(skill_manager.call("get_ultimate_charge"))
 			charge_max = float(skill_manager.call("get_ultimate_charge_max"))
-		body += " · 필살 게이지 %d%% (충전 시 수동 사용)" % int(100.0 * charge / maxf(0.001, charge_max))
+		body += " · 필살 자동 전용 · 게이지 %d%% (범위 내 적 8명 필요)" % int(100.0 * charge / maxf(0.001, charge_max))
 	elif skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(key):
 		body += " · 자동 사용: %s (길게 눌러 전환)" % ("ON" if bool(skill_manager.call("is_skill_auto_enabled", key)) else "OFF")
 	body = UiStyle.single_line_text(body)
@@ -1272,7 +1326,7 @@ func _on_time_updated(time_sec: float):
 	var difficulty := 1 + int(floor(time_sec / 180.0))
 	time_label.text = "%02d:%02d" % [mins, secs]
 	stage_label.text = "난이도 %d" % difficulty
-	dungeon_gold_label.text = "💰 %d" % GameManager.dungeon_gold
+	dungeon_gold_label.text = "🪙 %d" % GameManager.dungeon_gold
 
 func _on_kill_count_changed(count: int):
 	kill_label.text = "⚔ %d" % count
@@ -1282,35 +1336,101 @@ func _on_skill_cooldown_updated(skill_key: String, current_cd: float, max_cd: fl
 	if panel == null:
 		return
 	var overlay := panel.get_node_or_null("CDOverlay") as ColorRect
-	var label := panel.get_node_or_null("CDLabel") as Label
-
-	if overlay and label:
+	if overlay:
 		if current_cd > 0.05:
 			overlay.visible = true
 			var ratio = current_cd / max_cd
 			overlay.anchor_top = 1.0 - ratio
+		else:
+			overlay.visible = false
+	if skill_key == "r":
+		_update_ultimate_status()
+		return
+	var label := panel.get_node_or_null("CDLabel") as Label
+	if label:
+		if current_cd > 0.05:
 			label.visible = true
 			label.text = "%.1f" % current_cd
 		else:
-			overlay.visible = false
 			label.visible = false
 
-func _on_ultimate_charge_updated(current: float, max_charge: float) -> void:
+func _on_ultimate_charge_updated(_current: float, _max_charge: float) -> void:
+	_update_ultimate_status()
+
+func _on_skill_auto_cast(skill_key: String) -> void:
+	if skill_key != "r":
+		return
+	_ultimate_flash_until = Time.get_ticks_msec() + 250
+	_update_ultimate_status()
+
+func _update_ultimate_status() -> void:
+	if skill_manager == null or not is_instance_valid(skill_manager) or not skill_manager.has_method("get_ultimate_status"):
+		return
 	var panel := _skill_panels.get("r") as Control
 	if panel == null:
 		return
+	var status_value: Variant = skill_manager.call("get_ultimate_status")
+	var status: Dictionary = status_value if status_value is Dictionary else {}
+	if status.is_empty():
+		return
+	var charge_ratio := float(status.get("charge_ratio", 0.0))
+	var cooldown := float(status.get("cooldown", 0.0))
+	var ready := bool(status.get("ready", false))
+	var queued := bool(status.get("queued", false))
+	var auto_enabled := bool(status.get("auto_enabled", true))
+	var unlocked := bool(status.get("unlocked", true))
+	var playing := bool(status.get("playing", false))
+	var player_alive := bool(status.get("player_alive", true))
+	var now := Time.get_ticks_msec()
+	var flashing := now < _ultimate_flash_until
 	var gauge := panel.get_node_or_null("UltimateGauge") as ColorRect
 	if gauge:
-		var ratio := clampf(current / maxf(0.001, max_charge), 0.0, 1.0)
-		gauge.visible = ratio > 0.001
-		gauge.anchor_right = ratio
+		gauge.visible = charge_ratio > 0.001
+		gauge.anchor_right = charge_ratio
 		gauge.offset_right = 0.0
-		gauge.color = UiStyle.GOLD_BRIGHT if ratio >= 0.999 else UiStyle.GOLD
-	var ready := current >= max_charge - 0.001
-	if panel is Panel and ready != bool(panel.get_meta("ultimate_ready", false)):
-		panel.set_meta("ultimate_ready", ready)
-		panel.add_theme_stylebox_override("panel", _flat_style(
-			HUD_SKILL_SURFACE, HUD_ACCENT if ready else HUD_BORDER, 2 if ready else 1, 9))
+		gauge.color = UiStyle.GOLD_BRIGHT if charge_ratio >= 0.999 else UiStyle.GOLD
+	var label := panel.get_node_or_null("CDLabel") as Label
+	if label:
+		label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
+		label.add_theme_color_override("font_color", UiStyle.IVORY)
+		if flashing:
+			label.text = "발동"
+			label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+			label.visible = true
+		elif cooldown > 0.05:
+			label.text = "%.1f" % cooldown
+			label.visible = true
+		elif not unlocked:
+			label.visible = false
+		elif not auto_enabled:
+			label.text = "OFF"
+			label.visible = true
+		elif not playing or not player_alive:
+			label.visible = false
+		elif queued:
+			label.text = "대기"
+			label.visible = true
+		elif charge_ratio < 0.999:
+			label.text = "%d%%" % int(round(charge_ratio * 100.0))
+			label.visible = true
+		elif ready:
+			label.text = "READY"
+			label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+			label.visible = true
+		else:
+			label.visible = false
+	var style: StyleBoxFlat = null
+	if ready or flashing:
+		style = _ultimate_style_ready
+	elif queued:
+		style = _ultimate_style_queued_on if int(now / 500) % 2 == 0 else _ultimate_style_queued_off
+	else:
+		style = _ultimate_style_normal
+	if panel is Panel and style != null:
+		var state_key := str(style.get_instance_id())
+		if str(panel.get_meta("ultimate_style_state", "")) != state_key:
+			panel.set_meta("ultimate_style_state", state_key)
+			panel.add_theme_stylebox_override("panel", style)
 
 
 func _on_pause_button_pressed():

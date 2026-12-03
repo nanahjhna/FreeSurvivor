@@ -40,8 +40,34 @@ static func mount(parent: Node) -> Control:
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.add_theme_constant_override("separation", 0)
 	root.add_child(column)
+	_bind_banner_inset(column, parent)
 	UiStyle.polish_screen_in(root)
 	return root
+
+
+static func _bind_banner_inset(column: Control, host: Node) -> void:
+	var refresh := func() -> void:
+		if not is_instance_valid(column):
+			return
+		var viewport := column.get_viewport()
+		column.offset_bottom = -UiStyle.banner_bottom_inset(viewport)
+	var viewport := column.get_viewport()
+	if viewport != null:
+		viewport.size_changed.connect(refresh)
+	var service := UiStyle.ad_service()
+	if service != null and service.has_signal("banner_inset_changed"):
+		service.banner_inset_changed.connect(refresh)
+	if is_instance_valid(host) and host.has_signal("visibility_changed"):
+		host.visibility_changed.connect(refresh)
+	column.tree_exiting.connect(func() -> void:
+		if is_instance_valid(viewport) and viewport.size_changed.is_connected(refresh):
+			viewport.size_changed.disconnect(refresh)
+		if is_instance_valid(service) and service.has_signal("banner_inset_changed") and service.banner_inset_changed.is_connected(refresh):
+			service.banner_inset_changed.disconnect(refresh)
+		if is_instance_valid(host) and host.has_signal("visibility_changed") and host.visibility_changed.is_connected(refresh):
+			host.visibility_changed.disconnect(refresh)
+	, CONNECT_ONE_SHOT)
+	refresh.call()
 
 
 static func _screen_background() -> GradientTexture2D:

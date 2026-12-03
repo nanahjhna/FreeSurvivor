@@ -211,12 +211,20 @@ func _build_bottom_menu():
 			menu_button.add_theme_constant_override("h_separation", 8 if normal else 3)
 			if menu_button == auto_move_button:
 				menu_button.text = "자동 이동" if normal else "이동"
+		var banner_inset := UiStyle.banner_bottom_inset(get_viewport())
 		hud_dock.offset_left = inset + safe.x
 		hud_dock.offset_right = -inset - safe.z
-		hud_dock.offset_bottom = -14 - safe.w
+		hud_dock.offset_bottom = -14 - safe.w - banner_inset
 		hud_dock.offset_top = hud_dock.offset_bottom - hud_dock.get_combined_minimum_size().y
 	hud_dock.minimum_size_changed.connect(fit)
 	get_viewport().size_changed.connect(fit)
+	var ad_service := UiStyle.ad_service()
+	if ad_service != null and ad_service.has_signal("banner_inset_changed"):
+		ad_service.banner_inset_changed.connect(fit)
+		tree_exiting.connect(func() -> void:
+			if is_instance_valid(ad_service) and ad_service.banner_inset_changed.is_connected(fit):
+				ad_service.banner_inset_changed.disconnect(fit)
+		, CONNECT_ONE_SHOT)
 	fit.call()
 
 func _build_objective_card() -> void:

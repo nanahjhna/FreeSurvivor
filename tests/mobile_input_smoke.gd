@@ -145,7 +145,7 @@ func _check_title_entry(title: Node) -> void:
 		return
 	if "--native-touch" in OS.get_cmdline_user_args():
 		Input.emulate_mouse_from_touch = false
-	var point := _title_art_point(title, Vector2(279, 647))
+	var point := _center(guest)
 	_touch(point, true)
 	_touch(point, false, 0, true)
 	await process_frame
@@ -155,14 +155,11 @@ func _check_title_entry(title: Node) -> void:
 	_check(transition.is_transitioning or current_scene != title, "guest tap did not start a scene transition")
 	if await _wait_for_scene("character_select.tscn"):
 		print("TITLE ENTRY ELAPSED MS: ", Time.get_ticks_msec() - started_at)
-		_check(current_scene.find_child("Approved_select", true, false) != null, "character selection did not finish building")
+		var mobile_chrome := current_scene.get_node_or_null("MobileChrome") as Control
+		var hero_grid := current_scene.find_child("HeroGrid", true, false) as GridContainer
+		_check(mobile_chrome != null and mobile_chrome.is_visible_in_tree(), "character selection UI did not finish building")
+		_check(hero_grid != null and hero_grid.is_visible_in_tree() and hero_grid.get_child_count() > 0, "character roster did not appear after guest entry")
 		_check(not paused, "character selection remained paused")
-
-
-func _title_art_point(title: Node, point: Vector2) -> Vector2:
-	var reference := title.get_node("Approved_title")
-	var artwork := reference.page.get_child(0) as TextureRect
-	return artwork.get_global_transform_with_canvas() * point
 
 
 func _check_title_resizing(title: Node) -> void:
@@ -171,14 +168,14 @@ func _check_title_resizing(title: Node) -> void:
 		root.size = window_size
 		await process_frame
 		await process_frame
-		await _tap_at(_title_art_point(title, Vector2(279, 743)))
+		await _tap(_find_button(title, "환경 설정"))
 		_check(settings.visible, "settings tap missed artwork after resize to %s" % str(window_size))
 		if settings.visible:
 			await _tap(_find_button(settings, "완료"))
 		_check(not settings.visible, "settings did not close after resize to %s" % str(window_size))
 		var guest := _find_button(title, "게스트로 시작")
 		if guest != null:
-			_check(guest.get_global_rect().has_point(_title_art_point(title, Vector2(279, 647))), "guest button did not align with artwork after resize to %s" % str(window_size))
+			_check(root.get_visible_rect().encloses(guest.get_global_rect()), "guest button extends beyond the viewport after resize to %s" % str(window_size))
 		print("TITLE WINDOW / VIEWPORT: ", root.size, " / ", root.get_visible_rect().size)
 
 
@@ -260,7 +257,12 @@ func _check_battle() -> void:
 	_check(skills.get_cooldown("q") > 0, "tap did not cast Q")
 
 	var data := root.get_node("GameData")
-	for row in SurvivalCardDatabase.CARD_ROWS:
+	var card_database_script := load("res://scripts/survival_card_database.gd") as Script
+	_check(card_database_script != null, "survival card database script did not load")
+	if card_database_script == null:
+		return
+	var card_rows: Array = card_database_script.get_script_constant_map().get("CARD_ROWS", [])
+	for row in card_rows:
 		data.survival_card_counts[str(row[0])] = 10000
 	manager.level_card_picks = 1
 	manager.enter_level_up()

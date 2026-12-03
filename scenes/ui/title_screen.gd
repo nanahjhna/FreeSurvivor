@@ -40,6 +40,13 @@ func _ready() -> void:
 	quit_button.accessibility_name = "종료"
 	_build_title_actions()
 	get_viewport().size_changed.connect(_layout)
+	var ad_service := UiStyle.ad_service()
+	if ad_service != null and ad_service.has_signal("banner_inset_changed"):
+		ad_service.banner_inset_changed.connect(_layout)
+		tree_exiting.connect(func() -> void:
+			if is_instance_valid(ad_service) and ad_service.banner_inset_changed.is_connected(_layout):
+				ad_service.banner_inset_changed.disconnect(_layout)
+		, CONNECT_ONE_SHOT)
 	var village_background := TITLE_BACKGROUND.new()
 	village_background.name = "TitleVillageBackground"
 	village_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -104,6 +111,7 @@ func prepare_transition(report_progress: Callable) -> void:
 func _layout() -> void:
 	var viewport_size := get_viewport_rect().size
 	var safe := UiStyle.safe_insets(get_viewport())
+	var banner_inset := UiStyle.banner_bottom_inset(get_viewport())
 	var title_box := $Center/VBox as VBoxContainer
 	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	var spacer := $Center/VBox/Spacer as Control
@@ -117,7 +125,7 @@ func _layout() -> void:
 		title_box.move_child(top_spacer, 0)
 	UiStyle.apply_safe_margins($Center, 24)
 	$Center.add_theme_constant_override("margin_top", ceili(safe.y + viewport_size.y * 0.053))
-	$Center.add_theme_constant_override("margin_bottom", ceili(safe.w + viewport_size.y * 0.065))
+	$Center.add_theme_constant_override("margin_bottom", ceili(safe.w + banner_inset + viewport_size.y * 0.065))
 	$Center/VBox/TitleGroup/MainTitle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(int(clampf(viewport_size.x * 0.086, 25, 37))))
 	$Center/VBox/TitleGroup/SecondTitle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(int(clampf(viewport_size.x * 0.075, 24, 32))))
 	var content_width := minf(viewport_size.x - safe.x - safe.z, 430.0)
@@ -125,9 +133,9 @@ func _layout() -> void:
 	title_action_root.offset_right = title_action_root.offset_left + content_width - viewport_size.x
 	title_footer_margin.add_theme_constant_override("margin_left", 14)
 	title_footer_margin.add_theme_constant_override("margin_right", 14)
-	title_footer_margin.add_theme_constant_override("margin_bottom", 14 + ceili(safe.w))
-	title_footer_margin.offset_top = -142 - safe.w
-	title_footer_shade.offset_top = -184 - safe.w
+	title_footer_margin.add_theme_constant_override("margin_bottom", 14 + ceili(safe.w + banner_inset))
+	title_footer_margin.offset_top = -142 - safe.w - banner_inset
+	title_footer_shade.offset_top = -184 - safe.w - banner_inset
 	$BottomLeft.anchor_top = 0.0
 	$BottomLeft.anchor_bottom = 0.0
 	$BottomLeft.offset_left = 16 + safe.x

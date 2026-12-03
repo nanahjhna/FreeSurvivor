@@ -20,6 +20,9 @@ var _coins_label: Label
 var _selected_label: Label
 var _status: Label
 var _buy: Button
+var _ad_status_label: Label
+var _diamond_ad_button: Button
+var _awaiting_rewarded_ad := false
 
 
 func _ready() -> void:
@@ -28,6 +31,11 @@ func _ready() -> void:
 	_build_ui()
 	GameData.skill_shop_updated.connect(_refresh_purchase)
 	GameData.currency_changed.connect(_on_currency_changed)
+	GameData.play_coin_wallet_changed.connect(_refresh_diamond_ad_bar)
+	RewardedAdService.state_changed.connect(_on_rewarded_ad_state_changed)
+	RewardedAdService.reward_completed.connect(_on_rewarded_ad_completed)
+	RewardedAdService.reward_cancelled.connect(_on_rewarded_ad_cancelled)
+	RewardedAdService.request_failed.connect(_on_rewarded_ad_failed)
 	get_viewport().size_changed.connect(_fit_preview)
 
 
@@ -49,6 +57,24 @@ func _build_ui() -> void:
 	var close := UiStyle.make_button("✕", Vector2(50, 48))
 	close.pressed.connect(close_screen)
 	header.add_child(close)
+
+	var ad_panel := PanelContainer.new()
+	ad_panel.name = "DiamondAdBar"
+	ad_panel.add_theme_stylebox_override("panel", UiStyle.sub_panel_style())
+	content.add_child(ad_panel)
+	var ad_row := HBoxContainer.new()
+	ad_row.add_theme_constant_override("separation", 8)
+	ad_panel.add_child(ad_row)
+	_ad_status_label = UiStyle.make_label("", 12, UiStyle.MUTED)
+	_ad_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ad_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ad_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ad_row.add_child(_ad_status_label)
+	_diamond_ad_button = UiStyle.make_button("광고 +5 💎", Vector2(124, 42))
+	_diamond_ad_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
+	_diamond_ad_button.tooltip_text = "보상 광고를 완료하면 다이아 5개를 받습니다."
+	_diamond_ad_button.pressed.connect(_on_diamond_ad_pressed)
+	ad_row.add_child(_diamond_ad_button)
 
 	_preview_panel = UiStyle.make_panel(UiStyle.ASPHALT)
 	_preview_panel.clip_contents = true
@@ -124,6 +150,7 @@ func _fit_preview() -> void:
 
 
 func open() -> void:
+	_awaiting_rewarded_ad = false
 	_source = GameData.get_skill_shop_library()
 	_motion_names.assign(_source.get_animation_list() if _source != null else PackedStringArray())
 	_motion_names.sort_custom(func(a: String, b: String):
@@ -143,9 +170,11 @@ func open() -> void:
 		_preview.set_portrait_active(true)
 	_rebuild_results("")
 	_refresh_purchase()
+	_refresh_diamond_ad_bar()
 
 
 func close_screen() -> void:
+	_awaiting_rewarded_ad = false
 	if _preview != null:
 		_preview.clear_clip_preview()
 		_preview.set_portrait_active(false)
@@ -240,6 +269,74 @@ func _refresh_purchase() -> void:
 
 func _on_currency_changed(_gold: int, _gems: int) -> void:
 	_refresh_purchase()
+	_refresh_diamond_ad_bar()
+
+
+func _refresh_diamond_ad_bar() -> void:
+	if _ad_status_label == null or _diamond_ad_button == null:
+		return
+	var wallet := GameData.get_play_coin_wallet_info()
+	var ads_used := int(wallet["ads_used"])
+	var ads_limit := int(wallet["ads_limit"])
+	var ads_remaining := int(wallet["ads_remaining"])
+	var provider_available := RewardedAdService.supports_rewarded_ads()
+	var service_busy := RewardedAdService.is_busy()
+	_diamond_ad_button.disabled = (
+		not provider_available or service_busy or ads_remaining <= 0
+	)
+	if RewardedAdService.is_pc_editor_mock_enabled():
+		_ad_status_label.text = "모의 광고 · 오늘 %d/%d회 (확인 시 +5 💎)" % [ads_used, ads_limit]
+	elif not provider_available:
+		_ad_status_label.text = RewardedAdService.get_unavailable_reason()
+	elif service_busy:
+		_ad_status_label.text = (
+			"광고를 재생 중입니다." if RewardedAdService.get_state() == "showing"
+			else "광고를 준비하고 있습니다."
+		)
+	elif ads_remaining <= 0:
+		_ad_status_label.text = "오늘의 광고 보상 한도를 모두 사용했습니다 (%d/%d회)." % [ads_used, ads_limit]
+	else:
+		_ad_status_label.text = "광고 완료 시 +5 💎 · 오늘 %d/%d회 (KST 자정 초기화)" % [ads_used, ads_limit]
+
+
+func _on_diamond_ad_pressed() -> void:
+	if RewardedAdService.request_rewarded_ad("diamonds"):
+		_awaiting_rewarded_ad = true
+	_refresh_diamond_ad_bar()
+
+
+func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
+	if not _awaiting_rewarded_ad:
+		return
+	_awaiting_rewarded_ad = false
+	if not GameData.grant_rewarded_ad_reward(reward_type, request_id):
+		UiFeedback.show_error("광고 보상을 저장하지 못했습니다. 다시 시도해 주세요.")
+		_refresh_diamond_ad_bar()
+		return
+	UiFeedback.show_reward("광고 보상 획득!", ["다이아 +5"])
+	_refresh_purchase()
+	_refresh_diamond_ad_bar()
+
+
+func _on_rewarded_ad_cancelled(_request_id: int) -> void:
+	if not _awaiting_rewarded_ad:
+		return
+	_awaiting_rewarded_ad = false
+	UiFeedback.show_error("광고 시청이 완료되지 않아 보상을 지급하지 않았습니다.")
+	_refresh_diamond_ad_bar()
+
+
+func _on_rewarded_ad_failed(message: String) -> void:
+	if not _awaiting_rewarded_ad:
+		return
+	_awaiting_rewarded_ad = false
+	UiFeedback.show_error(message)
+	_refresh_diamond_ad_bar()
+
+
+func _on_rewarded_ad_state_changed(_state: String) -> void:
+	if visible:
+		_refresh_diamond_ad_bar()
 
 
 func _buy_selected() -> void:

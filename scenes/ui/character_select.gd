@@ -1,6 +1,6 @@
 extends Control
 
-const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
+const PLAYER_SCENE_PATH := "res://scenes/player/player.tscn"
 const EQUIPMENT_SLOTS := [
 	{"type": "weapon", "title": "무기", "icon": "sword", "clock": 11},
 	{"type": "armor", "title": "Armor", "icon": "armor", "clock": 1},
@@ -68,11 +68,16 @@ var preview_player: PlayerCharacter
 var preview_camera: Camera3D
 var preview_visual: Node3D
 var preview_model_label: Label
+# Roster card model framing: keep the full body visible while filling more of the card.
+const CARD_CAMERA_SIZE := 2.15
+const CARD_CAMERA_TARGET_Y := 1.0
 const PREVIEW_CAMERA_SIZE := 3.35
 var preview_zoom: float = 1.0
 const PREVIEW_ZOOM_MIN := 0.55
 const PREVIEW_ZOOM_MAX := 1.55
 const PREVIEW_ZOOM_STEP := 0.12
+const PREVIEW_SKILL_SOUND_AT_IMPACT_SLOTS := ["q", "e", "d", "r"]
+const PREVIEW_SKILL_SOUND_VOLUME_DB := -3.0
 var _dragging := false
 var _last_drag_position := Vector2.ZERO
 var _preview_rotation := 0.0
@@ -80,6 +85,12 @@ var _idle_time := 0.0
 var preview_skill_clips: PackedStringArray = PackedStringArray()
 var preview_skill_index: int = -1
 var preview_active_clip: StringName = &""
+var _preview_skill_audio: AudioStreamPlayer
+var _preview_skill_sound_streams: Dictionary = {}
+var _missing_preview_skill_sounds: Dictionary = {}
+var _preview_skill_sound_token: int = 0
+var _player_scene: PackedScene
+var _player_scene_load_attempted := false
 
 
 func _ready():
@@ -280,6 +291,9 @@ func _set_roster_filter(filter_id: String) -> void:
 func _fill_skill_row(row: GridContainer) -> void:
 	if row == null:
 		return
+	# Rebuilding the cards means the selected profile changed or the screen
+	# refreshed; cancel any delayed preview sound from the previous selection.
+	_preview_skill_sound_token += 1
 	for child in row.get_children():
 		row.remove_child(child)
 		child.queue_free()
@@ -297,9 +311,9 @@ func _fill_skill_row(row: GridContainer) -> void:
 			skill_name = skill.display_name if not skill.display_name.is_empty() else skill.reference_name
 			equipped_count += 1
 			var kind := "Passive" if skill.cast_type == "passive" else "Active"
-			tooltip = "%s · %s · 누르면 미리보기 모션을 재생합니다." % [slot.to_upper(), kind]
+			tooltip = "%s · %s · 누르면 미리보기 모션과 스킬 사운드를 재생합니다." % [slot.to_upper(), kind]
 			if slot == "r":
-				tooltip = "필살 슬롯 · 게이지 충전 후 수동 사용 · " + tooltip
+				tooltip = "필살 슬롯 · 게이지 100% 및 주변 몬스터 5명 이상 밀집 시 자동 시전 · " + tooltip
 		var card := Control.new()
 		card.name = "SkillCard_%s" % slot.to_upper()
 		card.custom_minimum_size = Vector2(0, 104)
@@ -362,7 +376,7 @@ func _fill_skill_row(row: GridContainer) -> void:
 		damage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(damage)
 		if skill != null:
-			button.pressed.connect(_play_skill_preview.bind(skill, skill_id))
+			button.pressed.connect(_play_skill_preview.bind(skill, skill_id, slot))
 			var info_button := Button.new()
 			info_button.name = "InfoButton"
 			info_button.text = "?"
@@ -593,9 +607,10 @@ func _connect_preview_animation_finished() -> void:
 		preview_player.model_animation_player.animation_finished.connect(_on_preview_animation_finished)
 
 
-func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "") -> void:
+func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: String = "") -> void:
 	if skill == null:
 		return
+	_play_preview_skill_sound(slot, skill)
 	var skill_name := skill.display_name if not skill.display_name.is_empty() else skill.reference_name
 	if preview_player == null or not is_instance_valid(preview_player.model_animation_player):
 		if feedback_label:
@@ -630,6 +645,68 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "") -> voi
 	_play_preview_skill_clip()
 	if feedback_label:
 		feedback_label.text = "스킬 모션 재생: %s" % skill_name
+
+
+func _play_preview_skill_sound(slot: String, skill: SkillData) -> void:
+	if slot.is_empty():
+		return
+	_preview_skill_sound_token += 1
+	var token := _preview_skill_sound_token
+	var character := CharacterRegistry.get_by_id(_selected_class_id())
+	if character == null or character.skill_sounds.is_empty():
+		return
+	var sound_path := str(character.skill_sounds.get(slot, ""))
+	if sound_path.is_empty():
+		return
+	var stream := _get_preview_skill_sound_stream(sound_path)
+	if stream == null:
+		return
+	var delay := _get_preview_skill_sound_delay(slot, skill)
+	if delay <= 0.0:
+		_play_preview_skill_stream(token, stream)
+		return
+	get_tree().create_timer(delay, false).timeout.connect(
+		_play_preview_skill_stream.bind(token, stream))
+
+
+func _get_preview_skill_sound_delay(slot: String, skill: SkillData) -> float:
+	if not PREVIEW_SKILL_SOUND_AT_IMPACT_SLOTS.has(slot):
+		return 0.0
+	var impact_delay := float(skill.impact_delay)
+	if not skill.effect_sequence_delays.is_empty():
+		impact_delay = skill.effect_sequence_delays[0]
+	return maxf(0.0, impact_delay)
+
+
+func _play_preview_skill_stream(token: int, stream: AudioStream) -> void:
+	if token != _preview_skill_sound_token or not is_inside_tree():
+		return
+	if not is_instance_valid(_preview_skill_audio):
+		_preview_skill_audio = AudioStreamPlayer.new()
+		_preview_skill_audio.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+		_preview_skill_audio.volume_db = PREVIEW_SKILL_SOUND_VOLUME_DB
+		add_child(_preview_skill_audio)
+	_preview_skill_audio.stop()
+	_preview_skill_audio.stream = stream
+	_preview_skill_audio.play()
+
+
+func _get_preview_skill_sound_stream(sound_path: String) -> AudioStream:
+	if _preview_skill_sound_streams.has(sound_path):
+		return _preview_skill_sound_streams[sound_path] as AudioStream
+	if not ResourceLoader.exists(sound_path):
+		if not _missing_preview_skill_sounds.has(sound_path):
+			_missing_preview_skill_sounds[sound_path] = true
+			push_warning("캐릭터 스킬 사운드를 찾을 수 없습니다: %s" % sound_path)
+		return null
+	var stream := ResourceLoader.load(sound_path) as AudioStream
+	if stream == null:
+		if not _missing_preview_skill_sounds.has(sound_path):
+			_missing_preview_skill_sounds[sound_path] = true
+			push_warning("캐릭터 스킬 사운드를 불러오지 못했습니다: %s" % sound_path)
+		return null
+	_preview_skill_sound_streams[sound_path] = stream
+	return stream
 
 
 func _set_preview_skill_card(skill_id: String) -> void:
@@ -1092,8 +1169,8 @@ func _build_card_model_slot() -> SubViewportContainer:
 	viewport.add_child(floor)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 2.55
-	camera.look_at_from_position(Vector3(0.6, 1.75, 4.2), Vector3(0, 1.1, 0))
+	camera.size = CARD_CAMERA_SIZE
+	camera.look_at_from_position(Vector3(0.6, 1.7, 4.2), Vector3(0, CARD_CAMERA_TARGET_Y, 0))
 	viewport.add_child(camera)
 	camera.make_current()
 	return host
@@ -1108,7 +1185,11 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 	var viewport := host.get_node_or_null("ModelViewport") as SubViewport
 	if viewport == null:
 		return
-	var card_player := PLAYER_SCENE.instantiate() as PlayerCharacter
+	var player_scene := _get_player_scene()
+	if player_scene == null:
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
+	var card_player := player_scene.instantiate() as PlayerCharacter
 	if card_player == null:
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
@@ -1137,6 +1218,19 @@ func _setup_card_model_deferred(card_button: Button, character: CharacterData) -
 	if not is_instance_valid(card_button) or not card_button.is_inside_tree():
 		return
 	_setup_card_model(card_button, character)
+
+
+func _get_player_scene() -> PackedScene:
+	if _player_scene_load_attempted:
+		return _player_scene
+	_player_scene_load_attempted = true
+	if not ResourceLoader.exists(PLAYER_SCENE_PATH):
+		push_warning("캐릭터 선택 미리보기 씬을 찾을 수 없습니다: %s" % PLAYER_SCENE_PATH)
+		return null
+	_player_scene = load(PLAYER_SCENE_PATH) as PackedScene
+	if _player_scene == null:
+		push_warning("캐릭터 선택 미리보기 씬을 불러오지 못했습니다. UI는 계속 표시합니다.")
+	return _player_scene
 
 
 func _on_fixed_character_pressed(id: String) -> void:
@@ -1891,7 +1985,12 @@ func _build_preview(parent: Control, left_column: Control, right_column: Control
 	floor_material.roughness = 0.94
 	floor.material_override = floor_material
 	preview_viewport.add_child(floor)
-	preview_player = PLAYER_SCENE.instantiate() as PlayerCharacter
+	var player_scene := _get_player_scene()
+	if player_scene == null:
+		return
+	preview_player = player_scene.instantiate() as PlayerCharacter
+	if preview_player == null:
+		return
 	preview_player.preview_only = true
 	preview_player.process_mode = Node.PROCESS_MODE_INHERIT
 	preview_player.is_combat_enabled = false

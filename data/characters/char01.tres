@@ -101,12 +101,12 @@ skill_loadout = {
 "f": "Sword_And_Shield_Casting"
 }
 skill_sounds = {
-"d": "res://assets/audio/char01/d_daviddumaisaudio-sword-slash-with-a-designed-impact-185434.mp3",
-"e": "res://assets/audio/char01/E_freesound_gamestudio-rpg-sword-attack-combo-39-388951.mp3",
+"d": "res://assets/audio/char01/d_universfield-cartoon-explosion-impact-352744.mp3",
+"e": "res://assets/audio/char01/e_freesounds-4u-explosion-1-422786.mp3",
 "f": "res://assets/audio/char01/f_phatphrogstudio-rpg-female-attack-grunt-no-ai-481720.mp3",
 "q": "res://assets/audio/char01/q_universfield-punch-impact-hit-567196.mp3",
-"r": "res://assets/audio/char01/R_freesound_community-medium-explosion-40472.mp3",
-"w": "res://assets/audio/char01/W_freesound_gamestudio-rpg-sword-attack-combo-28-388957.mp3"
+"r": "res://assets/audio/char01/r_freesound_community-medium-explosion-40472.mp3",
+"w": "res://assets/audio/char01/w_u_xg7ssi08yr-cartoon-punch-404407.mp3"
 }
 signature_skill = "삼연 검격"
 weapon_name = "강철 검"

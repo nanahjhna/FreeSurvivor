@@ -87,12 +87,12 @@ func _generate_environment(report_progress: Callable = Callable()):
 	rng.seed = 42
 	_build_kit_ground_path(decor_root)
 
-	# The player and the first wave need a clear combat circle around the origin.
-	var tree_pool := ["CommonTree_1", "CommonTree_3", "CommonTree_5", "Pine_1", "Pine_3", "DeadTree_2"]
+	# Trees are intentionally omitted from the combat arena. Advance the same
+	# RNG draws so the remaining rocks and foliage keep their previous layout.
 	for i in range(28):
-		var pos := _get_random_pos(15.0, 74.0, rng)
-		var tree_name: String = tree_pool[i % tree_pool.size()]
-		_spawn_kit(decor_root, tree_name, pos, rng.randf_range(1.22, 1.52), rng.randf() * TAU, "tree")
+		var _tree_layout_pos := _get_random_pos(15.0, 74.0, rng)
+		var _tree_layout_scale := rng.randf_range(1.22, 1.52)
+		var _tree_layout_yaw := rng.randf() * TAU
 
 	if report_progress.is_valid():
 		await report_progress.call(84.0, "던전 바위 배치 중…")
@@ -158,17 +158,10 @@ func _spawn_kit(parent: Node3D, asset_name: String, pos: Vector3, scale_factor: 
 		body.collision_layer = 32
 		body.collision_mask = 3
 		var shape_node := CollisionShape3D.new()
-		if collision_kind == "tree":
-			var shape := CylinderShape3D.new()
-			shape.radius = 0.55 * scale_factor
-			shape.height = 4.2 * scale_factor
-			shape_node.shape = shape
-			shape_node.position = pos + Vector3(0.0, 2.1 * scale_factor, 0.0)
-		else:
-			var shape := BoxShape3D.new()
-			shape.size = Vector3(2.4, 1.3, 2.4) * scale_factor
-			shape_node.shape = shape
-			shape_node.position = pos + Vector3(0.0, 0.65 * scale_factor, 0.0)
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(2.4, 1.3, 2.4) * scale_factor
+		shape_node.shape = shape
+		shape_node.position = pos + Vector3(0.0, 0.65 * scale_factor, 0.0)
 		body.add_child(shape_node)
 		parent.add_child(body)
 
@@ -176,50 +169,6 @@ func _get_random_pos(min_r: float, max_r: float, rng: RandomNumberGenerator = nu
 	var angle := (rng.randf() if rng != null else randf()) * TAU
 	var dist := rng.randf_range(min_r, max_r) if rng != null else randf_range(min_r, max_r)
 	return Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
-
-func _create_tree() -> StaticBody3D:
-	var tree = StaticBody3D.new()
-	tree.collision_layer = 32 # Layer 6: Environment
-	tree.collision_mask = 3   # Player & Enemies
-	
-	# Trunk
-	var trunk = MeshInstance3D.new()
-	var trunk_mesh = CylinderMesh.new()
-	trunk_mesh.top_radius = 0.25
-	trunk_mesh.bottom_radius = 0.35
-	trunk_mesh.height = 2.2
-	trunk.mesh = trunk_mesh
-	var trunk_mat = StandardMaterial3D.new()
-	trunk_mat.albedo_color = Color(0.4, 0.26, 0.14)
-	trunk_mat.roughness = 0.8
-	trunk.material_override = trunk_mat
-	trunk.position.y = 1.1
-	tree.add_child(trunk)
-	
-	# Foliage
-	var leaves = MeshInstance3D.new()
-	var leaves_mesh = BoxMesh.new()
-	var s = randf_range(2.0, 2.8)
-	leaves_mesh.size = Vector3(s, s * 0.9, s)
-	leaves.mesh = leaves_mesh
-	var leaves_mat = StandardMaterial3D.new()
-	leaves_mat.albedo_color = Color(0.18 + randf() * 0.1, 0.58 + randf() * 0.15, 0.22)
-	leaves_mat.roughness = 0.6
-	leaves.material_override = leaves_mat
-	leaves.position.y = 2.6
-	leaves.rotation.y = randf() * 0.8
-	tree.add_child(leaves)
-	
-	# Collision
-	var col = CollisionShape3D.new()
-	var shape = CylinderShape3D.new()
-	shape.radius = 0.4
-	shape.height = 2.2
-	col.shape = shape
-	col.position.y = 1.1
-	tree.add_child(col)
-	
-	return tree
 
 func _create_rock() -> StaticBody3D:
 	var rock = StaticBody3D.new()

@@ -335,7 +335,7 @@ static func center_modal(center: CenterContainer, padding: Vector2 = Vector2(12,
 		return
 	var viewport := center.get_viewport()
 	center.set_meta("_safe_center_padding", padding)
-	var existing: Variant = center.get_meta("_safe_center_refresh", null)
+	var existing: Variant = center.get_meta("_safe_center_refresh") if center.has_meta("_safe_center_refresh") else null
 	if existing is Callable:
 		existing.call()
 		return
@@ -356,6 +356,20 @@ static func center_modal(center: CenterContainer, padding: Vector2 = Vector2(12,
 			viewport.size_changed.disconnect(refresh)
 	, CONNECT_ONE_SHOT)
 	refresh.call()
+
+static func ad_service() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	return tree.root.get_node_or_null("RewardedAdService")
+
+static func banner_bottom_inset(viewport: Viewport) -> float:
+	if viewport == null:
+		return 0.0
+	var service := ad_service()
+	if service != null and service.has_method("get_banner_bottom_inset"):
+		return maxf(0.0, float(service.call("get_banner_bottom_inset", viewport)))
+	return 0.0
 
 static func apply_safe_margins(margin: MarginContainer, base: int = 24) -> void:
 	var safe := safe_insets(margin.get_viewport())
@@ -389,15 +403,35 @@ static func dialog_layout(layer: CanvasLayer, title: String, max_width: float = 
 	var panel := make_panel()
 	inset.add_child(panel)
 	var refresh := func():
-		var viewport_size := layer.get_viewport().get_visible_rect().size
+		if not is_instance_valid(inset) or not is_instance_valid(layer):
+			return
+		var viewport := layer.get_viewport()
+		if viewport == null:
+			return
+		var viewport_size := viewport.get_visible_rect().size
 		var compact := viewport_size.y >= viewport_size.x and viewport_size.x < 600.0
 		var side := maxi(14 if compact else 24, int((viewport_size.x - max_width) / 2.0))
 		apply_safe_margins(inset, side)
-		var safe := safe_insets(layer.get_viewport())
+		var safe := safe_insets(viewport)
 		var vertical_margin := 14 if compact else 24
+		var banner_inset := ceili(banner_bottom_inset(viewport))
 		inset.add_theme_constant_override("margin_top", vertical_margin + ceili(safe.y))
-		inset.add_theme_constant_override("margin_bottom", vertical_margin + ceili(safe.w))
-	layer.get_viewport().size_changed.connect(refresh)
+		inset.add_theme_constant_override("margin_bottom", vertical_margin + ceili(safe.w) + banner_inset)
+	var viewport := layer.get_viewport()
+	viewport.size_changed.connect(refresh)
+	var service := ad_service()
+	if service != null and service.has_signal("banner_inset_changed"):
+		service.banner_inset_changed.connect(refresh)
+	if layer.has_signal("visibility_changed"):
+		layer.visibility_changed.connect(refresh)
+	inset.tree_exiting.connect(func():
+		if is_instance_valid(viewport) and viewport.size_changed.is_connected(refresh):
+			viewport.size_changed.disconnect(refresh)
+		if is_instance_valid(service) and service.has_signal("banner_inset_changed") and service.banner_inset_changed.is_connected(refresh):
+			service.banner_inset_changed.disconnect(refresh)
+		if is_instance_valid(layer) and layer.has_signal("visibility_changed") and layer.visibility_changed.is_connected(refresh):
+			layer.visibility_changed.disconnect(refresh)
+	, CONNECT_ONE_SHOT)
 	refresh.call()
 	var content := VBoxContainer.new()
 	var compact := layer.get_viewport().get_visible_rect().size.y >= layer.get_viewport().get_visible_rect().size.x and layer.get_viewport().get_visible_rect().size.x < 600.0
@@ -493,7 +527,7 @@ static func press_feedback(control: Control, pressed: bool) -> void:
 		return
 	var base_scale: Vector2 = control.get_meta("_ui_press_base_scale", control.scale)
 	control.set_meta("_ui_press_base_scale", base_scale)
-	var previous: Variant = control.get_meta("_ui_press_tween", null)
+	var previous: Variant = control.get_meta("_ui_press_tween") if control.has_meta("_ui_press_tween") else null
 	if previous is Tween and previous.is_running():
 		previous.kill()
 	var tween := control.create_tween()

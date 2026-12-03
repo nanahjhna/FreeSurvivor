@@ -31,6 +31,7 @@ var rewarded_coin_button: Button
 var rewarded_diamond_button: Button
 var _wallet_refresh_elapsed := 0.0
 var standalone_mode := false
+var _awaiting_rewarded_ad := false
 
 
 func _ready() -> void:
@@ -373,6 +374,7 @@ func open(stage_id: String = "") -> void:
 
 
 func close() -> void:
+	_awaiting_rewarded_ad = false
 	if standalone_mode:
 		get_tree().paused = false
 		GameManager.go_to_character_select()
@@ -509,14 +511,19 @@ func _format_countdown(total_seconds: int) -> String:
 	return "%02d:%02d" % [minutes, seconds]
 
 func _on_rewarded_coin_pressed() -> void:
-	RewardedAdService.request_rewarded_ad("play_coin")
+	if RewardedAdService.request_rewarded_ad("play_coin"):
+		_awaiting_rewarded_ad = true
 	_refresh_play_coin_panel()
 
 func _on_rewarded_diamonds_pressed() -> void:
-	RewardedAdService.request_rewarded_ad("diamonds")
+	if RewardedAdService.request_rewarded_ad("diamonds"):
+		_awaiting_rewarded_ad = true
 	_refresh_play_coin_panel()
 
 func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
+	if not _awaiting_rewarded_ad:
+		return
+	_awaiting_rewarded_ad = false
 	if not GameData.grant_rewarded_ad_reward(reward_type, request_id):
 		UiFeedback.show_error("광고 보상을 저장하지 못했습니다. 다시 시도해 주세요.")
 		_refresh_play_coin_panel()
@@ -529,10 +536,16 @@ func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
 	_refresh_play_coin_panel()
 
 func _on_rewarded_ad_cancelled(_request_id: int) -> void:
+	if not _awaiting_rewarded_ad:
+		return
+	_awaiting_rewarded_ad = false
 	UiFeedback.show_error("광고 시청이 완료되지 않아 보상을 지급하지 않았습니다.")
 	_refresh_play_coin_panel()
 
 func _on_rewarded_ad_failed(message: String) -> void:
+	if not _awaiting_rewarded_ad:
+		return
+	_awaiting_rewarded_ad = false
 	UiFeedback.show_error(message)
 	_refresh_play_coin_panel()
 

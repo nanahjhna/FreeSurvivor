@@ -50,6 +50,9 @@ func _ready():
 	_build_save_status()
 	GameData.save_status_changed.connect(_on_save_status_changed)
 	get_viewport().size_changed.connect(_fit_feedback_layout)
+	var ad_service := UiStyle.ad_service()
+	if ad_service != null and ad_service.has_signal("banner_inset_changed"):
+		ad_service.banner_inset_changed.connect(_fit_feedback_layout)
 	_fit_feedback_layout()
 
 func _on_ui_node_added(node: Node) -> void:
@@ -89,10 +92,11 @@ func _fit_feedback_layout() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var safe := UiStyle.safe_insets(get_viewport())
 	if _toast_container:
+		var banner_inset := UiStyle.banner_bottom_inset(get_viewport())
 		_toast_container.offset_left = safe.x + 12.0
 		_toast_container.offset_right = -safe.z - 12.0
-		_toast_base_top = -safe.w - 122.0
-		_toast_base_bottom = -safe.w - 84.0
+		_toast_base_top = -safe.w - banner_inset - 122.0
+		_toast_base_bottom = -safe.w - banner_inset - 84.0
 		_toast_container.offset_top = _toast_base_top
 		_toast_container.offset_bottom = _toast_base_bottom
 		var toast_width := minf(620.0, viewport_size.x - safe.x - safe.z - 52.0)

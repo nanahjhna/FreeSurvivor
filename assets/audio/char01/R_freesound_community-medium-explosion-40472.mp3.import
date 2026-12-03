@@ -2,13 +2,13 @@
 
 importer="mp3"
 type="AudioStreamMP3"
-uid="uid://d1ns38472ekle"
-path="res://.godot/imported/R_freesound_community-medium-explosion-40472.mp3-b9c09b6dd25ab1e7cc0c5071ff428c1f.mp3str"
+uid="uid://3vp187otd6s6"
+path="res://.godot/imported/r_freesound_community-medium-explosion-40472.mp3-13b0e39dddb84d2e772fc0a903f69563.mp3str"
 
 [deps]
 
-source_file="res://assets/audio/char01/R_freesound_community-medium-explosion-40472.mp3"
-dest_files=["res://.godot/imported/R_freesound_community-medium-explosion-40472.mp3-b9c09b6dd25ab1e7cc0c5071ff428c1f.mp3str"]
+source_file="res://assets/audio/char01/r_freesound_community-medium-explosion-40472.mp3"
+dest_files=["res://.godot/imported/r_freesound_community-medium-explosion-40472.mp3-13b0e39dddb84d2e772fc0a903f69563.mp3str"]
 
 [params]
 

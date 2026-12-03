@@ -4,20 +4,90 @@ signal state_changed(state: String)
 signal reward_completed(reward_type: String, request_id: int)
 signal reward_cancelled(request_id: int)
 signal request_failed(message: String)
+signal banner_inset_changed()
 
-const ANDROID_REWARDED_TEST_UNIT_ID := "ca-app-pub-3940256099942544/5224354917"
+const ANDROID_DIAMONDS_REWARDED_UNIT_ID := "ca-app-pub-1474045642143501/6329675325"
+const ANDROID_PLAY_COIN_REWARDED_UNIT_ID := "ca-app-pub-1474045642143501/5985401255"
+const ANDROID_BANNER_UNIT_ID := "ca-app-pub-1474045642143501/5697838670"
+
+const REWARDED_AD_UNIT_IDS := {
+	"diamonds": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
+	"play_coin": ANDROID_PLAY_COIN_REWARDED_UNIT_ID,
+}
+
+const BANNER_PADDING_VP := 4.0
+const BANNER_FALLBACK_DP := 60.0
+const EDITOR_BANNER_PREVIEW_HEIGHT_VP := 100.0
+const EDITOR_BANNER_LAYER := 90
+
+class EditorBannerGuide extends Control:
+	var unit_id := ""
+	var _label: Label
+
+	func _init(ad_unit_id: String = "") -> void:
+		unit_id = ad_unit_id
+		name = "EditorBannerGuide"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+		_label = UiStyle.make_label(
+			"배너 광고 영역 (PC 편집기 미리보기) · %s" % unit_id,
+			11,
+			UiStyle.GOLD_BRIGHT
+		)
+		_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_label.offset_left = 10.0
+		_label.offset_right = -10.0
+		add_child(_label)
+
+	func _draw() -> void:
+		if size.x <= 2.0 or size.y <= 2.0:
+			return
+		var rect := Rect2(Vector2.ZERO, size)
+		draw_rect(rect, Color(0.06, 0.09, 0.13, 0.78), true)
+		var border := Color(UiStyle.GOLD_BRIGHT, 0.95)
+		draw_rect(rect.grow(-1.0), border, false, 2.0)
+		var inner_border := Color(UiStyle.IVORY, 0.35)
+		var inset := rect.grow(-5.0)
+		if inset.size.x > 4.0 and inset.size.y > 4.0:
+			_draw_dashed_rect(inset, inner_border, 1.0, 10.0, 6.0)
+
+	func _draw_dashed_rect(rect: Rect2, color: Color, width: float, dash: float, gap: float) -> void:
+		var tl := rect.position
+		var tr := Vector2(rect.end.x, rect.position.y)
+		var br := rect.end
+		var bl := Vector2(rect.position.x, rect.end.y)
+		_draw_dashed_segment(tl, tr, color, width, dash, gap)
+		_draw_dashed_segment(tr, br, color, width, dash, gap)
+		_draw_dashed_segment(br, bl, color, width, dash, gap)
+		_draw_dashed_segment(bl, tl, color, width, dash, gap)
+
+	func _draw_dashed_segment(from: Vector2, to: Vector2, color: Color, width: float, dash: float, gap: float) -> void:
+		var delta := to - from
+		var length := delta.length()
+		if length <= 0.0:
+			return
+		var dir := delta / length
+		var cursor := 0.0
+		while cursor < length:
+			var next_end := minf(cursor + dash, length)
+			draw_line(from + dir * cursor, from + dir * next_end, color, width)
+			cursor += dash + gap
 
 var _platform_ready := false
 var _pc_editor_mock_enabled := false
 var _state := "unavailable"
 var _is_initializing := false
 var _is_initialized := false
-var _rewarded_ad: RewardedAd
+var _rewarded_ads: Dictionary = {}
+var _loading_reward_types: Dictionary = {}
+var _load_callbacks: Dictionary = {}
+var _content_callbacks: Dictionary = {}
 var _initialization_listener: OnInitializationCompleteListener
-var _load_callback: RewardedAdLoadCallback
-var _content_callback: FullScreenContentCallback
 var _reward_listener: OnUserEarnedRewardListener
-var _is_loading := false
 var _is_showing := false
 var _active_request_id := 0
 var _active_reward_type := ""
@@ -25,8 +95,19 @@ var _next_request_id := 0
 var _reward_callback_received := false
 var _editor_mock_dialog: ConfirmationDialog
 
+var _banner_view: AdView
+var _banner_ad_size: AdSize
+var _banner_listener: AdListener
+var _banner_loading := false
+var _banner_loaded := false
+var _banner_visible := false
+var _banner_width_px := 0
+var _editor_banner_layer: CanvasLayer
+var _editor_banner_guide: EditorBannerGuide
+
 
 func _ready() -> void:
+	_connect_banner_lifecycle_signals()
 	if OS.get_name() != "Android":
 		if OS.has_feature("editor"):
 			_enable_pc_editor_mock()
@@ -42,12 +123,26 @@ func _ready() -> void:
 	MobileAds.initialize(_initialization_listener)
 
 
+func _exit_tree() -> void:
+	_destroy_banner_ad()
+	for reward_type in _rewarded_ads.keys():
+		_destroy_rewarded_ad(str(reward_type))
+
+
 func supports_rewarded_ads() -> bool:
 	return _platform_ready
 
 
 func is_pc_editor_mock_enabled() -> bool:
 	return _pc_editor_mock_enabled
+
+
+func get_rewarded_ad_unit_id(reward_type: String) -> String:
+	return str(REWARDED_AD_UNIT_IDS.get(reward_type, ""))
+
+
+func get_banner_ad_unit_id() -> String:
+	return ANDROID_BANNER_UNIT_ID
 
 
 func get_unavailable_reason() -> String:
@@ -59,11 +154,72 @@ func get_unavailable_reason() -> String:
 
 
 func is_busy() -> bool:
-	return _is_initializing or _is_loading or _is_showing or _active_request_id != 0
+	if _is_initializing or _is_showing or _active_request_id != 0:
+		return true
+	return false
 
 
 func get_state() -> String:
 	return _state
+
+
+func should_show_banner() -> bool:
+	if not _platform_ready:
+		return false
+	var manager := get_node_or_null("/root/GameManager")
+	if manager == null:
+		return false
+	var current_location: int = int(manager.get("current_location"))
+	if current_location != GameManager.Location.BATTLE:
+		return true
+	var current_state: int = int(manager.get("current_state"))
+	return current_state in [GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY]
+
+
+func get_banner_bottom_inset(viewport: Viewport) -> float:
+	if viewport == null or not _banner_visible:
+		return 0.0
+	if _pc_editor_mock_enabled:
+		return EDITOR_BANNER_PREVIEW_HEIGHT_VP + BANNER_PADDING_VP
+	if not _banner_loaded or _banner_view == null:
+		return 0.0
+	var banner_px := _banner_view.get_height_in_pixels()
+	if banner_px <= 0:
+		var dp_height := float(_banner_ad_size.height) if _banner_ad_size != null and _banner_ad_size.height > 0 else BANNER_FALLBACK_DP
+		var dpi := float(DisplayServer.screen_get_dpi(DisplayServer.MAIN_WINDOW_ID))
+		var density := dpi / 160.0 if dpi > 0.0 else 2.5
+		banner_px = ceili(dp_height * density)
+	var to_viewport := viewport.get_screen_transform().affine_inverse()
+	var origin_vp := to_viewport * Vector2.ZERO
+	var height_vp := to_viewport * Vector2(0.0, float(banner_px))
+	return ceilf(absf(height_vp.y - origin_vp.y) + BANNER_PADDING_VP)
+
+
+func sync_banner_visibility() -> void:
+	if not _platform_ready or not _is_initialized:
+		_set_banner_visible(false)
+		return
+	var show_now := should_show_banner() and not _is_showing
+	if _pc_editor_mock_enabled:
+		if _editor_banner_layer != null:
+			_editor_banner_layer.visible = show_now
+			if show_now:
+				_layout_editor_banner_guide()
+		_set_banner_visible(show_now)
+		return
+	if not show_now:
+		if _banner_view != null:
+			_banner_view.hide()
+		_set_banner_visible(false)
+		return
+	if _banner_view == null:
+		_create_and_load_banner_ad()
+		return
+	if _banner_loaded:
+		_banner_view.show()
+		_set_banner_visible(true)
+	elif not _banner_loading:
+		_load_banner_ad()
 
 
 func request_rewarded_ad(reward_type: String) -> bool:
@@ -71,6 +227,10 @@ func request_rewarded_ad(reward_type: String) -> bool:
 		request_failed.emit("보상 광고는 AdMob이 연결된 Android 앱에서만 이용할 수 있습니다.")
 		return false
 	if is_busy():
+		return false
+	var ad_unit_id := get_rewarded_ad_unit_id(reward_type)
+	if ad_unit_id.is_empty():
+		request_failed.emit("지원하지 않는 광고 보상 유형입니다.")
 		return false
 	_next_request_id += 1
 	if _next_request_id <= 0:
@@ -84,11 +244,55 @@ func request_rewarded_ad(reward_type: String) -> bool:
 	if _pc_editor_mock_enabled:
 		_show_pc_editor_mock()
 		return true
-	if _rewarded_ad != null:
-		_show_rewarded_ad()
-	elif not _is_loading:
-		_load_rewarded_ad()
+	var loaded_ad := _rewarded_ads.get(reward_type) as RewardedAd
+	if loaded_ad != null:
+		_show_rewarded_ad(reward_type)
+	elif _loading_reward_types.get(reward_type, false):
+		_set_state("loading")
+	else:
+		_load_rewarded_ad(reward_type)
 	return true
+
+
+func _connect_banner_lifecycle_signals() -> void:
+	var manager := get_node_or_null("/root/GameManager")
+	if manager != null:
+		if manager.has_signal("location_changed") and not manager.location_changed.is_connected(_on_banner_context_changed):
+			manager.location_changed.connect(_on_banner_context_changed)
+		if manager.has_signal("state_changed") and not manager.state_changed.is_connected(_on_banner_context_changed):
+			manager.state_changed.connect(_on_banner_context_changed)
+	var tree := get_tree()
+	if tree != null and not tree.scene_changed.is_connected(_on_scene_changed):
+		tree.scene_changed.connect(_on_scene_changed)
+	var viewport := get_viewport()
+	if viewport != null and not viewport.size_changed.is_connected(_on_viewport_resized):
+		viewport.size_changed.connect(_on_viewport_resized)
+
+
+func _on_banner_context_changed(_value: Variant = null) -> void:
+	sync_banner_visibility()
+
+
+func _on_scene_changed() -> void:
+	sync_banner_visibility()
+
+
+func _on_viewport_resized() -> void:
+	if not _platform_ready or not _is_initialized:
+		return
+	if _pc_editor_mock_enabled:
+		if _editor_banner_layer != null and _editor_banner_layer.visible:
+			_layout_editor_banner_guide()
+		if _banner_visible:
+			banner_inset_changed.emit()
+		return
+	var current_width := DisplayServer.window_get_size().x
+	if _banner_view != null and _banner_width_px > 0 and current_width > 0 and current_width != _banner_width_px:
+		_destroy_banner_ad()
+		sync_banner_visibility()
+		return
+	if _banner_visible:
+		banner_inset_changed.emit()
 
 
 func _enable_pc_editor_mock() -> void:
@@ -111,7 +315,38 @@ func _enable_pc_editor_mock() -> void:
 	cancel_button.pressed.connect(_on_pc_editor_mock_canceled)
 	_editor_mock_dialog.close_requested.connect(_on_pc_editor_mock_canceled)
 	add_child(_editor_mock_dialog)
+	_build_editor_banner_guide()
 	_set_state("ready")
+	sync_banner_visibility.call_deferred()
+
+
+func _build_editor_banner_guide() -> void:
+	if _editor_banner_layer != null:
+		return
+	_editor_banner_layer = CanvasLayer.new()
+	_editor_banner_layer.name = "EditorBannerLayer"
+	_editor_banner_layer.layer = EDITOR_BANNER_LAYER
+	_editor_banner_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_editor_banner_layer.visible = false
+	add_child(_editor_banner_layer)
+	_editor_banner_guide = EditorBannerGuide.new(ANDROID_BANNER_UNIT_ID)
+	_editor_banner_guide.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_editor_banner_layer.add_child(_editor_banner_guide)
+	_layout_editor_banner_guide()
+
+
+func _layout_editor_banner_guide() -> void:
+	if _editor_banner_guide == null:
+		return
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var safe := UiStyle.safe_insets(viewport)
+	_editor_banner_guide.offset_left = safe.x
+	_editor_banner_guide.offset_right = -safe.z
+	_editor_banner_guide.offset_top = -safe.w - EDITOR_BANNER_PREVIEW_HEIGHT_VP
+	_editor_banner_guide.offset_bottom = -safe.w
+	_editor_banner_guide.queue_redraw()
 
 
 func _show_pc_editor_mock() -> void:
@@ -142,53 +377,128 @@ func _on_pc_editor_mock_canceled() -> void:
 	_set_state("ready")
 
 
-func _load_rewarded_ad() -> void:
-	if not _platform_ready or not _is_initialized or _is_loading or _rewarded_ad != null:
-		return
-	_is_loading = true
-	_set_state("loading")
-	_load_callback = RewardedAdLoadCallback.new()
-	_load_callback.on_ad_loaded = _on_ad_loaded
-	_load_callback.on_ad_failed_to_load = _on_ad_failed_to_load
-	RewardedAdLoader.new().load(ANDROID_REWARDED_TEST_UNIT_ID, AdRequest.new(), _load_callback)
-
-
 func _on_mobile_ads_initialized(_status: InitializationStatus) -> void:
 	_is_initializing = false
 	_is_initialized = true
-	_load_rewarded_ad()
+	_set_state("ready")
+	for reward_type in REWARDED_AD_UNIT_IDS.keys():
+		_load_rewarded_ad(str(reward_type))
+	sync_banner_visibility()
 
 
-func _on_ad_loaded(ad: RewardedAd) -> void:
-	_is_loading = false
-	_rewarded_ad = ad
-	_content_callback = FullScreenContentCallback.new()
-	_content_callback.on_ad_dismissed_full_screen_content = _on_ad_dismissed
-	_content_callback.on_ad_failed_to_show_full_screen_content = _on_ad_failed_to_show
-	_rewarded_ad.full_screen_content_callback = _content_callback
-	if _active_request_id != 0:
-		_show_rewarded_ad()
+func _create_and_load_banner_ad() -> void:
+	if _banner_view != null or not _platform_ready or not _is_initialized or _pc_editor_mock_enabled:
+		return
+	_banner_width_px = DisplayServer.window_get_size().x
+	_banner_ad_size = AdSize.get_current_orientation_anchored_adaptive_banner_ad_size(AdSize.FULL_WIDTH)
+	_banner_view = AdView.new(ANDROID_BANNER_UNIT_ID, _banner_ad_size, AdPosition.BOTTOM)
+	_banner_listener = AdListener.new()
+	_banner_listener.on_ad_loaded = _on_banner_ad_loaded
+	_banner_listener.on_ad_failed_to_load = _on_banner_ad_failed_to_load
+	_banner_view.ad_listener = _banner_listener
+	_banner_loaded = false
+	_load_banner_ad()
+
+
+func _load_banner_ad() -> void:
+	if _banner_view == null or _banner_loading:
+		return
+	_banner_loading = true
+	_banner_view.load_ad(AdRequest.new())
+
+
+func _on_banner_ad_loaded() -> void:
+	_banner_loading = false
+	_banner_loaded = true
+	if _banner_view == null:
+		return
+	if should_show_banner() and not _is_showing:
+		_banner_view.show()
+		_set_banner_visible(true)
 	else:
+		_banner_view.hide()
+		_set_banner_visible(false)
+
+
+func _on_banner_ad_failed_to_load(error: LoadAdError) -> void:
+	_banner_loading = false
+	_banner_loaded = false
+	push_warning("RewardedAdService: Banner failed to load: %s" % error.message)
+	if _banner_view != null:
+		_banner_view.hide()
+	_set_banner_visible(false)
+
+
+func _destroy_banner_ad() -> void:
+	_banner_loading = false
+	_banner_loaded = false
+	_banner_width_px = 0
+	if _banner_view != null:
+		_banner_view.destroy()
+		_banner_view = null
+	_banner_listener = null
+	_banner_ad_size = null
+	_set_banner_visible(false)
+
+
+func _set_banner_visible(visible_now: bool) -> void:
+	var changed := _banner_visible != visible_now
+	_banner_visible = visible_now
+	if changed or visible_now:
+		banner_inset_changed.emit()
+
+
+func _load_rewarded_ad(reward_type: String) -> void:
+	if not _platform_ready or not _is_initialized:
+		return
+	if _loading_reward_types.get(reward_type, false) or _rewarded_ads.get(reward_type) != null:
+		return
+	var ad_unit_id := get_rewarded_ad_unit_id(reward_type)
+	if ad_unit_id.is_empty():
+		return
+	_loading_reward_types[reward_type] = true
+	if _active_request_id != 0 and _active_reward_type == reward_type:
+		_set_state("loading")
+	var callback := RewardedAdLoadCallback.new()
+	callback.on_ad_loaded = _on_ad_loaded.bind(reward_type)
+	callback.on_ad_failed_to_load = _on_ad_failed_to_load.bind(reward_type)
+	_load_callbacks[reward_type] = callback
+	RewardedAdLoader.new().load(ad_unit_id, AdRequest.new(), callback)
+
+
+func _on_ad_loaded(ad: RewardedAd, reward_type: String) -> void:
+	_loading_reward_types.erase(reward_type)
+	_load_callbacks.erase(reward_type)
+	_rewarded_ads[reward_type] = ad
+	var content_callback := FullScreenContentCallback.new()
+	content_callback.on_ad_dismissed_full_screen_content = _on_ad_dismissed.bind(reward_type)
+	content_callback.on_ad_failed_to_show_full_screen_content = _on_ad_failed_to_show.bind(reward_type)
+	_content_callbacks[reward_type] = content_callback
+	ad.full_screen_content_callback = content_callback
+	if _active_request_id != 0 and _active_reward_type == reward_type:
+		_show_rewarded_ad(reward_type)
+	elif _active_request_id == 0:
 		_set_state("ready")
 
 
-func _on_ad_failed_to_load(error: LoadAdError) -> void:
-	_is_loading = false
-	_destroy_rewarded_ad()
-	if _active_request_id != 0:
+func _on_ad_failed_to_load(error: LoadAdError, reward_type: String) -> void:
+	_loading_reward_types.erase(reward_type)
+	_load_callbacks.erase(reward_type)
+	_destroy_rewarded_ad(reward_type)
+	if _active_request_id != 0 and _active_reward_type == reward_type:
 		_fail_active_request("광고를 불러오지 못했습니다: %s" % error.message)
-	else:
-		_set_state("unavailable")
 
 
-func _show_rewarded_ad() -> void:
-	if _rewarded_ad == null or _active_request_id == 0:
+func _show_rewarded_ad(reward_type: String) -> void:
+	var ad := _rewarded_ads.get(reward_type) as RewardedAd
+	if ad == null or _active_request_id == 0:
 		return
 	_is_showing = true
+	sync_banner_visibility()
 	_set_state("showing")
 	_reward_listener = OnUserEarnedRewardListener.new()
 	_reward_listener.on_user_earned_reward = _on_user_earned_reward
-	_rewarded_ad.show(_reward_listener)
+	ad.show(_reward_listener)
 
 
 func _on_user_earned_reward(_item: RewardedItem) -> void:
@@ -198,20 +508,23 @@ func _on_user_earned_reward(_item: RewardedItem) -> void:
 	reward_completed.emit(_active_reward_type, _active_request_id)
 
 
-func _on_ad_dismissed() -> void:
+func _on_ad_dismissed(reward_type: String) -> void:
 	var request_id := _active_request_id
-	if request_id != 0 and not _reward_callback_received:
+	if request_id != 0 and _active_reward_type == reward_type and not _reward_callback_received:
 		GameData.cancel_rewarded_ad_reward(request_id)
 		reward_cancelled.emit(request_id)
 	_clear_active_request()
-	_destroy_rewarded_ad()
-	_load_rewarded_ad.call_deferred()
+	_destroy_rewarded_ad(reward_type)
+	_set_state("ready")
+	sync_banner_visibility()
+	_load_rewarded_ad.call_deferred(reward_type)
 
 
-func _on_ad_failed_to_show(error: AdError) -> void:
+func _on_ad_failed_to_show(error: AdError, reward_type: String) -> void:
 	_fail_active_request("광고를 표시하지 못했습니다: %s" % error.message)
-	_destroy_rewarded_ad()
-	_load_rewarded_ad.call_deferred()
+	_destroy_rewarded_ad(reward_type)
+	sync_banner_visibility()
+	_load_rewarded_ad.call_deferred(reward_type)
 
 
 func _fail_active_request(message: String) -> void:
@@ -219,7 +532,7 @@ func _fail_active_request(message: String) -> void:
 		GameData.cancel_rewarded_ad_reward(_active_request_id)
 		request_failed.emit(message)
 	_clear_active_request()
-	_set_state("unavailable")
+	_set_state("ready")
 
 
 func _clear_active_request() -> void:
@@ -229,13 +542,14 @@ func _clear_active_request() -> void:
 	_is_showing = false
 
 
-func _destroy_rewarded_ad() -> void:
-	if _rewarded_ad == null:
-		return
-	_rewarded_ad.destroy()
-	_rewarded_ad = null
-	_content_callback = null
-	_reward_listener = null
+func _destroy_rewarded_ad(reward_type: String) -> void:
+	var ad := _rewarded_ads.get(reward_type) as RewardedAd
+	_rewarded_ads.erase(reward_type)
+	_content_callbacks.erase(reward_type)
+	if ad != null:
+		ad.destroy()
+	if _active_reward_type == reward_type or _active_reward_type.is_empty():
+		_reward_listener = null
 
 
 func _set_state(new_state: String) -> void:
