@@ -2,6 +2,7 @@ extends SubViewportContainer
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const ANIMATION_SOURCE := preload("res://scripts/character_animation_source.gd")
+const CHARACTER_SKILL_AUDIO := preload("res://scripts/character_skill_audio.gd")
 
 var portrait_view: SubViewport
 var actor: PlayerCharacter
@@ -11,6 +12,10 @@ var portrait_active := true
 var framing_size := 2.7
 var framing_height := 1.12
 var framing_width := 0.0
+var _skill_audio: AudioStreamPlayer
+var _skill_sound_streams: Dictionary = {}
+var _missing_skill_sounds: Dictionary = {}
+var _skill_sound_token := 0
 
 
 func _ready() -> void:
@@ -108,10 +113,68 @@ func preview_skill(skill_id: String, slot_key: String = "") -> bool:
 	preview.add_animation(&"Skill", preview_clip_copy)
 	actor.model_animation_player.add_animation_library(&"shop_preview", preview)
 	actor.model_animation_player.play(&"shop_preview/Skill", 0.12)
+	_play_skill_sound(skill_id, slot_key)
 	return true
 
 
+func _play_skill_sound(skill_id: String, slot_key: String) -> void:
+	_skill_sound_token += 1
+	var token := _skill_sound_token
+	var character := CharacterRegistry.get_by_id(active_class)
+	if character == null:
+		return
+	var skill := SkillRegistry.get_by_id(skill_id)
+	var slot := slot_key.to_lower()
+	if slot.is_empty() and skill != null:
+		slot = skill.slot_key.to_lower()
+	var sound_path := CHARACTER_SKILL_AUDIO.get_sound_path(character, slot)
+	if sound_path.is_empty():
+		return
+	var stream := _get_skill_sound_stream(sound_path)
+	if stream == null:
+		return
+	var delay := CHARACTER_SKILL_AUDIO.get_skill_delay(slot, skill)
+	if delay <= 0.0:
+		_play_skill_stream(token, stream)
+		return
+	get_tree().create_timer(delay, false).timeout.connect(_play_skill_stream.bind(token, stream))
+
+
+func _play_skill_stream(token: int, stream: AudioStream) -> void:
+	if token != _skill_sound_token or not is_inside_tree():
+		return
+	if not is_instance_valid(_skill_audio):
+		_skill_audio = AudioStreamPlayer.new()
+		_skill_audio.bus = CHARACTER_SKILL_AUDIO.get_bus_name()
+		_skill_audio.volume_db = CHARACTER_SKILL_AUDIO.VOLUME_DB
+		add_child(_skill_audio)
+	_skill_audio.stop()
+	_skill_audio.stream = stream
+	_skill_audio.play()
+
+
+func _get_skill_sound_stream(sound_path: String) -> AudioStream:
+	if _skill_sound_streams.has(sound_path):
+		return _skill_sound_streams[sound_path] as AudioStream
+	if not ResourceLoader.exists(sound_path):
+		if not _missing_skill_sounds.has(sound_path):
+			_missing_skill_sounds[sound_path] = true
+			push_warning("캐릭터 스킬 사운드를 찾을 수 없습니다: %s" % sound_path)
+		return null
+	var stream := ResourceLoader.load(sound_path) as AudioStream
+	if stream == null:
+		if not _missing_skill_sounds.has(sound_path):
+			_missing_skill_sounds[sound_path] = true
+			push_warning("캐릭터 스킬 사운드를 불러오지 못했습니다: %s" % sound_path)
+		return null
+	_skill_sound_streams[sound_path] = stream
+	return stream
+
+
 func clear_clip_preview() -> void:
+	_skill_sound_token += 1
+	if is_instance_valid(_skill_audio):
+		_skill_audio.stop()
 	if actor == null or not is_instance_valid(actor.model_animation_player):
 		return
 	var player := actor.model_animation_player

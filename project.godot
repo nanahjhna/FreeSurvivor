@@ -10,6 +10,8 @@ config_version=5
 
 [admob]
 
+general/android/enabled=true
+general/android/app_id="ca-app-pub-3940256099942544~3347511713"
 general/ios/enabled=false
 
 [application]

@@ -76,8 +76,7 @@ var preview_zoom: float = 1.0
 const PREVIEW_ZOOM_MIN := 0.55
 const PREVIEW_ZOOM_MAX := 1.55
 const PREVIEW_ZOOM_STEP := 0.12
-const PREVIEW_SKILL_SOUND_AT_IMPACT_SLOTS := ["q", "e", "d", "r"]
-const PREVIEW_SKILL_SOUND_VOLUME_DB := -3.0
+const CHARACTER_SKILL_AUDIO := preload("res://scripts/character_skill_audio.gd")
 var _dragging := false
 var _last_drag_position := Vector2.ZERO
 var _preview_rotation := 0.0
@@ -96,6 +95,8 @@ var _player_scene_load_attempted := false
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameManager.current_location = GameManager.Location.CHARACTER_SELECT
+	if is_instance_valid(RewardedAdService):
+		RewardedAdService.call_deferred("sync_banner_visibility")
 	GameData.currency_changed.connect(_on_currency_changed)
 	GameData.play_coin_wallet_changed.connect(_on_play_coin_wallet_changed)
 	selected_character_id = GameData.last_selected_character_id
@@ -160,6 +161,7 @@ func _show_roster() -> void:
 	character_list = grid
 	feedback_label = _add_feedback(body, "")
 	_populate_characters()
+	call_deferred("_clear_mobile_focus_visual")
 
 
 func _show_intro() -> void:
@@ -276,11 +278,27 @@ func _show_intro() -> void:
 	deploy_button = _create_deploy_button()
 	footer.add_child(deploy_button)
 	_update_selected_profile()
+	call_deferred("_clear_mobile_focus_visual")
 
 
 func _mount_chrome() -> VBoxContainer:
 	screen_root = MobileChrome.mount(self)
 	return MobileChrome.column_of(screen_root)
+
+
+func _clear_mobile_focus_visual() -> void:
+	# 모바일 화면에서는 키보드 포커스 테두리가 불필요한 작은 타원/링으로
+	# 남지 않도록 화면 컨트롤의 포커스를 해제합니다.
+	if is_inside_tree():
+		get_viewport().gui_release_focus()
+	_disable_focus_recursive(screen_root)
+
+
+func _disable_focus_recursive(node: Node) -> void:
+	if node is Control:
+		(node as Control).focus_mode = Control.FOCUS_NONE
+	for child in node.get_children():
+		_disable_focus_recursive(child)
 
 
 func _set_roster_filter(filter_id: String) -> void:
@@ -427,6 +445,15 @@ func _skill_damage_breakdown(skill: SkillData, skill_id: String) -> Dictionary:
 	var stats := GameData.get_profile_stat_manager(profile)
 	var uses_magic := skill.uses_magic_power
 	var power := stats.mag_atk() if uses_magic else stats.phys_atk()
+	var equipment_totals := _equipment_stat_totals(selected_character_id)
+	var equipment_attack_multiplier := 1.0 + float(equipment_totals.get("atk", 0.0)) / 100.0
+	# The active character can also have temporary run cards in the global
+	# multiplier. Non-active character previews use their own equipped gear.
+	var attack_multiplier := equipment_attack_multiplier
+	var run_attack_bonus := 0.0
+	if selected_character_id == GameData.get_leader_id():
+		attack_multiplier = GameData.attack_damage_mult
+		run_attack_bonus = attack_multiplier - equipment_attack_multiplier
 	var level := int(GameData.skill_levels.get(skill_id, 1))
 	var ratio := skill.damage_ratio + skill.damage_step * float(level - 1)
 	var total_ratio := ratio
@@ -444,7 +471,7 @@ func _skill_damage_breakdown(skill: SkillData, skill_id: String) -> Dictionary:
 		multiplier += GameData.get_survival_bonus("fire_damage")
 	if skill.bonus_type == "area":
 		multiplier += GameData.get_survival_bonus("area_damage")
-	var damage := power * GameData.attack_damage_mult * total_ratio * multiplier
+	var damage := power * attack_multiplier * total_ratio * multiplier
 	return {
 		"kind": "damage",
 		"uses_magic": uses_magic,
@@ -452,10 +479,62 @@ func _skill_damage_breakdown(skill: SkillData, skill_id: String) -> Dictionary:
 		"level": level,
 		"ratio": ratio,
 		"total_ratio": total_ratio,
-		"attack_damage_mult": GameData.attack_damage_mult,
+		"attack_damage_mult": attack_multiplier,
+		"equipment_attack": float(equipment_totals.get("atk", 0.0)),
+		"equipment_attack_mult": equipment_attack_multiplier,
+		"run_attack_bonus": run_attack_bonus,
 		"bonus_multiplier": multiplier,
 		"damage": damage,
 	}
+
+
+func _equipment_stat_totals(character_id: String) -> Dictionary:
+	var totals := {"atk": 0.0, "def": 0.0, "hp": 0.0, "spd": 0.0, "count": 0}
+	var gear := GameData.get_character_equipped_gear(character_id)
+	for item_id in gear.values():
+		if item_id == null or str(item_id).is_empty():
+			continue
+		var item := GameData.get_character_inventory_item(character_id, str(item_id))
+		if item.is_empty():
+			continue
+		for stat_name in ["atk", "def", "hp", "spd"]:
+			totals[stat_name] = float(totals.get(stat_name, 0.0)) + float(item.get(stat_name, 0.0))
+		totals["count"] = int(totals.get("count", 0)) + 1
+	return totals
+
+
+func _stat_effect_value(stats: StatManager, stat_name: String, equipment: Dictionary) -> float:
+	var equipment_attack_multiplier := 1.0 + float(equipment.get("atk", 0.0)) / 100.0
+	match stat_name:
+		"STR": return stats.phys_atk() * equipment_attack_multiplier
+		"AGI": return stats.base_spd * stats.move_speed_multiplier()
+		"VIT": return stats.max_hp() + float(equipment.get("hp", 0.0))
+		"INT": return stats.mag_atk() * equipment_attack_multiplier
+		"DEX": return stats.cast_speed() * 100.0
+		"LUK": return stats.crit_rate()
+	return 0.0
+
+
+func _stat_effect_format(stat_name: String, value: float) -> String:
+	match stat_name:
+		"STR": return "물리 공격력 %.1f" % value
+		"AGI": return "이동 속도 %.2f m/s" % value
+		"VIT": return "최대 HP %.0f" % value
+		"INT": return "마법 공격력 %.1f" % value
+		"DEX": return "시전 속도 %.0f%%" % value
+		"LUK": return "치명타 확률 %.0f%%" % value
+	return "%.1f" % value
+
+
+func _stat_formula_text(stats: StatManager, stat_name: String) -> String:
+	match stat_name:
+		"STR": return "기본 공격력 %.1f + (STR %d - 기준 %d) × 2.0" % [stats.base_atk, stats.get_stat("STR"), int(stats.base_stats.STR)]
+		"AGI": return "기본 이동속도 %.2f × [1 + (AGI %d - 기준 %d) × 0.01]" % [stats.base_spd, stats.get_stat("AGI"), int(stats.base_stats.AGI)]
+		"VIT": return "기본 HP %.0f + (VIT %d - 기준 %d) × 8" % [stats.base_hp, stats.get_stat("VIT"), int(stats.base_stats.VIT)]
+		"INT": return "INT %d × 2.5 + 기준 DEX %d × 0.5 + 기준 LUK %d × 0.3" % [stats.get_stat("INT"), int(stats.base_stats.DEX), int(stats.base_stats.LUK)]
+		"DEX": return "1.0 + (DEX %d - 기준 %d) × 0.02" % [stats.get_stat("DEX"), int(stats.base_stats.DEX)]
+		"LUK": return "LUK %d × 1%% (최대 75%%)" % stats.get_stat("LUK")
+	return ""
 
 
 func _show_skill_info(skill: SkillData, skill_id: String, slot: String) -> void:
@@ -465,7 +544,7 @@ func _show_skill_info(skill: SkillData, skill_id: String, slot: String) -> void:
 	var description := skill.description.strip_edges()
 	if description.is_empty():
 		description = skill.reference_description.strip_edges()
-	var skill_type := "Passive" if skill.cast_type == "passive" else ("Heal" if skill.cast_type == "heal" else "Active")
+	var skill_type := "패시브" if skill.cast_type == "passive" else ("회복" if skill.cast_type == "heal" else "액티브")
 	var level := int(GameData.skill_levels.get(skill_id, 1))
 	if description.is_empty():
 		description = _fallback_skill_description(skill, skill_id, skill_type)
@@ -475,30 +554,37 @@ func _show_skill_info(skill: SkillData, skill_id: String, slot: String) -> void:
 		{"label": "스킬 레벨", "value": "Lv.%d" % level},
 	]
 	if skill.cooldown > 0.0:
-		details.append({"label": "Cooldown", "value": "%.1fs" % skill.cooldown})
+		details.append({"label": "쿨다운", "value": "%.1fs" % skill.cooldown})
 	if skill.range > 0.0:
-		details.append({"label": "Range", "value": "%.1fm" % skill.range})
+		details.append({"label": "사거리", "value": "%.1fm" % skill.range})
 
 	var breakdown := _skill_damage_breakdown(skill, skill_id)
 	match str(breakdown.get("kind", "")):
 		"damage":
-			var attack_type := "Magic Attack" if bool(breakdown.get("uses_magic", false)) else "Physical Attack"
+			var attack_type := "마법 공격력" if bool(breakdown.get("uses_magic", false)) else "물리 공격력"
 			var power := float(breakdown.get("power", 0.0))
+			var equipment_attack := float(breakdown.get("equipment_attack", 0.0))
+			var equipment_attack_mult := float(breakdown.get("equipment_attack_mult", 1.0))
 			var total_ratio := float(breakdown.get("total_ratio", 0.0))
 			var attack_multiplier := float(breakdown.get("attack_damage_mult", 1.0))
+			var run_attack_bonus := float(breakdown.get("run_attack_bonus", 0.0))
 			var bonus_multiplier := float(breakdown.get("bonus_multiplier", 1.0))
 			var damage := roundi(float(breakdown.get("damage", 0.0)))
-			details.append({"label": attack_type, "value": "%.1f" % power})
-			details.append({"label": "총 스킬 계수", "value": "×%.3f" % total_ratio})
-			details.append({"label": "공격 보정", "value": "×%.2f" % attack_multiplier})
+			details.append({"label": "기본 %s" % attack_type, "value": "%.1f" % power})
+			details.append({"label": "장비 공격 수치", "value": "+%.0f%% → ×%.2f" % [equipment_attack, equipment_attack_mult]})
+			if absf(run_attack_bonus) > 0.001:
+				details.append({"label": "전투 공격 보정", "value": "+%.0f%%" % (run_attack_bonus * 100.0)})
+			details.append({"label": "현재 레벨 계수", "value": "×%.3f" % float(breakdown.get("ratio", 0.0))})
+			details.append({"label": "스킬 계수(총합)", "value": "×%.3f" % total_ratio})
+			details.append({"label": "공격 보정 합계", "value": "×%.2f" % attack_multiplier})
 			details.append({"label": "전투 피해 보정", "value": "×%.2f" % bonus_multiplier})
 			details.append({
 				"label": "피해 계산",
-				"value": "%.1f × %.3f × %.2f × %.2f = %d" % [
-					power, total_ratio, attack_multiplier, bonus_multiplier, damage
+				"value": "%.1f × %.2f × %.3f × %.2f = %d" % [
+					power, attack_multiplier, total_ratio, bonus_multiplier, damage
 				],
 			})
-			details.append({"label": "Total Damage", "value": "%d" % damage})
+			details.append({"label": "최종 예상 피해", "value": "%d" % damage})
 		"heal":
 			details.append({
 				"label": "최대 HP 회복",
@@ -507,7 +593,7 @@ func _show_skill_info(skill: SkillData, skill_id: String, slot: String) -> void:
 		"passive":
 			if str(breakdown.get("handler", "")) == "regen_after_damage":
 				details.append({
-					"label": "Recovery Delay",
+					"label": "회복 지연",
 					"value": "%.1fs" % float(breakdown.get("regen_delay", 0.0)),
 				})
 				details.append({
@@ -655,7 +741,7 @@ func _play_preview_skill_sound(slot: String, skill: SkillData) -> void:
 	var character := CharacterRegistry.get_by_id(_selected_class_id())
 	if character == null or character.skill_sounds.is_empty():
 		return
-	var sound_path := str(character.skill_sounds.get(slot, ""))
+	var sound_path := CHARACTER_SKILL_AUDIO.get_sound_path(character, slot)
 	if sound_path.is_empty():
 		return
 	var stream := _get_preview_skill_sound_stream(sound_path)
@@ -670,12 +756,7 @@ func _play_preview_skill_sound(slot: String, skill: SkillData) -> void:
 
 
 func _get_preview_skill_sound_delay(slot: String, skill: SkillData) -> float:
-	if not PREVIEW_SKILL_SOUND_AT_IMPACT_SLOTS.has(slot):
-		return 0.0
-	var impact_delay := float(skill.impact_delay)
-	if not skill.effect_sequence_delays.is_empty():
-		impact_delay = skill.effect_sequence_delays[0]
-	return maxf(0.0, impact_delay)
+	return CHARACTER_SKILL_AUDIO.get_skill_delay(slot, skill)
 
 
 func _play_preview_skill_stream(token: int, stream: AudioStream) -> void:
@@ -683,8 +764,8 @@ func _play_preview_skill_stream(token: int, stream: AudioStream) -> void:
 		return
 	if not is_instance_valid(_preview_skill_audio):
 		_preview_skill_audio = AudioStreamPlayer.new()
-		_preview_skill_audio.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
-		_preview_skill_audio.volume_db = PREVIEW_SKILL_SOUND_VOLUME_DB
+		_preview_skill_audio.bus = CHARACTER_SKILL_AUDIO.get_bus_name()
+		_preview_skill_audio.volume_db = CHARACTER_SKILL_AUDIO.VOLUME_DB
 		add_child(_preview_skill_audio)
 	_preview_skill_audio.stop()
 	_preview_skill_audio.stream = stream
@@ -771,6 +852,9 @@ func _on_preview_animation_finished(animation_name: StringName) -> void:
 
 
 func _clear_screen():
+	_preview_skill_sound_token += 1
+	if is_instance_valid(_preview_skill_audio):
+		_preview_skill_audio.stop()
 	preview_player = null
 	preview_camera = null
 	preview_visual = null
@@ -1007,37 +1091,47 @@ func _populate_stat_grid(stats: StatManager) -> void:
 		content.add_child(value)
 
 func _show_stat_info(stat_name: String) -> void:
-	var stats := GameData.get_character_stat_manager(selected_character_id)
+	var profile := GameData.get_character_profile(selected_character_id)
+	var stats := GameData.get_profile_stat_manager(profile)
 	if stats == null:
 		return
 	var value := int(stats.get_stat(stat_name))
-	var current_effect := ""
 	var stat_icon := "i"
 	match stat_name:
 		"STR":
 			stat_icon = "💪"
-			current_effect = "물리 공격력: %d" % int(round(stats.phys_atk()))
 		"AGI":
 			stat_icon = "⚡"
-			current_effect = "이동 속도: %.2f m/s" % (stats.base_spd * stats.move_speed_multiplier())
 		"VIT":
 			stat_icon = "❤️"
-			current_effect = "최대 HP: %d" % int(round(stats.max_hp()))
 		"INT":
 			stat_icon = "📘"
-			current_effect = "마법 공격력: %.1f" % stats.mag_atk()
 		"DEX":
 			stat_icon = "🎯"
-			current_effect = "시전 속도: %d%%" % int(round(stats.cast_speed() * 100.0))
 		"LUK":
 			stat_icon = "🍀"
-			current_effect = "치명타 확률: %d%%" % int(round(stats.crit_rate()))
+	var equipment := _equipment_stat_totals(selected_character_id)
+	var current_value := _stat_effect_value(stats, stat_name, equipment)
+	var preview_stats := GameData.get_profile_stat_manager(profile)
+	preview_stats.set_stat(stat_name, value + 1)
+	var preview_value := _stat_effect_value(preview_stats, stat_name, equipment)
+	var delta := preview_value - current_value
+	var equipment_text := "공격 +%.0f%% · HP +%.0f · 방어 +%.0f · 이동속도 +%.1f" % [
+		float(equipment.get("atk", 0.0)), float(equipment.get("hp", 0.0)),
+		float(equipment.get("def", 0.0)), float(equipment.get("spd", 0.0))
+	]
+	var details: Array[Dictionary] = [
+		{"label": "현재 적용", "value": _stat_effect_format(stat_name, current_value)},
+		{"label": "능력치 계산", "value": _stat_formula_text(stats, stat_name)},
+		{"label": "장착 장비 합계", "value": equipment_text},
+		{"label": "+1 올리면", "value": "%s (+%.2f)" % [_stat_effect_format(stat_name, preview_value), delta]},
+	]
 	UiFeedback.show_detail_popup(
 		"%s · %s" % [stat_name, str(ATTRIBUTE_NAMES.get(stat_name, stat_name))],
 		str(STAT_EXPLANATIONS.get(stat_name, "")),
 		stat_icon,
 		"현재 수치: %d" % value,
-		[{"label": "Current", "value": current_effect}]
+		details
 	)
 
 func _add_feedback(layout: VBoxContainer, text: String) -> Label:
@@ -1261,6 +1355,12 @@ func _update_selected_profile():
 		preview_visual.visible = exists
 	if is_instance_valid(growth_button):
 		growth_button.disabled = not exists
+		UiStyle.set_attention(
+			growth_button,
+			exists and GameData.has_permanent_upgrade_available(selected_character_id),
+			"➤",
+			"골드로 선택한 영웅의 영구 능력치를 올릴 수 있습니다."
+		)
 	if is_instance_valid(deploy_button):
 		deploy_button.disabled = not exists
 	if not exists:
@@ -1668,7 +1768,7 @@ func _open_item_modal(item_id: String) -> void:
 		minf(430.0, viewport_size.x - safe.x - safe.z - 24.0),
 		minf(600.0, maxf(320.0, viewport_size.y - safe.y - safe.w - 24.0))
 	)
-	panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.GOLD, Vector2(18, 18)))
+	panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.STEEL, Vector2(18, 18)))
 	center.add_child(panel)
 	_fit_equipment_modal(center, panel)
 	call_deferred("_fit_equipment_modal", center, panel)

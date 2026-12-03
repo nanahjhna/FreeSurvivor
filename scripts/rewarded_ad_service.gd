@@ -9,6 +9,8 @@ signal banner_inset_changed()
 const ANDROID_DIAMONDS_REWARDED_UNIT_ID := "ca-app-pub-1474045642143501/6329675325"
 const ANDROID_PLAY_COIN_REWARDED_UNIT_ID := "ca-app-pub-1474045642143501/5985401255"
 const ANDROID_BANNER_UNIT_ID := "ca-app-pub-1474045642143501/5697838670"
+const ANDROID_TEST_REWARDED_UNIT_ID := "ca-app-pub-3940256099942544/5224354917"
+const ANDROID_TEST_BANNER_UNIT_ID := "ca-app-pub-3940256099942544/6300978111"
 
 const REWARDED_AD_UNIT_IDS := {
 	"diamonds": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
@@ -102,6 +104,7 @@ var _banner_loading := false
 var _banner_loaded := false
 var _banner_visible := false
 var _banner_width_px := 0
+var _banner_retry_scheduled := false
 var _editor_banner_layer: CanvasLayer
 var _editor_banner_guide: EditorBannerGuide
 
@@ -138,11 +141,16 @@ func is_pc_editor_mock_enabled() -> bool:
 
 
 func get_rewarded_ad_unit_id(reward_type: String) -> String:
+	if OS.has_feature("debug"):
+		return ANDROID_TEST_REWARDED_UNIT_ID
 	return str(REWARDED_AD_UNIT_IDS.get(reward_type, ""))
 
 
 func get_banner_ad_unit_id() -> String:
-	return ANDROID_BANNER_UNIT_ID
+	# Debug Android builds use Google's official test unit so the banner can be
+	# verified before a production app ID is supplied. Release keeps the
+	# project's production unit ID.
+	return ANDROID_TEST_BANNER_UNIT_ID if OS.has_feature("debug") else ANDROID_BANNER_UNIT_ID
 
 
 func get_unavailable_reason() -> String:
@@ -275,6 +283,7 @@ func _on_banner_context_changed(_value: Variant = null) -> void:
 
 func _on_scene_changed() -> void:
 	sync_banner_visibility()
+	call_deferred("sync_banner_visibility")
 
 
 func _on_viewport_resized() -> void:
@@ -329,7 +338,7 @@ func _build_editor_banner_guide() -> void:
 	_editor_banner_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	_editor_banner_layer.visible = false
 	add_child(_editor_banner_layer)
-	_editor_banner_guide = EditorBannerGuide.new(ANDROID_BANNER_UNIT_ID)
+	_editor_banner_guide = EditorBannerGuide.new(get_banner_ad_unit_id())
 	_editor_banner_guide.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_editor_banner_layer.add_child(_editor_banner_guide)
 	_layout_editor_banner_guide()
@@ -391,7 +400,7 @@ func _create_and_load_banner_ad() -> void:
 		return
 	_banner_width_px = DisplayServer.window_get_size().x
 	_banner_ad_size = AdSize.get_current_orientation_anchored_adaptive_banner_ad_size(AdSize.FULL_WIDTH)
-	_banner_view = AdView.new(ANDROID_BANNER_UNIT_ID, _banner_ad_size, AdPosition.BOTTOM)
+	_banner_view = AdView.new(get_banner_ad_unit_id(), _banner_ad_size, AdPosition.BOTTOM)
 	_banner_listener = AdListener.new()
 	_banner_listener.on_ad_loaded = _on_banner_ad_loaded
 	_banner_listener.on_ad_failed_to_load = _on_banner_ad_failed_to_load
@@ -427,10 +436,31 @@ func _on_banner_ad_failed_to_load(error: LoadAdError) -> void:
 	if _banner_view != null:
 		_banner_view.hide()
 	_set_banner_visible(false)
+	_schedule_banner_retry()
+
+
+func _schedule_banner_retry() -> void:
+	if _banner_retry_scheduled or not is_inside_tree():
+		return
+	if not should_show_banner() or _is_showing:
+		return
+	_banner_retry_scheduled = true
+	get_tree().create_timer(5.0, false).timeout.connect(_retry_banner_load)
+
+
+func _retry_banner_load() -> void:
+	_banner_retry_scheduled = false
+	if not is_inside_tree() or not should_show_banner() or _is_showing:
+		return
+	if _banner_view == null:
+		_create_and_load_banner_ad()
+	elif not _banner_loaded and not _banner_loading:
+		_load_banner_ad()
 
 
 func _destroy_banner_ad() -> void:
 	_banner_loading = false
+	_banner_retry_scheduled = false
 	_banner_loaded = false
 	_banner_width_px = 0
 	if _banner_view != null:

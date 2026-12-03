@@ -15,6 +15,7 @@ signal died(monster)
 
 const DAMAGE_NUMBER_SCENE: PackedScene = preload("res://scenes/effects/damage_number.tscn")
 const XP_GEM_SCENE: PackedScene = preload("res://scenes/effects/xp_gem.tscn")
+const HIT_BURST_SCENE: PackedScene = preload("res://scenes/effects/hit_burst.tscn")
 
 var current_hp: float
 var target: Node3D = null
@@ -24,6 +25,7 @@ var is_dead: bool = false
 var card_statuses: Dictionary = {}
 var damage_popup_cooldown: float = 0.0
 var hit_flash_cooldown: float = 0.0
+var hit_burst_cooldown: float = 0.0
 
 @onready var visual_root: Node3D = $VisualRoot
 
@@ -36,6 +38,7 @@ func _ready():
 func _physics_process(delta: float):
 	damage_popup_cooldown = maxf(0.0, damage_popup_cooldown - delta)
 	hit_flash_cooldown = maxf(0.0, hit_flash_cooldown - delta)
+	hit_burst_cooldown = maxf(0.0, hit_burst_cooldown - delta)
 	if is_dead:
 		return
 	if not card_statuses.is_empty():
@@ -137,6 +140,7 @@ func take_damage(amount: float, is_crit: bool = false, source: String = "other")
 	current_hp -= amount
 	_show_damage_popup(amount, is_crit)
 	_flash_hit()
+	_show_hit_burst(amount, is_crit)
 	var hit_sfx := get_tree().root.get_node_or_null("SfxManager")
 	if hit_sfx and hit_sfx.has_method("play_3d"):
 		var hit_sound := "hit_crit" if is_crit else ("hit_heavy" if amount >= 25.0 else "hit_light")
@@ -154,6 +158,16 @@ func _flash_hit():
 		var tween = create_tween()
 		tween.tween_property(visual_root, "scale", rest_scale * Vector3(1.2, 0.8, 1.2), 0.06)
 		tween.tween_property(visual_root, "scale", rest_scale, 0.1)
+
+func _show_hit_burst(amount: float, is_crit: bool) -> void:
+	if hit_burst_cooldown > 0.0 or HIT_BURST_SCENE == null:
+		return
+	hit_burst_cooldown = 0.12
+	var burst := HIT_BURST_SCENE.instantiate()
+	get_tree().current_scene.add_child(burst)
+	burst.global_position = global_position + Vector3(0.0, 0.9, 0.0)
+	if burst.has_method("setup"):
+		burst.setup(is_crit, amount >= 25.0)
 
 func _show_damage_popup(amount: float, is_crit: bool = false):
 	if damage_popup_cooldown > 0.0:

@@ -255,6 +255,12 @@ func _refresh_purchase() -> void:
 	_selected_label.tooltip_text = UiStyle.single_line_text(_selected_label.text)
 	_buy.text = "보유 중" if owned else "구매 · %d 💎" % GameData.SKILL_MOTION_PRICE
 	_buy.disabled = not _preview_ready or not blocked.is_empty()
+	UiStyle.set_attention(
+		_buy,
+		not _buy.disabled and not owned,
+		"➤",
+		"선택한 스킬 동작을 다이아로 구매할 수 있습니다."
+	)
 	if _source == null:
 		_status.text = "동작 목록을 불러오지 못했습니다."
 	elif _selected_motion.is_empty():
@@ -275,17 +281,13 @@ func _on_currency_changed(_gold: int, _gems: int) -> void:
 func _refresh_diamond_ad_bar() -> void:
 	if _ad_status_label == null or _diamond_ad_button == null:
 		return
-	var wallet := GameData.get_play_coin_wallet_info()
-	var ads_used := int(wallet["ads_used"])
-	var ads_limit := int(wallet["ads_limit"])
-	var ads_remaining := int(wallet["ads_remaining"])
 	var provider_available := RewardedAdService.supports_rewarded_ads()
 	var service_busy := RewardedAdService.is_busy()
 	_diamond_ad_button.disabled = (
-		not provider_available or service_busy or ads_remaining <= 0
+		not provider_available or service_busy
 	)
 	if RewardedAdService.is_pc_editor_mock_enabled():
-		_ad_status_label.text = "모의 광고 · 오늘 %d/%d회 (확인 시 +5 💎)" % [ads_used, ads_limit]
+		_ad_status_label.text = "모의 광고 · 확인 시 +5 💎"
 	elif not provider_available:
 		_ad_status_label.text = RewardedAdService.get_unavailable_reason()
 	elif service_busy:
@@ -293,10 +295,8 @@ func _refresh_diamond_ad_bar() -> void:
 			"광고를 재생 중입니다." if RewardedAdService.get_state() == "showing"
 			else "광고를 준비하고 있습니다."
 		)
-	elif ads_remaining <= 0:
-		_ad_status_label.text = "오늘의 광고 보상 한도를 모두 사용했습니다 (%d/%d회)." % [ads_used, ads_limit]
 	else:
-		_ad_status_label.text = "광고 완료 시 +5 💎 · 오늘 %d/%d회 (KST 자정 초기화)" % [ads_used, ads_limit]
+		_ad_status_label.text = "광고 완료 시 +5 💎 · 일일 제한 없음"
 
 
 func _on_diamond_ad_pressed() -> void:

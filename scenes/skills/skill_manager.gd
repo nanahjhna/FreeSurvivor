@@ -73,8 +73,7 @@ var _effect_scene_cache: Dictionary = {}
 var _skill_sound_streams: Dictionary = {}
 var _missing_skill_sounds: Dictionary = {}
 ## These slots sound better at the moment of impact. W/F use the cast start.
-const SKILL_SOUND_AT_IMPACT_SLOTS := ["q", "e", "d", "r"]
-const SKILL_SOUND_VOLUME_DB := -3.0
+const CHARACTER_SKILL_AUDIO := preload("res://scripts/character_skill_audio.gd")
 
 func _ready():
 	player = get_parent() as Node3D
@@ -376,7 +375,7 @@ func _play_character_skill_sound(skill_key: String, meta: Dictionary, playback_r
 	var character := _get_active_character_data()
 	if character == null or character.skill_sounds.is_empty():
 		return
-	var sound_path := str(character.skill_sounds.get(skill_key, ""))
+	var sound_path := CHARACTER_SKILL_AUDIO.get_sound_path(character, skill_key)
 	if sound_path.is_empty():
 		return
 	var stream := _get_skill_sound_stream(sound_path)
@@ -397,21 +396,15 @@ func _get_active_character_data() -> CharacterData:
 	return CharacterRegistry.get_by_id(character_id)
 
 func _get_skill_sound_delay(skill_key: String, meta: Dictionary, playback_rate: float) -> float:
-	if not SKILL_SOUND_AT_IMPACT_SLOTS.has(skill_key):
-		return 0.0
-	var impact_times := PackedFloat32Array(meta.get("effect_sequence_delays", PackedFloat32Array()))
-	var impact_delay := float(meta.get("impact_delay", 0.0))
-	if not impact_times.is_empty():
-		impact_delay = impact_times[0]
-	return maxf(0.0, impact_delay) / maxf(0.01, playback_rate)
+	return CHARACTER_SKILL_AUDIO.get_meta_delay(skill_key, meta, playback_rate)
 
 func _spawn_skill_sound(stream: AudioStream) -> void:
 	if stream == null or not is_inside_tree():
 		return
 	var audio := AudioStreamPlayer.new()
 	audio.stream = stream
-	audio.volume_db = SKILL_SOUND_VOLUME_DB
-	audio.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	audio.volume_db = CHARACTER_SKILL_AUDIO.VOLUME_DB
+	audio.bus = CHARACTER_SKILL_AUDIO.get_bus_name()
 	add_child(audio)
 	audio.finished.connect(audio.queue_free)
 	audio.play()

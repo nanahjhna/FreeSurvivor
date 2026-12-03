@@ -36,6 +36,10 @@ var _detail_body: Label
 var _detail_rows: VBoxContainer
 var _save_label: Label
 var _save_timer: Timer
+var _augment_fx_root: Control
+var _augment_fx_flash: ColorRect
+var _augment_fx_label: Label
+var _augment_fx_tween: Tween
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -48,6 +52,7 @@ func _ready():
 	_build_confirm()
 	_build_detail_popup()
 	_build_save_status()
+	_build_augment_selection_fx()
 	GameData.save_status_changed.connect(_on_save_status_changed)
 	get_viewport().size_changed.connect(_fit_feedback_layout)
 	var ad_service := UiStyle.ad_service()
@@ -116,7 +121,10 @@ func _fit_feedback_layout() -> void:
 		_detail_panel.custom_minimum_size.x = maxf(minimum_detail_width, detail_width)
 		_detail_panel.custom_maximum_size.y = maxf(1.0, viewport_size.y - safe.y - safe.w - 24.0)
 	if _detail_scroll:
-		_detail_scroll.custom_minimum_size.y = clampf(viewport_size.y * 0.34, 140.0, 360.0)
+		# Grow the popup vertically so the complete stat/skill breakdown is shown
+		# without requiring a user scroll on a portrait phone.
+		_detail_scroll.custom_maximum_size.y = maxf(160.0, viewport_size.y - safe.y - safe.w - 170.0)
+		_detail_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	if _detail_root and _detail_center:
 		_detail_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		UiStyle.center_modal(_detail_center, Vector2(12, 12))
@@ -244,6 +252,56 @@ func show_reward(title: String, lines: Array = []):
 		body += " · " + " · ".join(PackedStringArray(lines))
 	toast("🎁 " + body, Color(1.0, 0.88, 0.4), 4.0)
 
+func _build_augment_selection_fx() -> void:
+	_augment_fx_root = Control.new()
+	_augment_fx_root.name = "AugmentSelectionFX"
+	_augment_fx_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_augment_fx_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_augment_fx_root.z_index = 80
+	_augment_fx_root.visible = false
+	add_child(_augment_fx_root)
+
+	_augment_fx_flash = ColorRect.new()
+	_augment_fx_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_augment_fx_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_augment_fx_flash.color = Color(1.0, 0.8, 0.3, 0.0)
+	_augment_fx_root.add_child(_augment_fx_flash)
+
+	_augment_fx_label = UiStyle.make_title("강화 완료!", 42)
+	_augment_fx_label.set_anchors_preset(Control.PRESET_CENTER)
+	_augment_fx_label.offset_left = -190.0
+	_augment_fx_label.offset_top = -65.0
+	_augment_fx_label.offset_right = 190.0
+	_augment_fx_label.offset_bottom = 65.0
+	_augment_fx_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_augment_fx_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_augment_fx_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_augment_fx_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_augment_fx_label.add_theme_color_override("font_color", UiStyle.IVORY)
+	UiStyle.ink_outline(_augment_fx_label, 8)
+	_augment_fx_root.add_child(_augment_fx_label)
+
+func show_augment_selection_fx(upgrade_name: String, tint: Color = UiStyle.GOLD_BRIGHT) -> void:
+	if _augment_fx_root == null:
+		return
+	if _augment_fx_tween != null and _augment_fx_tween.is_valid():
+		_augment_fx_tween.kill()
+	_augment_fx_label.text = "강화 완료!\n%s" % upgrade_name
+	_augment_fx_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_augment_fx_label.scale = Vector2(0.76, 0.76)
+	_augment_fx_label.pivot_offset = Vector2(190.0, 65.0)
+	_augment_fx_flash.color = Color(tint.r, tint.g, tint.b, 0.0)
+	_augment_fx_root.visible = true
+	_augment_fx_tween = _augment_fx_root.create_tween()
+	_augment_fx_tween.set_parallel(true)
+	_augment_fx_tween.tween_property(_augment_fx_flash, "color", Color(tint.r, tint.g, tint.b, 0.18), 0.07)
+	_augment_fx_tween.tween_property(_augment_fx_label, "modulate:a", 1.0, 0.08)
+	_augment_fx_tween.tween_property(_augment_fx_label, "scale", Vector2(1.10, 1.10), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_augment_fx_tween.chain().tween_property(_augment_fx_flash, "color", Color(tint.r, tint.g, tint.b, 0.0), 0.26)
+	_augment_fx_tween.parallel().tween_property(_augment_fx_label, "scale", Vector2.ONE, 0.18)
+	_augment_fx_tween.parallel().tween_property(_augment_fx_label, "modulate:a", 0.0, 0.20).set_delay(0.12)
+	_augment_fx_tween.chain().tween_callback(func(): _augment_fx_root.visible = false)
+
 func _hide_toast():
 	if _toast_panel == null:
 		return
@@ -263,8 +321,12 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 	_detail_title.text = title
 	_detail_subtitle.text = subtitle
 	_detail_subtitle.visible = not subtitle.is_empty()
-	_detail_body.text = UiStyle.single_line_text(body)
-	_detail_body.visible = not _detail_body.text.is_empty()
+	# Keep the explanation visible even on narrow mobile layouts. A Label with
+	# autowrap can otherwise report a zero-height minimum while its parent VBox
+	# is measuring the popup, making the description look like it was omitted.
+	var normalized_body := UiStyle.single_line_text(body).strip_edges()
+	_detail_body.text = normalized_body if not normalized_body.is_empty() else "설명이 등록되지 않았습니다."
+	_detail_body.visible = true
 	for child in _detail_rows.get_children():
 		_detail_rows.remove_child(child)
 		child.queue_free()
@@ -273,20 +335,28 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 			continue
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		var label := UiStyle.make_label(str(entry.get("label", "")), 14, UiStyle.IVORY)
+		row.custom_minimum_size.y = 26.0
+		var label := UiStyle.make_label(str(entry.get("label", "")), 16, UiStyle.IVORY)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(label)
-		var value := UiStyle.make_label(str(entry.get("value", "")), 14, UiStyle.GOLD_BRIGHT)
-		value.custom_minimum_size.x = 96.0
+		var value := UiStyle.make_label(str(entry.get("value", "")), 13, UiStyle.GOLD_BRIGHT)
+		# Keep the highlighted value column on one line. The old 112px column
+		# forced formulas and equipment summaries to wrap into tall yellow stacks.
+		value.custom_minimum_size.x = 176.0
 		value.size_flags_horizontal = Control.SIZE_SHRINK_END
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		value.autowrap_mode = TextServer.AUTOWRAP_OFF
+		value.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		row.add_child(value)
 		_detail_rows.add_child(row)
 	_detail_rows.visible = not details.is_empty()
 	if _detail_scroll != null:
 		_detail_scroll.visible = _detail_rows.visible
+		# Size the details area from its rows so the complete calculation stays
+		# on the popup instead of requiring a user scroll on portrait phones.
+		var row_count := _detail_rows.get_child_count()
+		_detail_scroll.custom_minimum_size.y = maxf(48.0, float(row_count * 28)) if _detail_rows.visible else 0.0
 		_detail_scroll.scroll_vertical = 0
 	_detail_root.visible = true
 	_detail_root.move_to_front()
@@ -323,19 +393,13 @@ func _build_detail_popup() -> void:
 	_detail_root.add_child(_detail_center)
 
 	_detail_panel = PanelContainer.new()
-	var detail_style := UiStyle.modal_panel_style(UiStyle.GOLD_BRIGHT, Vector2(6, 6))
-	detail_style.bg_color = UiStyle.ASPHALT
-	detail_style.border_width_left = 2
-	detail_style.border_width_top = 2
-	detail_style.border_width_right = 2
-	detail_style.border_width_bottom = 2
-	detail_style.shadow_size = 14
+	var detail_style := UiStyle.modal_panel_style(UiStyle.STEEL, Vector2(10, 10))
 	_detail_panel.add_theme_stylebox_override("panel", detail_style)
 	_detail_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_detail_center.add_child(_detail_panel)
-	var margin := UiStyle.make_margin(_detail_panel, 18)
+	var margin := UiStyle.make_margin(_detail_panel, 12)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
 
 	var header := HBoxContainer.new()
@@ -353,36 +417,44 @@ func _build_detail_popup() -> void:
 	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	header.add_child(title_column)
-	_detail_title = UiStyle.make_title("능력치 설명", 18)
-	_detail_title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
+	_detail_title = UiStyle.make_title("능력치 설명", 22)
+	_detail_title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(26))
 	_detail_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_column.add_child(_detail_title)
-	_detail_subtitle = UiStyle.make_label("", 14, UiStyle.GOLD_BRIGHT)
+	_detail_subtitle = UiStyle.make_label("", 16, UiStyle.GOLD_BRIGHT)
 	title_column.add_child(_detail_subtitle)
 	UiStyle.divider(box)
+	var description_heading := UiStyle.make_label("설명", 14, UiStyle.GOLD_BRIGHT)
+	description_heading.name = "DetailDescriptionHeading"
+	description_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(description_heading)
 	# The description stays outside the scroll area so it is never pushed out of
 	# view or collapsed when the detail rows are scrolled.
-	_detail_body = UiStyle.make_label("", 15, UiStyle.IVORY)
+	_detail_body = UiStyle.make_label("", 17, UiStyle.IVORY)
 	_detail_body.name = "DetailDescription"
 	_detail_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_body.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_detail_body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_detail_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_detail_body.custom_minimum_size.y = 44.0
 	box.add_child(_detail_body)
 	_detail_scroll = ScrollContainer.new()
 	_detail_scroll.name = "DetailContentScroll"
 	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_detail_scroll.custom_minimum_size.y = 96.0
+	_detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_detail_scroll.custom_minimum_size.y = 0.0
 	box.add_child(_detail_scroll)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 10)
+	content.add_theme_constant_override("separation", 6)
 	_detail_scroll.add_child(content)
 	_detail_rows = VBoxContainer.new()
 	_detail_rows.add_theme_constant_override("separation", 2)
 	content.add_child(_detail_rows)
 	UiStyle.divider(box)
-	var confirm := UiStyle.make_button("닫기", Vector2(0, 46), true)
+	var confirm := UiStyle.make_button("닫기", Vector2(0, 52), true)
 	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm.pressed.connect(_close_detail_popup)
 	box.add_child(confirm)

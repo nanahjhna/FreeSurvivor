@@ -59,10 +59,7 @@ func _build_pause_panel() -> void:
 	var fit := func():
 		var safe := UiStyle.safe_insets(get_viewport())
 		pause_panel.custom_minimum_size.x = minf(420, get_viewport().get_visible_rect().size.x - safe.x - safe.z - 48)
-		center.offset_left = safe.x
-		center.offset_right = -safe.z
-		center.offset_top = safe.y
-		center.offset_bottom = -safe.w
+		UiStyle.center_modal(center, Vector2(12, 12))
 	get_viewport().size_changed.connect(fit)
 	fit.call()
 

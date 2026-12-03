@@ -37,9 +37,9 @@ func _run() -> void:
 	var prior_day: String = data._get_kst_day_key(timestamp)
 	var next_kst_midnight: int = int((timestamp + data.KST_UTC_OFFSET_SECONDS) / 86400 + 1) * 86400 - data.KST_UTC_OFFSET_SECONDS
 	data.rewarded_ad_day_key = prior_day
-	data.rewarded_ad_views_today = data.REWARDED_AD_DAILY_LIMIT
+	data.rewarded_ad_views_today = 99
 	data._refresh_account_economy(next_kst_midnight - 1)
-	_check(data.rewarded_ad_views_today == data.REWARDED_AD_DAILY_LIMIT, "daily ad usage reset before KST midnight")
+	_check(data.rewarded_ad_views_today == 99, "ad usage counter changed before KST midnight")
 	data._refresh_account_economy(next_kst_midnight)
 	_check(data.rewarded_ad_day_key != prior_day, "KST day key did not roll over")
 	_check(data.rewarded_ad_views_today == 0, "daily ad usage did not reset at KST midnight")
@@ -122,8 +122,9 @@ func _run() -> void:
 	_check(data.reserve_rewarded_ad_reward("diamonds", 1003), "cancellation test reward was not reserved")
 	data.cancel_rewarded_ad_reward(1003)
 	_check(data.rewarded_ad_views_today == 2, "cancelled ad incorrectly consumed daily quota")
-	data.rewarded_ad_views_today = data.REWARDED_AD_DAILY_LIMIT
-	_check(not data.reserve_rewarded_ad_reward("diamonds", 1004), "ad reward was allowed beyond the shared daily limit")
+	data.rewarded_ad_views_today = 99
+	_check(data.reserve_rewarded_ad_reward("diamonds", 1004), "ad reward was blocked despite unlimited daily rewards")
+	data.cancel_rewarded_ad_reward(1004)
 
 	data.play_coins = 12
 	data.play_coin_last_regen_at = data._now_unix()

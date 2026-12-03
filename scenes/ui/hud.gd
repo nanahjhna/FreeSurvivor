@@ -23,6 +23,7 @@ var top_status_panel: PanelContainer
 var action_dock: PanelContainer
 var bottom_stats_panel: PanelContainer
 var _action_scrim: TextureRect
+var exp_row: HBoxContainer
 var camera_zoom_control: HBoxContainer
 var encounter_strip: VBoxContainer
 var battle_title_label: Label
@@ -51,18 +52,35 @@ var _skill_manager_resolve_timer := 0.0
 const SKILL_MANAGER_RESOLVE_INTERVAL := 0.25
 var _ultimate_status_timer: float = 0.0
 var _ultimate_flash_until: int = 0
-var _ultimate_style_normal: StyleBoxFlat
+var _ultimate_style_normal: StyleBox
 var _ultimate_style_ready: StyleBoxFlat
 var _ultimate_style_queued_on: StyleBoxFlat
 var _ultimate_style_queued_off: StyleBoxFlat
+var _hud_skill_normal_style: StyleBox
+var _hud_skill_selected_style: StyleBox
+var _hud_skill_disabled_style: StyleBox
 var speed_button: Button
 var settings_button: Button
 
+# HTML v6의 presentation-only HUD 이벤트 상태입니다. 실제 전투·저장 데이터는
+# 읽기만 하고, 숫자 보간·펄스·상태 전환 연출만 여기서 관리합니다.
+var _hud_pulse_tweens: Dictionary = {}
+var _hud_progress_tweens: Dictionary = {}
+var _last_hp_value: float = -1.0
+var _last_exp_value: float = -1.0
+var _last_kill_value: int = -1
+var _last_dungeon_gold_value: int = -1
+var _last_cooldowns: Dictionary = {}
+var _last_ultimate_ready := false
+var _damage_edge_controls: Array[ColorRect] = []
+var _damage_feedback_tween: Tween
+var _damage_feedback_base_alpha: float = 0.0
+
 const VIRTUAL_DPAD: PackedScene = preload("res://scenes/ui/virtual_dpad.tscn")
-const HUD_SURFACE := Color("#162333")
-const HUD_SKILL_SURFACE := Color("#1c2b3b")
-const HUD_BORDER := Color("#3d4e60")
-const HUD_ACCENT := Color("#dfbd80")
+const HUD_SURFACE := Color("#151a20")
+const HUD_SKILL_SURFACE := Color("#20262d")
+const HUD_BORDER := Color("#52606b")
+const HUD_ACCENT := Color("#b9f3ff")
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -74,6 +92,7 @@ func _ready():
 	_build_mobile_dpad()
 	_style_native_hud()
 	_layout_battle_hud()
+	_build_damage_feedback_overlay()
 	_register_hud_controls()
 	_load_active_hud_layout()
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -161,6 +180,76 @@ func _process(delta: float):
 		_ultimate_status_timer = 0.0
 		_update_ultimate_status()
 
+func _build_damage_feedback_overlay() -> void:
+	# Four edge strips make incoming damage readable without tinting the whole
+	# playfield or obscuring the HUD/buttons. They are presentation-only and do
+	# not intercept touch input.
+	for edge in _damage_edge_controls:
+		if is_instance_valid(edge):
+			edge.queue_free()
+	_damage_edge_controls.clear()
+	_add_damage_edge("DamageEdgeTop", 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 78.0)
+	_add_damage_edge("DamageEdgeBottom", 0.0, 1.0, 1.0, 1.0, 0.0, -78.0, 0.0, 0.0)
+	_add_damage_edge("DamageEdgeLeft", 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 54.0, 0.0)
+	_add_damage_edge("DamageEdgeRight", 1.0, 0.0, 1.0, 1.0, -54.0, 0.0, 0.0, 0.0)
+	_set_damage_edge_alpha(0.0)
+
+func _add_damage_edge(
+	control_name: String,
+	anchor_left: float,
+	anchor_top: float,
+	anchor_right: float,
+	anchor_bottom: float,
+	offset_left: float,
+	offset_top: float,
+	offset_right: float,
+	offset_bottom: float
+) -> void:
+	var edge := ColorRect.new()
+	edge.name = control_name
+	edge.anchor_left = anchor_left
+	edge.anchor_top = anchor_top
+	edge.anchor_right = anchor_right
+	edge.anchor_bottom = anchor_bottom
+	edge.offset_left = offset_left
+	edge.offset_top = offset_top
+	edge.offset_right = offset_right
+	edge.offset_bottom = offset_bottom
+	edge.color = UiStyle.DANGER_EDGE
+	edge.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.z_index = 80
+	add_child(edge)
+	_damage_edge_controls.append(edge)
+
+func _set_damage_edge_alpha(alpha: float) -> void:
+	var clamped_alpha := clampf(alpha, 0.0, 0.7)
+	for edge in _damage_edge_controls:
+		if not is_instance_valid(edge):
+			continue
+		var tint := edge.modulate
+		tint.a = clamped_alpha
+		edge.modulate = tint
+
+func _update_damage_feedback(curr: float, maximum: float, flash: bool) -> void:
+	var ratio := curr / maxf(1.0, maximum)
+	# Keep a restrained red edge warning while critical, then add a clear flash
+	# on the exact damage event. This remains useful on small mobile screens.
+	var danger := clampf((0.28 - ratio) / 0.28, 0.0, 1.0)
+	_damage_feedback_base_alpha = danger * 0.16
+	if flash:
+		if _damage_feedback_tween != null and _damage_feedback_tween.is_running():
+			_damage_feedback_tween.kill()
+		_damage_feedback_tween = create_tween()
+		_damage_feedback_tween.tween_method(
+			_set_damage_edge_alpha,
+			maxf(0.34, _damage_feedback_base_alpha + 0.22),
+			_damage_feedback_base_alpha,
+			0.34
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		_set_damage_edge_alpha(_damage_feedback_base_alpha)
+
 func _build_infinite_dungeon_controls():
 	dungeon_gold_label = Label.new()
 	dungeon_gold_label.name = "DungeonGoldLabel"
@@ -214,7 +303,7 @@ func begin_hud_edit():
 	_hud_editor.set_anchors_preset(Control.PRESET_CENTER)
 	_hud_editor.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hud_editor.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_hud_editor.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2(2, 2)))
+	_hud_editor.add_theme_stylebox_override("panel", UiStyle.hud_panel(UiStyle.RUST, Vector2(2, 2)))
 	_hud_editor.custom_minimum_size = Vector2(300, 420)
 	var editor_scroll := ScrollContainer.new()
 	editor_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -401,22 +490,25 @@ func _layout_battle_hud() -> void:
 	var reference_scale := reference_width / 552.0
 	var reference_left := safe.x + (usable_width - reference_width) * 0.5
 	top_status_panel.offset_left = reference_left + 14.0 * reference_scale
-	top_status_panel.offset_right = top_status_panel.offset_left + maxf(112.0, 132.0 * reference_scale)
-	top_status_panel.offset_top = roundf(18.0 * reference_scale) + safe.y
-	top_status_panel.offset_bottom = top_status_panel.offset_top + maxf(58.0, 66.0 * reference_scale)
-	var top_stats_width := maxf(140.0, 190.0 * reference_scale)
-	var top_stats_right := maxf(10.0, 18.0 * reference_scale)
+	var top_panel_width := clampf(reference_width * 0.50, 198.0, 236.0)
+	top_status_panel.offset_right = top_status_panel.offset_left + top_panel_width
+	top_status_panel.offset_top = roundf(12.0 * reference_scale) + safe.y
+	top_status_panel.offset_bottom = top_status_panel.offset_top + maxf(60.0, 72.0 * reference_scale)
+	var top_stats_width := clampf(reference_width * 0.34, 132.0, 158.0)
+	var top_stats_right := maxf(10.0, 14.0 * reference_scale)
 	bottom_stats_panel.offset_right = reference_left + reference_width - screen.x - top_stats_right
 	bottom_stats_panel.offset_left = bottom_stats_panel.offset_right - top_stats_width
 	bottom_stats_panel.offset_top = 13 + safe.y
 	bottom_stats_panel.offset_bottom = 67 + safe.y
 	# Keep the combat controls compact so the playfield remains visible on a
-	# narrow portrait screen. HP and EXP share a single row above the skills.
-	var dock_width := reference_width * 0.84
+	# narrow portrait screen. HP and EXP are stacked directly above the skills.
+	# Six touch targets need enough width for the icon, cooldown and shortcut
+	# without colliding on a 360–460px portrait display.
+	var dock_width := minf(usable_width - 12.0, reference_width * 0.96)
 	var skill_gap := 5.0 if compact else 6.0
 	var slot_count := maxi(1, _skill_panels.size())
 	var slot_width := floorf((dock_width - float(slot_count - 1) * skill_gap) / float(slot_count))
-	var slot_height := clampf(roundf(104.0 * reference_scale), 78.0, 126.0)
+	var slot_height := clampf(roundf(116.0 * reference_scale), 92.0, 132.0)
 	var skill_list := action_dock.get_node_or_null("Controls/SkillList") as HBoxContainer
 	if skill_list:
 		skill_list.add_theme_constant_override("separation", int(skill_gap))
@@ -455,45 +547,32 @@ func _update_mobile_dpad_reserved_bottom() -> void:
 
 
 func _style_native_hud() -> void:
+	if top_status_panel:
+		# 상단 정보는 남기되 전체 폭을 덮는 남색/차콜 표면은 표시하지 않습니다.
+		top_status_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	if bottom_stats_panel:
+		bottom_stats_panel.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 9))
 	var timer := time_label.get_parent() as PanelContainer
-	timer.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 10))
+	timer.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 9))
 	encounter_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
 	boss_health.custom_minimum_size.y = 12
-	exp_bar.custom_minimum_size.y = 10
-	var stats := exp_bar.get_parent() as VBoxContainer
-	if stats != action_dock.get_node_or_null("Controls"):
-		var exp_row := HBoxContainer.new()
-		exp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		exp_row.add_theme_constant_override("separation", 7)
-		stats.add_child(exp_row)
-		stats.move_child(exp_row, 0)
-		var exp_label := UiStyle.make_label("EXP", 18, UiStyle.IVORY)
-		UiStyle.ink_outline(exp_label, 4)
-		exp_row.add_child(exp_label)
-		_reparent_control(exp_bar, exp_row)
-		exp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		exp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		# Keep HP and EXP on a single top row instead of stacking them.
-		var status_row := HBoxContainer.new()
-		status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		status_row.add_theme_constant_override("separation", 8)
-		stats.add_child(status_row)
-		stats.move_child(status_row, 0)
-		_reparent_control(hp_bar, status_row)
-		_reparent_control(exp_row, status_row)
-		hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		exp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		exp_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	exp_bar.custom_minimum_size.y = 12
+	_hud_skill_normal_style = _flat_style(HUD_SKILL_SURFACE, HUD_BORDER, 1, 9)
+	_hud_skill_selected_style = _flat_style(Color("#3b2d1c"), UiStyle.GOLD_BRIGHT, 2, 9)
+	_hud_skill_disabled_style = _flat_style(Color("#171b20"), Color("#303840"), 1, 9)
 	for key in CharacterSkillDatabase.COMBAT_SLOTS:
 		var panel: Panel = _skill_panels[str(key)]
-		panel.add_theme_stylebox_override("panel", _flat_style(HUD_SKILL_SURFACE, HUD_BORDER, 1, 9))
+		panel.add_theme_stylebox_override("panel", _hud_skill_normal_style)
 	MobileChrome.style_screen_secondary_action(pause_button)
 	pause_button.text = "Ⅱ"
 	pause_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	pause_button.accessibility_name = "전투 일시정지"
-	hp_bar.add_theme_stylebox_override("background", _flat_style(Color("#291915"), UiStyle.STEEL, 2, 6))
+	hp_bar.add_theme_stylebox_override("background", _flat_style(Color("#242a31"), Color("#69747d"), 1, 6))
 	hp_bar.add_theme_stylebox_override("fill", _flat_style(Color("#ab392e"), Color("#e16c4c"), 2, 6))
+	exp_bar.add_theme_stylebox_override("background", _flat_style(Color("#242a31"), Color("#69747d"), 1, 6))
+	exp_bar.add_theme_stylebox_override("fill", _flat_style(Color("#b78632"), Color("#f0c15a"), 1, 6))
+	if auto_battle_button:
+		MobileChrome.style_screen_secondary_action(auto_battle_button)
 
 func _load_hud_layout(index: int):
 	var config := ConfigFile.new()
@@ -583,9 +662,9 @@ func _style_action_panels():
 		"d": $BottomCenter/SkillContainer/SkillD,
 		"f": $BottomCenter/SkillContainer/SkillF
 	}
-	_ultimate_style_normal = UiStyle.art_panel(UiStyle.RUST, Vector2.ZERO, 0.93)
-	_ultimate_style_ready = _flat_style(HUD_SKILL_SURFACE, UiStyle.GOLD_BRIGHT, 2, 9)
-	_ultimate_style_queued_on = _flat_style(HUD_SKILL_SURFACE, UiStyle.GOLD, 2, 9)
+	_ultimate_style_normal = UiStyle.hud_panel(UiStyle.RUST, Vector2.ZERO, 0.93)
+	_ultimate_style_ready = _flat_style(HUD_SKILL_SURFACE, UiStyle.EVENT, 2, 9)
+	_ultimate_style_queued_on = _flat_style(HUD_SKILL_SURFACE, UiStyle.AMBER, 2, 9)
 	_ultimate_style_queued_off = _flat_style(HUD_SKILL_SURFACE, HUD_BORDER, 1, 9)
 	for key in _skill_panels:
 		var skill_panel := _skill_panels[key] as Control
@@ -594,7 +673,7 @@ func _style_action_panels():
 			if str(key) == "r":
 				skill_panel.add_theme_stylebox_override("panel", _ultimate_style_normal)
 			else:
-				skill_panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2.ZERO, 0.93))
+				skill_panel.add_theme_stylebox_override("panel", UiStyle.hud_panel(UiStyle.RUST, Vector2.ZERO, 0.93))
 		if str(key) == "r":
 			var gauge := ColorRect.new()
 			gauge.name = "UltimateGauge"
@@ -649,18 +728,18 @@ func _add_skill_damage_label(panel: Control) -> void:
 	if icon:
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		icon.offset_top = 3
-		icon.offset_bottom = -64
+		icon.offset_bottom = -58
 		icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		icon.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(33))
+		icon.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(28))
 	if key:
 		key.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		key.offset_left = 4
 		key.offset_right = -4
-		key.offset_top = -25
+		key.offset_top = -23
 		key.offset_bottom = -3
 		key.grow_vertical = Control.GROW_DIRECTION_END
 		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		key.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
+		key.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
 		key.add_theme_color_override("font_color", UiStyle.MUTED)
 		key.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var overlay := panel.get_node_or_null("CDOverlay") as Control
@@ -670,8 +749,8 @@ func _add_skill_damage_label(panel: Control) -> void:
 	if cooldown:
 		cooldown.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 		cooldown.offset_top = 6
-		cooldown.offset_bottom = 36
-		cooldown.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
+		cooldown.offset_bottom = 32
+		cooldown.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
 		cooldown.add_theme_color_override("font_color", UiStyle.IVORY)
 	var damage_row := HBoxContainer.new()
 	damage_row.name = "DamageRow"
@@ -809,15 +888,9 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 func _build_battle_action_bar():
 	_build_top_status_panel()
 	_build_bottom_stats_panel()
-	_action_scrim = TextureRect.new()
-	_action_scrim.name = "ActionDockScrim"
-	_action_scrim.texture = UiStyle.tint_gradient(Color("#111b27", 0.0), Color("#111b27", 0.92))
-	_action_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_action_scrim.stretch_mode = TextureRect.STRETCH_SCALE
-	_action_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_action_scrim.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_action_scrim.offset_top = -260.0
-	add_child(_action_scrim)
+	# 스테이지 전체를 덮던 남색 하단 스크림은 생성하지 않습니다.
+	# 개별 스킬 패널만 대비를 제공하고 월드 배경은 그대로 노출합니다.
+	_action_scrim = null
 	action_dock = PanelContainer.new()
 	action_dock.name = "ActionDock"
 	action_dock.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -852,18 +925,12 @@ func _build_battle_action_bar():
 	controls.move_child(auto_battle_button, 0)
 	_reparent_control(hp_bar, controls)
 	controls.move_child(hp_bar, 1)
-	_reparent_control(exp_bar, controls)
-	controls.move_child(exp_bar, 2)
-	exp_bar.custom_minimum_size = Vector2(0, 9)
-	var exp_caption := UiStyle.make_label("EXP", 11, UiStyle.MUTED)
-	exp_caption.name = "ExpCaption"
-	exp_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	exp_caption.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
-	exp_caption.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
-	UiStyle.ink_outline(exp_caption, 3)
-	controls.add_child(exp_caption)
-	controls.move_child(exp_caption, 2)
-	controls.move_child(exp_bar, 3)
+	if exp_row != null:
+		_reparent_control(exp_row, controls)
+		controls.move_child(exp_row, 2)
+		exp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		exp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		exp_bar.custom_minimum_size = Vector2(0, 14)
 	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
@@ -929,26 +996,44 @@ func _build_top_status_panel():
 	top_status_panel = PanelContainer.new()
 	top_status_panel.name = "TopStatusPanel"
 	top_status_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_status_panel.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 8))
+	# 상단 정보는 남기되 전체 폭을 덮는 남색/차콜 표면은 표시하지 않습니다.
+	top_status_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	top_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top_status_panel)
 	var stats := VBoxContainer.new()
 	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats.add_theme_constant_override("separation", 3)
 	top_status_panel.add_child(stats)
-	_reparent_control(exp_bar, stats)
 	exp_bar.show_percentage = false
 	exp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	exp_bar.custom_minimum_size = Vector2(0, 9)
+	exp_bar.custom_minimum_size = Vector2(112, 9)
 	exp_bar.add_theme_stylebox_override("background", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 5))
 	exp_bar.add_theme_stylebox_override("fill", _flat_style(Color("#8bd4ae"), Color("#b5f2d1"), 1, 5))
+	var stat_row := HBoxContainer.new()
+	stat_row.name = "StatRow"
+	stat_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stat_row.add_theme_constant_override("separation", 8)
+	stat_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(stat_row)
 	for label in [dungeon_gold_label, level_label, kill_label]:
-		_reparent_control(label, stats)
+		_reparent_control(label, stat_row)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(24 if label == dungeon_gold_label else 12))
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20 if label == dungeon_gold_label else 16))
 		label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT if label == dungeon_gold_label else UiStyle.MUTED)
 		UiStyle.ink_outline(label, 6)
+	exp_row = HBoxContainer.new()
+	exp_row.name = "ExpRow"
+	exp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	exp_row.add_theme_constant_override("separation", 6)
+	var exp_caption := UiStyle.make_label("EXP", 10, UiStyle.GOLD_BRIGHT)
+	exp_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	exp_row.add_child(exp_caption)
+	_reparent_control(exp_bar, exp_row)
+	exp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stats.add_child(exp_row)
+	top_status_panel.custom_minimum_size = Vector2(210.0, 60.0)
 	$TopCenter.visible = false
 
 func _build_bottom_stats_panel():
@@ -963,15 +1048,15 @@ func _build_bottom_stats_panel():
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 5)
 	bottom_stats_panel.add_child(row)
-	speed_button = UiStyle.make_button("×1", Vector2(44, 40))
+	speed_button = UiStyle.make_button("×1", Vector2(48, 44))
 	speed_button.name = "BattleSpeedButton"
 	speed_button.tooltip_text = "전투 배속 전환"
 	speed_button.pressed.connect(_toggle_battle_speed)
 	row.add_child(speed_button)
 	_reparent_control(pause_button, row)
-	pause_button.custom_minimum_size = Vector2(42, 40)
+	pause_button.custom_minimum_size = Vector2(46, 44)
 	pause_button.text = "Ⅱ"
-	settings_button = UiStyle.make_button("⚙", Vector2(42, 40))
+	settings_button = UiStyle.make_button("⚙", Vector2(46, 44))
 	settings_button.name = "BattleSettingsButton"
 	settings_button.tooltip_text = "전투 설정"
 	settings_button.pressed.connect(_open_battle_settings)
@@ -982,6 +1067,7 @@ func _layout_dungeon_gold():
 		dungeon_gold_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 
 func _on_boss_defeated(defeated_count: int, next_reward_multiplier: float):
+	_pulse_hud(encounter_strip, UiStyle.GOLD_BRIGHT, 0.42)
 	UiFeedback.confirm_with_cancel(
 		"보스 처치!",
 		"보스 %d마리를 처치했습니다. 다음 보스를 쓰러뜨리면 보상이 %.1f배로 증가합니다. 계속 도전할까요?" % [defeated_count, next_reward_multiplier],
@@ -1038,18 +1124,17 @@ func _layout_encounter_strip():
 	var reference_width := usable_width if screen.y >= screen.x else minf(usable_width, 630.0)
 	var reference_scale := reference_width / 552.0
 	var reference_left := safe.x + (usable_width - reference_width) * 0.5
-	var center_x := screen.x * 0.5
-	var strip_width := clampf(166.0 * reference_scale, 142.0, 190.0)
+	var strip_width := clampf(reference_width * 0.44, 150.0, 194.0)
 	var compact := screen.x < 390.0
 	encounter_strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	encounter_strip.offset_left = center_x - strip_width * 0.5
-	encounter_strip.offset_right = center_x + strip_width * 0.5
-	encounter_strip.offset_top = safe.y + 12.0 * reference_scale
-	encounter_strip.offset_bottom = safe.y + 88.0 * reference_scale
+	encounter_strip.offset_left = reference_left + 14.0 * reference_scale
+	encounter_strip.offset_right = encounter_strip.offset_left + strip_width
+	encounter_strip.offset_top = safe.y + 78.0 * reference_scale
+	encounter_strip.offset_bottom = encounter_strip.offset_top + 58.0 * reference_scale
 	battle_title_label.text = "전투 중" if compact else "전투 진행 중"
 	battle_title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11 if compact else 12))
 	var timer_plate := time_label.get_parent() as PanelContainer
-	timer_plate.custom_minimum_size.x = clampf(110.0 * reference_scale, 88.0, 120.0)
+	timer_plate.custom_minimum_size.x = clampf(96.0 * reference_scale, 78.0, 104.0)
 
 func _update_encounter_strip():
 	if (boss_target == null or not is_instance_valid(boss_target) or bool(boss_target.get("is_dead"))) and _boss_scan_timer <= 0.0:
@@ -1095,6 +1180,42 @@ func _style_hud_buttons():
 		MobileChrome.style_screen_secondary_action(settings_button)
 		settings_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(19))
 
+
+func _pulse_hud(control: Control, tint: Color = UiStyle.GOLD_BRIGHT, duration: float = 0.32) -> void:
+	if not is_instance_valid(control):
+		return
+	var instance_id := control.get_instance_id()
+	var previous: Variant = _hud_pulse_tweens.get(instance_id)
+	if previous is Tween and previous.is_running():
+		previous.kill()
+	var base_scale: Vector2 = control.get_meta("_hud_event_base_scale", control.scale)
+	var base_modulate: Color = control.get_meta("_hud_event_base_modulate", control.modulate)
+	control.set_meta("_hud_event_base_scale", base_scale)
+	control.set_meta("_hud_event_base_modulate", base_modulate)
+	var pulse_modulate := base_modulate.lerp(tint, 0.28)
+	var tween := control.create_tween()
+	_hud_pulse_tweens[instance_id] = tween
+	tween.tween_property(control, "scale", base_scale * 1.045, duration * 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(control, "modulate", pulse_modulate, duration * 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(control, "scale", base_scale, duration * 0.66).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(control, "modulate", base_modulate, duration * 0.66).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+
+func _animate_hud_progress(bar: ProgressBar, value: float, duration: float = 0.18) -> void:
+	if not is_instance_valid(bar):
+		return
+	var instance_id := bar.get_instance_id()
+	var previous: Variant = _hud_progress_tweens.get(instance_id)
+	if previous is Tween and previous.is_running():
+		previous.kill()
+	var target := clampf(value, bar.min_value, bar.max_value)
+	if is_equal_approx(bar.value, target):
+		bar.value = target
+		return
+	var tween := create_tween()
+	_hud_progress_tweens[instance_id] = tween
+	tween.tween_property(bar, "value", target, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
 func _flat_style(bg: Color, border: Color, border_width: int, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = bg
@@ -1136,14 +1257,22 @@ func _cast_skill(key: String):
 	if skill_manager == null or not is_instance_valid(skill_manager):
 		UiFeedback.show_error("스킬 시스템을 찾을 수 없습니다.")
 		return
+	var panel := _skill_panels.get(key) as Control
+	if panel:
+		# HTML v6의 스킬 카드 클릭 피드백과 동일하게, 데이터 판정과
+		# 무관한 눌림 연출만 먼저 보여줍니다.
+		_pulse_hud(panel, UiStyle.GOLD_BRIGHT, 0.24)
 	skill_manager.call("press_skill", key)
 
 func _toggle_auto_battle():
 	_resolve_skill_manager()
-	var enabled: bool = not bool(skill_manager.get("auto_battle_enabled")) if skill_manager else true
+	var was_enabled := bool(skill_manager.get("auto_battle_enabled")) if skill_manager else true
+	var enabled: bool = not was_enabled
 	if skill_manager and skill_manager.has_method("set_auto_battle"):
 		skill_manager.call("set_auto_battle", enabled)
 	_update_auto_battle_label()
+	if auto_battle_button and enabled != was_enabled:
+		_pulse_hud(auto_battle_button, UiStyle.RECOVERY if enabled else UiStyle.MUTED, 0.30)
 
 func _update_auto_battle_label():
 	_resolve_skill_manager()
@@ -1160,8 +1289,11 @@ func _toggle_battle_speed() -> void:
 	if speed_button:
 		speed_button.text = "×2" if is_equal_approx(Engine.time_scale, 2.0) else "×1"
 		speed_button.tooltip_text = "현재 전투 배속: %s" % speed_button.text
+		_pulse_hud(speed_button, UiStyle.GOLD_BRIGHT, 0.26)
 
 func _open_battle_settings() -> void:
+	if settings_button:
+		_pulse_hud(settings_button, UiStyle.GOLD_BRIGHT, 0.26)
 	if GameManager.current_state == GameManager.GameState.PLAYING:
 		GameManager.pause_game()
 	var pause_menu := get_tree().get_first_node_in_group("pause_menu")
@@ -1290,6 +1422,11 @@ func _update_skill_availability():
 		var unlocked := GameData.is_survival_skill_unlocked(skill_id)
 		panel.visible = true
 		panel.modulate = Color.WHITE if unlocked else Color(0.58, 0.59, 0.67)
+		if panel is Panel and _hud_skill_normal_style != null:
+			panel.add_theme_stylebox_override(
+				"panel",
+				_hud_skill_normal_style if unlocked else _hud_skill_disabled_style
+			)
 	if action_dock != null and _hud_preset == 0 and (_hud_editor == null or not _hud_editor.visible):
 		_layout_battle_hud()
 
@@ -1308,16 +1445,29 @@ func _unhandled_input(event: InputEvent):
 		get_viewport().set_input_as_handled()
 
 func _on_hp_changed(curr: float, maximum: float):
+	var previous := _last_hp_value
+	_last_hp_value = curr
 	hp_bar.max_value = maximum
-	hp_bar.value = curr
+	_animate_hud_progress(hp_bar, curr, 0.16)
 	hp_label.text = "%d / %d" % [ceili(curr), ceili(maximum)]
+	var took_damage := previous >= 0.0 and curr < previous - 0.001
+	if previous >= 0.0 and not is_equal_approx(previous, curr):
+		_pulse_hud(hp_bar, UiStyle.ATTACK if took_damage else UiStyle.RECOVERY, 0.24)
+	if took_damage:
+		_pulse_hud(hp_label, UiStyle.DANGER_EDGE, 0.30)
+	_update_damage_feedback(curr, maximum, took_damage)
 
 func _on_exp_changed(curr: int, needed: int):
+	var previous := _last_exp_value
+	_last_exp_value = curr
 	exp_bar.max_value = needed
-	exp_bar.value = curr
+	_animate_hud_progress(exp_bar, curr, 0.20)
+	if previous >= 0.0 and curr > previous:
+		_pulse_hud(exp_bar, UiStyle.RECOVERY, 0.24)
 
 func _on_leveled_up(lvl: int):
 	level_label.text = "Lv." + str(lvl)
+	_pulse_hud(level_label, UiStyle.GOLD_BRIGHT, 0.48)
 	_update_skill_slot_labels()
 
 func _on_time_updated(time_sec: float):
@@ -1326,15 +1476,24 @@ func _on_time_updated(time_sec: float):
 	var difficulty := 1 + int(floor(time_sec / 180.0))
 	time_label.text = "%02d:%02d" % [mins, secs]
 	stage_label.text = "난이도 %d" % difficulty
-	dungeon_gold_label.text = "🪙 %d" % GameManager.dungeon_gold
+	var current_gold := int(GameManager.dungeon_gold)
+	if _last_dungeon_gold_value >= 0 and current_gold != _last_dungeon_gold_value:
+		_pulse_hud(dungeon_gold_label, UiStyle.GOLD_BRIGHT, 0.30)
+	_last_dungeon_gold_value = current_gold
+	dungeon_gold_label.text = "🪙 %d" % current_gold
 
 func _on_kill_count_changed(count: int):
 	kill_label.text = "⚔ %d" % count
+	if _last_kill_value >= 0 and count > _last_kill_value:
+		_pulse_hud(kill_label, UiStyle.RECOVERY, 0.24)
+	_last_kill_value = count
 
 func _on_skill_cooldown_updated(skill_key: String, current_cd: float, max_cd: float):
 	var panel := _skill_panels.get(skill_key) as Control
 	if panel == null:
 		return
+	var previous_cd := float(_last_cooldowns.get(skill_key, -1.0))
+	_last_cooldowns[skill_key] = current_cd
 	var overlay := panel.get_node_or_null("CDOverlay") as ColorRect
 	if overlay:
 		if current_cd > 0.05:
@@ -1353,11 +1512,16 @@ func _on_skill_cooldown_updated(skill_key: String, current_cd: float, max_cd: fl
 			label.text = "%.1f" % current_cd
 		else:
 			label.visible = false
+	if previous_cd > 0.05 and current_cd <= 0.05:
+		_pulse_hud(panel, UiStyle.RECOVERY, 0.28)
 
 func _on_ultimate_charge_updated(_current: float, _max_charge: float) -> void:
 	_update_ultimate_status()
 
 func _on_skill_auto_cast(skill_key: String) -> void:
+	var panel := _skill_panels.get(skill_key) as Control
+	if panel:
+		_pulse_hud(panel, UiStyle.EVENT, 0.28)
 	if skill_key != "r":
 		return
 	_ultimate_flash_until = Time.get_ticks_msec() + 250
@@ -1383,19 +1547,22 @@ func _update_ultimate_status() -> void:
 	var player_alive := bool(status.get("player_alive", true))
 	var now := Time.get_ticks_msec()
 	var flashing := now < _ultimate_flash_until
+	if ready and not _last_ultimate_ready:
+		_pulse_hud(panel, UiStyle.EVENT, 0.42)
+	_last_ultimate_ready = ready
 	var gauge := panel.get_node_or_null("UltimateGauge") as ColorRect
 	if gauge:
 		gauge.visible = charge_ratio > 0.001
 		gauge.anchor_right = charge_ratio
 		gauge.offset_right = 0.0
-		gauge.color = UiStyle.GOLD_BRIGHT if charge_ratio >= 0.999 else UiStyle.GOLD
+		gauge.color = UiStyle.EVENT if charge_ratio >= 0.999 else UiStyle.AMBER
 	var label := panel.get_node_or_null("CDLabel") as Label
 	if label:
 		label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 		label.add_theme_color_override("font_color", UiStyle.IVORY)
 		if flashing:
 			label.text = "발동"
-			label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+			label.add_theme_color_override("font_color", UiStyle.EVENT)
 			label.visible = true
 		elif cooldown > 0.05:
 			label.text = "%.1f" % cooldown
@@ -1415,17 +1582,17 @@ func _update_ultimate_status() -> void:
 			label.visible = true
 		elif ready:
 			label.text = "READY"
-			label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+			label.add_theme_color_override("font_color", UiStyle.EVENT)
 			label.visible = true
 		else:
 			label.visible = false
-	var style: StyleBoxFlat = null
+	var style: StyleBox = null
 	if ready or flashing:
-		style = _ultimate_style_ready
+		style = _hud_skill_selected_style if _hud_skill_selected_style != null else _ultimate_style_ready
 	elif queued:
 		style = _ultimate_style_queued_on if int(now / 500) % 2 == 0 else _ultimate_style_queued_off
 	else:
-		style = _ultimate_style_normal
+		style = _hud_skill_normal_style if _hud_skill_normal_style != null else _ultimate_style_normal
 	if panel is Panel and style != null:
 		var state_key := str(style.get_instance_id())
 		if str(panel.get_meta("ultimate_style_state", "")) != state_key:

@@ -195,6 +195,7 @@ func _refresh_approved_quests(quests: Array) -> void:
 		reward.add_child(coins)
 		if claimable:
 			var claim := UiStyle.make_button("보상 받기", Vector2(135, 41), true)
+			UiStyle.set_attention(claim, true, "➤", "완료된 퀘스트 보상을 수령할 수 있습니다.")
 			claim.pressed.connect(_claim_quest.bind(str(quest.get("id", ""))))
 			reward.add_child(claim)
 
@@ -251,6 +252,7 @@ func _make_quest_card(quest: Dictionary) -> PanelContainer:
 	bottom.add_child(reward)
 	if _can_claim(quest):
 		var claim := UiStyle.make_button("보상 받기", Vector2(110, 48), true)
+		UiStyle.set_attention(claim, true, "➤", "완료된 퀘스트 보상을 수령할 수 있습니다.")
 		claim.pressed.connect(func(): _claim_quest(str(quest.get("id", ""))))
 		bottom.add_child(claim)
 	return panel

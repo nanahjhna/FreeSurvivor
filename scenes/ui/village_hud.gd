@@ -36,6 +36,7 @@ var route_overlay: Control
 var route_label: Label
 var _travel_buttons: Dictionary = {}
 var _travel_attention_badges: Dictionary = {}
+var _menu_buttons: Dictionary = {}
 var auto_move_attention_badge: Control
 var hud_dock: VBoxContainer
 var profile_label: Label
@@ -48,6 +49,15 @@ var objective_button: Button
 var objective_stage := ""
 var _attention_refresh_remaining := 0.0
 var _auto_move_attention_active := false
+var _onboarding_hint_refresh_remaining := 0.0
+var _onboarding_hint_id := ""
+var _onboarding_hint_action := ""
+var _onboarding_hint_target: Control
+var _onboarding_hint_overlay: Control
+var _onboarding_hint_label: Label
+var _onboarding_hint_arrow: Label
+var _onboarding_hint_tween: Tween
+var _onboarding_hint_base_y := 0.0
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -56,6 +66,7 @@ func _ready():
 	_build_route_overlay()
 	_build_bottom_menu()
 	_build_fast_travel_menu()
+	_build_onboarding_hint_overlay()
 	_build_interaction_prompt()
 	_build_mobile_dpad()
 	_load_screens()
@@ -70,6 +81,7 @@ func _ready():
 	GameData.currency_changed.connect(_refresh_village_currency)
 	_refresh_village_character()
 	_refresh_village_currency(GameData.player_gold, GameData.player_gems)
+	call_deferred("_refresh_onboarding_hint")
 
 func _refresh_village_character() -> void:
 	var leader_id := GameData.get_leader_id()
@@ -98,6 +110,10 @@ func _process(delta: float):
 	if _attention_refresh_remaining <= 0.0:
 		_attention_refresh_remaining = 0.25
 		_refresh_attention_badges()
+	_onboarding_hint_refresh_remaining -= delta
+	if _onboarding_hint_refresh_remaining <= 0.0:
+		_onboarding_hint_refresh_remaining = 0.20
+		_refresh_onboarding_hint()
 
 func _hide_legacy_status():
 	if status_label:
@@ -176,6 +192,7 @@ func _build_bottom_menu():
 		UiStyle.button_icon(button, item[2], 25, false)
 		button.pressed.connect(open_screen.bind(str(item[1])))
 		row.add_child(button)
+		_menu_buttons[str(item[1])] = button
 	_build_auto_move_button(row)
 	auto_move_attention_badge = UiStyle.attention_badge(30)
 	auto_move_attention_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -227,6 +244,113 @@ func _build_bottom_menu():
 		, CONNECT_ONE_SHOT)
 	fit.call()
 
+func _build_onboarding_hint_overlay() -> void:
+	_onboarding_hint_overlay = Control.new()
+	_onboarding_hint_overlay.name = "OnboardingHintOverlay"
+	_onboarding_hint_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_onboarding_hint_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_onboarding_hint_overlay.z_index = 100
+	add_child(_onboarding_hint_overlay)
+
+	_onboarding_hint_label = UiStyle.make_label("", 17, UiStyle.GOLD_BRIGHT)
+	_onboarding_hint_label.name = "HintText"
+	_onboarding_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_onboarding_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_onboarding_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_onboarding_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_onboarding_hint_label.add_theme_color_override("font_outline_color", UiStyle.ASPHALT)
+	_onboarding_hint_label.add_theme_constant_override("outline_size", 6)
+	_onboarding_hint_overlay.add_child(_onboarding_hint_label)
+
+	_onboarding_hint_arrow = UiStyle.make_label("▼", 48, UiStyle.DANGER_EDGE)
+	_onboarding_hint_arrow.name = "HintArrow"
+	_onboarding_hint_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_onboarding_hint_arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_onboarding_hint_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_onboarding_hint_arrow.add_theme_color_override("font_outline_color", UiStyle.ASPHALT)
+	_onboarding_hint_arrow.add_theme_constant_override("outline_size", 7)
+	_onboarding_hint_overlay.add_child(_onboarding_hint_arrow)
+	_onboarding_hint_overlay.visible = false
+
+func _refresh_onboarding_hint() -> void:
+	if _onboarding_hint_overlay == null:
+		return
+	var hint: Dictionary = HintManager.get_hint()
+	var should_show := bool(hint.get("visible", false))
+	should_show = should_show and active_screen_id.is_empty()
+	should_show = should_show and not (fast_travel_root != null and fast_travel_root.visible)
+	var action := str(hint.get("action", ""))
+	var target := _onboarding_target_for_action(action)
+	should_show = should_show and target != null and is_instance_valid(target) and target.is_visible_in_tree()
+	if not should_show:
+		_hide_onboarding_hint()
+		return
+	if _onboarding_hint_id != str(hint.get("id", "")) or _onboarding_hint_action != action:
+		_onboarding_hint_id = str(hint.get("id", ""))
+		_onboarding_hint_action = action
+		_onboarding_hint_label.text = "여기를 눌러주세요\n%s" % str(hint.get("button", ""))
+		_onboarding_hint_target = target
+		_onboarding_hint_overlay.visible = true
+		_start_onboarding_hint_tween()
+	else:
+		_onboarding_hint_target = target
+	_update_onboarding_hint_position()
+
+func _onboarding_target_for_action(action: String) -> Control:
+	if action == "battle_start":
+		return objective_button
+	return _menu_buttons.get(action) as Control
+
+func _update_onboarding_hint_position() -> void:
+	if _onboarding_hint_target == null or not is_instance_valid(_onboarding_hint_target):
+		return
+	var target_rect := _onboarding_hint_target.get_global_rect()
+	var center_x := target_rect.position.x + target_rect.size.x * 0.5
+	var arrow_y := target_rect.position.y - 52.0
+	_onboarding_hint_base_y = arrow_y
+	_onboarding_hint_arrow.position.x = center_x - 30.0
+	if _onboarding_hint_tween == null or not _onboarding_hint_tween.is_valid():
+		_onboarding_hint_arrow.position.y = arrow_y
+	_onboarding_hint_arrow.size = Vector2(60.0, 52.0)
+	var text_width := minf(300.0, maxf(180.0, get_viewport().get_visible_rect().size.x - 24.0))
+	_onboarding_hint_label.position = Vector2(center_x - text_width * 0.5, arrow_y - 62.0)
+	_onboarding_hint_label.size = Vector2(text_width, 58.0)
+
+func _start_onboarding_hint_tween() -> void:
+	if _onboarding_hint_tween != null and _onboarding_hint_tween.is_valid():
+		_onboarding_hint_tween.kill()
+	_update_onboarding_hint_position()
+	var base_y := _onboarding_hint_base_y
+	_onboarding_hint_tween = _onboarding_hint_arrow.create_tween().set_loops()
+	_onboarding_hint_tween.tween_property(
+		_onboarding_hint_arrow,
+		"position:y",
+		base_y + 12.0,
+		0.42
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_onboarding_hint_tween.tween_property(
+		_onboarding_hint_arrow,
+		"position:y",
+		base_y,
+		0.42
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _hide_onboarding_hint() -> void:
+	if _onboarding_hint_tween != null and _onboarding_hint_tween.is_valid():
+		_onboarding_hint_tween.kill()
+	_onboarding_hint_tween = null
+	_onboarding_hint_id = ""
+	_onboarding_hint_action = ""
+	_onboarding_hint_target = null
+	if _onboarding_hint_overlay != null:
+		_onboarding_hint_overlay.visible = false
+
+func _dismiss_onboarding_hint(action: String) -> void:
+	if _onboarding_hint_action != action or _onboarding_hint_id.is_empty():
+		return
+	HintManager.dismiss(_onboarding_hint_id)
+	_hide_onboarding_hint()
+
 func _build_objective_card() -> void:
 	objective_panel = UiStyle.make_panel()
 	objective_panel.add_theme_stylebox_override("panel", UiStyle.art_panel())
@@ -264,6 +388,7 @@ func _refresh_objective() -> void:
 
 func _on_objective_pressed() -> void:
 	if _auto_move_to("battle_start", "서바이벌 던전"):
+		_dismiss_onboarding_hint("battle_start")
 		GameData.current_selected_stage_id = objective_stage
 
 func _build_fast_travel_menu():
@@ -299,7 +424,7 @@ func _build_fast_travel_menu():
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
 	var close := UiStyle.make_button("×", Vector2(52, 49))
-	close.pressed.connect(func(): fast_travel_root.visible = false)
+	close.pressed.connect(_close_fast_travel)
 	header.add_child(close)
 	for destination in TRAVEL_DESTINATIONS:
 		var button := UiStyle.make_button(destination[0] + "   ›", Vector2(0, 63))
@@ -327,12 +452,28 @@ func _refresh_attention_badges() -> void:
 		"inn": GameData.has_permanent_upgrade_available(),
 		"quest": GameData.has_claimable_quest(),
 	}
+	# When a first-action onboarding hint is visible, keep one visual focus only:
+	# the large arrow overlay. Showing travel badges at the same time makes the
+	# mobile screen look like several competing alerts.
+	var onboarding_hint := HintManager.get_hint()
+	var suppress_secondary_attention := bool(onboarding_hint.get("visible", false)) and active_screen_id.is_empty()
+	if suppress_secondary_attention:
+		for destination_id in attention_by_destination:
+			attention_by_destination[destination_id] = false
 	for id in _travel_buttons:
 		var needs_attention := bool(attention_by_destination.get(id, false))
 		any_destination_attention = any_destination_attention or needs_attention
+		var travel_button := _travel_buttons.get(id) as Button
+		if travel_button != null:
+			var hint := ""
+			match id:
+				"shop": hint = "구매할 수 있는 스킬 동작이 있습니다."
+				"inn": hint = "영구 능력치 강화가 가능합니다."
+				"quest": hint = "수령할 수 있는 퀘스트 보상이 있습니다."
+			UiStyle.set_attention(travel_button, needs_attention, "➤", hint)
 		var attention_mark := _travel_attention_badges.get(id) as Control
 		if attention_mark:
-			attention_mark.visible = needs_attention
+			attention_mark.visible = false
 	if auto_move_attention_badge != null:
 		auto_move_attention_badge.visible = any_destination_attention
 	if _auto_move_attention_active != any_destination_attention:
@@ -372,8 +513,13 @@ func _on_auto_move_button_pressed():
 	_open_fast_travel()
 
 func _open_fast_travel():
+	_set_dpad_suppressed(true)
 	fast_travel_root.visible = true
 	fast_travel_root.move_to_front()
+
+func _close_fast_travel() -> void:
+	fast_travel_root.visible = false
+	_set_dpad_suppressed(false)
 
 func _auto_move_to(destination_id: String, label: String) -> bool:
 	var lobby := get_parent()
@@ -381,7 +527,7 @@ func _auto_move_to(destination_id: String, label: String) -> bool:
 		UiFeedback.show_error("이동할 장소를 찾을 수 없습니다.")
 		return false
 	route_label.text = "%s까지 이동 중" % label
-	fast_travel_root.visible = false
+	_close_fast_travel()
 	return true
 
 func _build_route_overlay() -> void:
@@ -457,6 +603,17 @@ func _build_mobile_dpad():
 	# combat keeps its left-side joystick layout in hud.gd.
 	dpad.set("use_combat_layout", false)
 	add_child(dpad)
+	_update_mobile_dpad_touch_exclusions()
+
+func _update_mobile_dpad_touch_exclusions() -> void:
+	if not is_instance_valid(dpad) or not dpad.has_method("set_touch_exclusion_controls"):
+		return
+	var controls: Array[Control] = [hud_dock, fast_travel_root, interaction_panel, $TopRight, $TopLeft]
+	dpad.call("set_touch_exclusion_controls", controls)
+
+func _set_dpad_suppressed(suppressed: bool) -> void:
+	if is_instance_valid(dpad) and dpad.has_method("set_input_suppressed"):
+		dpad.call("set_input_suppressed", suppressed)
 
 func _load_screens():
 	var screen_scenes := {
@@ -518,12 +675,14 @@ func open_screen(screen_id: String):
 		return
 	if active_screen_id == screen_id:
 		return
+	_dismiss_onboarding_hint(screen_id)
 	_switching = true
 	if active_screen_id != "" and screens.has(active_screen_id):
 		var old_screen = screens[active_screen_id]
 		if old_screen.visible:
 			_close_screen_instance(old_screen)
 	active_screen_id = screen_id
+	_set_dpad_suppressed(true)
 	var screen = screens[screen_id]
 	if equipment:
 		screen.call("open", true, at_forge)
@@ -548,6 +707,7 @@ func close_active_screen():
 	if screen and screen.visible:
 		_close_screen_instance(screen)
 	get_tree().paused = false
+	_set_dpad_suppressed(false)
 
 func _close_screen_instance(screen) -> void:
 	if screen == null or not is_instance_valid(screen):
@@ -563,6 +723,7 @@ func _on_screen_closed(screen_id: String):
 	if active_screen_id == screen_id:
 		active_screen_id = ""
 		get_tree().paused = false
+		_set_dpad_suppressed(false)
 
 func _open_battle_prep():
 	if battle_prep_ui == null:
@@ -575,6 +736,7 @@ func _open_battle_prep():
 		active_screen_id = ""
 	_switching = false
 	if battle_prep_ui:
+		_set_dpad_suppressed(true)
 		battle_prep_ui.call("open", GameData.current_selected_stage_id)
 	else:
 		UiFeedback.show_error("전투 준비 화면을 찾을 수 없습니다.")
@@ -613,7 +775,7 @@ func _unhandled_input(event: InputEvent):
 	if GameActions.is_capturing():
 		return
 	if fast_travel_root and fast_travel_root.visible and event.is_action_pressed("ui_cancel"):
-		fast_travel_root.visible = false
+		_close_fast_travel()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("menu_settings"):

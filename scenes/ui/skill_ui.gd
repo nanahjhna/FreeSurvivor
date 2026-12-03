@@ -29,7 +29,7 @@ var _swipe_start := Vector2.INF
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	$Panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2(2, 2)))
+	$Panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.RUST, Vector2(2, 2)))
 	$Backdrop.color = UiStyle.SCRIM
 	$Panel/Margin/VBox/Header/Title.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	UiStyle.apply_button($Panel/Margin/VBox/Header/CloseBtn as Button)
@@ -74,6 +74,7 @@ func open():
 		skill_preview.show_character(GameData.get_leader_id())
 		skill_preview.set_portrait_active(true)
 	$Panel.show()
+	UiStyle.center_popup_control($Panel)
 
 
 func _build_approved_skills() -> void:
@@ -265,6 +266,7 @@ func _fit_layout() -> void:
 	var safe := UiStyle.safe_insets(get_viewport())
 	var portrait := UiStyle.fit_modal($Panel, Vector2(900, 1760),
 		Vector2(16 + maxf(safe.x, safe.z), 20 + maxf(safe.y, safe.w)))
+	UiStyle.center_popup_control($Panel)
 	var margin := $Panel/Margin as MarginContainer
 	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 14 if portrait else 20)

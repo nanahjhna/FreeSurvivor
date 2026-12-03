@@ -95,6 +95,7 @@ func _ready() -> void:
 	content.add_child(action)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
+	call_deferred("_fit")
 	hide()
 
 
@@ -140,6 +141,7 @@ func show_item(item: Dictionary, action_text: String = "", comparison: String = 
 	action.text = action_text
 	action.visible = not action_text.is_empty()
 	show()
+	_fit()
 	UiStyle.polish_popup_in(card, get_child(0) as Control)
 
 

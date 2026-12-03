@@ -54,7 +54,8 @@ var _head_hp_fill: MeshInstance3D
 var _head_hp_background: MeshInstance3D
 var _head_hp_fill_material: StandardMaterial3D
 var _head_hp_bar_enabled: bool = true
-const HEAD_HP_BAR_WIDTH: float = 0.775
+const HEAD_HP_BAR_WIDTH: float = 1.25
+const HEAD_HP_BAR_HEIGHT: float = 0.24
 
 var model_animation_player: AnimationPlayer
 var model_clips: Dictionary = {}
@@ -107,6 +108,7 @@ var _run_reference_speed := 6.8
 var _attack_legs: MovingAttackLegs
 
 var damage_number_scene: PackedScene = preload("res://scenes/effects/damage_number.tscn")
+const CHAR01_DAMAGE_SOUND: AudioStream = preload("res://assets/audio/char01/damaged_universfield-punch-140236.mp3")
 const RIFLE_PROJECTILE_SCENE: PackedScene = preload("res://scenes/skills/rifle_projectile.tscn")
 var stat_manager: StatManager = StatManager.new()
 
@@ -118,9 +120,10 @@ func _ready():
 	first_person_mode = false
 	if character_model:
 		character_model.visible = true
-		# 임시 비활성화: 영웅 머리 위 HP바는 전투 화면 확인 후 다시 활성화합니다.
-		# _create_head_hp_bar()
-		# hp_changed.connect(_update_head_hp_bar)
+		# The battle scene toggles visibility, while the bar itself is created
+		# once so HP updates remain synchronized across scene transitions.
+		_create_head_hp_bar()
+		hp_changed.connect(_update_head_hp_bar)
 	refresh_persistent_stats()
 	collision_layer = 1 # Layer 1: Player
 	collision_mask = 35 # Layer 1: Player, Layer 2: Enemies, Layer 6: Environment
@@ -544,7 +547,7 @@ func _create_head_hp_bar() -> void:
 	bar_root.name = "HeadHPBar"
 	bar_root.position = Vector3(0.0, 2.85, 0.0)
 	add_child(bar_root)
-	_head_hp_background = _make_head_hp_mesh(Color(0.055, 0.025, 0.03, 0.9))
+	_head_hp_background = _make_head_hp_mesh(Color(0.10, 0.12, 0.14, 1.0))
 	bar_root.add_child(_head_hp_background)
 	_head_hp_fill = _make_head_hp_mesh(Color(0.9, 0.12, 0.12, 1.0))
 	bar_root.add_child(_head_hp_fill)
@@ -554,7 +557,7 @@ func _create_head_hp_bar() -> void:
 func _make_head_hp_mesh(color: Color) -> MeshInstance3D:
 	var mesh_instance := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(HEAD_HP_BAR_WIDTH, 0.08)
+	quad.size = Vector2(HEAD_HP_BAR_WIDTH, HEAD_HP_BAR_HEIGHT)
 	mesh_instance.mesh = quad
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -847,11 +850,27 @@ func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = fals
 	GameData.player_current_hp = current_hp
 	emit_signal("hp_changed", current_hp, max_hp)
 	_show_damage_popup(reduced_damage, false, false, "", true)
+	if reduced_damage > 0.0:
+		_play_damage_sound()
 	if current_hp <= 0.0:
 		die()
 	elif reduced_damage > 0.0:
 		_flash_red()
+		if camera_node != null and camera_node.has_method("shake"):
+			var damage_ratio := clampf(reduced_damage / maxf(1.0, max_hp), 0.0, 1.0)
+			camera_node.call("shake", clampf(0.07 + damage_ratio * 0.16, 0.07, 0.22), 0.16)
 		_play_model_animation("Hit", true)
+
+func _play_damage_sound() -> void:
+	if preview_only or current_appearance != "char01":
+		return
+	var audio := AudioStreamPlayer.new()
+	audio.stream = CHAR01_DAMAGE_SOUND
+	audio.volume_db = -8.0
+	audio.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	add_child(audio)
+	audio.finished.connect(audio.queue_free)
+	audio.play()
 
 func _flash_red():
 	if _hit_flash_tween != null and _hit_flash_tween.is_running():

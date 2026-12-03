@@ -13,12 +13,13 @@ const ACCENT := UiStyle.GOLD_BRIGHT
 const GOLD := UiStyle.GOLD_BRIGHT
 const GEM := UiStyle.GOLD
 const INK := UiStyle.PAPER_INK
-const SCREEN_NAV_FACE := Color("#182738")
-const SCREEN_ACTION_FACE := Color("#243547")
-const SCREEN_ACTION_EDGE := Color("#43556a")
-const SCREEN_PRIMARY_FACE := Color("#d0a765")
-const SCREEN_PRIMARY_EDGE := Color("#f2d7a2")
-const SCREEN_PRIMARY_INK := Color("#2b2116")
+const SCREEN_NAV_FACE := Color("#20262d")
+const SCREEN_ACTION_FACE := Color("#20262d")
+const SCREEN_ACTION_EDGE := Color("#52606b")
+const SCREEN_BACKGROUND_TOP := Color("#20262d")
+const SCREEN_PRIMARY_FACE := Color("#f0b84b")
+const SCREEN_PRIMARY_EDGE := Color("#fff2c4")
+const SCREEN_PRIMARY_INK := Color("#111418")
 static var _screen_background_texture: GradientTexture2D
 
 
@@ -74,7 +75,7 @@ static func _screen_background() -> GradientTexture2D:
 	if _screen_background_texture != null:
 		return _screen_background_texture
 	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([UiStyle.SELECTED, BG])
+	gradient.colors = PackedColorArray([SCREEN_BACKGROUND_TOP, BG])
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient
 	texture.fill = GradientTexture2D.FILL_RADIAL
@@ -236,20 +237,21 @@ static func style_screen_secondary_action(button: Button) -> void:
 
 static func _refine_screen_button(button: Button, face: Color, horizontal_padding: int, primary: bool) -> void:
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var style := button.get_theme_stylebox(state) as StyleBoxFlat
+		var style := button.get_theme_stylebox(state)
 		if style == null:
 			continue
-		style.set_corner_radius_all(10)
-		style.border_width_bottom = 1
 		style.content_margin_left = horizontal_padding
 		style.content_margin_right = horizontal_padding
 		style.content_margin_top = 8
 		style.content_margin_bottom = 8
-		style.shadow_color = Color("#8f7048") if primary else Color.TRANSPARENT
-		style.shadow_offset = Vector2(0, 2) if primary else Vector2.ZERO
-		style.shadow_size = 2 if primary and state != "pressed" else 0
-		if state == "pressed":
-			style.bg_color = face
+		if style is StyleBoxFlat:
+			style.set_corner_radius_all(10)
+			style.border_width_bottom = 1
+			style.shadow_color = Color("#8f7048") if primary else Color.TRANSPARENT
+			style.shadow_offset = Vector2(0, 2) if primary else Vector2.ZERO
+			style.shadow_size = 2 if primary and state != "pressed" else 0
+			if state == "pressed":
+				style.bg_color = face
 
 static func _set_button_icon_color(button: Button, color: Color) -> void:
 	for state in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
@@ -299,17 +301,8 @@ static func hero_card(icon: String, name: String, subtitle: String, selected: bo
 	return button
 
 
-static func surface() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_HI
-	style.border_color = BORDER
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(10)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
-	return style
+static func surface() -> StyleBox:
+	return UiStyle.art_panel(BORDER, Vector2(12, 12), 0.95)
 
 
 static func metric_card(caption: String, value: String, value_color: Color = TEXT) -> PanelContainer:
@@ -384,8 +377,8 @@ static func _currency_chip(chip_name: String, color: Color) -> PanelContainer:
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_END
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(UiStyle.WOOD, 0.82)
-	style.border_color = Color(UiStyle.RUST, 0.5)
+	style.bg_color = Color(UiStyle.INK_SOFT, 0.92)
+	style.border_color = Color(UiStyle.STEEL, 0.72)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(6)
 	style.content_margin_left = 3

@@ -107,6 +107,22 @@ func _set_landmark(landmark_id: String) -> void:
 		var active: bool = id == chosen_landmark
 		UiStyle.skin_button(landmark_buttons[id], UiStyle.SELECTED if active else UiStyle.INK_SOFT,
 			UiStyle.AMBER if active else UiStyle.STEEL, UiStyle.IVORY)
+		var attention := false
+		var attention_hint := ""
+		match id:
+			"quest":
+				attention = GameData.has_claimable_quest()
+				attention_hint = "수령할 수 있는 퀘스트 보상이 있습니다."
+			"forge":
+				attention = GameData.has_permanent_upgrade_available()
+				attention_hint = "영구 능력치 강화가 가능합니다."
+			"skill":
+				attention = GameData.has_skill_shop_purchase_available()
+				attention_hint = "구매할 수 있는 스킬 동작이 있습니다."
+			"battle_start":
+				attention = GameData.can_enter_dungeon()
+				attention_hint = "플레이 코인이 있어 출격할 수 있습니다."
+		UiStyle.set_attention(landmark_buttons[id], attention, "➤", attention_hint)
 
 func _confirm_landmark() -> void:
 	close_screen()

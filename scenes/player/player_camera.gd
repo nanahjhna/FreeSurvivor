@@ -56,6 +56,9 @@ var _movement_input_locked: bool = false
 var _orbit_touch_id: int = -1
 var _orbit_mouse_active: bool = false
 var _follow_visual: Node3D
+var _shake_time: float = 0.0
+var _shake_duration: float = 0.0
+var _shake_strength: float = 0.0
 
 
 func _ready() -> void:
@@ -148,6 +151,27 @@ func snap_to_target() -> void:
 	else:
 		global_position = _smoothed_focus + _legacy_view_offset()
 		look_at(_smoothed_focus + look_ahead_offset, Vector3.UP)
+	h_offset = 0.0
+	v_offset = 0.0
+
+func shake(strength: float = 0.1, duration: float = 0.14) -> void:
+	# Camera shake is deliberately small and coalesced so rapid enemy hits do
+	# not make the mobile view nauseating.
+	_shake_strength = maxf(_shake_strength, clampf(strength, 0.0, 0.35))
+	_shake_duration = maxf(_shake_duration, clampf(duration, 0.04, 0.35))
+	_shake_time = maxf(_shake_time, _shake_duration)
+
+func _apply_shake(delta: float) -> void:
+	if _shake_time <= 0.0:
+		h_offset = 0.0
+		v_offset = 0.0
+		return
+	_shake_time = maxf(0.0, _shake_time - delta)
+	var falloff := clampf(_shake_time / maxf(0.001, _shake_duration), 0.0, 1.0)
+	h_offset = randf_range(-_shake_strength, _shake_strength) * falloff
+	v_offset = randf_range(-_shake_strength, _shake_strength) * falloff
+	if _shake_time <= 0.0:
+		_shake_strength = 0.0
 
 
 func _player_forward() -> Vector3:
@@ -217,6 +241,7 @@ func _physics_process(delta: float) -> void:
 		_spring_arm.spring_length = 0.0
 		rotation = Vector3.ZERO
 		fov = first_person_fov
+		_apply_shake(delta)
 		return
 	if back_view_enabled:
 		_update_back_yaw(delta, back_yaw_offset_degrees)
@@ -228,6 +253,7 @@ func _physics_process(delta: float) -> void:
 		back_distance = _spring_arm.spring_length
 		_camera_pivot.global_position = _pivot_target_position(_smoothed_focus, back_distance)
 		fov = back_view_fov
+		_apply_shake(delta)
 		return
 	if quarter_view_enabled:
 		quarter_distance = lerpf(quarter_distance, _target_quarter_distance, 1.0 - exp(-6.0 * delta))
@@ -239,11 +265,13 @@ func _physics_process(delta: float) -> void:
 		rotation = Vector3.ZERO
 		projection = Camera3D.PROJECTION_PERSPECTIVE
 		fov = quarter_view_fov
+		_apply_shake(delta)
 		return
 	var desired_position: Vector3 = _smoothed_focus + _legacy_view_offset()
 	var aim_position: Vector3 = _smoothed_focus + look_ahead_offset
 	global_position = global_position.lerp(desired_position, position_weight)
 	look_at(aim_position, Vector3.UP)
+	_apply_shake(delta)
 
 
 func _update_back_yaw(delta: float, yaw_offset_degrees: float) -> void:

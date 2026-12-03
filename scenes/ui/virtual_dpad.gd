@@ -17,6 +17,7 @@ var reserved_bottom := 108.0
 var use_combat_layout := false
 var _rest_position := Vector2.ZERO
 var _touch_exclusion_controls: Array[Control] = []
+var _input_suppressed := false
 var _active_touch_id: int = -1
 var _mouse_pressed: bool = false
 var _move_vector: Vector2 = Vector2.ZERO
@@ -95,6 +96,16 @@ func set_touch_exclusion_controls(controls: Array[Control]) -> void:
 		if is_instance_valid(control):
 			_touch_exclusion_controls.append(control)
 
+func set_input_suppressed(suppressed: bool) -> void:
+	_input_suppressed = suppressed
+	if suppressed:
+		_active_touch_id = -1
+		_mouse_pressed = false
+		_move_vector = Vector2.ZERO
+		_reset_visual()
+	if is_inside_tree():
+		_base.visible = not suppressed and _gameplay_input_enabled()
+
 
 func _reset_visual() -> void:
 	_base.position = _rest_position
@@ -107,7 +118,11 @@ func _base_contains(viewport_position: Vector2) -> bool:
 	return _base.get_global_rect().has_point(viewport_position)
 
 func _can_start_touch(viewport_position: Vector2) -> bool:
-	if not _gameplay_input_enabled():
+	if _input_suppressed or not _gameplay_input_enabled():
+		return false
+	if not _touch_bounds.has_point(viewport_position):
+		return false
+	if _touch_is_over_exclusion(viewport_position):
 		return false
 	if not _floating_mode:
 		return _base_contains(viewport_position)
@@ -118,9 +133,18 @@ func _can_start_touch(viewport_position: Vector2) -> bool:
 	return _combat_touch_footprint_is_clear(viewport_position)
 
 func _gameplay_input_enabled() -> bool:
-	if get_tree().paused:
+	if _input_suppressed or get_tree().paused:
 		return false
 	return not use_combat_layout or GameManager.current_state == GameManager.GameState.PLAYING
+
+func _touch_is_over_exclusion(viewport_position: Vector2) -> bool:
+	for control in _touch_exclusion_controls:
+		if not is_instance_valid(control) or not control.is_visible_in_tree():
+			continue
+		var rect := control.get_global_rect()
+		if rect.size.x > 0.0 and rect.size.y > 0.0 and rect.has_point(viewport_position):
+			return true
+	return false
 
 func _combat_touch_footprint_is_clear(viewport_position: Vector2) -> bool:
 	if not _touch_bounds.has_point(viewport_position):
@@ -187,6 +211,8 @@ func _update_visual() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _input_suppressed:
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:

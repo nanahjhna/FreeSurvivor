@@ -448,18 +448,15 @@ func _refresh_play_coin_panel() -> void:
 	play_coin_timer_label.text = (
 		"가득 참" if balance >= cap else "다음 회복 %s" % _format_countdown(seconds_to_next)
 	)
-	rewarded_ad_count_label.text = "오늘 완료 %d / %d회 · 한국 시간 자정 초기화" % [
-		int(wallet["ads_used"]), int(wallet["ads_limit"])
-	]
-	var ads_remaining := int(wallet["ads_remaining"])
 	var provider_available := RewardedAdService.supports_rewarded_ads()
 	var service_busy := RewardedAdService.is_busy()
-	rewarded_coin_button.visible = balance > 0
+	rewarded_ad_count_label.text = "광고 보상 제한 없음"
+	rewarded_coin_button.visible = provider_available
 	rewarded_coin_button.disabled = (
-		not provider_available or service_busy or ads_remaining <= 0 or balance >= cap
+		not provider_available or service_busy or balance >= cap
 	)
 	rewarded_diamond_button.disabled = (
-		not provider_available or service_busy or ads_remaining <= 0
+		not provider_available or service_busy
 	)
 	if RewardedAdService.is_pc_editor_mock_enabled():
 		rewarded_ad_status_label.text = (
@@ -472,16 +469,14 @@ func _refresh_play_coin_panel() -> void:
 			"광고를 재생 중입니다." if RewardedAdService.get_state() == "showing"
 			else "광고를 준비하고 있습니다."
 		)
-	elif ads_remaining <= 0:
-		rewarded_ad_status_label.text = "오늘의 광고 보상 한도를 모두 사용했습니다."
 	else:
-		rewarded_ad_status_label.text = "광고 완료 시 선택한 보상 지급 · 하루 최대 5회 공유"
+		rewarded_ad_status_label.text = "광고 완료 시 선택한 보상 지급 · 일일 제한 없음"
 	if start_button != null:
 		var stage_unlocked := GameData.is_stage_unlocked(current_stage_id)
 		start_button.disabled = (
 			not stage_unlocked or (
 				balance <= 0 and (
-					not provider_available or service_busy or ads_remaining <= 0
+					not provider_available or service_busy
 				)
 			)
 		)
@@ -498,12 +493,22 @@ func _refresh_play_coin_panel() -> void:
 					"모의 광고 확인 중..." if RewardedAdService.is_pc_editor_mock_enabled()
 					else "광고 준비 중..."
 				)
-			elif ads_remaining <= 0:
-				start_button.text = "오늘 광고 한도 소진"
 			else:
 				start_button.text = "광고 보고 코인 +1 충전"
 		else:
 			start_button.text = "던전 입장 · 1 🪙"
+		UiStyle.set_attention(
+			start_button,
+			stage_unlocked and GameData.can_enter_dungeon(),
+			"➤",
+			"플레이 코인이 있어 바로 던전에 입장할 수 있습니다."
+		)
+		UiStyle.set_attention(
+			rewarded_coin_button,
+			stage_unlocked and balance <= 0 and provider_available and not service_busy,
+			"➤",
+			"플레이 코인이 부족합니다. 광고를 완료해 1개를 충전하세요."
+		)
 
 func _format_countdown(total_seconds: int) -> String:
 	var minutes := int(total_seconds / 60)

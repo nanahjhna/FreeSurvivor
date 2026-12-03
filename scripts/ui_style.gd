@@ -2,33 +2,43 @@ class_name UiStyle
 extends RefCounted
 ## Shared visual system for the game's post-apocalyptic interface.
 
-const ASPHALT := Color("#1a1714")
-const TEXT_SURFACE := Color("#2a241ee8")
-const TEXT_SURFACE_DARK := Color("#211914eb")
+## Shared screen backdrop: a soft charcoal/light-black that keeps ivory text readable.
+const ASPHALT := Color("#111418")
+const TEXT_SURFACE := Color("#20262de8")
+const TEXT_SURFACE_DARK := Color("#151a20eb")
 const INK := TEXT_SURFACE
-const INK_SOFT := Color("#342b23")
-const STEEL := Color("#8e7762")
-const STEEL_DARK := Color("#51453b")
-const RUST := Color("#bd9169")
-const SELECTED := Color("#40362a")
-const WOOD := Color("#30271f")
-const PAPER := Color("#e1c9a0")
-const PAPER_EDGE := Color("#b9946c")
-const PAPER_INK := Color("#34261c")
-const CTA := Color("#ac482b")
-const CTA_EDGE := Color("#ed9568")
-const DANGER := Color("#52302a")
-const DANGER_EDGE := Color("#d47a67")
-const SCRIM := Color(0.055, 0.050, 0.044, 0.75)
-const GOLD := Color("#bf9154")
-const GOLD_BRIGHT := Color("#fac574")
-const IVORY := Color("#f5ebd9")
-const MUTED := Color("#cbbca9")
-const AMBER := Color("#eeb45f")
-const ATTACK := Color("#fa9467")
-const DEFENSE := Color("#8bc6fc")
-const RECOVERY := Color("#a2df99")
+const INK_SOFT := Color("#252c33")
+const STEEL := Color("#82909b")
+const STEEL_DARK := Color("#52606b")
+const RUST := Color("#667580")
+const SELECTED := Color("#3a4853")
+const WOOD := Color("#20262d")
+const PAPER := Color("#f4f7f8")
+const PAPER_EDGE := Color("#82909b")
+const PAPER_INK := Color("#111418")
+const CTA := Color("#f0b84b")
+const CTA_EDGE := Color("#fff2c4")
+const DANGER := Color("#4b2027")
+const DANGER_EDGE := Color("#e95c62")
+const EVENT := Color("#b9f3ff")
+const SCRIM := Color(0.02, 0.025, 0.03, 0.82)
+const GOLD := Color("#e0a943")
+const GOLD_BRIGHT := Color("#ffd477")
+const IVORY := Color("#f4f7f8")
+const MUTED := Color("#9eabb4")
+const AMBER := Color("#f0b84b")
+const ATTACK := Color("#ff9a75")
+const DEFENSE := Color("#9bd4ff")
+const RECOVERY := Color("#77e0a0")
 const UI_TEXT_SCALE := 1.3
+
+# The optional Kenney texture pack was removed from the project. Keep these
+# slots nullable so existing screen styling falls back to the code-drawn frame
+# without trying to preload deleted files.
+const FANTASY_PANEL_TEXTURE: Texture2D = null
+const FANTASY_BUTTON_TEXTURE: Texture2D = null
+const FANTASY_HUD_TEXTURE: Texture2D = null
+const FANTASY_MODAL_TEXTURE: Texture2D = null
 
 const ICON_PATHS := {
 	"person": "M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8m0 2c-5 0-9 3-9 7v1h18v-1c0-4-4-7-9-7",
@@ -58,6 +68,10 @@ static var _stage_art_cache: Dictionary = {}
 
 static func scaled_font_size(size: float) -> int:
 	return maxi(1, roundi(size * UI_TEXT_SCALE))
+
+
+static func touch_ui_enabled() -> bool:
+	return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 
 
 static func character_identity_text(character_name: String, character_level: int, character_icon: String = "") -> String:
@@ -156,37 +170,82 @@ static func frame(face: Color, edge: Color, radius: int = 10, thickness: int = 2
 	style.bg_color = face
 	style.border_color = edge
 	style.set_border_width_all(thickness)
-	style.border_width_bottom = thickness + 1
+	style.border_width_bottom = thickness
 	style.set_corner_radius_all(radius)
 	style.corner_detail = 1
-	style.shadow_color = Color(0, 0, 0, 0.38)
-	style.shadow_offset = Vector2(0, 3)
-	style.shadow_size = 3
+	style.shadow_color = Color.TRANSPARENT
+	style.shadow_offset = Vector2.ZERO
+	style.shadow_size = 0
 	style.content_margin_left = 13
 	style.content_margin_right = 13
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
 	return style
 
-static func art_panel(edge: Color = RUST, padding: Vector2 = Vector2(13, 8), opacity: float = 1.0) -> StyleBoxFlat:
-	var face := TEXT_SURFACE_DARK
-	face.a *= opacity
-	var rim := edge
-	rim.a *= opacity
-	var style := frame(face, rim, 9, 1)
+static func fantasy_texture_style(
+	texture: Texture2D,
+	tint: Color,
+	padding: Vector2 = Vector2(13, 8),
+	opacity: float = 1.0
+) -> StyleBox:
+	if texture == null:
+		var fallback := frame(Color(tint.r, tint.g, tint.b, clampf(tint.a * opacity, 0.0, 1.0)), tint.darkened(0.18), 8, 1)
+		fallback.content_margin_left = padding.x
+		fallback.content_margin_right = padding.x
+		fallback.content_margin_top = padding.y
+		fallback.content_margin_bottom = padding.y
+		return fallback
+	var style := StyleBoxTexture.new()
+	style.texture = texture
+	style.modulate_color = Color(tint.r, tint.g, tint.b, clampf(tint.a * opacity, 0.0, 1.0))
+	style.texture_margin_left = 12.0
+	style.texture_margin_top = 12.0
+	style.texture_margin_right = 12.0
+	style.texture_margin_bottom = 12.0
 	style.content_margin_left = padding.x
 	style.content_margin_right = padding.x
 	style.content_margin_top = padding.y
 	style.content_margin_bottom = padding.y
-	style.shadow_size = 4
+	style.expand_margin_left = 1.0
+	style.expand_margin_top = 1.0
+	style.expand_margin_right = 1.0
+	style.expand_margin_bottom = 1.0
 	return style
 
-static func modal_panel_style(edge: Color = RUST, padding: Vector2 = Vector2(4, 4)) -> StyleBoxFlat:
-	var style := art_panel(edge, padding)
-	style.set_corner_radius_all(15)
-	style.border_width_bottom = 1
-	style.shadow_size = 10
-	return style
+static func art_panel(edge: Color = RUST, padding: Vector2 = Vector2(13, 8), opacity: float = 1.0) -> StyleBox:
+	var face := TEXT_SURFACE_DARK
+	# Keep the surface charcoal and use the requested tone only as a thin trim.
+	# Blending the trim into the face made fallback panels look brown/olive when
+	# the optional Fantasy textures were removed.
+	if FANTASY_PANEL_TEXTURE == null:
+		var fallback := frame(Color(face.r, face.g, face.b, opacity), edge, 8, 1)
+		fallback.content_margin_left = padding.x
+		fallback.content_margin_right = padding.x
+		fallback.content_margin_top = padding.y
+		fallback.content_margin_bottom = padding.y
+		return fallback
+	var tint := face
+	tint.a = opacity
+	return fantasy_texture_style(FANTASY_PANEL_TEXTURE, tint, padding)
+
+static func hud_panel(edge: Color = STEEL_DARK, padding: Vector2 = Vector2(8, 6), opacity: float = 0.94) -> StyleBox:
+	var face := Color("#162333")
+	var tint := face.lerp(edge, 0.24)
+	tint.a = opacity
+	return fantasy_texture_style(FANTASY_HUD_TEXTURE, tint, padding)
+
+static func modal_panel_style(edge: Color = RUST, padding: Vector2 = Vector2(4, 4)) -> StyleBox:
+	var face := TEXT_SURFACE_DARK
+	if FANTASY_MODAL_TEXTURE == null:
+		var fallback := frame(face, edge, 8, 1)
+		fallback.content_margin_left = padding.x
+		fallback.content_margin_right = padding.x
+		fallback.content_margin_top = padding.y
+		fallback.content_margin_bottom = padding.y
+		return fallback
+	var tint := face
+	tint.a = 1.0
+	return fantasy_texture_style(FANTASY_MODAL_TEXTURE, tint, padding)
 
 static func notice_board() -> PanelContainer:
 	var board := PanelContainer.new()
@@ -255,18 +314,20 @@ static func skin_button(button: Button, face: Color, edge: Color, ink: Color = C
 	if button == null:
 		return
 	bind_press_feedback(button)
-	var normal := frame(face, edge, 9, 1)
-	var hover := frame(face.lightened(0.11), edge.lightened(0.12), 9, 1)
-	var pressed := frame(face.darkened(0.14), edge, 9, 1)
-	pressed.shadow_size = 0
-	pressed.border_width_bottom = 1
-	var disabled := frame(face.darkened(0.38), edge.darkened(0.30), 9, 1)
+	var normal := fantasy_texture_style(FANTASY_BUTTON_TEXTURE, face.lerp(edge, 0.18))
+	var hover := fantasy_texture_style(FANTASY_BUTTON_TEXTURE, face.lightened(0.11).lerp(edge.lightened(0.12), 0.18))
+	var pressed := fantasy_texture_style(FANTASY_BUTTON_TEXTURE, face.darkened(0.14).lerp(edge, 0.18), Vector2(13, 7))
+	var disabled := fantasy_texture_style(FANTASY_BUTTON_TEXTURE, face.darkened(0.38).lerp(edge.darkened(0.30), 0.18))
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("disabled", disabled)
-	var focus := frame(Color.TRANSPARENT, edge.lightened(0.45))
-	focus.shadow_size = 0
+	var focus_color := edge.lightened(0.45)
+	var focus := fantasy_texture_style(
+		FANTASY_BUTTON_TEXTURE,
+		Color(focus_color.r, focus_color.g, focus_color.b, 0.82),
+		Vector2(13, 7)
+	)
 	button.add_theme_stylebox_override("focus", focus)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, ink)
@@ -344,16 +405,22 @@ static func center_modal(center: CenterContainer, padding: Vector2 = Vector2(12,
 			return
 		var safe := safe_insets(viewport)
 		var inset: Vector2 = center.get_meta("_safe_center_padding", Vector2(12, 12))
+		var banner_inset := banner_bottom_inset(viewport)
 		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		center.offset_left = safe.x + inset.x
 		center.offset_top = safe.y + inset.y
 		center.offset_right = -safe.z - inset.x
-		center.offset_bottom = -safe.w - inset.y
+		center.offset_bottom = -safe.w - inset.y - banner_inset
 	center.set_meta("_safe_center_refresh", refresh)
 	viewport.size_changed.connect(refresh)
+	var service := ad_service()
+	if service != null and service.has_signal("banner_inset_changed"):
+		service.banner_inset_changed.connect(refresh)
 	center.tree_exiting.connect(func():
 		if is_instance_valid(viewport) and viewport.size_changed.is_connected(refresh):
 			viewport.size_changed.disconnect(refresh)
+		if is_instance_valid(service) and service.has_signal("banner_inset_changed") and service.banner_inset_changed.is_connected(refresh):
+			service.banner_inset_changed.disconnect(refresh)
 	, CONNECT_ONE_SHOT)
 	refresh.call()
 
@@ -397,7 +464,7 @@ static func grade_color(grade: String) -> Color:
 	return Color("#a49a8d")
 
 static func dialog_layout(layer: CanvasLayer, title: String, max_width: float = 700.0) -> VBoxContainer:
-	var inset := MarginContainer.new()
+	var inset := CenterContainer.new()
 	inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(inset)
 	var panel := make_panel()
@@ -410,13 +477,15 @@ static func dialog_layout(layer: CanvasLayer, title: String, max_width: float = 
 			return
 		var viewport_size := viewport.get_visible_rect().size
 		var compact := viewport_size.y >= viewport_size.x and viewport_size.x < 600.0
-		var side := maxi(14 if compact else 24, int((viewport_size.x - max_width) / 2.0))
-		apply_safe_margins(inset, side)
 		var safe := safe_insets(viewport)
+		var side := maxi(14 if compact else 24, int((viewport_size.x - max_width) / 2.0))
 		var vertical_margin := 14 if compact else 24
 		var banner_inset := ceili(banner_bottom_inset(viewport))
-		inset.add_theme_constant_override("margin_top", vertical_margin + ceili(safe.y))
-		inset.add_theme_constant_override("margin_bottom", vertical_margin + ceili(safe.w) + banner_inset)
+		inset.offset_left = safe.x + side
+		inset.offset_top = safe.y + vertical_margin
+		inset.offset_right = -safe.z - side
+		inset.offset_bottom = -safe.w - vertical_margin - banner_inset
+		panel.custom_minimum_size.x = maxf(1.0, viewport_size.x - safe.x - safe.z - side * 2.0)
 	var viewport := layer.get_viewport()
 	viewport.size_changed.connect(refresh)
 	var service := ad_service()
@@ -488,8 +557,8 @@ static func panel_style(
 	style.border_width_bottom = trim
 	style.set_corner_radius_all(10)
 	style.corner_detail = 4
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
-	style.shadow_size = 5
+	style.shadow_color = Color.TRANSPARENT
+	style.shadow_size = 0
 	return style
 
 static func text_panel_style(edge: Color = RUST, border_width: int = 1) -> StyleBoxFlat:
@@ -506,7 +575,7 @@ static func apply_button(button: Button, accent: bool = false):
 	skin_button(button, CTA if accent else INK_SOFT, CTA_EDGE if accent else STEEL, IVORY)
 	button.add_theme_color_override("font_disabled_color", MUTED.darkened(0.22))
 	button.add_theme_font_size_override("font_size", scaled_font_size(15))
-	button.focus_mode = Control.FOCUS_ALL
+	button.focus_mode = Control.FOCUS_NONE if touch_ui_enabled() else Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	bind_press_feedback(button)
 	if not button.has_meta("_sfx_click_bound"):
@@ -556,6 +625,15 @@ static func polish_popup_in(control: Control, backdrop: Control = null) -> void:
 			await tree.process_frame
 	if not is_instance_valid(control):
 		return
+	center_popup_control(control)
+	# Container children do not receive their final centered position until the
+	# parent sorts. Read the position after that layout pass so the entry tween
+	# does not pin a popup to the default (0, 0) position.
+	if control.get_parent() is CenterContainer and tree:
+		(control.get_parent() as Container).queue_sort()
+		await tree.process_frame
+		if not is_instance_valid(control):
+			return
 	var previous: Variant = control.get_meta("_popup_entry_tween", null)
 	var rest_position := control.position
 	if previous is Tween and previous.is_running():
@@ -610,7 +688,7 @@ static func make_clean_button(text: String, min_size: Vector2 = Vector2(140, 44)
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = min_size
-	button.focus_mode = Control.FOCUS_ALL
+	button.focus_mode = Control.FOCUS_NONE if touch_ui_enabled() else Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size", scaled_font_size(18))
 	style_clean_button(button, selected, accent)
@@ -631,9 +709,7 @@ static func style_clean_button(button: Button, selected: bool = false, accent: b
 			state_face = face.darkened(0.12)
 		elif state == "disabled":
 			state_face = face.darkened(0.35)
-		var style := frame(state_face, edge, 7, 1)
-		style.shadow_size = 1
-		style.shadow_offset = Vector2.ZERO
+		var style := fantasy_texture_style(FANTASY_BUTTON_TEXTURE, state_face.lerp(edge, 0.18), Vector2(10, 6))
 		button.add_theme_stylebox_override(state, style)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, IVORY)
@@ -643,15 +719,14 @@ static func attention_badge(diameter: float = 30.0) -> PanelContainer:
 	var badge := PanelContainer.new()
 	badge.custom_minimum_size = Vector2(diameter, diameter)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := frame(Color("#a63f35"), Color("#f6ba70"), 99, 2)
+	var style := frame(Color(EVENT, 0.16), EVENT, 99, 2)
 	style.content_margin_left = 0
 	style.content_margin_top = 0
 	style.content_margin_right = 0
 	style.content_margin_bottom = 0
-	style.shadow_size = 2
-	style.shadow_color = Color(0.08, 0.01, 0.0, 0.65)
+	style.shadow_size = 0
 	badge.add_theme_stylebox_override("panel", style)
-	var label := make_label("!", maxi(15, roundi(diameter * 0.62)), IVORY)
+	var label := make_label("!", maxi(15, roundi(diameter * 0.62)), EVENT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -669,18 +744,79 @@ static func attention_button(diameter: float = 30.0) -> Button:
 		"font_size", scaled_font_size(maxi(17, roundi(diameter * 0.58)))
 	)
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var face := Color("#30251f") if state != "hover" else Color("#4a3024")
-		var state_style := frame(face, Color("#e7a951"), 99, 2)
+		var face := Color("#20262d") if state != "hover" else Color("#2b353e")
+		var state_style := frame(face, EVENT, 99, 1)
 		state_style.content_margin_left = 0
 		state_style.content_margin_top = 0
 		state_style.content_margin_right = 0
 		state_style.content_margin_bottom = 0
-		state_style.shadow_size = 1
+		state_style.shadow_size = 0
 		button.add_theme_stylebox_override(state, state_style)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-		button.add_theme_color_override(state, GOLD_BRIGHT)
+		button.add_theme_color_override(state, EVENT)
 	bind_press_feedback(button)
 	return button
+
+## Adds a persistent, low-noise call-to-action state to an existing button.
+## A red `!` badge is attached to the button so it remains visible on narrow
+## mobile layouts without changing the surrounding layout.
+static func set_attention(button: Button, active: bool, marker_text: String = "!", tooltip: String = "") -> void:
+	if button == null:
+		return
+	var badge := button.get_node_or_null("AttentionBadge") as PanelContainer
+	var legacy_arrow := button.get_node_or_null("AttentionArrow") as Label
+	if active:
+		if legacy_arrow != null:
+			legacy_arrow.hide()
+		if badge == null:
+			badge = attention_badge(30.0)
+			badge.name = "AttentionBadge"
+			badge.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+			badge.offset_left = -38.0
+			badge.offset_top = -15.0
+			badge.offset_right = -8.0
+			badge.offset_bottom = 15.0
+			button.add_child(badge)
+		# The marker argument is kept for call-site compatibility; attention is
+		# intentionally standardized to an exclamation mark across every screen.
+		var badge_label := badge.get_child(0) as Label
+		if badge_label != null:
+			badge_label.text = "!"
+		badge.show()
+		if not button.has_meta("_attention_base_colors"):
+			button.set_meta("_attention_base_colors", {
+				"font_color": button.get_theme_color("font_color", "Button"),
+				"font_hover_color": button.get_theme_color("font_hover_color", "Button"),
+				"font_pressed_color": button.get_theme_color("font_pressed_color", "Button"),
+				"font_focus_color": button.get_theme_color("font_focus_color", "Button"),
+			})
+		var base_colors: Dictionary = button.get_meta("_attention_base_colors", {})
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			button.add_theme_color_override(state, DANGER_EDGE)
+		button.add_theme_color_override("font_disabled_color", DANGER_EDGE.darkened(0.25))
+		if not tooltip.is_empty():
+			button.tooltip_text = tooltip
+		var previous_tween := button.get_meta("_attention_tween", null) as Tween
+		if previous_tween != null and previous_tween.is_valid():
+			previous_tween.kill()
+		var tween := button.create_tween().set_loops()
+		tween.tween_property(button, "modulate", Color(1.0, 0.68, 0.68), 0.55)
+		tween.tween_property(button, "modulate", Color.WHITE, 0.55)
+		button.set_meta("_attention_tween", tween)
+		return
+	if badge != null:
+		badge.hide()
+	if legacy_arrow != null:
+		legacy_arrow.hide()
+	var tween := button.get_meta("_attention_tween", null) as Tween
+	if tween != null and tween.is_valid():
+		tween.kill()
+	button.modulate = Color.WHITE
+	var base_colors: Dictionary = button.get_meta("_attention_base_colors", {})
+	if not base_colors.is_empty():
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			button.add_theme_color_override(state, base_colors.get(state, IVORY))
+		button.add_theme_color_override("font_disabled_color", MUTED)
 
 static func make_panel(bg: Color = INK) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -755,3 +891,22 @@ static func fit_centered_panel(panel: Control, maximum_size: Vector2, padding: V
 		panel.offset_top = center_shift.y - target.y * 0.5
 		panel.offset_bottom = center_shift.y + target.y * 0.5
 	return viewport_size.y >= viewport_size.x
+
+static func center_popup_control(control: Control, padding: Vector2 = Vector2(12, 12)) -> void:
+	if not is_instance_valid(control):
+		return
+	var parent := control.get_parent()
+	if parent is CenterContainer:
+		center_modal(parent as CenterContainer, padding)
+		return
+	if not parent is CanvasLayer:
+		return
+	var viewport := control.get_viewport()
+	if viewport == null:
+		return
+	var target := control.size
+	if target.x <= 1.0 or target.y <= 1.0:
+		target = control.custom_minimum_size
+	if target.x <= 1.0 or target.y <= 1.0:
+		return
+	fit_centered_panel(control, target, padding)

@@ -24,7 +24,6 @@ const DEFAULT_CAMERA_SHOULDER_DISTANCE := 4.6
 const FIGHTER_ID := "char01"
 const PLAY_COIN_CAP := 12
 const PLAY_COIN_REGEN_SECONDS := 1800
-const REWARDED_AD_DAILY_LIMIT := 5
 const REWARDED_AD_COIN_REWARD := 1
 const REWARDED_AD_GEM_REWARD := 5
 const CURRENCY_MIGRATION_VERSION := 1
@@ -1458,10 +1457,6 @@ func _refresh_account_economy(now_unix: int) -> bool:
 		rewarded_ad_day_key = today_key
 		rewarded_ad_views_today = 0
 		changed = true
-	var clamped_views := clampi(rewarded_ad_views_today, 0, REWARDED_AD_DAILY_LIMIT)
-	if clamped_views != rewarded_ad_views_today:
-		rewarded_ad_views_today = clamped_views
-		changed = true
 	return changed
 
 func _save_refreshed_account_economy(now_unix: int) -> void:
@@ -1481,8 +1476,8 @@ func get_play_coin_wallet_info(now_unix: int = -1) -> Dictionary:
 		"cap": PLAY_COIN_CAP,
 		"seconds_to_next": seconds_to_next,
 		"ads_used": rewarded_ad_views_today,
-		"ads_limit": REWARDED_AD_DAILY_LIMIT,
-		"ads_remaining": maxi(0, REWARDED_AD_DAILY_LIMIT - rewarded_ad_views_today)
+		"ads_limit": -1,
+		"ads_remaining": -1
 	}
 
 func can_enter_dungeon() -> bool:
@@ -1497,8 +1492,6 @@ func reserve_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
 	if _pending_rewarded_ad_requests.has(request_id):
 		return false
 	if reward_type not in ["play_coin", "diamonds"]:
-		return false
-	if rewarded_ad_views_today + _pending_rewarded_ad_requests.size() >= REWARDED_AD_DAILY_LIMIT:
 		return false
 	if reward_type == "play_coin" and play_coins >= PLAY_COIN_CAP:
 		return false
@@ -1519,9 +1512,6 @@ func grant_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
 		return false
 	var now_unix := _now_unix()
 	_save_refreshed_account_economy(now_unix)
-	if rewarded_ad_views_today >= REWARDED_AD_DAILY_LIMIT:
-		cancel_rewarded_ad_reward(request_id)
-		return false
 	if reward_type == "play_coin" and play_coins >= PLAY_COIN_CAP:
 		cancel_rewarded_ad_reward(request_id)
 		return false
@@ -2212,7 +2202,7 @@ func _sanitize_character_slots():
 func has_save_data() -> bool:
 	return not character_profiles.is_empty()
 
-func reset_save():
+func reset_save() -> bool:
 	player_level = 1
 	player_current_xp = 0
 	player_xp_to_next = 10
@@ -2231,7 +2221,13 @@ func reset_save():
 	attack_speed_mult = 1.0
 	move_speed_mult = 1.0
 	max_hp_bonus = 0.0
-	party_slots.assign([get_leader_id()])
+	survival_bonuses.clear()
+	survival_card_counts.clear()
+	survival_kills = 0
+	battle_damage_by_source.clear()
+	skill_coins = 0
+	_owned_skill_motions.clear()
+	party_slots.assign([FIGHTER_ID])
 	leader_index = 0
 	_set_character_skill_set(get_leader_id())
 	skill_loadout = CHARACTER_SKILL_DATABASE.get_default_loadout(get_leader_id())
@@ -2257,6 +2253,13 @@ func reset_save():
 		stages[stage_id]["cleared"] = false
 	current_selected_stage_id = "stage_1"
 	input_mode = "auto"
+	camera_view_mode = "quarter"
+	camera_elevation_degrees = 35.0
+	camera_azimuth_degrees = 0.0
+	camera_distance = 18.0
+	camera_shoulder_elevation_degrees = DEFAULT_CAMERA_SHOULDER_ELEVATION_DEGREES
+	camera_shoulder_azimuth_degrees = DEFAULT_CAMERA_SHOULDER_AZIMUTH_DEGREES
+	camera_shoulder_distance = DEFAULT_CAMERA_SHOULDER_DISTANCE
 	tutorial_flags = {
 		"seen_character": false,
 		"seen_party": false,
@@ -2275,8 +2278,34 @@ func reset_save():
 		"cards_earned": [],
 		"items_earned": []
 	}
+	character_profiles.clear()
+	active_character_id = ""
+	last_selected_character_id = ""
+	_profile_playtime_accumulator = 0.0
+	character_slot_manager.initialize()
 	recalculate_party_stats()
+	player_current_hp = get_max_player_hp()
+	var profile_id := FIGHTER_ID
+	var profile_now := Time.get_datetime_string_from_system(false, true)
+	character_profiles[profile_id] = {
+		"id": profile_id,
+		"name": DEFAULT_CHARACTER_NAMES.get(profile_id, characters[profile_id].get("name", profile_id)),
+		"class_id": profile_id,
+		"created_at": profile_now,
+		"last_played_at": "아직 접속하지 않음",
+		"play_time_seconds": 0,
+		"last_location": "영웅 선택",
+		"best_survival_time": 0.0,
+		"best_survival_level": 1,
+		"state": _serialize_runtime_state(),
+	}
+	active_character_id = profile_id
+	last_selected_character_id = profile_id
+	character_slot_manager.set_slot(0, profile_id)
+	# Recreate the same fixed-profile roster used on a fresh install so every
+	# registered character remains selectable after a reset.
+	ensure_fixed_character_profiles()
 	data_updated.emit()
 	currency_changed.emit(player_gold, player_gems)
 	party_updated.emit()
-	save_to_disk()
+	return save_to_disk()

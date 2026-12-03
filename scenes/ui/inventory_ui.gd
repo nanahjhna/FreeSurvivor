@@ -92,7 +92,7 @@ func _ready() -> void:
 	platform.add_theme_stylebox_override("panel", UiStyle.art_panel())
 	equipment.add_child(platform)
 	var stage_light := TextureRect.new()
-	stage_light.texture = UiStyle.tint_gradient(Color("#544435"), UiStyle.ASPHALT)
+	stage_light.texture = UiStyle.tint_gradient(Color("#353a40"), UiStyle.ASPHALT)
 	stage_light.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stage_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	platform.add_child(stage_light)
@@ -682,12 +682,14 @@ func _refresh_gear_comparison() -> void:
 	gear_comparison.visible = can_preview
 	item_action.visible = can_preview
 	if not can_preview:
+		UiStyle.set_attention(item_action, false)
 		return
 	var equipped := _equipped_item(slot)
 	var is_equipped: bool = equipped.get("id") == item.get("id")
 	comparison_title.text = "%s  ·  장착 중" % item.name if is_equipped else str(item.name)
 	comparison_title.tooltip_text = UiStyle.single_line_text(str(item.get("desc", "")))
 	item_action.text = "장착 해제" if is_equipped else "장착"
+	var upgrade_available := false
 	for child in comparison_values.get_children():
 		comparison_values.remove_child(child)
 		child.queue_free()
@@ -706,11 +708,14 @@ func _refresh_gear_comparison() -> void:
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
 		var tint := UiStyle.IVORY if is_equipped else (Color("#ff7264") if after > before else UiStyle.DEFENSE)
+		if not is_equipped and after > before:
+			upgrade_available = true
 		var value := String.num(after, 2) if is_equipped else "%s → %s" % [String.num(before, 2), String.num(after, 2)]
 		row.add_child(UiStyle.make_label(value, 21, tint))
 		comparison_values.add_child(row)
 	if comparison_values.get_child_count() == 0:
 		comparison_values.add_child(UiStyle.make_label("능력치 변동 없음", 18, UiStyle.MUTED))
+	UiStyle.set_attention(item_action, upgrade_available, "➤", "현재 장비보다 능력치가 높은 장비입니다.")
 
 func _update_gear_selection() -> void:
 	var selected_id := str(selected_item.get("id", ""))

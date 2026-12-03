@@ -3,7 +3,7 @@ extends Node
 ## Battle-only background music.
 ## Effect sounds stay disabled by user request; this manager only owns BGM.
 
-const BGM_PATH := "res://assets/audio/bgm/bgm1_The_Weight_of_Concrete.mp3"
+const BGM_PATH := "res://assets/audio/bgm/stage1_quiet_hollow.mp3"
 const BGM_BUS := "BGM"
 
 var _player: AudioStreamPlayer

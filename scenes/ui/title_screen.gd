@@ -17,6 +17,8 @@ var title_footer_shade: TextureRect
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameManager.current_location = GameManager.Location.TITLE
+	if is_instance_valid(RewardedAdService):
+		RewardedAdService.call_deferred("sync_banner_visibility")
 	start_button.text = "게스트로 시작"
 	settings_button.text = "환경 설정"
 	quit_button.text = "종료"

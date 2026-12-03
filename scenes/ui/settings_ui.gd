@@ -34,7 +34,7 @@ var _approved_settings: REFERENCE_SCREEN
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	panel.add_theme_stylebox_override("panel", UiStyle.art_panel(UiStyle.RUST, Vector2(2, 2)))
+	panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.RUST, Vector2(2, 2)))
 	$Backdrop.color = UiStyle.SCRIM
 	var viewport_size := get_viewport().get_visible_rect().size
 	var portrait := viewport_size.y >= viewport_size.x
@@ -71,8 +71,16 @@ func _ready():
 		UiStyle.apply_button(reset_btn)
 		UiStyle.skin_button(reset_btn, UiStyle.DANGER, UiStyle.DANGER_EDGE, UiStyle.IVORY)
 		reset_btn.get_parent().remove_child(reset_btn)
-		_advanced_box.add_child(reset_btn)
+		var data_separator := HSeparator.new()
+		content_box.add_child(data_separator)
+		var data_title := UiStyle.make_label("저장 데이터", 18, UiStyle.IVORY)
+		content_box.add_child(data_title)
+		var data_hint := UiStyle.make_label("캐릭터 성장·장비·퀘스트·스테이지 진행을 처음부터 다시 시작합니다.", 13, UiStyle.MUTED)
+		data_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content_box.add_child(data_hint)
+		content_box.add_child(reset_btn)
 		reset_btn.custom_minimum_size = Vector2(0, 48)
+		reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		reset_btn.text = "저장 데이터 초기화"
 	if confirm_btn:
 		confirm_btn.custom_minimum_size = Vector2(0, 56 if portrait else 46)
@@ -117,10 +125,7 @@ func _fit_panel() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var safe := UiStyle.safe_insets(get_viewport())
 	var center := $CenterContainer as CenterContainer
-	center.offset_left = safe.x + 20
-	center.offset_top = safe.y + 20
-	center.offset_right = -safe.z - 20
-	center.offset_bottom = -safe.w - 20
+	UiStyle.center_modal(center, Vector2(20, 20))
 	panel.custom_minimum_size = Vector2(
 		minf(660, viewport_size.x - safe.x - safe.z - 40),
 		minf(760, viewport_size.y - safe.y - safe.w - 40)
@@ -473,6 +478,7 @@ func open():
 	_refresh_key_list()
 	_refresh_input_mode()
 	$CenterContainer.show()
+	UiStyle.center_popup_control(panel, Vector2(20, 20))
 
 
 func _build_approved_settings() -> void:
@@ -546,11 +552,14 @@ func _on_master_slider_value_changed(value: float):
 func _on_reset_save_pressed():
 	UiFeedback.confirm(
 		"저장 데이터 초기화",
-		"무도가의 성장, 장비, 퀘스트 진행도가 초기화됩니다. 정말 초기화하시겠습니까?",
+		"모든 캐릭터 성장, 장비, 재화, 퀘스트와 스테이지 진행이 삭제됩니다. 이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?",
 		func():
-			GameData.reset_save()
+			if not GameData.reset_save():
+				UiFeedback.show_error("저장 데이터를 초기화하지 못했습니다.")
+				return
 			UiFeedback.show_success("저장 데이터를 초기화했습니다.")
 			close()
+			GameManager.go_to_title()
 	)
 
 func _unhandled_input(event: InputEvent):
