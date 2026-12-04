@@ -1551,3 +1551,46 @@ Godot 4.7.2에서 캐릭터 선택 씬 headless 실행은 통과했습니다. �
 - 상태: 구현
 - 결과 화면에서 획득 보상 카드와 아이템 상세를 제거했습니다.
 - 전투 기록과 누적 피해 상세를 상단으로 이동해 영웅 경험치·Base Stats보다 먼저 표시합니다.
+
+## 2026-12-04 — 경험치 룬 모델 교체
+
+- 상태: 구현
+- 경험치 픽업의 모델을 `res://assets/treasure/FBX/Scroll/Sealed_Scroll/Sealed_Scroll_01.fbx`로 교체했습니다.
+- 기존 픽업 충돌·자석·경험치 지급 로직은 변경하지 않았습니다.
+- 현재 경험치 모델 경로는 `res://assets/MedievalItems_FBX/MedievalItems/Items/Models/IT_scroll.fbx`입니다.
+- FBX 메시 bounds를 기준으로 픽업 크기와 원점을 자동 보정해 화면에 보이도록 처리합니다.
+
+## 2026-12-04 — 스테이지 외곽을 원경 필드로 정리
+
+- 상태: 구현
+- 스테이지 바닥 영역을 360×360으로 확장하고 경계선 메시를 숨겼습니다.
+- 지평선은 밝은 녹색 벽 대신 하늘과 자연스럽게 이어지는 저채도 원경 필드 색을 사용합니다.
+
+## 2026-12-04 나무·관목·풀·꽃 없는 초원 장식 재구성
+- 구현: `scenes/stages/stage_grassland.gd`의 런타임 환경 생성에서 나무 RNG 더미 배치, `Bush_*`, `Grass_*`, `Flower_*`, `Mushroom_*` 식생 풀과 사용되지 않은 꽃 멀티메시 생성 함수를 제거했습니다.
+- 구현: 기존 키트의 `Rock_Medium_1~3`을 외곽 링(반경 18~76)에 배치하고, `Pebble_Round_*`/`Pebble_Square_*`를 비충돌 장식으로 추가했습니다. 중앙 전투 공간과 북쪽 이동 경로는 큰 바위 배치에서 제외했습니다.
+- 구현: `RockPath_*`의 실제 존재하는 Small/Thin 변형을 중앙 북쪽 경로에 재배치했습니다. 전투 경계 `PLAYABLE_HALF_SIZE = 88.0`, 플레이어·몬스터·저장 데이터 로직은 변경하지 않았습니다.
+- 검증: 정적 참조 검색과 `git diff --check`를 진행했습니다. 이 장치에서는 Godot/gdparse 실행 파일을 찾지 못해 실제 씬 로드·렌더링은 미검증입니다.
+
+## 2026-12-04 — stage_grassland.gd 문법 손상 구간 정리
+- 조치: Git HEAD에 해당 파일이 등록되어 있지 않아 Git 복구는 불가능했습니다. 기존 작업물을 `stage_grassland.gd.before-clean-20261204.bak`로 보존하고, 현재 스크립트를 전체 UTF-8 무 BOM으로 재작성했습니다.
+- 조치: 제어문자(U+0080 포함)와 줄 끝 공백을 제거하고, 들여쓰기는 탭만 사용하도록 정리했습니다. 환경 생성 함수의 바위·자갈·경로석 배치는 유지했습니다.
+- 정적 결과: 선행 공백 줄 0개, 제어문자 0개, `Bush_`/`Grass_`/`Flower_`/나무·관목 계열 배치 참조 0개입니다. `git diff --check`도 통과했습니다.
+- 검증 보류: 이 장치에 Godot 4.7.2 실행 파일·프로세스와 `gdparse`가 없어 실제 Godot 파싱 결과는 아직 확인하지 못했습니다. 따라서 기능 상태는 완료가 아니라 검증 보류입니다.
+
+## 2026-12-04 — 하늘색 경계와 풍부한 비식생 장식 군집
+- 구현: `stage_grassland.gd`의 `_build_stage_landmarks()`에서 `MeshInstance3D` BoxMesh 경계 조각에 `StandardMaterial3D`를 적용했습니다. 정확한 색상은 `albedo_color = Color(0.12, 0.68, 0.95, 1.0)`이며 `emission_enabled = true`, `emission = Color(0.03, 0.24, 0.48, 1.0)`, `emission_energy_multiplier = 1.8`, `roughness = 0.28`로 조명에 묻히지 않게 했습니다.
+- 배치: 외곽 북·남 벽은 중앙 입구를 남기고, 동·서 벽은 플레이어 경계 바깥쪽에 반복 배치했습니다. 네 코너에는 하늘색 코너 마커와 `Rock_Medium_1~3` 3개, `Pebble_*` 4개 군집을 배치했습니다. 외곽 측면 12곳에는 바위·Wide 경로석 4개 군집을 반복했습니다.
+- 배치: 북쪽·남쪽 입구, 주 경로 양쪽 가장자리에는 경로석과 자갈을 묶어 배치했습니다. 중앙 스폰·주 이동축·핵심 전투 공간에는 큰 장식물을 배치하지 않았습니다.
+- 사용 에셋: `Rock_Medium_1~3`, `RockPath_Round_*`, `RockPath_Square_*`, `Pebble_Round_1~5`, `Pebble_Square_1~6` 등 실제 확인된 24개 GLTF입니다. 폴더에 별도 유적·기둥·벽 GLTF는 확인되지 않아 절차적 BoxMesh 경계만 사용했습니다.
+- 검증: 제어문자 0개, 선행 공백 0개, 괄호/대괄호 개수 일치, `git diff --check` 통과, 24개 에셋 존재 확인, 식생 참조 0개입니다. Godot 4.7.2 실행 파일·`gdparse`가 없어 실제 엔진 파싱·렌더링은 미검증입니다.
+
+
+## 2026-12-04 — 전투 HUD 카메라 시점 전환 보간 및 골드 표시 범위
+
+- `scenes/player/player_camera.gd`에 `set_view_mode()`/`get_view_mode()`와 목표 리그 보간을 추가했습니다. 쿼터뷰는 거리 18.0m·고도 35°·방위 0°, 숄더뷰는 기존 `back_distance`(스테이지에서 4.6m)·고도 28°·방위 0°를 유지합니다.
+- 전환은 `VIEW_TRANSITION_DURATION = 0.32`초 동안 `_physics_process()`에서 현재 플레이어 추적 위치를 계속 갱신하면서 위치 `lerp`, 피벗·SpringArm·카메라 회전 Quaternion `slerp`, SpringArm 길이·FOV `lerp`로 적용합니다. 전환 중 플레이어 노드·충돌체·이동 속도·공격 입력은 변경하지 않습니다.
+- `scenes/ui/hud.gd`의 `CameraZoomControl`에 `CameraViewToggle` 버튼을 동적으로 추가했습니다. 버튼 최소 크기는 `96×48`, `MOUSE_FILTER_STOP`, `FOCUS_NONE`이며 현재 모드인 `쿼터뷰`/`숄더뷰`를 표시하고 클릭 시 `GameData.camera_view_mode`와 플레이어 카메라를 함께 갱신합니다.
+- 카메라 컨트롤의 기본 Rect는 안전 영역 기준 좌측 `x=22`, 우측 `x=300`으로 확장하고 기존 세로 배치(`y=184`, 좁은 세로 화면은 `y=284`, 각각 `44px` 높이)를 유지했습니다. `CameraZoomControl`은 가상 조이스틱의 터치 제외 목록에 등록되어 카메라 버튼 터치가 이동 입력으로 전달되지 않습니다.
+- 전투 HUD의 `DungeonGoldLabel`만 `visible = false`로 처리했습니다. `GameManager.dungeon_gold` 갱신과 보상 데이터는 유지하며, 메뉴·캐릭터 선택·강화·결과 화면의 `MobileChrome` 지갑은 수정하지 않았습니다.
+- 엔진 실행 파일이 현재 장치에서 확인되지 않아 Godot 실제 파싱·렌더링·터치 시각 검증은 남아 있습니다. 정적 검증에서 버튼 생성 함수·씬 트리 추가(`add_child(camera_zoom_control)` 및 `camera_zoom_control.add_child(camera_view_button)`), 보간 함수, 터치 필터와 조이스틱 제외 연결을 확인해야 합니다.

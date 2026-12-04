@@ -1,0 +1,3246 @@
+[
+ {
+  "id": "arrows",
+  "name": "Arrows",
+  "kind": "Ammo",
+  "icon": "Items/Icons/arrows.png",
+  "iconOutline": "Items/Icons/Outline/arrows.png",
+  "group": "Ammo",
+  "model": "arrows",
+  "fbx": "Items/Models/IT_arrows.fbx"
+ },
+ {
+  "id": "arrows_cold",
+  "name": "Arrows of Cold",
+  "kind": "Ammo",
+  "icon": "Items/Icons/arrows_cold.png",
+  "iconOutline": "Items/Icons/Outline/arrows_cold.png",
+  "group": "Ammo",
+  "model": "arrows_cold",
+  "fbx": "Items/Models/IT_arrows_cold.fbx"
+ },
+ {
+  "id": "bolts",
+  "name": "Bolts",
+  "kind": "Ammo",
+  "icon": "Items/Icons/bolts.png",
+  "iconOutline": "Items/Icons/Outline/bolts.png",
+  "group": "Ammo",
+  "model": "bolts",
+  "fbx": "Items/Models/IT_bolts.fbx"
+ },
+ {
+  "id": "apprentice_robe",
+  "name": "Apprentice's Robe",
+  "kind": "Armour",
+  "icon": "Items/Icons/apprentice_robe.png",
+  "iconOutline": "Items/Icons/Outline/apprentice_robe.png",
+  "group": "Armour",
+  "model": "apprentice_robe",
+  "fbx": "Items/Models/IT_apprentice_robe.fbx"
+ },
+ {
+  "id": "blackened_studded_leather",
+  "name": "Blackened Studded Leather",
+  "kind": "Armour",
+  "icon": "Items/Icons/blackened_studded_leather.png",
+  "iconOutline": "Items/Icons/Outline/blackened_studded_leather.png",
+  "group": "Armour",
+  "model": "blackened_studded_leather",
+  "fbx": "Items/Models/IT_blackened_studded_leather.fbx"
+ },
+ {
+  "id": "chainmail",
+  "name": "Chainmail",
+  "kind": "Armour",
+  "icon": "Items/Icons/chainmail.png",
+  "iconOutline": "Items/Icons/Outline/chainmail.png",
+  "group": "Armour",
+  "model": "chainmail",
+  "fbx": "Items/Models/IT_chainmail.fbx"
+ },
+ {
+  "id": "cloth_boots",
+  "name": "Cloth Boots",
+  "kind": "Armour",
+  "icon": "Items/Icons/cloth_boots.png",
+  "iconOutline": "Items/Icons/Outline/cloth_boots.png",
+  "group": "Armour",
+  "model": "cloth_boots",
+  "fbx": "Items/Models/IT_cloth_boots.fbx"
+ },
+ {
+  "id": "cloth_gloves",
+  "name": "Cloth Gloves",
+  "kind": "Armour",
+  "icon": "Items/Icons/cloth_gloves.png",
+  "iconOutline": "Items/Icons/Outline/cloth_gloves.png",
+  "group": "Armour",
+  "model": "cloth_gloves",
+  "fbx": "Items/Models/IT_cloth_gloves.fbx"
+ },
+ {
+  "id": "heavy_boots",
+  "name": "Heavy Boots",
+  "kind": "Armour",
+  "icon": "Items/Icons/heavy_boots.png",
+  "iconOutline": "Items/Icons/Outline/heavy_boots.png",
+  "group": "Armour",
+  "model": "heavy_boots",
+  "fbx": "Items/Models/IT_heavy_boots.fbx"
+ },
+ {
+  "id": "iron_gauntlets",
+  "name": "Iron Gauntlets",
+  "kind": "Armour",
+  "icon": "Items/Icons/iron_gauntlets.png",
+  "iconOutline": "Items/Icons/Outline/iron_gauntlets.png",
+  "group": "Armour",
+  "model": "iron_gauntlets",
+  "fbx": "Items/Models/IT_iron_gauntlets.fbx"
+ },
+ {
+  "id": "journeyman_robe",
+  "name": "Journeyman's Robe",
+  "kind": "Armour",
+  "icon": "Items/Icons/journeyman_robe.png",
+  "iconOutline": "Items/Icons/Outline/journeyman_robe.png",
+  "group": "Armour",
+  "model": "journeyman_robe",
+  "fbx": "Items/Models/IT_journeyman_robe.fbx"
+ },
+ {
+  "id": "leather",
+  "name": "Leather Armour",
+  "kind": "Armour",
+  "icon": "Items/Icons/leather.png",
+  "iconOutline": "Items/Icons/Outline/leather.png",
+  "group": "Armour",
+  "model": "leather",
+  "fbx": "Items/Models/IT_leather.fbx"
+ },
+ {
+  "id": "leather_boots",
+  "name": "Leather Boots",
+  "kind": "Armour",
+  "icon": "Items/Icons/leather_boots.png",
+  "iconOutline": "Items/Icons/Outline/leather_boots.png",
+  "group": "Armour",
+  "model": "leather_boots",
+  "fbx": "Items/Models/IT_leather_boots.fbx"
+ },
+ {
+  "id": "leather_gloves",
+  "name": "Leather Gloves",
+  "kind": "Armour",
+  "icon": "Items/Icons/leather_gloves.png",
+  "iconOutline": "Items/Icons/Outline/leather_gloves.png",
+  "group": "Armour",
+  "model": "leather_gloves",
+  "fbx": "Items/Models/IT_leather_gloves.fbx"
+ },
+ {
+  "id": "magister_robe",
+  "name": "Magister's Robe",
+  "kind": "Armour",
+  "icon": "Items/Icons/magister_robe.png",
+  "iconOutline": "Items/Icons/Outline/magister_robe.png",
+  "group": "Armour",
+  "model": "magister_robe",
+  "fbx": "Items/Models/IT_magister_robe.fbx"
+ },
+ {
+  "id": "padded_vest",
+  "name": "Padded Vest",
+  "kind": "Armour",
+  "icon": "Items/Icons/padded_vest.png",
+  "iconOutline": "Items/Icons/Outline/padded_vest.png",
+  "group": "Armour",
+  "model": "padded_vest",
+  "fbx": "Items/Models/IT_padded_vest.fbx"
+ },
+ {
+  "id": "platemail",
+  "name": "Platemail",
+  "kind": "Armour",
+  "icon": "Items/Icons/platemail.png",
+  "iconOutline": "Items/Icons/Outline/platemail.png",
+  "group": "Armour",
+  "model": "platemail",
+  "fbx": "Items/Models/IT_platemail.fbx"
+ },
+ {
+  "id": "studded_leather",
+  "name": "Studded Leather",
+  "kind": "Armour",
+  "icon": "Items/Icons/studded_leather.png",
+  "iconOutline": "Items/Icons/Outline/studded_leather.png",
+  "group": "Armour",
+  "model": "studded_leather",
+  "fbx": "Items/Models/IT_studded_leather.fbx"
+ },
+ {
+  "id": "cloth_sack",
+  "name": "Cloth sack",
+  "kind": "Backpack",
+  "icon": "Items/Icons/cloth_sack.png",
+  "iconOutline": "Items/Icons/Outline/cloth_sack.png",
+  "group": "Bags",
+  "model": "cloth_sack",
+  "fbx": "Items/Models/IT_cloth_sack.fbx"
+ },
+ {
+  "id": "leather_backpack",
+  "name": "Leather backpack",
+  "kind": "Backpack",
+  "icon": "Items/Icons/leather_backpack.png",
+  "iconOutline": "Items/Icons/Outline/leather_backpack.png",
+  "group": "Bags",
+  "model": "leather_backpack",
+  "fbx": "Items/Models/IT_leather_backpack.fbx"
+ },
+ {
+  "id": "antidote",
+  "name": "Antidote",
+  "kind": "Remedy",
+  "icon": "Items/Icons/antidote.png",
+  "iconOutline": "Items/Icons/Outline/antidote.png",
+  "group": "Potions",
+  "model": "antidote",
+  "tint": "#b280e0",
+  "fbx": "Items/Models/IT_antidote.fbx"
+ },
+ {
+  "id": "elixir_fortitude",
+  "name": "Elixir of Fortitude",
+  "kind": "Potion",
+  "icon": "Items/Icons/elixir_fortitude.png",
+  "iconOutline": "Items/Icons/Outline/elixir_fortitude.png",
+  "group": "Potions",
+  "model": "potion_tall",
+  "tint": "#bf5940",
+  "fbx": "Items/Models/IT_potion_tall.fbx"
+ },
+ {
+  "id": "energy_potion",
+  "name": "Energy Potion",
+  "kind": "Potion",
+  "icon": "Items/Icons/energy_potion.png",
+  "iconOutline": "Items/Icons/Outline/energy_potion.png",
+  "group": "Potions",
+  "model": "potion_flask",
+  "tint": "#4c8cf2",
+  "fbx": "Items/Models/IT_potion_flask.fbx"
+ },
+ {
+  "id": "greater_energy_potion",
+  "name": "Greater Energy Potion",
+  "kind": "Potion",
+  "icon": "Items/Icons/greater_energy_potion.png",
+  "iconOutline": "Items/Icons/Outline/greater_energy_potion.png",
+  "group": "Potions",
+  "model": "potion_big",
+  "tint": "#334cd9",
+  "fbx": "Items/Models/IT_potion_big.fbx"
+ },
+ {
+  "id": "greater_potion",
+  "name": "Greater Healing Potion",
+  "kind": "Potion",
+  "icon": "Items/Icons/greater_potion.png",
+  "iconOutline": "Items/Icons/Outline/greater_potion.png",
+  "group": "Potions",
+  "model": "potion_big",
+  "tint": "#a81a24",
+  "fbx": "Items/Models/IT_potion_big.fbx"
+ },
+ {
+  "id": "potion",
+  "name": "Healing Potion",
+  "kind": "Potion",
+  "icon": "Items/Icons/potion.png",
+  "iconOutline": "Items/Icons/Outline/potion.png",
+  "group": "Potions",
+  "model": "potion_flask",
+  "tint": "#db4545",
+  "fbx": "Items/Models/IT_potion_flask.fbx"
+ },
+ {
+  "id": "potion_hawkeye",
+  "name": "Potion of the Hawk's Eye",
+  "kind": "Potion",
+  "icon": "Items/Icons/potion_hawkeye.png",
+  "iconOutline": "Items/Icons/Outline/potion_hawkeye.png",
+  "group": "Potions",
+  "model": "potion_flask",
+  "tint": "#9ed966",
+  "fbx": "Items/Models/IT_potion_flask.fbx"
+ },
+ {
+  "id": "potion_invisibility",
+  "name": "Potion of Invisibility",
+  "kind": "Potion",
+  "icon": "Items/Icons/potion_invisibility.png",
+  "iconOutline": "Items/Icons/Outline/potion_invisibility.png",
+  "group": "Potions",
+  "model": "potion_tall",
+  "tint": "#ccdbeb",
+  "fbx": "Items/Models/IT_potion_tall.fbx"
+ },
+ {
+  "id": "potion_ironskin",
+  "name": "Potion of Ironskin",
+  "kind": "Potion",
+  "icon": "Items/Icons/potion_ironskin.png",
+  "iconOutline": "Items/Icons/Outline/potion_ironskin.png",
+  "group": "Potions",
+  "model": "potion_tall",
+  "tint": "#8c949e",
+  "fbx": "Items/Models/IT_potion_tall.fbx"
+ },
+ {
+  "id": "potion_magus",
+  "name": "Draught of the Magus",
+  "kind": "Potion",
+  "icon": "Items/Icons/potion_magus.png",
+  "iconOutline": "Items/Icons/Outline/potion_magus.png",
+  "group": "Potions",
+  "model": "potion_tall",
+  "tint": "#ad73f2",
+  "fbx": "Items/Models/IT_potion_tall.fbx"
+ },
+ {
+  "id": "potion_strength",
+  "name": "Potion of Strength",
+  "kind": "Potion",
+  "icon": "Items/Icons/potion_strength.png",
+  "iconOutline": "Items/Icons/Outline/potion_strength.png",
+  "group": "Potions",
+  "model": "potion_flask",
+  "tint": "#eb802e",
+  "fbx": "Items/Models/IT_potion_flask.fbx"
+ },
+ {
+  "id": "potion_swiftness",
+  "name": "Potion of Swiftness",
+  "kind": "Potion",
+  "icon": "Items/Icons/potion_swiftness.png",
+  "iconOutline": "Items/Icons/Outline/potion_swiftness.png",
+  "group": "Potions",
+  "model": "potion_flask",
+  "tint": "#f2d94c",
+  "fbx": "Items/Models/IT_potion_flask.fbx"
+ },
+ {
+  "id": "apple",
+  "name": "Apple",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/apple.png",
+  "iconOutline": "Items/Icons/Outline/apple.png",
+  "group": "Food",
+  "model": "apple",
+  "fbx": "Items/Models/IT_apple.fbx"
+ },
+ {
+  "id": "bear_meat",
+  "name": "Bear meat",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/bear_meat.png",
+  "iconOutline": "Items/Icons/Outline/bear_meat.png",
+  "group": "Food",
+  "model": "bear_meat",
+  "fbx": "Items/Models/IT_bear_meat.fbx"
+ },
+ {
+  "id": "berries",
+  "name": "Wild berries",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/berries.png",
+  "iconOutline": "Items/Icons/Outline/berries.png",
+  "group": "Food",
+  "model": "berries",
+  "fbx": "Items/Models/IT_berries.fbx"
+ },
+ {
+  "id": "cabbage",
+  "name": "Cabbage",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/cabbage.png",
+  "iconOutline": "Items/Icons/Outline/cabbage.png",
+  "group": "Food",
+  "model": "cabbage",
+  "fbx": "Items/Models/IT_cabbage.fbx"
+ },
+ {
+  "id": "carrot",
+  "name": "Carrot",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/carrot.png",
+  "iconOutline": "Items/Icons/Outline/carrot.png",
+  "group": "Food",
+  "model": "carrot",
+  "fbx": "Items/Models/IT_carrot.fbx"
+ },
+ {
+  "id": "cheese",
+  "name": "Cheese",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/cheese.png",
+  "iconOutline": "Items/Icons/Outline/cheese.png",
+  "group": "Food",
+  "model": "cheese",
+  "fbx": "Items/Models/IT_cheese.fbx"
+ },
+ {
+  "id": "eggs",
+  "name": "Eggs",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/eggs.png",
+  "iconOutline": "Items/Icons/Outline/eggs.png",
+  "group": "Food",
+  "model": "eggs",
+  "fbx": "Items/Models/IT_eggs.fbx"
+ },
+ {
+  "id": "goblin_herb",
+  "name": "Goblin herb",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/goblin_herb.png",
+  "iconOutline": "Items/Icons/Outline/goblin_herb.png",
+  "group": "Herbs",
+  "model": "goblin_herb",
+  "fbx": "Items/Models/IT_goblin_herb.fbx"
+ },
+ {
+  "id": "honey",
+  "name": "Honey",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/honey.png",
+  "iconOutline": "Items/Icons/Outline/honey.png",
+  "group": "Food",
+  "model": "honey",
+  "fbx": "Items/Models/IT_honey.fbx"
+ },
+ {
+  "id": "mammoth_meat",
+  "name": "Mammoth steak",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/mammoth_meat.png",
+  "iconOutline": "Items/Icons/Outline/mammoth_meat.png",
+  "group": "Food",
+  "model": "mammoth_meat",
+  "fbx": "Items/Models/IT_mammoth_meat.fbx"
+ },
+ {
+  "id": "mushrooms",
+  "name": "Mushrooms",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/mushrooms.png",
+  "iconOutline": "Items/Icons/Outline/mushrooms.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "onion",
+  "name": "Onion",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/onion.png",
+  "iconOutline": "Items/Icons/Outline/onion.png",
+  "group": "Food",
+  "model": "onion",
+  "fbx": "Items/Models/IT_onion.fbx"
+ },
+ {
+  "id": "pumpkin",
+  "name": "Pumpkin",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/pumpkin.png",
+  "iconOutline": "Items/Icons/Outline/pumpkin.png",
+  "group": "Food",
+  "model": "pumpkin",
+  "fbx": "Items/Models/IT_pumpkin.fbx"
+ },
+ {
+  "id": "rat_skewer",
+  "name": "Rat skewer",
+  "kind": "Food",
+  "icon": "Items/Icons/rat_skewer.png",
+  "iconOutline": "Items/Icons/Outline/rat_skewer.png",
+  "group": "Food",
+  "model": "rat_skewer",
+  "fbx": "Items/Models/IT_rat_skewer.fbx"
+ },
+ {
+  "id": "raw_meat",
+  "name": "Raw rat meat",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/raw_meat.png",
+  "iconOutline": "Items/Icons/Outline/raw_meat.png",
+  "group": "Food",
+  "model": "raw_meat",
+  "fbx": "Items/Models/IT_raw_meat.fbx"
+ },
+ {
+  "id": "rhino_meat",
+  "name": "Rhino haunch",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/rhino_meat.png",
+  "iconOutline": "Items/Icons/Outline/rhino_meat.png",
+  "group": "Food",
+  "model": "rhino_meat",
+  "fbx": "Items/Models/IT_rhino_meat.fbx"
+ },
+ {
+  "id": "smoked_fish",
+  "name": "Smoked fish",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/smoked_fish.png",
+  "iconOutline": "Items/Icons/Outline/smoked_fish.png",
+  "group": "Food",
+  "model": "smoked_fish",
+  "fbx": "Items/Models/IT_smoked_fish.fbx"
+ },
+ {
+  "id": "turnip",
+  "name": "Turnip",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/turnip.png",
+  "iconOutline": "Items/Icons/Outline/turnip.png",
+  "group": "Food",
+  "model": "turnip",
+  "fbx": "Items/Models/IT_turnip.fbx"
+ },
+ {
+  "id": "venison",
+  "name": "Venison",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/venison.png",
+  "iconOutline": "Items/Icons/Outline/venison.png",
+  "group": "Food",
+  "model": "venison",
+  "fbx": "Items/Models/IT_venison.fbx"
+ },
+ {
+  "id": "wolf_meat",
+  "name": "Wolf meat",
+  "kind": "Ingredient",
+  "icon": "Items/Icons/wolf_meat.png",
+  "iconOutline": "Items/Icons/Outline/wolf_meat.png",
+  "group": "Food",
+  "model": "wolf_meat",
+  "fbx": "Items/Models/IT_wolf_meat.fbx"
+ },
+ {
+  "id": "bear_claw_necklace",
+  "name": "Bear-Claw Necklace",
+  "kind": "Armour",
+  "icon": "Items/Icons/bear_claw_necklace.png",
+  "iconOutline": "Items/Icons/Outline/bear_claw_necklace.png",
+  "group": "Jewellery",
+  "model": "bear_claw_necklace",
+  "fbx": "Items/Models/IT_bear_claw_necklace.fbx"
+ },
+ {
+  "id": "goblin_fetish",
+  "name": "Goblin Chief's Fetish",
+  "kind": "Armour",
+  "icon": "Items/Icons/goblin_fetish.png",
+  "iconOutline": "Items/Icons/Outline/goblin_fetish.png",
+  "group": "Jewellery",
+  "model": "goblin_fetish",
+  "fbx": "Items/Models/IT_goblin_fetish.fbx"
+ },
+ {
+  "id": "gold_necklace",
+  "name": "Gold Necklace",
+  "kind": "Armour",
+  "icon": "Items/Icons/gold_necklace.png",
+  "iconOutline": "Items/Icons/Outline/gold_necklace.png",
+  "group": "Jewellery",
+  "model": "gold_necklace",
+  "fbx": "Items/Models/IT_gold_necklace.fbx"
+ },
+ {
+  "id": "guild_seal",
+  "name": "Guild Seal",
+  "kind": "Armour",
+  "icon": "Items/Icons/guild_seal.png",
+  "iconOutline": "Items/Icons/Outline/guild_seal.png",
+  "group": "Jewellery",
+  "model": "guild_seal",
+  "fbx": "Items/Models/IT_guild_seal.fbx"
+ },
+ {
+  "id": "pilgrims_pendant",
+  "name": "Pilgrim's Pendant",
+  "kind": "Armour",
+  "icon": "Items/Icons/pilgrims_pendant.png",
+  "iconOutline": "Items/Icons/Outline/pilgrims_pendant.png",
+  "group": "Jewellery",
+  "model": "pilgrims_pendant",
+  "fbx": "Items/Models/IT_pilgrims_pendant.fbx"
+ },
+ {
+  "id": "silk_venom_cord",
+  "name": "Silk-and-Venom Cord",
+  "kind": "Armour",
+  "icon": "Items/Icons/silk_venom_cord.png",
+  "iconOutline": "Items/Icons/Outline/silk_venom_cord.png",
+  "group": "Jewellery",
+  "model": "silk_venom_cord",
+  "fbx": "Items/Models/IT_silk_venom_cord.fbx"
+ },
+ {
+  "id": "silver_locket",
+  "name": "Silver Locket",
+  "kind": "Armour",
+  "icon": "Items/Icons/silver_locket.png",
+  "iconOutline": "Items/Icons/Outline/silver_locket.png",
+  "group": "Jewellery",
+  "model": "silver_locket",
+  "fbx": "Items/Models/IT_silver_locket.fbx"
+ },
+ {
+  "id": "silver_necklace",
+  "name": "Silver Necklace",
+  "kind": "Armour",
+  "icon": "Items/Icons/silver_necklace.png",
+  "iconOutline": "Items/Icons/Outline/silver_necklace.png",
+  "group": "Jewellery",
+  "model": "silver_necklace",
+  "fbx": "Items/Models/IT_silver_necklace.fbx"
+ },
+ {
+  "id": "tusk_necklace",
+  "name": "Tusk Necklace",
+  "kind": "Armour",
+  "icon": "Items/Icons/tusk_necklace.png",
+  "iconOutline": "Items/Icons/Outline/tusk_necklace.png",
+  "group": "Jewellery",
+  "model": "tusk_necklace",
+  "fbx": "Items/Models/IT_tusk_necklace.fbx"
+ },
+ {
+  "id": "brass_candlestick",
+  "name": "Brass candlestick",
+  "kind": "LootItem",
+  "icon": "Items/Icons/brass_candlestick.png",
+  "iconOutline": "Items/Icons/Outline/brass_candlestick.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "cage_key",
+  "name": "Cage key",
+  "kind": "LootItem",
+  "icon": "Items/Icons/cage_key.png",
+  "iconOutline": "Items/Icons/Outline/cage_key.png",
+  "group": "Jewellery",
+  "model": "cage_key",
+  "fbx": "Items/Models/IT_cage_key.fbx"
+ },
+ {
+  "id": "chieftain_horn",
+  "name": "Chieftain's war horn",
+  "kind": "LootItem",
+  "icon": "Items/Icons/chieftain_horn.png",
+  "iconOutline": "Items/Icons/Outline/chieftain_horn.png",
+  "group": "Weapons",
+  "model": "Wpn_WarHorn",
+  "fbx": "Weapons/Models/Wpn_WarHorn.fbx"
+ },
+ {
+  "id": "chitin_plate",
+  "name": "Chitin plate",
+  "kind": "LootItem",
+  "icon": "Items/Icons/chitin_plate.png",
+  "iconOutline": "Items/Icons/Outline/chitin_plate.png",
+  "group": "Crafting",
+  "model": "chitin_plate",
+  "fbx": "Items/Models/IT_chitin_plate.fbx"
+ },
+ {
+  "id": "garrick_signet",
+  "name": "Garrick's signet",
+  "kind": "LootItem",
+  "icon": "Items/Icons/garrick_signet.png",
+  "iconOutline": "Items/Icons/Outline/garrick_signet.png",
+  "group": "Jewellery",
+  "model": "garrick_signet",
+  "fbx": "Items/Models/IT_garrick_signet.fbx"
+ },
+ {
+  "id": "keeper_whistle",
+  "name": "Rat-keeper's whistle",
+  "kind": "LootItem",
+  "icon": "Items/Icons/keeper_whistle.png",
+  "iconOutline": "Items/Icons/Outline/keeper_whistle.png",
+  "group": "Jewellery",
+  "model": "keeper_whistle",
+  "fbx": "Items/Models/IT_keeper_whistle.fbx"
+ },
+ {
+  "id": "mammoth_tusk",
+  "name": "Mammoth tusk",
+  "kind": "LootItem",
+  "icon": "Items/Icons/mammoth_tusk.png",
+  "iconOutline": "Items/Icons/Outline/mammoth_tusk.png",
+  "group": "Creature parts",
+  "model": "mammoth_tusk",
+  "fbx": "Items/Models/IT_mammoth_tusk.fbx"
+ },
+ {
+  "id": "mammoth_wool",
+  "name": "Mammoth wool",
+  "kind": "LootItem",
+  "icon": "Items/Icons/mammoth_wool.png",
+  "iconOutline": "Items/Icons/Outline/mammoth_wool.png",
+  "group": "Crafting",
+  "model": "mammoth_wool",
+  "fbx": "Items/Models/IT_mammoth_wool.fbx"
+ },
+ {
+  "id": "orc_silver",
+  "name": "Orc silver",
+  "kind": "LootItem",
+  "icon": "Items/Icons/orc_silver.png",
+  "iconOutline": "Items/Icons/Outline/orc_silver.png",
+  "group": "Creature parts",
+  "model": "orc_silver",
+  "fbx": "Items/Models/IT_orc_silver.fbx"
+ },
+ {
+  "id": "orc_tusk",
+  "name": "Orc tusk",
+  "kind": "LootItem",
+  "icon": "Items/Icons/orc_tusk.png",
+  "iconOutline": "Items/Icons/Outline/orc_tusk.png",
+  "group": "Creature parts",
+  "model": "orc_tusk",
+  "fbx": "Items/Models/IT_orc_tusk.fbx"
+ },
+ {
+  "id": "pewter_tankard",
+  "name": "Pewter tankard",
+  "kind": "LootItem",
+  "icon": "Items/Icons/pewter_tankard.png",
+  "iconOutline": "Items/Icons/Outline/pewter_tankard.png",
+  "group": "Jewellery",
+  "model": "pewter_tankard",
+  "fbx": "Items/Models/IT_pewter_tankard.fbx"
+ },
+ {
+  "id": "plague_gland",
+  "name": "Plague gland",
+  "kind": "LootItem",
+  "icon": "Items/Icons/plague_gland.png",
+  "iconOutline": "Items/Icons/Outline/plague_gland.png",
+  "group": "Creature parts",
+  "model": "plague_gland",
+  "fbx": "Items/Models/IT_plague_gland.fbx"
+ },
+ {
+  "id": "rat_fang",
+  "name": "Rat fang",
+  "kind": "LootItem",
+  "icon": "Items/Icons/rat_fang.png",
+  "iconOutline": "Items/Icons/Outline/rat_fang.png",
+  "group": "Creature parts",
+  "model": "rat_fang",
+  "fbx": "Items/Models/IT_rat_fang.fbx"
+ },
+ {
+  "id": "rat_tail",
+  "name": "Rat tail",
+  "kind": "LootItem",
+  "icon": "Items/Icons/rat_tail.png",
+  "iconOutline": "Items/Icons/Outline/rat_tail.png",
+  "group": "Creature parts",
+  "model": "rat_tail",
+  "fbx": "Items/Models/IT_rat_tail.fbx"
+ },
+ {
+  "id": "rhino_horn",
+  "name": "Rhino horn",
+  "kind": "LootItem",
+  "icon": "Items/Icons/rhino_horn.png",
+  "iconOutline": "Items/Icons/Outline/rhino_horn.png",
+  "group": "Creature parts",
+  "model": "rhino_horn",
+  "fbx": "Items/Models/IT_rhino_horn.fbx"
+ },
+ {
+  "id": "silver_ring",
+  "name": "Silver ring",
+  "kind": "LootItem",
+  "icon": "Items/Icons/silver_ring.png",
+  "iconOutline": "Items/Icons/Outline/silver_ring.png",
+  "group": "Jewellery",
+  "model": "silver_ring",
+  "fbx": "Items/Models/IT_silver_ring.fbx"
+ },
+ {
+  "id": "spider_silk",
+  "name": "Spider silk",
+  "kind": "LootItem",
+  "icon": "Items/Icons/spider_silk.png",
+  "iconOutline": "Items/Icons/Outline/spider_silk.png",
+  "group": "Crafting",
+  "model": "spider_silk",
+  "fbx": "Items/Models/IT_spider_silk.fbx"
+ },
+ {
+  "id": "venom_gland",
+  "name": "Venom gland",
+  "kind": "LootItem",
+  "icon": "Items/Icons/venom_gland.png",
+  "iconOutline": "Items/Icons/Outline/venom_gland.png",
+  "group": "Creature parts",
+  "model": "venom_gland",
+  "fbx": "Items/Models/IT_venom_gland.fbx"
+ },
+ {
+  "id": "war_horn",
+  "name": "Orc war horn",
+  "kind": "LootItem",
+  "icon": "Items/Icons/chieftain_horn.png",
+  "iconOutline": "Items/Icons/Outline/chieftain_horn.png",
+  "group": "Weapons",
+  "model": "Wpn_WarHorn",
+  "fbx": "Weapons/Models/Wpn_WarHorn.fbx"
+ },
+ {
+  "id": "bear_pelt",
+  "name": "Bear pelt",
+  "kind": "Material",
+  "icon": "Items/Icons/bear_pelt.png",
+  "iconOutline": "Items/Icons/Outline/bear_pelt.png",
+  "group": "Crafting",
+  "model": "bear_pelt",
+  "fbx": "Items/Models/IT_bear_pelt.fbx"
+ },
+ {
+  "id": "cloth",
+  "name": "Cloth",
+  "kind": "Material",
+  "icon": "Items/Icons/cloth.png",
+  "iconOutline": "Items/Icons/Outline/cloth.png",
+  "group": "Crafting",
+  "model": "cloth",
+  "fbx": "Items/Models/IT_cloth.fbx"
+ },
+ {
+  "id": "coal",
+  "name": "Coal",
+  "kind": "Material",
+  "icon": "Items/Icons/coal.png",
+  "iconOutline": "Items/Icons/Outline/coal.png",
+  "group": "Crafting",
+  "model": "coal",
+  "fbx": "Items/Models/IT_coal.fbx"
+ },
+ {
+  "id": "cotton",
+  "name": "Wild cotton",
+  "kind": "Material",
+  "icon": "Items/Icons/cotton.png",
+  "iconOutline": "Items/Icons/Outline/cotton.png",
+  "group": "Herbs",
+  "model": "cotton",
+  "fbx": "Items/Models/IT_cotton.fbx"
+ },
+ {
+  "id": "cured_leather",
+  "name": "Leather",
+  "kind": "Material",
+  "icon": "Items/Icons/cured_leather.png",
+  "iconOutline": "Items/Icons/Outline/cured_leather.png",
+  "group": "Crafting",
+  "model": "cured_leather",
+  "fbx": "Items/Models/IT_cured_leather.fbx"
+ },
+ {
+  "id": "deer_hide",
+  "name": "Deer hide",
+  "kind": "Material",
+  "icon": "Items/Icons/deer_hide.png",
+  "iconOutline": "Items/Icons/Outline/deer_hide.png",
+  "group": "Crafting",
+  "model": "deer_hide",
+  "fbx": "Items/Models/IT_deer_hide.fbx"
+ },
+ {
+  "id": "fireweed",
+  "name": "Fireweed",
+  "kind": "Material",
+  "icon": "Items/Icons/fireweed.png",
+  "iconOutline": "Items/Icons/Outline/fireweed.png",
+  "group": "Herbs",
+  "model": "fireweed",
+  "fbx": "Items/Models/IT_fireweed.fbx"
+ },
+ {
+  "id": "garnet",
+  "name": "Garnet",
+  "kind": "Material",
+  "icon": "Items/Icons/garnet.png",
+  "iconOutline": "Items/Icons/Outline/garnet.png",
+  "group": "Gems",
+  "model": "garnet",
+  "tint": "#9e1f29",
+  "fbx": "Items/Models/IT_garnet.fbx"
+ },
+ {
+  "id": "ghostpipe",
+  "name": "Ghostpipe",
+  "kind": "Material",
+  "icon": "Items/Icons/ghostpipe.png",
+  "iconOutline": "Items/Icons/Outline/ghostpipe.png",
+  "group": "Herbs",
+  "model": "ghostpipe",
+  "fbx": "Items/Models/IT_ghostpipe.fbx"
+ },
+ {
+  "id": "gold_ore",
+  "name": "Gold ore",
+  "kind": "Material",
+  "icon": "Items/Icons/gold_ore.png",
+  "iconOutline": "Items/Icons/Outline/gold_ore.png",
+  "group": "Crafting",
+  "model": "gold_ore",
+  "fbx": "Items/Models/IT_gold_ore.fbx"
+ },
+ {
+  "id": "heartwood",
+  "name": "Heartwood",
+  "kind": "Material",
+  "icon": "Items/Icons/heartwood.png",
+  "iconOutline": "Items/Icons/Outline/heartwood.png",
+  "group": "Crafting",
+  "model": "heartwood",
+  "fbx": "Items/Models/IT_heartwood.fbx"
+ },
+ {
+  "id": "iron_ore",
+  "name": "Iron ore",
+  "kind": "Material",
+  "icon": "Items/Icons/iron_ore.png",
+  "iconOutline": "Items/Icons/Outline/iron_ore.png",
+  "group": "Crafting",
+  "model": "iron_ore",
+  "fbx": "Items/Models/IT_iron_ore.fbx"
+ },
+ {
+  "id": "rhino_hide",
+  "name": "Woolly hide",
+  "kind": "Material",
+  "icon": "Items/Icons/rhino_hide.png",
+  "iconOutline": "Items/Icons/Outline/rhino_hide.png",
+  "group": "Crafting",
+  "model": "rhino_hide",
+  "fbx": "Items/Models/IT_rhino_hide.fbx"
+ },
+ {
+  "id": "ruby",
+  "name": "Ruby",
+  "kind": "Material",
+  "icon": "Items/Icons/ruby.png",
+  "iconOutline": "Items/Icons/Outline/ruby.png",
+  "group": "Gems",
+  "model": "ruby",
+  "tint": "#e61433",
+  "fbx": "Items/Models/IT_ruby.fbx"
+ },
+ {
+  "id": "sapphire",
+  "name": "Sapphire",
+  "kind": "Material",
+  "icon": "Items/Icons/sapphire.png",
+  "iconOutline": "Items/Icons/Outline/sapphire.png",
+  "group": "Gems",
+  "model": "sapphire",
+  "tint": "#335cdb",
+  "fbx": "Items/Models/IT_sapphire.fbx"
+ },
+ {
+  "id": "silver_ore",
+  "name": "Silver ore",
+  "kind": "Material",
+  "icon": "Items/Icons/silver_ore.png",
+  "iconOutline": "Items/Icons/Outline/silver_ore.png",
+  "group": "Crafting",
+  "model": "silver_ore",
+  "fbx": "Items/Models/IT_silver_ore.fbx"
+ },
+ {
+  "id": "stag_antler",
+  "name": "Stag antler",
+  "kind": "Material",
+  "icon": "Items/Icons/stag_antler.png",
+  "iconOutline": "Items/Icons/Outline/stag_antler.png",
+  "group": "Creature parts",
+  "model": "stag_antler",
+  "fbx": "Items/Models/IT_stag_antler.fbx"
+ },
+ {
+  "id": "stone",
+  "name": "Building stone",
+  "kind": "Material",
+  "icon": "Items/Icons/stone.png",
+  "iconOutline": "Items/Icons/Outline/stone.png",
+  "group": "Crafting",
+  "model": "stone",
+  "fbx": "Items/Models/IT_stone.fbx"
+ },
+ {
+  "id": "timber",
+  "name": "Timber",
+  "kind": "Material",
+  "icon": "Items/Icons/timber.png",
+  "iconOutline": "Items/Icons/Outline/timber.png",
+  "group": "Crafting",
+  "model": "timber",
+  "fbx": "Items/Models/IT_timber.fbx"
+ },
+ {
+  "id": "wild_garlic",
+  "name": "Wild garlic",
+  "kind": "Material",
+  "icon": "Items/Icons/wild_garlic.png",
+  "iconOutline": "Items/Icons/Outline/wild_garlic.png",
+  "group": "Herbs",
+  "model": "wild_garlic",
+  "fbx": "Items/Models/IT_wild_garlic.fbx"
+ },
+ {
+  "id": "wolf_pelt",
+  "name": "Wolf pelt",
+  "kind": "Material",
+  "icon": "Items/Icons/wolf_pelt.png",
+  "iconOutline": "Items/Icons/Outline/wolf_pelt.png",
+  "group": "Crafting",
+  "model": "wolf_pelt",
+  "fbx": "Items/Models/IT_wolf_pelt.fbx"
+ },
+ {
+  "id": "wool",
+  "name": "Wool",
+  "kind": "Material",
+  "icon": "Items/Icons/wool.png",
+  "iconOutline": "Items/Icons/Outline/wool.png",
+  "group": "Crafting",
+  "model": "wool",
+  "fbx": "Items/Models/IT_wool.fbx"
+ },
+ {
+  "id": "yarrow",
+  "name": "Yarrow",
+  "kind": "Material",
+  "icon": "Items/Icons/yarrow.png",
+  "iconOutline": "Items/Icons/Outline/yarrow.png",
+  "group": "Herbs",
+  "model": "yarrow",
+  "fbx": "Items/Models/IT_yarrow.fbx"
+ },
+ {
+  "id": "scroll_arcane_armour",
+  "name": "Scroll of Arcane Armour",
+  "kind": "Scroll",
+  "icon": "Items/Icons/scroll_arcane_armour.png",
+  "iconOutline": "Items/Icons/Outline/scroll_arcane_armour.png",
+  "group": "Scrolls",
+  "model": "scroll",
+  "tint": "#668cf2",
+  "fbx": "Items/Models/IT_scroll.fbx"
+ },
+ {
+  "id": "scroll_arcane_ward",
+  "name": "Scroll of Arcane Ward",
+  "kind": "Scroll",
+  "icon": "Items/Icons/scroll_arcane_ward.png",
+  "iconOutline": "Items/Icons/Outline/scroll_arcane_ward.png",
+  "group": "Scrolls",
+  "model": "scroll_open",
+  "tint": "#73d9f2",
+  "fbx": "Items/Models/IT_scroll_open.fbx"
+ },
+ {
+  "id": "scroll_cleansing",
+  "name": "Scroll of Cleansing",
+  "kind": "Scroll",
+  "icon": "Items/Icons/scroll_cleansing.png",
+  "iconOutline": "Items/Icons/Outline/scroll_cleansing.png",
+  "group": "Scrolls",
+  "model": "scroll_rod",
+  "tint": "#ffd980",
+  "fbx": "Items/Models/IT_scroll_rod.fbx"
+ },
+ {
+  "id": "scroll_fire_shield",
+  "name": "Scroll of Fire Shield",
+  "kind": "Scroll",
+  "icon": "Items/Icons/scroll_fire_shield.png",
+  "iconOutline": "Items/Icons/Outline/scroll_fire_shield.png",
+  "group": "Scrolls",
+  "model": "scroll_singed",
+  "tint": "#ff994c",
+  "fbx": "Items/Models/IT_scroll_singed.fbx"
+ },
+ {
+  "id": "scroll_imbue_weapon",
+  "name": "Scroll of Imbue Weapon",
+  "kind": "Scroll",
+  "icon": "Items/Icons/scroll_imbue_weapon.png",
+  "iconOutline": "Items/Icons/Outline/scroll_imbue_weapon.png",
+  "group": "Scrolls",
+  "model": "scroll",
+  "tint": "#bf99ff",
+  "fbx": "Items/Models/IT_scroll.fbx"
+ },
+ {
+  "id": "buckler",
+  "name": "Iron Buckler",
+  "kind": "Shield",
+  "icon": "Items/Icons/buckler.png",
+  "iconOutline": "Items/Icons/Outline/buckler.png",
+  "group": "Weapons",
+  "model": "Shd_Buckler",
+  "fbx": "Weapons/Models/Shd_Buckler.fbx"
+ },
+ {
+  "id": "emberwall",
+  "name": "Emberwall",
+  "kind": "Shield",
+  "icon": "Items/Icons/emberwall.png",
+  "iconOutline": "Items/Icons/Outline/emberwall.png",
+  "group": "Weapons",
+  "model": "Shd_Kite_Rune",
+  "fbx": "Weapons/Models/Shd_Kite_Rune.fbx"
+ },
+ {
+  "id": "frostward",
+  "name": "Frostward",
+  "kind": "Shield",
+  "icon": "Items/Icons/frostward.png",
+  "iconOutline": "Items/Icons/Outline/frostward.png",
+  "group": "Weapons",
+  "model": "Shd_Heater_Rune",
+  "fbx": "Weapons/Models/Shd_Heater_Rune.fbx"
+ },
+ {
+  "id": "heater_shield",
+  "name": "Heater Shield",
+  "kind": "Shield",
+  "icon": "Items/Icons/heater_shield.png",
+  "iconOutline": "Items/Icons/Outline/heater_shield.png",
+  "group": "Weapons",
+  "model": "Shd_Heater",
+  "fbx": "Weapons/Models/Shd_Heater.fbx"
+ },
+ {
+  "id": "kite_shield",
+  "name": "Kite Shield",
+  "kind": "Shield",
+  "icon": "Items/Icons/kite_shield.png",
+  "iconOutline": "Items/Icons/Outline/kite_shield.png",
+  "group": "Weapons",
+  "model": "Shd_Kite",
+  "fbx": "Weapons/Models/Shd_Kite.fbx"
+ },
+ {
+  "id": "knight_shield",
+  "name": "Knight's Shield",
+  "kind": "Shield",
+  "icon": "Items/Icons/knight_shield.png",
+  "iconOutline": "Items/Icons/Outline/knight_shield.png",
+  "group": "Weapons",
+  "model": "Shd_KnightShield",
+  "fbx": "Weapons/Models/Shd_KnightShield.fbx"
+ },
+ {
+  "id": "oathkeeper",
+  "name": "Oathkeeper",
+  "kind": "Shield",
+  "icon": "Items/Icons/oathkeeper.png",
+  "iconOutline": "Items/Icons/Outline/oathkeeper.png",
+  "group": "Weapons",
+  "model": "Shd_KnightShield_Rune",
+  "fbx": "Weapons/Models/Shd_KnightShield_Rune.fbx"
+ },
+ {
+  "id": "plank_shield",
+  "name": "Plank Shield",
+  "kind": "Shield",
+  "icon": "Items/Icons/plank_shield.png",
+  "iconOutline": "Items/Icons/Outline/plank_shield.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "round_shield",
+  "name": "Round Shield",
+  "kind": "Shield",
+  "icon": "Items/Icons/round_shield.png",
+  "iconOutline": "Items/Icons/Outline/round_shield.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "storm_bulwark",
+  "name": "Storm Bulwark",
+  "kind": "Shield",
+  "icon": "Items/Icons/storm_bulwark.png",
+  "iconOutline": "Items/Icons/Outline/storm_bulwark.png",
+  "group": "Weapons",
+  "model": "Shd_Tower_Rune",
+  "fbx": "Weapons/Models/Shd_Tower_Rune.fbx"
+ },
+ {
+  "id": "sunguard",
+  "name": "Sunguard",
+  "kind": "Shield",
+  "icon": "Items/Icons/sunguard.png",
+  "iconOutline": "Items/Icons/Outline/sunguard.png",
+  "group": "Weapons",
+  "model": "Shd_Sunguard",
+  "fbx": "Weapons/Models/Shd_Sunguard.fbx"
+ },
+ {
+  "id": "tower_shield",
+  "name": "Tower Shield",
+  "kind": "Shield",
+  "icon": "Items/Icons/tower_shield.png",
+  "iconOutline": "Items/Icons/Outline/tower_shield.png",
+  "group": "Weapons",
+  "model": "Shd_Tower",
+  "fbx": "Weapons/Models/Shd_Tower.fbx"
+ },
+ {
+  "id": "throwing_axe",
+  "name": "Throwing Axe",
+  "kind": "Thrown",
+  "icon": "Items/Icons/throwing_axe.png",
+  "iconOutline": "Items/Icons/Outline/throwing_axe.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "throwing_knife",
+  "name": "Throwing Knife",
+  "kind": "Thrown",
+  "icon": "Items/Icons/throwing_knife.png",
+  "iconOutline": "Items/Icons/Outline/throwing_knife.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "tome_aegis",
+  "name": "'Knight''s codex: Aegis'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_aimed_shot",
+  "name": "'Ranger''s journal: Aimed Shot'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_aimed_shot.png",
+  "iconOutline": "Items/Icons/Outline/tome_aimed_shot.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_alpha",
+  "name": "'Ranger''s journal: Alpha'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_alpha.png",
+  "iconOutline": "Items/Icons/Outline/tome_alpha.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_ambush",
+  "name": "'Rogue''s notes: Ambush'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_ambush.png",
+  "iconOutline": "Items/Icons/Outline/tome_ambush.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_arcane_armour",
+  "name": "'Wizard''s scroll: Arcane Armour'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_armour.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_armour.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_arcane_barrage",
+  "name": "'Wizard''s scroll: Arcane Barrage'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_barrage.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_barrage.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_arcane_ward",
+  "name": "'Wizard''s scroll: Arcane Ward'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_ward.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_ward.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_arrow_recovery",
+  "name": "'Ranger''s journal: Arrow Recovery'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arrow_recovery.png",
+  "iconOutline": "Items/Icons/Outline/tome_arrow_recovery.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_assassinate",
+  "name": "'Rogue''s notes: Assassinate'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_assassinate.png",
+  "iconOutline": "Items/Icons/Outline/tome_assassinate.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_axe_mastery",
+  "name": "'Fighter''s manual: Axe Mastery'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_axe_mastery.png",
+  "iconOutline": "Items/Icons/Outline/tome_axe_mastery.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_backstab",
+  "name": "'Rogue''s notes: Backstab'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_backstab.png",
+  "iconOutline": "Items/Icons/Outline/tome_backstab.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_barbarian_leap",
+  "name": "'Northern saga: Leap'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_barkskin",
+  "name": "'Druid''s herbal: Barkskin'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_bash",
+  "name": "'Fighter''s manual: Bash'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bash.png",
+  "iconOutline": "Items/Icons/Outline/tome_bash.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_bat_spirit",
+  "name": "'Northern saga: Bat Spirit'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_battle_cry",
+  "name": "'Fighter''s manual: Battle Cry'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_battle_cry.png",
+  "iconOutline": "Items/Icons/Outline/tome_battle_cry.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_bear_shape",
+  "name": "'Druid''s herbal: Bear Shape'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_bear_spirit",
+  "name": "'Northern saga: Bear Spirit'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_bear_trap",
+  "name": "'Ranger''s journal: Bear Trap'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_aimed_shot.png",
+  "iconOutline": "Items/Icons/Outline/tome_aimed_shot.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_bless",
+  "name": "'Prayer book: Bless'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bless.png",
+  "iconOutline": "Items/Icons/Outline/tome_bless.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_blessed_mace",
+  "name": "'Prayer book: Blessed Mace'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blessed_mace.png",
+  "iconOutline": "Items/Icons/Outline/tome_blessed_mace.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_blinding_light",
+  "name": "'Prayer book: Blinding Light'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blinding_light.png",
+  "iconOutline": "Items/Icons/Outline/tome_blinding_light.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_blink",
+  "name": "'Wizard''s scroll: Blink'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_armour.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_armour.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_boar_spirit",
+  "name": "'Northern saga: Boar Spirit'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_bow_mastery",
+  "name": "'Ranger''s journal: Bow Mastery'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_alpha.png",
+  "iconOutline": "Items/Icons/Outline/tome_alpha.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_brace",
+  "name": "'Fighter''s manual: Brace'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_axe_mastery.png",
+  "iconOutline": "Items/Icons/Outline/tome_axe_mastery.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_caltrops",
+  "name": "'Rogue''s notes: Caltrops'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_ambush.png",
+  "iconOutline": "Items/Icons/Outline/tome_ambush.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_celestial_archer",
+  "name": "'Prayer book: Celestial Archer'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bless.png",
+  "iconOutline": "Items/Icons/Outline/tome_bless.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_chain_lightning",
+  "name": "'Wizard''s scroll: Chain Lightning'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_barrage.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_barrage.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_cheap_shot",
+  "name": "'Rogue''s notes: Cheap Shot'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_assassinate.png",
+  "iconOutline": "Items/Icons/Outline/tome_assassinate.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_cleave",
+  "name": "'Northern saga: Cleave'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bash.png",
+  "iconOutline": "Items/Icons/Outline/tome_bash.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_condemn",
+  "name": "'Prayer book: Condemn'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blessed_mace.png",
+  "iconOutline": "Items/Icons/Outline/tome_blessed_mace.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_consecrate",
+  "name": "'Prayer book: Consecrate'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blinding_light.png",
+  "iconOutline": "Items/Icons/Outline/tome_blinding_light.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_dagger_mastery",
+  "name": "'Rogue''s notes: Dagger Mastery'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_backstab.png",
+  "iconOutline": "Items/Icons/Outline/tome_backstab.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_decoy",
+  "name": "'Rogue''s notes: Decoy'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_ambush.png",
+  "iconOutline": "Items/Icons/Outline/tome_ambush.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_deer_stalking",
+  "name": "'Book: Deer Stalking'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_devotion",
+  "name": "'Knight''s codex: Devotion'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_dive",
+  "name": "'Druid''s herbal: Dive'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_divine_intervention",
+  "name": "'Prayer book: Divine Intervention'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bless.png",
+  "iconOutline": "Items/Icons/Outline/tome_bless.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_divine_shield",
+  "name": "'Prayer book: Divine Shield'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blessed_mace.png",
+  "iconOutline": "Items/Icons/Outline/tome_blessed_mace.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_duelist",
+  "name": "'Rogue''s notes: Duelist'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_assassinate.png",
+  "iconOutline": "Items/Icons/Outline/tome_assassinate.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_eagle_eye",
+  "name": "'Ranger''s journal: Eagle Eye'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arrow_recovery.png",
+  "iconOutline": "Items/Icons/Outline/tome_arrow_recovery.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_eagle_shape",
+  "name": "'Druid''s herbal: Eagle Shape'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_endurance",
+  "name": "'Book: Endurance'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_endurance.png",
+  "iconOutline": "Items/Icons/Outline/tome_endurance.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_entangle",
+  "name": "'Druid''s herbal: Entangle'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_evasion",
+  "name": "'Rogue''s notes: Evasion'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_backstab.png",
+  "iconOutline": "Items/Icons/Outline/tome_backstab.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_eviscerate",
+  "name": "'Rogue''s notes: Eviscerate'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_ambush.png",
+  "iconOutline": "Items/Icons/Outline/tome_ambush.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_fan_of_knives",
+  "name": "'Rogue''s notes: Fan of Knives'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_assassinate.png",
+  "iconOutline": "Items/Icons/Outline/tome_assassinate.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_feral_fury",
+  "name": "'Ranger''s journal: Feral Fury'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_aimed_shot.png",
+  "iconOutline": "Items/Icons/Outline/tome_aimed_shot.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_fire_arrows",
+  "name": "'Ranger''s journal: Fire Arrows'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_alpha.png",
+  "iconOutline": "Items/Icons/Outline/tome_alpha.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_fire_shield",
+  "name": "'Wizard''s scroll: Fire Shield'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_ward.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_ward.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_fireball",
+  "name": "'Wizard''s scroll: Fireball'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_armour.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_armour.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_firebolt",
+  "name": "'Wizard''s scroll: Firebolt'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_barrage.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_barrage.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_fleet_foot",
+  "name": "'Ranger''s journal: Fleet Foot'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arrow_recovery.png",
+  "iconOutline": "Items/Icons/Outline/tome_arrow_recovery.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_free_hand",
+  "name": "'Book: Free Hand'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_free_hand.png",
+  "iconOutline": "Items/Icons/Outline/tome_free_hand.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_goblin_lore",
+  "name": "'Book: Goblin Lore'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_gravewarden",
+  "name": "'Book: Gravewarden'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_endurance.png",
+  "iconOutline": "Items/Icons/Outline/tome_endurance.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_great_weapons",
+  "name": "'Northern saga: Great Weapons'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_hamstring",
+  "name": "'Rogue''s notes: Hamstring'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_backstab.png",
+  "iconOutline": "Items/Icons/Outline/tome_backstab.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_heal",
+  "name": "'Prayer book: Heal'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blinding_light.png",
+  "iconOutline": "Items/Icons/Outline/tome_blinding_light.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_holy_nova",
+  "name": "'Prayer book: Holy Nova'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bless.png",
+  "iconOutline": "Items/Icons/Outline/tome_bless.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_howl",
+  "name": "'Ranger''s journal: Howl'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_aimed_shot.png",
+  "iconOutline": "Items/Icons/Outline/tome_aimed_shot.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_hunters_focus",
+  "name": "'Ranger''s journal: Hunter''s Focus'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_alpha.png",
+  "iconOutline": "Items/Icons/Outline/tome_alpha.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_hurl_axe",
+  "name": "'Northern saga: Hurl Axe'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_ice_bolt",
+  "name": "'Wizard''s scroll: Ice Bolt'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_ward.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_ward.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_ice_nova",
+  "name": "'Wizard''s scroll: Ice Nova'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_armour.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_armour.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_imbue_weapon",
+  "name": "'Wizard''s scroll: Imbue Weapon'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_barrage.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_barrage.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_intercede",
+  "name": "'Knight''s codex: Intercede'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_invisibility",
+  "name": "'Wizard''s scroll: Invisibility'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_ward.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_ward.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_judgement",
+  "name": "'Prayer book: Judgement'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blessed_mace.png",
+  "iconOutline": "Items/Icons/Outline/tome_blessed_mace.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_last_stand",
+  "name": "'Fighter''s manual: Last Stand'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_battle_cry.png",
+  "iconOutline": "Items/Icons/Outline/tome_battle_cry.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_lay_on_hands",
+  "name": "'Knight''s codex: Lay on Hands'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_leap",
+  "name": "'Rogue''s notes: Leap'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_ambush.png",
+  "iconOutline": "Items/Icons/Outline/tome_ambush.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_lizard_spirit",
+  "name": "'Northern saga: Lizard Spirit'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_mace_mastery",
+  "name": "'Fighter''s manual: Mace Mastery'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_axe_mastery.png",
+  "iconOutline": "Items/Icons/Outline/tome_axe_mastery.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_magic_missile",
+  "name": "'Wizard''s scroll: Magic Missile'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_armour.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_armour.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_mark_prey",
+  "name": "'Ranger''s journal: Mark Prey'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arrow_recovery.png",
+  "iconOutline": "Items/Icons/Outline/tome_arrow_recovery.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_maul",
+  "name": "'Druid''s herbal: Maul'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_mend",
+  "name": "'Ranger''s journal: Mend'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_aimed_shot.png",
+  "iconOutline": "Items/Icons/Outline/tome_aimed_shot.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_mending",
+  "name": "'Druid''s herbal: Mending'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_no_escape",
+  "name": "'Northern saga: No Escape'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_orc_lore",
+  "name": "'Book: Orc Lore'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_free_hand.png",
+  "iconOutline": "Items/Icons/Outline/tome_free_hand.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_overkill",
+  "name": "'Northern saga: Overkill'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_pack_bond",
+  "name": "'Ranger''s journal: Pack Bond'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_alpha.png",
+  "iconOutline": "Items/Icons/Outline/tome_alpha.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_paladin_consecrate",
+  "name": "'Knight''s codex: Consecrate'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_paladin_rebuke",
+  "name": "'Knight''s codex: Rebuke'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_paladin_smite",
+  "name": "'Knight''s codex: Smite'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_piercing_shot",
+  "name": "'Ranger''s journal: Piercing Shot'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arrow_recovery.png",
+  "iconOutline": "Items/Icons/Outline/tome_arrow_recovery.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_poison_cloud",
+  "name": "'Druid''s herbal: Poison Cloud'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_poisoned_strike",
+  "name": "'Rogue''s notes: Poisoned Strike'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_assassinate.png",
+  "iconOutline": "Items/Icons/Outline/tome_assassinate.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_polearm_mastery",
+  "name": "'Fighter''s manual: Polearm Mastery'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bash.png",
+  "iconOutline": "Items/Icons/Outline/tome_bash.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_pounce",
+  "name": "'Druid''s herbal: Pounce'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_purify",
+  "name": "'Prayer book: Purify'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blinding_light.png",
+  "iconOutline": "Items/Icons/Outline/tome_blinding_light.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_radiance",
+  "name": "'Prayer book: Radiance'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bless.png",
+  "iconOutline": "Items/Icons/Outline/tome_bless.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_rage",
+  "name": "'Northern saga: Rage'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_rain_of_arrows",
+  "name": "'Ranger''s journal: Rain of Arrows'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_aimed_shot.png",
+  "iconOutline": "Items/Icons/Outline/tome_aimed_shot.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_rapid_fire",
+  "name": "'Ranger''s journal: Rapid Fire'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_alpha.png",
+  "iconOutline": "Items/Icons/Outline/tome_alpha.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_ratcatcher",
+  "name": "'Book: Ratcatcher'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_rebuke",
+  "name": "'Prayer book: Rebuke'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blessed_mace.png",
+  "iconOutline": "Items/Icons/Outline/tome_blessed_mace.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_rejuvenation",
+  "name": "'Prayer book: Rejuvenation'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blinding_light.png",
+  "iconOutline": "Items/Icons/Outline/tome_blinding_light.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_rend",
+  "name": "'Fighter''s manual: Rend'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_battle_cry.png",
+  "iconOutline": "Items/Icons/Outline/tome_battle_cry.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_renew",
+  "name": "'Prayer book: Renew'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bless.png",
+  "iconOutline": "Items/Icons/Outline/tome_bless.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_restoration",
+  "name": "'Knight''s codex: Restoration'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_resurrection",
+  "name": "'Prayer book: Resurrection'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blessed_mace.png",
+  "iconOutline": "Items/Icons/Outline/tome_blessed_mace.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_retribution",
+  "name": "'Knight''s codex: Retribution'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_righteous_fury",
+  "name": "'Prayer book: Righteous Fury'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blinding_light.png",
+  "iconOutline": "Items/Icons/Outline/tome_blinding_light.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_rime_grasp",
+  "name": "'Wizard''s scroll: Rime Grasp'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_barrage.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_barrage.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_roar",
+  "name": "'Druid''s herbal: Roar'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_sanctity",
+  "name": "'Knight''s codex: Sanctity'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_sanctuary",
+  "name": "'Prayer book: Sanctuary'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bless.png",
+  "iconOutline": "Items/Icons/Outline/tome_bless.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_second_wind",
+  "name": "'Fighter''s manual: Second Wind'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_axe_mastery.png",
+  "iconOutline": "Items/Icons/Outline/tome_axe_mastery.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_shadow_dance",
+  "name": "'Rogue''s notes: Shadow Dance'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_backstab.png",
+  "iconOutline": "Items/Icons/Outline/tome_backstab.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_shield_bash",
+  "name": "'Fighter''s manual: Shield Bash'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bash.png",
+  "iconOutline": "Items/Icons/Outline/tome_bash.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_shield_mastery",
+  "name": "'Fighter''s manual: Shield Mastery'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_battle_cry.png",
+  "iconOutline": "Items/Icons/Outline/tome_battle_cry.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_shrug_it_off",
+  "name": "'Northern saga: Shrug It Off'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_sic_em",
+  "name": "'Ranger''s journal: Sic ''Em'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arrow_recovery.png",
+  "iconOutline": "Items/Icons/Outline/tome_arrow_recovery.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_skullsplitter",
+  "name": "'Northern saga: Skullsplitter'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_smite",
+  "name": "'Prayer book: Smite'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_blessed_mace.png",
+  "iconOutline": "Items/Icons/Outline/tome_blessed_mace.png",
+  "group": "Tomes",
+  "model": "tome_cleric_0",
+  "fbx": "Items/Models/IT_tome_cleric_0.fbx"
+ },
+ {
+  "id": "tome_smoke_bomb",
+  "name": "'Rogue''s notes: Smoke Bomb'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_ambush.png",
+  "iconOutline": "Items/Icons/Outline/tome_ambush.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_snare_shot",
+  "name": "'Ranger''s journal: Snare Shot'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_aimed_shot.png",
+  "iconOutline": "Items/Icons/Outline/tome_aimed_shot.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_summon_fire_elemental",
+  "name": "'Wizard''s scroll: Summon Fire Elemental'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_ward.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_ward.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_summon_rats",
+  "name": "'Druid''s herbal: Summon Rats'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_summon_wasps",
+  "name": "'Druid''s herbal: Summon Wasps'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_summon_wolves",
+  "name": "'Druid''s herbal: Summon Wolves'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_sunder",
+  "name": "'Fighter''s manual: Sunder'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_axe_mastery.png",
+  "iconOutline": "Items/Icons/Outline/tome_axe_mastery.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_sword_mastery",
+  "name": "'Fighter''s manual: Sword Mastery'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_bash.png",
+  "iconOutline": "Items/Icons/Outline/tome_bash.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_thorn_lash",
+  "name": "'Druid''s herbal: Thorn Lash'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_thorns",
+  "name": "'Druid''s herbal: Thorns'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_thunderclap",
+  "name": "'Wizard''s scroll: Thunderclap'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_arcane_armour.png",
+  "iconOutline": "Items/Icons/Outline/tome_arcane_armour.png",
+  "group": "Tomes",
+  "model": "tome_wizard_0",
+  "fbx": "Items/Models/IT_tome_wizard_0.fbx"
+ },
+ {
+  "id": "tome_turn_undead",
+  "name": "'Knight''s codex: Turn Undead'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_two_handed_fighting",
+  "name": "'Fighter''s manual: Two-Handed Fighting'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_battle_cry.png",
+  "iconOutline": "Items/Icons/Outline/tome_battle_cry.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_venom_fan",
+  "name": "'Rogue''s notes: Venom Fan'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_assassinate.png",
+  "iconOutline": "Items/Icons/Outline/tome_assassinate.png",
+  "group": "Tomes",
+  "model": "tome_rogue_0",
+  "fbx": "Items/Models/IT_tome_rogue_0.fbx"
+ },
+ {
+  "id": "tome_volley",
+  "name": "'Ranger''s journal: Volley'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_alpha.png",
+  "iconOutline": "Items/Icons/Outline/tome_alpha.png",
+  "group": "Tomes",
+  "model": "tome_ranger_0",
+  "fbx": "Items/Models/IT_tome_ranger_0.fbx"
+ },
+ {
+  "id": "tome_whirlwind",
+  "name": "'Fighter''s manual: Whirlwind'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_axe_mastery.png",
+  "iconOutline": "Items/Icons/Outline/tome_axe_mastery.png",
+  "group": "Tomes",
+  "model": "tome_fighter_0",
+  "fbx": "Items/Models/IT_tome_fighter_0.fbx"
+ },
+ {
+  "id": "tome_wolf_lore",
+  "name": "'Book: Wolf Lore'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_endurance.png",
+  "iconOutline": "Items/Icons/Outline/tome_endurance.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_wolf_shape",
+  "name": "'Druid''s herbal: Wolf Shape'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "tome_wolf_spirit",
+  "name": "'Northern saga: Wolf Spirit'",
+  "kind": "Tome",
+  "icon": "Items/Icons/tome_deer_stalking.png",
+  "iconOutline": "Items/Icons/Outline/tome_deer_stalking.png",
+  "group": "Tomes",
+  "model": "tome_general_0",
+  "fbx": "Items/Models/IT_tome_general_0.fbx"
+ },
+ {
+  "id": "arbalest",
+  "name": "Arbalest",
+  "kind": "Weapon",
+  "icon": "Items/Icons/arbalest.png",
+  "iconOutline": "Items/Icons/Outline/arbalest.png",
+  "group": "Weapons",
+  "model": "Wpn_HeavyCrossbow",
+  "fbx": "Weapons/Models/Wpn_HeavyCrossbow.fbx"
+ },
+ {
+  "id": "arcane_staff",
+  "name": "Arcane Staff",
+  "kind": "Weapon",
+  "icon": "Items/Icons/arcane_staff.png",
+  "iconOutline": "Items/Icons/Outline/arcane_staff.png",
+  "group": "Weapons",
+  "model": "Wpn_ArcaneStaff",
+  "fbx": "Weapons/Models/Wpn_ArcaneStaff.fbx"
+ },
+ {
+  "id": "archmage_staff",
+  "name": "Archmage's Staff",
+  "kind": "Weapon",
+  "icon": "Items/Icons/archmage_staff.png",
+  "iconOutline": "Items/Icons/Outline/archmage_staff.png",
+  "group": "Weapons",
+  "model": "Wpn_ArcaneStaff_Rune",
+  "fbx": "Weapons/Models/Wpn_ArcaneStaff_Rune.fbx"
+ },
+ {
+  "id": "arming_sword",
+  "name": "Arming Sword",
+  "kind": "Weapon",
+  "icon": "Items/Icons/arming_sword.png",
+  "iconOutline": "Items/Icons/Outline/arming_sword.png",
+  "group": "Weapons",
+  "model": "Wpn_ArmingSword",
+  "fbx": "Weapons/Models/Wpn_ArmingSword.fbx"
+ },
+ {
+  "id": "bearded_axe",
+  "name": "Bearded Axe",
+  "kind": "Weapon",
+  "icon": "Items/Icons/bearded_axe.png",
+  "iconOutline": "Items/Icons/Outline/bearded_axe.png",
+  "group": "Weapons",
+  "model": "Wpn_BeardedAxe",
+  "fbx": "Weapons/Models/Wpn_BeardedAxe.fbx"
+ },
+ {
+  "id": "blessed_mace",
+  "name": "Blessed Mace",
+  "kind": "Weapon",
+  "icon": "Items/Icons/blessed_mace.png",
+  "iconOutline": "Items/Icons/Outline/blessed_mace.png",
+  "group": "Weapons",
+  "model": "Wpn_KnightMace_Rune",
+  "fbx": "Weapons/Models/Wpn_KnightMace_Rune.fbx"
+ },
+ {
+  "id": "club",
+  "name": "Club",
+  "kind": "Weapon",
+  "icon": "Items/Icons/club.png",
+  "iconOutline": "Items/Icons/Outline/club.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "composite_bow",
+  "name": "Composite Bow",
+  "kind": "Weapon",
+  "icon": "Items/Icons/composite_bow.png",
+  "iconOutline": "Items/Icons/Outline/composite_bow.png",
+  "group": "Weapons",
+  "model": "Wpn_RecurveBow",
+  "fbx": "Weapons/Models/Wpn_RecurveBow.fbx"
+ },
+ {
+  "id": "dane_axe",
+  "name": "Dane Axe",
+  "kind": "Weapon",
+  "icon": "Items/Icons/dane_axe.png",
+  "iconOutline": "Items/Icons/Outline/dane_axe.png",
+  "group": "Weapons",
+  "model": "Wpn_DaneAxe",
+  "fbx": "Weapons/Models/Wpn_DaneAxe.fbx"
+ },
+ {
+  "id": "dawnblade",
+  "name": "Dawnblade",
+  "kind": "Weapon",
+  "icon": "Items/Icons/dawnblade.png",
+  "iconOutline": "Items/Icons/Outline/dawnblade.png",
+  "group": "Weapons",
+  "model": "Wpn_MasterworkSword_Rune",
+  "fbx": "Weapons/Models/Wpn_MasterworkSword_Rune.fbx"
+ },
+ {
+  "id": "ember_staff",
+  "name": "Staff of Embers",
+  "kind": "Weapon",
+  "icon": "Items/Icons/ember_staff.png",
+  "iconOutline": "Items/Icons/Outline/ember_staff.png",
+  "group": "Weapons",
+  "model": "Wpn_WizardStaff_Rune",
+  "fbx": "Weapons/Models/Wpn_WizardStaff_Rune.fbx"
+ },
+ {
+  "id": "emberbrand",
+  "name": "Emberbrand",
+  "kind": "Weapon",
+  "icon": "Items/Icons/emberbrand.png",
+  "iconOutline": "Items/Icons/Outline/emberbrand.png",
+  "group": "Weapons",
+  "model": "Wpn_KnightSword_Rune",
+  "fbx": "Weapons/Models/Wpn_KnightSword_Rune.fbx"
+ },
+ {
+  "id": "emberstring",
+  "name": "Emberstring",
+  "kind": "Weapon",
+  "icon": "Items/Icons/emberstring.png",
+  "iconOutline": "Items/Icons/Outline/emberstring.png",
+  "group": "Weapons",
+  "model": "Wpn_RecurveBow_Rune",
+  "fbx": "Weapons/Models/Wpn_RecurveBow_Rune.fbx"
+ },
+ {
+  "id": "emberwatch",
+  "name": "Emberwatch Halberd",
+  "kind": "Weapon",
+  "icon": "Items/Icons/emberwatch.png",
+  "iconOutline": "Items/Icons/Outline/emberwatch.png",
+  "group": "Weapons",
+  "model": "Wpn_Halberd_Rune",
+  "fbx": "Weapons/Models/Wpn_Halberd_Rune.fbx"
+ },
+ {
+  "id": "falchion",
+  "name": "Falchion",
+  "kind": "Weapon",
+  "icon": "Items/Icons/falchion.png",
+  "iconOutline": "Items/Icons/Outline/falchion.png",
+  "group": "Weapons",
+  "model": "Wpn_Falchion",
+  "fbx": "Weapons/Models/Wpn_Falchion.fbx"
+ },
+ {
+  "id": "flamberge",
+  "name": "Flamberge",
+  "kind": "Weapon",
+  "icon": "Items/Icons/flamberge.png",
+  "iconOutline": "Items/Icons/Outline/flamberge.png",
+  "group": "Weapons",
+  "model": "Wpn_Flamberge",
+  "fbx": "Weapons/Models/Wpn_Flamberge.fbx"
+ },
+ {
+  "id": "flamebeard",
+  "name": "Flamebeard",
+  "kind": "Weapon",
+  "icon": "Items/Icons/flamebeard.png",
+  "iconOutline": "Items/Icons/Outline/flamebeard.png",
+  "group": "Weapons",
+  "model": "Wpn_BeardedAxe_Rune",
+  "fbx": "Weapons/Models/Wpn_BeardedAxe_Rune.fbx"
+ },
+ {
+  "id": "flanged_mace",
+  "name": "Flanged Mace",
+  "kind": "Weapon",
+  "icon": "Items/Icons/flanged_mace.png",
+  "iconOutline": "Items/Icons/Outline/flanged_mace.png",
+  "group": "Weapons",
+  "model": "Wpn_FlangedMace",
+  "fbx": "Weapons/Models/Wpn_FlangedMace.fbx"
+ },
+ {
+  "id": "frostbite",
+  "name": "Frostbite",
+  "kind": "Weapon",
+  "icon": "Items/Icons/frostbite.png",
+  "iconOutline": "Items/Icons/Outline/frostbite.png",
+  "group": "Weapons",
+  "model": "Wpn_Falchion_Rune",
+  "fbx": "Weapons/Models/Wpn_Falchion_Rune.fbx"
+ },
+ {
+  "id": "frostwhisper",
+  "name": "Frostwhisper",
+  "kind": "Weapon",
+  "icon": "Items/Icons/frostwhisper.png",
+  "iconOutline": "Items/Icons/Outline/frostwhisper.png",
+  "group": "Weapons",
+  "model": "Wpn_FineDagger_Rune",
+  "fbx": "Weapons/Models/Wpn_FineDagger_Rune.fbx"
+ },
+ {
+  "id": "frostwind_bow",
+  "name": "Frostwind Longbow",
+  "kind": "Weapon",
+  "icon": "Items/Icons/frostwind_bow.png",
+  "iconOutline": "Items/Icons/Outline/frostwind_bow.png",
+  "group": "Weapons",
+  "model": "Wpn_Longbow_Rune",
+  "fbx": "Weapons/Models/Wpn_Longbow_Rune.fbx"
+ },
+ {
+  "id": "glaive",
+  "name": "Glaive",
+  "kind": "Weapon",
+  "icon": "Items/Icons/glaive.png",
+  "iconOutline": "Items/Icons/Outline/glaive.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "great_axe",
+  "name": "Great Axe",
+  "kind": "Weapon",
+  "icon": "Items/Icons/great_axe.png",
+  "iconOutline": "Items/Icons/Outline/great_axe.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "greatsword",
+  "name": "Greatsword",
+  "kind": "Weapon",
+  "icon": "Items/Icons/greatsword.png",
+  "iconOutline": "Items/Icons/Outline/greatsword.png",
+  "group": "Weapons",
+  "model": "Wpn_Greatsword",
+  "fbx": "Weapons/Models/Wpn_Greatsword.fbx"
+ },
+ {
+  "id": "halberd",
+  "name": "Halberd",
+  "kind": "Weapon",
+  "icon": "Items/Icons/halberd.png",
+  "iconOutline": "Items/Icons/Outline/halberd.png",
+  "group": "Weapons",
+  "model": "Wpn_Halberd",
+  "fbx": "Weapons/Models/Wpn_Halberd.fbx"
+ },
+ {
+  "id": "hand_axe",
+  "name": "Hand Axe",
+  "kind": "Weapon",
+  "icon": "Items/Icons/hand_axe.png",
+  "iconOutline": "Items/Icons/Outline/hand_axe.png",
+  "group": "Weapons",
+  "model": "Wpn_HandAxe",
+  "fbx": "Weapons/Models/Wpn_HandAxe.fbx"
+ },
+ {
+  "id": "hunting_bow",
+  "name": "Hunting Bow",
+  "kind": "Weapon",
+  "icon": "Items/Icons/hunting_bow.png",
+  "iconOutline": "Items/Icons/Outline/hunting_bow.png",
+  "group": "Weapons",
+  "model": "Wpn_HuntingBow",
+  "fbx": "Weapons/Models/Wpn_HuntingBow.fbx"
+ },
+ {
+  "id": "huntsman_spear",
+  "name": "Huntsman's Spear",
+  "kind": "Weapon",
+  "icon": "Items/Icons/huntsman_spear.png",
+  "iconOutline": "Items/Icons/Outline/huntsman_spear.png",
+  "group": "Weapons",
+  "model": "Wpn_WingedSpear",
+  "fbx": "Weapons/Models/Wpn_WingedSpear.fbx"
+ },
+ {
+  "id": "iron_dirk",
+  "name": "Iron Dirk",
+  "kind": "Weapon",
+  "icon": "Items/Icons/iron_dirk.png",
+  "iconOutline": "Items/Icons/Outline/iron_dirk.png",
+  "group": "Weapons",
+  "model": "Wpn_IronDagger",
+  "fbx": "Weapons/Models/Wpn_IronDagger.fbx"
+ },
+ {
+  "id": "iron_spear",
+  "name": "Iron Spear",
+  "kind": "Weapon",
+  "icon": "Items/Icons/iron_spear.png",
+  "iconOutline": "Items/Icons/Outline/iron_spear.png",
+  "group": "Weapons",
+  "model": "Wpn_IronSpear",
+  "fbx": "Weapons/Models/Wpn_IronSpear.fbx"
+ },
+ {
+  "id": "knight_mace",
+  "name": "Knight's Mace",
+  "kind": "Weapon",
+  "icon": "Items/Icons/knight_mace.png",
+  "iconOutline": "Items/Icons/Outline/knight_mace.png",
+  "group": "Weapons",
+  "model": "Wpn_KnightMace",
+  "fbx": "Weapons/Models/Wpn_KnightMace.fbx"
+ },
+ {
+  "id": "knight_sword",
+  "name": "Knight's Sword",
+  "kind": "Weapon",
+  "icon": "Items/Icons/knight_sword.png",
+  "iconOutline": "Items/Icons/Outline/knight_sword.png",
+  "group": "Weapons",
+  "model": "Wpn_KnightSword",
+  "fbx": "Weapons/Models/Wpn_KnightSword.fbx"
+ },
+ {
+  "id": "light_crossbow",
+  "name": "Light Crossbow",
+  "kind": "Weapon",
+  "icon": "Items/Icons/light_crossbow.png",
+  "iconOutline": "Items/Icons/Outline/light_crossbow.png",
+  "group": "Weapons",
+  "model": "Wpn_LightCrossbow",
+  "fbx": "Weapons/Models/Wpn_LightCrossbow.fbx"
+ },
+ {
+  "id": "longbow",
+  "name": "Longbow",
+  "kind": "Weapon",
+  "icon": "Items/Icons/longbow.png",
+  "iconOutline": "Items/Icons/Outline/longbow.png",
+  "group": "Weapons",
+  "model": "Wpn_Longbow",
+  "fbx": "Weapons/Models/Wpn_Longbow.fbx"
+ },
+ {
+  "id": "masterwork_sword",
+  "name": "Masterwork Sword",
+  "kind": "Weapon",
+  "icon": "Items/Icons/masterwork_sword.png",
+  "iconOutline": "Items/Icons/Outline/masterwork_sword.png",
+  "group": "Weapons",
+  "model": "Wpn_MasterworkSword",
+  "fbx": "Weapons/Models/Wpn_MasterworkSword.fbx"
+ },
+ {
+  "id": "maul",
+  "name": "Maul",
+  "kind": "Weapon",
+  "icon": "Items/Icons/maul.png",
+  "iconOutline": "Items/Icons/Outline/maul.png",
+  "group": "Weapons",
+  "model": "Wpn_Maul",
+  "fbx": "Weapons/Models/Wpn_Maul.fbx"
+ },
+ {
+  "id": "morning_star",
+  "name": "Morning Star",
+  "kind": "Weapon",
+  "icon": "Items/Icons/morning_star.png",
+  "iconOutline": "Items/Icons/Outline/morning_star.png",
+  "group": "Weapons",
+  "model": "Wpn_MorningStar",
+  "fbx": "Weapons/Models/Wpn_MorningStar.fbx"
+ },
+ {
+  "id": "oak_staff",
+  "name": "Oak Staff",
+  "kind": "Weapon",
+  "icon": "Items/Icons/oak_staff.png",
+  "iconOutline": "Items/Icons/Outline/oak_staff.png",
+  "group": "Weapons",
+  "model": "Wpn_WizardStaff",
+  "fbx": "Weapons/Models/Wpn_WizardStaff.fbx"
+ },
+ {
+  "id": "orc_axe",
+  "name": "Orc Axe",
+  "kind": "Weapon",
+  "icon": "Items/Icons/orc_axe.png",
+  "iconOutline": "Items/Icons/Outline/orc_axe.png",
+  "group": "Weapons",
+  "model": "Wpn_OrcAxe",
+  "fbx": "Weapons/Models/Wpn_OrcAxe.fbx"
+ },
+ {
+  "id": "orc_cleaver",
+  "name": "Orc Cleaver",
+  "kind": "Weapon",
+  "icon": "Items/Icons/orc_cleaver.png",
+  "iconOutline": "Items/Icons/Outline/orc_cleaver.png",
+  "group": "Weapons",
+  "model": "Wpn_OrcCleaver",
+  "fbx": "Weapons/Models/Wpn_OrcCleaver.fbx"
+ },
+ {
+  "id": "orc_war_axe",
+  "name": "Orc War Axe",
+  "kind": "Weapon",
+  "icon": "Items/Icons/orc_war_axe.png",
+  "iconOutline": "Items/Icons/Outline/orc_war_axe.png",
+  "group": "Weapons",
+  "model": "Wpn_OrcWarAxe",
+  "fbx": "Weapons/Models/Wpn_OrcWarAxe.fbx"
+ },
+ {
+  "id": "parrying_dagger",
+  "name": "Parrying Dagger",
+  "kind": "Weapon",
+  "icon": "Items/Icons/parrying_dagger.png",
+  "iconOutline": "Items/Icons/Outline/parrying_dagger.png",
+  "group": "Weapons",
+  "model": "Wpn_FineDagger",
+  "fbx": "Weapons/Models/Wpn_FineDagger.fbx"
+ },
+ {
+  "id": "quarterstaff",
+  "name": "Quarterstaff",
+  "kind": "Weapon",
+  "icon": "Items/Icons/quarterstaff.png",
+  "iconOutline": "Items/Icons/Outline/quarterstaff.png",
+  "group": "Weapons",
+  "model": "Wpn_Quarterstaff",
+  "fbx": "Weapons/Models/Wpn_Quarterstaff.fbx"
+ },
+ {
+  "id": "red_fang",
+  "name": "Red Fang",
+  "kind": "Weapon",
+  "icon": "Items/Icons/red_fang.png",
+  "iconOutline": "Items/Icons/Outline/red_fang.png",
+  "group": "Weapons",
+  "model": "Wpn_Sabre_Rune",
+  "fbx": "Weapons/Models/Wpn_Sabre_Rune.fbx"
+ },
+ {
+  "id": "rimecleaver",
+  "name": "Rimecleaver",
+  "kind": "Weapon",
+  "icon": "Items/Icons/rimecleaver.png",
+  "iconOutline": "Items/Icons/Outline/rimecleaver.png",
+  "group": "Weapons",
+  "model": "Wpn_DaneAxe_Rune",
+  "fbx": "Weapons/Models/Wpn_DaneAxe_Rune.fbx"
+ },
+ {
+  "id": "rondel",
+  "name": "Rondel Dagger",
+  "kind": "Weapon",
+  "icon": "Items/Icons/rondel.png",
+  "iconOutline": "Items/Icons/Outline/rondel.png",
+  "group": "Weapons",
+  "model": "Wpn_Rondel",
+  "fbx": "Weapons/Models/Wpn_Rondel.fbx"
+ },
+ {
+  "id": "sabre",
+  "name": "Cavalry Sabre",
+  "kind": "Weapon",
+  "icon": "Items/Icons/sabre.png",
+  "iconOutline": "Items/Icons/Outline/sabre.png",
+  "group": "Weapons",
+  "model": "Wpn_Sabre",
+  "fbx": "Weapons/Models/Wpn_Sabre.fbx"
+ },
+ {
+  "id": "serpent_spear",
+  "name": "Serpent Spear",
+  "kind": "Weapon",
+  "icon": "Items/Icons/serpent_spear.png",
+  "iconOutline": "Items/Icons/Outline/serpent_spear.png",
+  "group": "Weapons",
+  "model": "Wpn_WingedSpear_Rune",
+  "fbx": "Weapons/Models/Wpn_WingedSpear_Rune.fbx"
+ },
+ {
+  "id": "short_bow",
+  "name": "Short Bow",
+  "kind": "Weapon",
+  "icon": "Items/Icons/short_bow.png",
+  "iconOutline": "Items/Icons/Outline/short_bow.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "short_sword",
+  "name": "Short Sword",
+  "kind": "Weapon",
+  "icon": "Items/Icons/short_sword.png",
+  "iconOutline": "Items/Icons/Outline/short_sword.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "spear",
+  "name": "Spear",
+  "kind": "Weapon",
+  "icon": "Items/Icons/spear.png",
+  "iconOutline": "Items/Icons/Outline/spear.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "spiked_club",
+  "name": "Spiked Club",
+  "kind": "Weapon",
+  "icon": "Items/Icons/spiked_club.png",
+  "iconOutline": "Items/Icons/Outline/spiked_club.png",
+  "group": "Weapons",
+  "model": "Wpn_SpikedClub",
+  "fbx": "Weapons/Models/Wpn_SpikedClub.fbx"
+ },
+ {
+  "id": "staff",
+  "name": "Gnarled Staff",
+  "kind": "Weapon",
+  "icon": "Items/Icons/staff.png",
+  "iconOutline": "Items/Icons/Outline/staff.png",
+  "group": "Elsewhere"
+ },
+ {
+  "id": "storm_arbalest",
+  "name": "Storm Arbalest",
+  "kind": "Weapon",
+  "icon": "Items/Icons/storm_arbalest.png",
+  "iconOutline": "Items/Icons/Outline/storm_arbalest.png",
+  "group": "Weapons",
+  "model": "Wpn_HeavyCrossbow_Rune",
+  "fbx": "Weapons/Models/Wpn_HeavyCrossbow_Rune.fbx"
+ },
+ {
+  "id": "stormcaller",
+  "name": "Stormcaller",
+  "kind": "Weapon",
+  "icon": "Items/Icons/stormcaller.png",
+  "iconOutline": "Items/Icons/Outline/stormcaller.png",
+  "group": "Weapons",
+  "model": "Wpn_Stormcaller",
+  "fbx": "Weapons/Models/Wpn_Stormcaller.fbx"
+ },
+ {
+  "id": "sunwarden",
+  "name": "Sunwarden",
+  "kind": "Weapon",
+  "icon": "Items/Icons/sunwarden.png",
+  "iconOutline": "Items/Icons/Outline/sunwarden.png",
+  "group": "Weapons",
+  "model": "Wpn_Sunwarden",
+  "fbx": "Weapons/Models/Wpn_Sunwarden.fbx"
+ },
+ {
+  "id": "thornwood",
+  "name": "Thornwood",
+  "kind": "Weapon",
+  "icon": "Items/Icons/thornwood.png",
+  "iconOutline": "Items/Icons/Outline/thornwood.png",
+  "group": "Weapons",
+  "model": "Wpn_Thornwood",
+  "fbx": "Weapons/Models/Wpn_Thornwood.fbx"
+ },
+ {
+  "id": "thunder_maul",
+  "name": "Thunder Maul",
+  "kind": "Weapon",
+  "icon": "Items/Icons/thunder_maul.png",
+  "iconOutline": "Items/Icons/Outline/thunder_maul.png",
+  "group": "Weapons",
+  "model": "Wpn_WarMaul_Rune",
+  "fbx": "Weapons/Models/Wpn_WarMaul_Rune.fbx"
+ },
+ {
+  "id": "thunderbrand",
+  "name": "Thunderbrand",
+  "kind": "Weapon",
+  "icon": "Items/Icons/dawnblade.png",
+  "iconOutline": "Items/Icons/Outline/dawnblade.png",
+  "group": "Weapons",
+  "model": "Wpn_MasterworkSword_Rune",
+  "fbx": "Weapons/Models/Wpn_MasterworkSword_Rune.fbx"
+ },
+ {
+  "id": "thunderstar",
+  "name": "Thunderstar",
+  "kind": "Weapon",
+  "icon": "Items/Icons/thunderstar.png",
+  "iconOutline": "Items/Icons/Outline/thunderstar.png",
+  "group": "Weapons",
+  "model": "Wpn_MorningStar_Rune",
+  "fbx": "Weapons/Models/Wpn_MorningStar_Rune.fbx"
+ },
+ {
+  "id": "two_hand_sword",
+  "name": "Two-Handed Sword",
+  "kind": "Weapon",
+  "icon": "Items/Icons/two_hand_sword.png",
+  "iconOutline": "Items/Icons/Outline/two_hand_sword.png",
+  "group": "Weapons",
+  "model": "Wpn_TwoHandSword",
+  "fbx": "Weapons/Models/Wpn_TwoHandSword.fbx"
+ },
+ {
+  "id": "vipers_tooth",
+  "name": "Viper's Tooth",
+  "kind": "Weapon",
+  "icon": "Items/Icons/vipers_tooth.png",
+  "iconOutline": "Items/Icons/Outline/vipers_tooth.png",
+  "group": "Weapons",
+  "model": "Wpn_Rondel_Rune",
+  "fbx": "Weapons/Models/Wpn_Rondel_Rune.fbx"
+ },
+ {
+  "id": "war_maul",
+  "name": "War Maul",
+  "kind": "Weapon",
+  "icon": "Items/Icons/war_maul.png",
+  "iconOutline": "Items/Icons/Outline/war_maul.png",
+  "group": "Weapons",
+  "model": "Wpn_WarMaul",
+  "fbx": "Weapons/Models/Wpn_WarMaul.fbx"
+ },
+ {
+  "id": "winged_spear",
+  "name": "Winged Spear",
+  "kind": "Weapon",
+  "icon": "Items/Icons/huntsman_spear.png",
+  "iconOutline": "Items/Icons/Outline/huntsman_spear.png",
+  "group": "Weapons",
+  "model": "Wpn_WingedSpear",
+  "fbx": "Weapons/Models/Wpn_WingedSpear.fbx"
+ },
+ {
+  "id": "winterbrand",
+  "name": "Winterbrand",
+  "kind": "Weapon",
+  "icon": "Items/Icons/winterbrand.png",
+  "iconOutline": "Items/Icons/Outline/winterbrand.png",
+  "group": "Weapons",
+  "model": "Wpn_Greatsword_Rune",
+  "fbx": "Weapons/Models/Wpn_Greatsword_Rune.fbx"
+ },
+ {
+  "id": "wyrmflame",
+  "name": "Wyrmflame",
+  "kind": "Weapon",
+  "icon": "Items/Icons/wyrmflame.png",
+  "iconOutline": "Items/Icons/Outline/wyrmflame.png",
+  "group": "Weapons",
+  "model": "Wpn_Flamberge_Rune",
+  "fbx": "Weapons/Models/Wpn_Flamberge_Rune.fbx"
+ }
+]

@@ -79,44 +79,89 @@ func constrain_spawn_position(world_position: Vector3) -> Vector3:
 	return world_position
 
 func _generate_environment(report_progress: Callable = Callable()):
-	var decor_root = Node3D.new()
+	var decor_root := Node3D.new()
 	decor_root.name = "Decorations"
 	add_child(decor_root)
-	# Keep the layout repeatable so combat and screenshots remain easy to reproduce.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	_build_kit_ground_path(decor_root)
-
-	# Trees are intentionally omitted from the combat arena. Advance the same
-	# RNG draws so the remaining rocks and foliage keep their previous layout.
-	for i in range(28):
-		var _tree_layout_pos := _get_random_pos(15.0, 74.0, rng)
-		var _tree_layout_scale := rng.randf_range(1.22, 1.52)
-		var _tree_layout_yaw := rng.randf() * TAU
+	_build_stage_landmarks(decor_root)
 
 	if report_progress.is_valid():
-		await report_progress.call(84.0, "던전 바위 배치 중…")
+		await report_progress.call(84.0, "Placing rocks...")
 	var rock_pool := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
-	for i in range(22):
-		var pos := _get_random_pos(11.0, 72.0, rng)
-		_spawn_kit(decor_root, rock_pool[i % rock_pool.size()], pos, rng.randf_range(0.82, 1.18), rng.randf() * TAU, "rock")
+	for i in range(42):
+		var rock_pos := _get_random_pos(22.0, 82.0, rng)
+		_spawn_kit(decor_root, rock_pool[i % rock_pool.size()], rock_pos, rng.randf_range(0.82, 1.18), rng.randf() * TAU, "rock")
 
 	if report_progress.is_valid():
-		await report_progress.call(90.0, "던전 식생 배치 중…")
-	# Low foliage uses fewer nodes than the old 180-node flower field while keeping
-	# the warm, saturated look from the kit preview.
-	var foliage_pool := ["Bush_Common", "Bush_Common_Flowers", "Grass_Common_Tall", "Grass_Wispy_Tall", "Flower_3_Group", "Flower_4_Group", "Mushroom_Common"]
-	for i in range(34):
-		var pos := _get_random_pos(8.0, 64.0, rng)
-		_spawn_kit(decor_root, foliage_pool[i % foliage_pool.size()], pos, rng.randf_range(0.62, 0.88), rng.randf() * TAU)
+		await report_progress.call(90.0, "Placing path pebbles...")
+	var pebble_pool := ["Pebble_Round_1", "Pebble_Round_2", "Pebble_Round_3", "Pebble_Round_4", "Pebble_Round_5", "Pebble_Square_1", "Pebble_Square_2", "Pebble_Square_3", "Pebble_Square_4", "Pebble_Square_5", "Pebble_Square_6"]
+	for i in range(64):
+		var pebble_pos := _get_random_pos(12.0, 82.0, rng)
+		_spawn_kit(decor_root, pebble_pool[i % pebble_pool.size()], pebble_pos, rng.randf_range(0.45, 0.72), rng.randf() * TAU)
 
 	if report_progress.is_valid():
-		await report_progress.call(96.0, "던전 길 정리 중…")
-	# Small path stones guide the eye toward the north side of the arena.
-	var path_pool := ["RockPath_Round_Wide", "RockPath_Round_Thin", "RockPath_Square_Wide", "RockPath_Square_Thin"]
-	for i in range(12):
+		await report_progress.call(96.0, "Arranging path stones...")
+	var path_pool := ["RockPath_Round_Small_1", "RockPath_Round_Small_2", "RockPath_Round_Small_3", "RockPath_Round_Thin", "RockPath_Round_Wide", "RockPath_Square_Small_1", "RockPath_Square_Small_2", "RockPath_Square_Small_3", "RockPath_Square_Thin", "RockPath_Square_Wide"]
+	for i in range(24):
 		var path_pos := Vector3(sin(float(i) * 0.45) * 3.5, 0.02, -8.0 - float(i) * 5.5)
 		_spawn_kit(decor_root, path_pool[i % path_pool.size()], path_pos, rng.randf_range(0.9, 1.15), rng.randf_range(-0.18, 0.18))
+		_spawn_kit(decor_root, pebble_pool[(i + 3) % pebble_pool.size()], path_pos + Vector3(6.5, 0.01, 0.6), 0.52, rng.randf() * TAU)
+		_spawn_kit(decor_root, pebble_pool[(i + 7) % pebble_pool.size()], path_pos + Vector3(-6.5, 0.01, -0.6), 0.52, rng.randf() * TAU)
+
+func _build_stage_landmarks(parent: Node3D):
+	var wall_material := StandardMaterial3D.new()
+	wall_material.albedo_color = Color(0.12, 0.68, 0.95, 1.0)
+	wall_material.emission_enabled = true
+	wall_material.emission = Color(0.03, 0.24, 0.48, 1.0)
+	wall_material.emission_energy_multiplier = 1.8
+	wall_material.roughness = 0.28
+
+	# Sky-blue outer walls. The north and south openings preserve the main route.
+	for side in [-1.0, 1.0]:
+		for x in [-72.0, -54.0, -36.0, 36.0, 54.0, 72.0]:
+			_spawn_boundary_piece(parent, wall_material, Vector3(x, 0.9, side * 85.0), Vector3(15.0, 1.8, 0.55), 0.0)
+		for z in [-72.0, -54.0, -36.0, -18.0, 0.0, 18.0, 36.0, 54.0, 72.0]:
+			_spawn_boundary_piece(parent, wall_material, Vector3(side * 85.0, 0.9, z), Vector3(0.55, 1.8, 15.0), 0.0)
+
+	# Brighter corner markers and two entrance markers frame the open north/south axis.
+	for x in [-85.0, 85.0]:
+		for z in [-85.0, 85.0]:
+			_spawn_boundary_piece(parent, wall_material, Vector3(x, 2.2, z), Vector3(2.6, 4.4, 2.6), 0.0)
+	for z in [-85.0, 85.0]:
+		_spawn_boundary_piece(parent, wall_material, Vector3(-14.0, 2.2, z), Vector3(2.0, 4.4, 2.0), 0.0)
+		_spawn_boundary_piece(parent, wall_material, Vector3(14.0, 2.2, z), Vector3(2.0, 4.4, 2.0), 0.0)
+
+	# Decorative side clusters stay outside the central combat corridor.
+	var cluster_pool := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3", "RockPath_Round_Wide", "RockPath_Square_Wide"]
+	for side in [-1.0, 1.0]:
+		for z in [-66.0, -42.0, -18.0, 18.0, 42.0, 66.0]:
+			for j in range(4):
+				var cluster_pos := Vector3(side * (64.0 + float(j) * 3.0), 0.0, z + float(j - 1) * 1.8)
+				_spawn_kit(parent, cluster_pool[(int(abs(z)) + j) % cluster_pool.size()], cluster_pos, 0.82 + float(j) * 0.08, side * 0.35)
+
+	var corner_rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
+	var corner_pebbles := ["Pebble_Round_1", "Pebble_Round_2", "Pebble_Square_1", "Pebble_Square_2"]
+	for corner_x in [-1.0, 1.0]:
+		for corner_z in [-1.0, 1.0]:
+			for j in range(3):
+				var rock_pos := Vector3(corner_x * (77.0 + float(j) * 2.8), 0.0, corner_z * (77.0 + float(j) * 2.8))
+				_spawn_kit(parent, corner_rocks[j], rock_pos, 0.9 + float(j) * 0.12, float(j) * 0.4)
+			for j in range(4):
+				var pebble_pos := Vector3(corner_x * (70.0 + float(j) * 2.0), 0.01, corner_z * (70.0 + float(j) * 1.5))
+				_spawn_kit(parent, corner_pebbles[j], pebble_pos, 0.48 + float(j) * 0.05, float(j) * 0.7)
+
+func _spawn_boundary_piece(parent: Node3D, material: StandardMaterial3D, pos: Vector3, size: Vector3, yaw: float):
+	var piece := MeshInstance3D.new()
+	piece.name = "SkyBlueBoundary_%d" % parent.get_child_count()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	piece.mesh = mesh
+	piece.material_override = material
+	piece.position = pos
+	piece.rotation.y = yaw
+	parent.add_child(piece)
 
 func _build_kit_ground_path(parent: Node3D):
 	var path_material := StandardMaterial3D.new()
@@ -174,7 +219,7 @@ func _create_rock() -> StaticBody3D:
 	var rock = StaticBody3D.new()
 	rock.collision_layer = 32
 	rock.collision_mask = 3
-	
+
 	var r_mesh = MeshInstance3D.new()
 	var b_mesh = BoxMesh.new()
 	var sx = randf_range(1.0, 2.0)
@@ -189,21 +234,21 @@ func _create_rock() -> StaticBody3D:
 	r_mesh.position.y = sy * 0.5
 	r_mesh.rotation = Vector3(randf_range(-0.1, 0.1), randf() * TAU, randf_range(-0.1, 0.1))
 	rock.add_child(r_mesh)
-	
+
 	var col = CollisionShape3D.new()
 	var shape = BoxShape3D.new()
 	shape.size = Vector3(sx, sy, sz)
 	col.shape = shape
 	col.position.y = sy * 0.5
 	rock.add_child(col)
-	
+
 	return rock
 
 func _create_pillar() -> StaticBody3D:
 	var pillar = StaticBody3D.new()
 	pillar.collision_layer = 32
 	pillar.collision_mask = 3
-	
+
 	var p_mesh = MeshInstance3D.new()
 	var b_mesh = BoxMesh.new()
 	var h = randf_range(2.8, 4.2)
@@ -216,21 +261,21 @@ func _create_pillar() -> StaticBody3D:
 	p_mesh.position.y = h * 0.5
 	p_mesh.rotation.z = randf_range(-0.12, 0.12)
 	pillar.add_child(p_mesh)
-	
+
 	var col = CollisionShape3D.new()
 	var shape = BoxShape3D.new()
 	shape.size = Vector3(0.8, h, 0.8)
 	col.shape = shape
 	col.position.y = h * 0.5
 	pillar.add_child(col)
-	
+
 	return pillar
 
 func _create_fence() -> StaticBody3D:
 	var fence = StaticBody3D.new()
 	fence.collision_layer = 32
 	fence.collision_mask = 3
-	
+
 	var f_mesh = MeshInstance3D.new()
 	var b_mesh = BoxMesh.new()
 	b_mesh.size = Vector3(2.4, 0.7, 0.15)
@@ -240,36 +285,12 @@ func _create_fence() -> StaticBody3D:
 	f_mesh.material_override = mat
 	f_mesh.position.y = 0.4
 	fence.add_child(f_mesh)
-	
+
 	var col = CollisionShape3D.new()
 	var shape = BoxShape3D.new()
 	shape.size = Vector3(2.4, 0.7, 0.15)
 	col.shape = shape
 	col.position.y = 0.4
 	fence.add_child(col)
-	
-	return fence
 
-func _create_flowers_multimesh(parent: Node3D, count: int):
-	var flower_mesh := BoxMesh.new()
-	flower_mesh.size = Vector3(0.25, 0.25, 0.25)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	flower_mesh.material = material
-	var flowers := MultiMesh.new()
-	flowers.transform_format = MultiMesh.TRANSFORM_3D
-	flowers.use_colors = true
-	flowers.mesh = flower_mesh
-	flowers.instance_count = count
-	var colors := [
-		Color(1.0, 0.3, 0.4), Color(1.0, 0.85, 0.2),
-		Color(0.8, 0.3, 1.0), Color(0.2, 0.8, 1.0)
-	]
-	for i in range(count):
-		var pos := _get_random_pos(3.0, 80.0) + Vector3(0.0, 0.12, 0.0)
-		flowers.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
-		flowers.set_instance_color(i, colors[randi_range(0, colors.size() - 1)])
-	var flower_batch := MultiMeshInstance3D.new()
-	flower_batch.multimesh = flowers
-	flower_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(flower_batch)
+	return fence

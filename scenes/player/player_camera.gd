@@ -59,6 +59,14 @@ var _follow_visual: Node3D
 var _shake_time: float = 0.0
 var _shake_duration: float = 0.0
 var _shake_strength: float = 0.0
+const VIEW_TRANSITION_DURATION := 0.32
+var _view_transition_elapsed: float = VIEW_TRANSITION_DURATION
+var _view_transition_from_pivot_position := Vector3.ZERO
+var _view_transition_from_pivot_basis := Basis.IDENTITY
+var _view_transition_from_spring_basis := Basis.IDENTITY
+var _view_transition_from_camera_basis := Basis.IDENTITY
+var _view_transition_from_spring_length: float = 0.0
+var _view_transition_from_fov: float = 60.0
 
 
 func _ready() -> void:
@@ -153,6 +161,76 @@ func snap_to_target() -> void:
 		look_at(_smoothed_focus + look_ahead_offset, Vector3.UP)
 	h_offset = 0.0
 	v_offset = 0.0
+	_view_transition_elapsed = VIEW_TRANSITION_DURATION
+
+
+func set_view_mode(mode: String, smooth: bool = true) -> void:
+	var shoulder_view := mode == "shoulder"
+	if shoulder_view == back_view_enabled and (shoulder_view or quarter_view_enabled):
+		return
+	_view_transition_from_pivot_position = _camera_pivot.global_position
+	_view_transition_from_pivot_basis = _camera_pivot.global_basis
+	_view_transition_from_spring_basis = _spring_arm.basis
+	_view_transition_from_camera_basis = global_basis
+	_view_transition_from_spring_length = _spring_arm.spring_length
+	_view_transition_from_fov = fov
+	quarter_view_enabled = not shoulder_view
+	back_view_enabled = shoulder_view
+	if shoulder_view:
+		_camera_yaw = _player_yaw() + deg_to_rad(back_yaw_offset_degrees)
+		_back_idle_time = 0.0
+	_configure_rig()
+	_camera_pivot.global_position = _view_transition_from_pivot_position
+	_camera_pivot.global_basis = _view_transition_from_pivot_basis
+	_spring_arm.basis = _view_transition_from_spring_basis
+	_spring_arm.spring_length = _view_transition_from_spring_length
+	basis = _view_transition_from_camera_basis
+	fov = _view_transition_from_fov
+	if smooth:
+		_view_transition_elapsed = 0.0
+	else:
+		snap_to_target()
+
+
+func get_view_mode() -> String:
+	return "shoulder" if back_view_enabled else "quarter"
+
+
+func _update_view_transition(delta: float) -> bool:
+	if _view_transition_elapsed >= VIEW_TRANSITION_DURATION:
+		return false
+	_view_transition_elapsed = minf(VIEW_TRANSITION_DURATION, _view_transition_elapsed + delta)
+	var linear_t := clampf(_view_transition_elapsed / VIEW_TRANSITION_DURATION, 0.0, 1.0)
+	var blend_t := linear_t * linear_t * (3.0 - 2.0 * linear_t)
+	var target_pivot_position: Vector3
+	var target_pivot_basis: Basis
+	var target_spring_basis: Basis
+	var target_camera_basis: Basis
+	var target_length: float
+	var target_fov: float
+	if back_view_enabled:
+		target_pivot_position = _pivot_target_position(_smoothed_focus, back_distance)
+		target_pivot_basis = Basis.from_euler(Vector3(0.0, _camera_yaw, 0.0))
+		target_spring_basis = Basis.from_euler(Vector3(0.0, PI, 0.0))
+		target_camera_basis = Basis.from_euler(Vector3(-deg_to_rad(back_elevation_degrees), 0.0, 0.0))
+		target_length = back_distance
+		target_fov = back_view_fov
+	else:
+		target_pivot_position = _smoothed_focus + Vector3.UP * quarter_look_height
+		target_pivot_basis = Basis.IDENTITY
+		target_spring_basis = Basis.from_euler(Vector3(-deg_to_rad(quarter_elevation_degrees), deg_to_rad(quarter_azimuth_degrees), 0.0))
+		target_camera_basis = Basis.IDENTITY
+		target_length = quarter_distance
+		target_fov = quarter_view_fov
+	_camera_pivot.global_position = _view_transition_from_pivot_position.lerp(target_pivot_position, blend_t)
+	_camera_pivot.global_basis = Basis(Quaternion(_view_transition_from_pivot_basis).slerp(Quaternion(target_pivot_basis), blend_t))
+	_spring_arm.basis = Basis(Quaternion(_view_transition_from_spring_basis).slerp(Quaternion(target_spring_basis), blend_t))
+	basis = Basis(Quaternion(_view_transition_from_camera_basis).slerp(Quaternion(target_camera_basis), blend_t))
+	_spring_arm.spring_length = lerpf(_view_transition_from_spring_length, target_length, blend_t)
+	fov = lerpf(_view_transition_from_fov, target_fov, blend_t)
+	if linear_t >= 1.0:
+		snap_to_target()
+	return true
 
 func shake(strength: float = 0.1, duration: float = 0.14) -> void:
 	# Camera shake is deliberately small and coalesced so rapid enemy hits do
@@ -234,6 +312,9 @@ func _physics_process(delta: float) -> void:
 		_configure_rig()
 	var position_weight: float = 1.0 - exp(-follow_smoothness * delta)
 	_smoothed_focus = _smoothed_focus.lerp(follow_target.global_position, position_weight)
+	if _update_view_transition(delta):
+		_apply_shake(delta)
+		return
 	if first_person_enabled:
 		_update_back_yaw(delta, 0.0)
 		_camera_pivot.rotation = Vector3(0.0, _camera_yaw, 0.0)
@@ -373,5 +454,3 @@ func _apply_orbit_drag(relative: Vector2) -> void:
 	)
 	_manual_orbit_timer = manual_orbit_hold_seconds
 	_back_idle_time = 0.0
-
-

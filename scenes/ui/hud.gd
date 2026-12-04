@@ -25,6 +25,7 @@ var bottom_stats_panel: PanelContainer
 var _action_scrim: TextureRect
 var exp_row: HBoxContainer
 var camera_zoom_control: HBoxContainer
+var camera_view_button: Button
 var encounter_strip: VBoxContainer
 var battle_title_label: Label
 var encounter_label: Label
@@ -939,6 +940,9 @@ func _build_battle_action_bar():
 	var old_containers: Array[Control] = [$TopLeft, $TopRight, $BottomCenter, $BottomRight]
 	for old_container in old_containers:
 		old_container.visible = false
+	# Dungeon gold remains in GameManager for rewards, but is not shown during play.
+	# Menu, character, upgrade, and result screens use their own MobileChrome wallet.
+	dungeon_gold_label.visible = false
 	_style_hud_buttons()
 	auto_battle_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
 	_update_auto_battle_label()
@@ -953,7 +957,7 @@ func _build_camera_zoom_control():
 	camera_zoom_control.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	camera_zoom_control.offset_left = 22.0
 	camera_zoom_control.offset_top = 184.0
-	camera_zoom_control.offset_right = 190.0
+	camera_zoom_control.offset_right = 300.0
 	camera_zoom_control.offset_bottom = 222.0
 	camera_zoom_control.add_theme_constant_override("separation", 4)
 	camera_zoom_control.alignment = BoxContainer.ALIGNMENT_END
@@ -973,7 +977,17 @@ func _build_camera_zoom_control():
 	zoom_in.tooltip_text = "카메라 확대"
 	zoom_in.pressed.connect(_adjust_game_camera_zoom.bind(1))
 	camera_zoom_control.add_child(zoom_in)
+	camera_view_button = UiStyle.make_button("쿼터뷰", Vector2(96, 48))
+	camera_view_button.name = "CameraViewToggle"
+	camera_view_button.visible = true
+	camera_view_button.custom_minimum_size = Vector2(96, 48)
+	camera_view_button.tooltip_text = "쿼터뷰와 숄더뷰 전환"
+	camera_view_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	camera_view_button.focus_mode = Control.FOCUS_NONE
+	camera_view_button.pressed.connect(_toggle_camera_view)
+	camera_zoom_control.add_child(camera_view_button)
 	add_child(camera_zoom_control)
+	_update_camera_view_button()
 
 func _adjust_game_camera_zoom(steps: int):
 	if player_node == null or not is_instance_valid(player_node):
@@ -992,6 +1006,33 @@ func _reset_game_camera_zoom():
 	var camera := player_node.get_node_or_null("CameraPivot/SpringArm3D/Camera3D")
 	if camera and camera.has_method("reset_zoom"):
 		camera.call("reset_zoom")
+
+func _get_battle_camera() -> Node:
+	if player_node == null or not is_instance_valid(player_node):
+		player_node = get_tree().get_first_node_in_group("player")
+	if player_node == null:
+		return null
+	return player_node.get_node_or_null("CameraPivot/SpringArm3D/Camera3D")
+
+func _toggle_camera_view() -> void:
+	var camera := _get_battle_camera()
+	if camera == null or not camera.has_method("set_view_mode"):
+		return
+	var next_mode := "shoulder" if GameData.camera_view_mode != "shoulder" else "quarter"
+	GameData.camera_view_mode = next_mode
+	camera.call("set_view_mode", next_mode, true)
+	_update_camera_view_button()
+	get_viewport().set_input_as_handled()
+
+func _update_camera_view_button() -> void:
+	if not is_instance_valid(camera_view_button):
+		return
+	var camera := _get_battle_camera()
+	var mode := GameData.camera_view_mode
+	if camera != null and camera.has_method("get_view_mode"):
+		mode = str(camera.call("get_view_mode"))
+	camera_view_button.text = "숄더뷰" if mode == "shoulder" else "쿼터뷰"
+	camera_view_button.tooltip_text = "현재 시점: %s · 눌러 전환" % camera_view_button.text
 func _build_top_status_panel():
 	top_status_panel = PanelContainer.new()
 	top_status_panel.name = "TopStatusPanel"
