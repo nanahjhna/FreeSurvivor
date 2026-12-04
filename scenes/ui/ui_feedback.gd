@@ -25,6 +25,8 @@ var _confirm_icon: Label
 var _confirm_title: Label
 var _confirm_subtitle: Label
 var _confirm_body: Label
+var _confirm_cancel_button: Button
+var _confirm_accept_button: Button
 var _detail_root: Control
 var _detail_center: CenterContainer
 var _detail_panel: PanelContainer
@@ -577,17 +579,21 @@ func _build_confirm():
 	var cancel := UiStyle.make_button("취소", Vector2(0, 46))
 	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel.pressed.connect(_cancel_confirm)
+	_confirm_cancel_button = cancel
 	buttons.add_child(cancel)
 
 	var ok := UiStyle.make_button("확인", Vector2(0, 46), true)
 	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ok.pressed.connect(_accept_confirm)
+	_confirm_accept_button = ok
 	buttons.add_child(ok)
 
 func confirm(title: String, body: String, on_confirm: Callable):
 	confirm_with_cancel(title, body, on_confirm, Callable())
 
 func confirm_with_cancel(title: String, body: String, on_confirm: Callable, on_cancel: Callable):
+	_confirm_cancel_button.text = "취소"
+	_confirm_accept_button.text = "확인"
 	_confirm_title.text = title
 	_confirm_body.text = UiStyle.single_line_text(body)
 	_confirm_callback = on_confirm
@@ -596,6 +602,22 @@ func confirm_with_cancel(title: String, body: String, on_confirm: Callable, on_c
 	_confirm_root.visible = true
 	_confirm_root.move_to_front()
 	UiStyle.polish_popup_in(_confirm_panel, _confirm_root.get_child(0) as Control)
+
+func confirm_yes_no(title: String, body: String, on_yes: Callable, on_no: Callable = Callable()):
+	confirm_with_cancel(title, body, on_yes, on_no)
+	_confirm_cancel_button.text = "아니오"
+	_confirm_accept_button.text = "예"
+
+## Handles the highest-priority transient modal for a system back request.
+## Returning true prevents the request from changing the underlying game state.
+func handle_back_request() -> bool:
+	if _confirm_root and _confirm_root.visible:
+		_cancel_confirm()
+		return true
+	if _detail_root and _detail_root.visible:
+		_close_detail_popup()
+		return true
+	return false
 
 func _accept_confirm():
 	_confirm_root.visible = false

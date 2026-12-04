@@ -714,7 +714,7 @@ func _create_runtime_skill_panel(key: String) -> Panel:
 	var key_label := Label.new()
 	key_label.name = "KeyLabel"
 	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	key_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(10))
+	key_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
 	stack.add_child(key_label)
 	_add_skill_damage_label(panel)
 	$BottomCenter/SkillContainer.add_child(panel)
@@ -768,7 +768,7 @@ func _add_skill_damage_label(panel: Control) -> void:
 	damage_type.custom_minimum_size = Vector2(44, 0)
 	damage_type.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	damage_type.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	damage_type.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(9))
+	damage_type.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
 	damage_type.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	damage_type.add_theme_color_override("font_outline_color", Color("#171016"))
 	damage_type.add_theme_constant_override("outline_size", 2)
@@ -1026,7 +1026,7 @@ func _build_top_status_panel():
 	exp_row.name = "ExpRow"
 	exp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	exp_row.add_theme_constant_override("separation", 6)
-	var exp_caption := UiStyle.make_label("EXP", 10, UiStyle.GOLD_BRIGHT)
+	var exp_caption := UiStyle.make_label("EXP", 12, UiStyle.GOLD_BRIGHT)
 	exp_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	exp_row.add_child(exp_caption)
 	_reparent_control(exp_bar, exp_row)
@@ -1473,9 +1473,10 @@ func _on_leveled_up(lvl: int):
 func _on_time_updated(time_sec: float):
 	var mins := int(time_sec / 60.0)
 	var secs = int(time_sec) % 60
-	var difficulty := 1 + int(floor(time_sec / 180.0))
 	time_label.text = "%02d:%02d" % [mins, secs]
-	stage_label.text = "난이도 %d" % difficulty
+	var stage_info: Dictionary = GameData.stages.get(GameData.current_selected_stage_id, {})
+	var stage_number := int(stage_info.get("stage_number", 1))
+	stage_label.text = "STAGE %02d" % stage_number
 	var current_gold := int(GameManager.dungeon_gold)
 	if _last_dungeon_gold_value >= 0 and current_gold != _last_dungeon_gold_value:
 		_pulse_hud(dungeon_gold_label, UiStyle.GOLD_BRIGHT, 0.30)

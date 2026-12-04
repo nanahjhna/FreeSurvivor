@@ -14,10 +14,18 @@ const ANDROID_TEST_BANNER_UNIT_ID := "ca-app-pub-3940256099942544/6300978111"
 
 const REWARDED_AD_UNIT_IDS := {
 	"diamonds": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
+	# Skill-slot recovery uses the same placement but has a larger in-game
+	# reward, handled by GameData's dedicated reward type.
+	"skill_slot_diamonds": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
 	"play_coin": ANDROID_PLAY_COIN_REWARDED_UNIT_ID,
+	# Reuse the existing rewarded placement until a dedicated permanent-growth
+	# placement is configured in the AdMob console.
+	"character_experience": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
 }
 
-const BANNER_PADDING_VP := 4.0
+# Keep a clear touch-safe gap above the bottom banner so screen navigation
+# bars and footer actions never sit directly against the ad surface.
+const BANNER_PADDING_VP := 24.0
 const BANNER_FALLBACK_DP := 60.0
 const EDITOR_BANNER_PREVIEW_HEIGHT_VP := 100.0
 const EDITOR_BANNER_LAYER := 90
@@ -230,7 +238,7 @@ func sync_banner_visibility() -> void:
 		_load_banner_ad()
 
 
-func request_rewarded_ad(reward_type: String) -> bool:
+func request_rewarded_ad(reward_type: String, context_id: String = "") -> bool:
 	if not _platform_ready:
 		request_failed.emit("보상 광고는 AdMob이 연결된 Android 앱에서만 이용할 수 있습니다.")
 		return false
@@ -243,7 +251,7 @@ func request_rewarded_ad(reward_type: String) -> bool:
 	_next_request_id += 1
 	if _next_request_id <= 0:
 		_next_request_id = 1
-	if not GameData.reserve_rewarded_ad_reward(reward_type, _next_request_id):
+	if not GameData.reserve_rewarded_ad_reward(reward_type, _next_request_id, context_id):
 		request_failed.emit("현재는 이 광고 보상을 선택할 수 없습니다.")
 		return false
 	_active_request_id = _next_request_id

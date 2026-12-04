@@ -54,7 +54,6 @@ func _ready():
 	_style_audio_slider(sfx_slider, "SFX")
 	_build_controls_section()
 	_build_camera_section()
-	_build_hud_section()
 	if portrait:
 		fullscreen_check.visible = false
 	var close_btn := get_node_or_null("CenterContainer/Panel/Margin/VBox/Header/CloseBtn") as Button
@@ -226,16 +225,6 @@ func _build_controls_section():
 
 	_refresh_input_mode()
 	_refresh_key_list()
-
-func _build_hud_section():
-	var sep := HSeparator.new()
-	content_box.add_child(sep)
-	var title := UiStyle.make_label("전투 HUD 배치", 16, UiStyle.IVORY)
-	content_box.add_child(title)
-	var edit_button := UiStyle.make_button("HUD 위치·크기 편집", Vector2(0, 48))
-	edit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	edit_button.pressed.connect(_open_hud_editor)
-	content_box.add_child(edit_button)
 
 func _build_camera_section():
 	var separator := HSeparator.new()

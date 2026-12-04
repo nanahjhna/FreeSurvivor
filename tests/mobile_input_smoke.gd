@@ -95,7 +95,7 @@ func _run() -> void:
 	_check(settings.visible, "title settings tap did not work")
 	await _tap(_find_button(settings, "완료"))
 	_check(not settings.visible, "settings done tap did not work")
-	await _tap(_find_button(title, "게스트로 시작"))
+	await _tap(_find_button(title, "게임시작하기"))
 	if not await _wait_for_scene("character_select.tscn"):
 		quit(1)
 		return
@@ -140,7 +140,7 @@ func _run() -> void:
 
 
 func _check_title_entry(title: Node) -> void:
-	var guest := _find_button(title, "게스트로 시작")
+	var guest := _find_button(title, "게임시작하기")
 	if guest == null:
 		return
 	if "--native-touch" in OS.get_cmdline_user_args():
@@ -173,7 +173,7 @@ func _check_title_resizing(title: Node) -> void:
 		if settings.visible:
 			await _tap(_find_button(settings, "완료"))
 		_check(not settings.visible, "settings did not close after resize to %s" % str(window_size))
-		var guest := _find_button(title, "게스트로 시작")
+		var guest := _find_button(title, "게임시작하기")
 		if guest != null:
 			_check(root.get_visible_rect().encloses(guest.get_global_rect()), "guest button extends beyond the viewport after resize to %s" % str(window_size))
 		print("TITLE WINDOW / VIEWPORT: ", root.size, " / ", root.get_visible_rect().size)

@@ -31,7 +31,7 @@
 - `SkillData.wave_width_multiplier`는 전방 검기의 판정과 시각 효과 폭을 함께 조정합니다. 기본값은 1입니다.
 - `SkillData.effect_visual`은 검기의 외형을 고르는 설정입니다. 검사 스킬은 `sword_cut`, `sword_sweep`, `sword_impact`, `sword_combo`를 사용하며, 기본값 `legacy`는 기존 효과 씬의 외형을 사용합니다. 연속기가 효과를 생성할 때 넘기는 `effect_sequence_index`는 시각 연출용 런타임 값입니다.
 - 검사 Q·W·E의 이전 스킬 ID는 `legacy_id`로 조회하며 기존 장착 슬롯을 복원할 때 사용합니다.
-- 전투 장착 상태 `skill_loadout`는 Q/W/E/R/D/F 6개 키를 모두 저장합니다. D/F는 기본값이 빈 문자열이고, 스킬 화면에서 보유 스킬을 장착합니다. 예전 A/S 값은 마이그레이션에서 사용하지 않습니다.
+- 전투 장착 상태 `skill_loadout`는 Q/W/E/R/D/F 6개 키를 모두 저장합니다. Q/W/E/R은 신규 영웅의 기본 슬롯이고 D/F는 기본값이 빈 문자열입니다. `characters[직업 ID].skill_slot_unlocks`의 D/F 값이 true가 되면 해당 영웅의 기본 D/F 스킬을 150 다이아로 해금해 장착합니다. 잠금 상태에서도 캐릭터 상세 화면은 기본 D/F 스킬 데이터를 미리 보여줍니다. 예전 A/S 값은 마이그레이션에서 사용하지 않습니다.
 - 슬롯별 자동 사용 토글과 대기 중인 스킬은 런타임 상태이며 저장 데이터에는 기록하지 않습니다.
 - `CharacterData.skill_sounds`는 Q/W/E/R/D/F 전투 슬롯별 사운드 파일 경로를 저장합니다. 캐릭터 전용 사운드만 리소스에 두고, 공통 스킬 리소스에는 사운드를 넣지 않습니다. `SkillManager`가 현재 리더의 값을 읽어 재생하며 저장 데이터에는 기록하지 않습니다.
 
@@ -40,6 +40,17 @@
 - 몬스터 리소스는 `data/monsters/monsterNN.tres`를 기준으로 관리합니다.
 - 던전 UI에 표시하는 몬스터·보스·보상·난이도는 실제 데이터와 연결합니다.
 - 별도 던전 데이터가 없는 항목은 미구현으로 표시하고 가상 데이터를 만들지 않습니다.
+
+현재 `scripts/game_data.gd`의 `stages`는 기존 전투 씬을 공유하는 10개 세부 스테이지를 등록합니다. 각 항목은 다음 진행 필드를 사용합니다.
+
+- `stage_number`, `requires_clear`, `level_req`, `difficulty`: 표시·순차 해금·권장 난이도 정보
+- `monster_pool`, `boss_id`: `MonsterManager`가 실제로 생성할 등록 몬스터 ID
+- `first_boss_time`, `boss_interval`: 첫 보스와 연속 보스의 등장 간격
+- `spawn_interval_start`, `spawn_interval_min`, `spawn_ramp_seconds`, `burst_size`: 웨이브 생성 압력
+- `enemy_hp_multiplier`, `enemy_attack_multiplier`, `enemy_speed_multiplier`: 일반 적 배율
+- `boss_hp_multiplier`, `boss_attack_multiplier`, `rewards`: 보스와 첫 클리어 보상 배율·보상
+
+기존 저장 데이터는 스테이지 ID별 `cleared` 값만 계속 복원하며, 새 스테이지는 미클리어로 시작합니다.
 
 ## 아이템과 장비
 
@@ -63,6 +74,7 @@
 - `player_gold`, `player_gems`는 계정 공용 런타임 재화입니다. 현재 신규 기본값은 각각 골드 1,500, 젬 100입니다. 사용처가 없던 `player_growth_currency`는 2026-12-02에 화면과 저장 데이터에서 제거했습니다.
 - `skill_coins`는 이전 저장의 `skill_shop.coins` 호환 필드입니다. 스키마 5 마이그레이션 후에는 0이며, `_owned_skill_motions`는 `skill_shop.owned_motions`에 그대로 보존됩니다. 스킬 동작 상점은 계정 다이아를 사용합니다.
 - `player_gems` 저장 키는 유지하고 화면·경제 규칙에서는 다이아로 표시합니다. 현재 저장 스키마는 5이며 기존 스키마 4를 마이그레이션합니다.
+- 보상형 광고 `skill_slot_diamonds`는 D/F 슬롯 구매 부족분을 위한 전용 보상 유형이며, 완료 시 계정 공용 다이아 100개를 지급합니다. 기존 `diamonds` 광고의 5개 보상과 구분합니다.
 
 ### 스키마 5 계정 경제 필드
 
@@ -71,7 +83,9 @@
 | `play_coins` | 정수 | 신규 계정 및 v4 이관 계정 12, 최대 12, 던전 입장마다 1 소모 |
 | `play_coin_last_regen_at` | 정수(Unix 초) | 30분당 1개 회복 시각. 최대치에서 초과 시간은 적립하지 않음 |
 | `rewarded_ad_day_key` | 문자열 | KST 날짜(`YYYY-MM-DD`)를 기준으로 일일 한도 식별 |
-| `rewarded_ad_views_today` | 정수 | 다이아/플레이 코인 광고 완료 횟수 합계, 하루 최대 5회 |
+| `rewarded_ad_views_today` | 정수 | 다이아/플레이 코인 광고 완료 횟수 기록. 현재 보상 지급은 일일 제한 없음 |
+| `character_ad_day_key` | 문자열 | 영구 영웅 강화 광고의 KST 날짜(`YYYY-MM-DD`) 식별자 |
+| `character_ad_views_today` | 정수 | 영구 영웅 강화 광고 완료 횟수, 하루 최대 10회 |
 | `currency_migration_version` | 정수 | 구 스킬 코인의 다이아 전환을 한 번만 수행 |
 | `pending_battle_entry_id` | 문자열 | 전투 씬 전환 중인 입장 코인 트랜잭션. 다음 로드에서 미완료 건은 환불 |
 

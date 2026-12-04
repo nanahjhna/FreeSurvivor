@@ -115,7 +115,7 @@ func _set_landmark(landmark_id: String) -> void:
 				attention_hint = "수령할 수 있는 퀘스트 보상이 있습니다."
 			"forge":
 				attention = GameData.has_permanent_upgrade_available()
-				attention_hint = "영구 능력치 강화가 가능합니다."
+				attention_hint = "영웅 능력치 강화가 가능합니다."
 			"skill":
 				attention = GameData.has_skill_shop_purchase_available()
 				attention_hint = "구매할 수 있는 스킬 동작이 있습니다."

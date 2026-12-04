@@ -11,7 +11,8 @@ const INVENTORY_COLUMNS := 4
 const INVENTORY_MAX_VISIBLE_ROWS := 4
 const INVENTORY_CELL_MIN_SIZE := Vector2(0.0, 61.0)
 const INVENTORY_GRID_V_SEPARATION := 4.0
-const SKILL_SLOT_FONT_SIZE := 11
+const SKILL_SLOT_FONT_SIZE := 12
+const ROSTER_PAGE_SIZE := 4
 const STAT_EXPLANATIONS := {
 	"STR": "힘은 물리 공격력을 높입니다. 현재 적용되는 공격력에는 장비·증강 보너스도 반영됩니다.",
 	"AGI": "민첩은 이동 속도를 높입니다. 전투에서 이동과 회피에 영향을 줍니다.",
@@ -35,6 +36,11 @@ var wallet_box: HBoxContainer
 var selected_character_id := ""
 
 var character_list: Container
+var roster_page := 0
+var roster_pager: HBoxContainer
+var roster_page_label: Label
+var roster_previous_button: Button
+var roster_next_button: Button
 var detail_name: Label
 var detail_subtitle: Label
 var detail_name_row: HBoxContainer
@@ -90,6 +96,8 @@ var _missing_preview_skill_sounds: Dictionary = {}
 var _preview_skill_sound_token: int = 0
 var _player_scene: PackedScene
 var _player_scene_load_attempted := false
+var _awaiting_skill_slot_ad := false
+var _skill_slot_ad_slot := ""
 
 
 func _ready():
@@ -97,7 +105,15 @@ func _ready():
 	GameManager.current_location = GameManager.Location.CHARACTER_SELECT
 	if is_instance_valid(RewardedAdService):
 		RewardedAdService.call_deferred("sync_banner_visibility")
+		if not RewardedAdService.reward_completed.is_connected(_on_skill_slot_ad_completed):
+			RewardedAdService.reward_completed.connect(_on_skill_slot_ad_completed)
+		if not RewardedAdService.reward_cancelled.is_connected(_on_skill_slot_ad_cancelled):
+			RewardedAdService.reward_cancelled.connect(_on_skill_slot_ad_cancelled)
+		if not RewardedAdService.request_failed.is_connected(_on_skill_slot_ad_failed):
+			RewardedAdService.request_failed.connect(_on_skill_slot_ad_failed)
 	GameData.currency_changed.connect(_on_currency_changed)
+	if not GameData.data_updated.is_connected(_on_data_updated):
+		GameData.data_updated.connect(_on_data_updated)
 	GameData.play_coin_wallet_changed.connect(_on_play_coin_wallet_changed)
 	selected_character_id = GameData.last_selected_character_id
 	if not CharacterRegistry.has(selected_character_id):
@@ -116,6 +132,13 @@ func _on_currency_changed(_gold: int, _gems: int) -> void:
 func _on_play_coin_wallet_changed() -> void:
 	_refresh_wallet()
 
+
+func _on_data_updated() -> void:
+	if screen_mode == "intro" and is_instance_valid(detail_name):
+		_update_selected_profile()
+	elif screen_mode == "roster" and is_instance_valid(character_list):
+		_populate_characters()
+
 func _refresh_wallet() -> void:
 	if is_instance_valid(wallet_box):
 		MobileChrome.update_wallet(wallet_box)
@@ -126,12 +149,38 @@ func _refresh_wallet() -> void:
 		]
 
 
+func _style_character_select_hud(hud: HBoxContainer) -> void:
+	# Keep the wallet visible on the character screen, but enlarge its chips so
+	# the three balances remain readable on a portrait device.
+	if is_instance_valid(wallet_box):
+		wallet_box.visible = true
+		wallet_box.custom_minimum_size.y = 56
+		wallet_box.add_theme_constant_override("separation", 6)
+		for child in wallet_box.get_children():
+			var chip := child as PanelContainer
+			if chip == null:
+				continue
+			chip.custom_minimum_size = Vector2(88, 54)
+			var value_label := chip.get_node_or_null("Value") as Label
+			if value_label:
+				value_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15))
+	if hud == null or hud.get_child_count() == 0:
+		return
+	var navigation_button := hud.get_child(0) as Button
+	if navigation_button == null:
+		return
+	navigation_button.custom_minimum_size = Vector2(84, 56)
+	navigation_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15))
+	navigation_button.add_theme_constant_override("icon_max_width", 24)
+
+
 func _show_roster() -> void:
 	_clear_screen()
 	screen_mode = "roster"
 	var column := _mount_chrome()
 	var hud := MobileChrome.add_hud(column, "Home", GameManager.go_to_title)
 	wallet_box = MobileChrome.wallet_in(hud)
+	_style_character_select_hud(hud)
 	_refresh_wallet()
 	var body := MobileChrome.add_body(column)
 	var filter_frame := PanelContainer.new()
@@ -147,7 +196,7 @@ func _show_roster() -> void:
 	var filters := HBoxContainer.new()
 	filters.add_theme_constant_override("separation", 3)
 	filter_frame.add_child(filters)
-	for entry in [["ALL", "All"], ["OWNED", "Owned"], ["MELEE", "Melee"], ["RANGED", "Ranged"]]:
+	for entry in [["ALL", "All"], ["OWNED", "Owned"], ["RANGED", "Ranged"]]:
 		var chip := MobileChrome.filter_chip(entry[1], roster_filter == entry[0])
 		chip.pressed.connect(_set_roster_filter.bind(str(entry[0])))
 		filters.add_child(chip)
@@ -157,8 +206,34 @@ func _show_roster() -> void:
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
+	# The roster is the primary content on this screen. Let it consume the
+	# remaining body height so the 2x2 cards do not stop near the top and leave
+	# an oversized empty area above the ad footer.
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.custom_minimum_size.y = _roster_card_height() * 2.0 + 10.0
 	body.add_child(grid)
 	character_list = grid
+	roster_pager = HBoxContainer.new()
+	roster_pager.name = "RosterPager"
+	roster_pager.alignment = BoxContainer.ALIGNMENT_CENTER
+	roster_pager.add_theme_constant_override("separation", 8)
+	roster_pager.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pager_previous := UiStyle.make_button("‹", Vector2(48, 38))
+	pager_previous.tooltip_text = "이전 영웅 페이지"
+	pager_previous.pressed.connect(_on_roster_previous_pressed)
+	roster_previous_button = pager_previous
+	roster_pager.add_child(pager_previous)
+	roster_page_label = UiStyle.make_label("1 페이지", 13, UiStyle.GOLD_BRIGHT)
+	roster_page_label.custom_minimum_size.x = 96
+	roster_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	roster_page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	roster_pager.add_child(roster_page_label)
+	var pager_next := UiStyle.make_button("›", Vector2(48, 38))
+	pager_next.tooltip_text = "다음 영웅 페이지"
+	pager_next.pressed.connect(_on_roster_next_pressed)
+	roster_next_button = pager_next
+	roster_pager.add_child(pager_next)
+	body.add_child(roster_pager)
 	feedback_label = _add_feedback(body, "")
 	_populate_characters()
 	call_deferred("_clear_mobile_focus_visual")
@@ -171,6 +246,7 @@ func _show_intro() -> void:
 	var column := _mount_chrome()
 	var hud := MobileChrome.add_hud(column, "뒤로", _show_roster)
 	wallet_box = MobileChrome.wallet_in(hud)
+	_style_character_select_hud(hud)
 	_refresh_wallet()
 	var body := MobileChrome.add_body(column)
 	body.add_theme_constant_override("separation", 8)
@@ -226,7 +302,7 @@ func _show_intro() -> void:
 	stats_heading.add_theme_constant_override("separation", 6)
 	stats_section.add_child(stats_heading)
 	stats_heading.add_child(MobileChrome.section_label("Base Stats"))
-	detail_combat_summary = UiStyle.make_label("", 10, UiStyle.RECOVERY)
+	detail_combat_summary = UiStyle.make_label("", 11, UiStyle.RECOVERY)
 	detail_combat_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_combat_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	detail_combat_summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -252,7 +328,7 @@ func _show_intro() -> void:
 	skills_heading.add_theme_constant_override("separation", 6)
 	skills_section.add_child(skills_heading)
 	skills_heading.add_child(MobileChrome.section_label("보유 스킬"))
-	detail_skill_count_label = UiStyle.make_label("", 11, UiStyle.MUTED)
+	detail_skill_count_label = UiStyle.make_label("", 12, UiStyle.MUTED)
 	detail_skill_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	skills_heading.add_child(detail_skill_count_label)
 	var skills := GridContainer.new()
@@ -303,6 +379,7 @@ func _disable_focus_recursive(node: Node) -> void:
 
 func _set_roster_filter(filter_id: String) -> void:
 	roster_filter = filter_id
+	roster_page = 0
 	_show_roster()
 
 
@@ -317,19 +394,27 @@ func _fill_skill_row(row: GridContainer) -> void:
 		child.queue_free()
 	var class_id := _selected_class_id()
 	var loadout := GameData.get_profile_skill_loadout(selected_character_id)
+	var default_loadout := CharacterSkillDatabase.get_default_loadout(class_id)
 	var skill_map := _get_skill_resource_map(class_id)
 	var equipped_count := 0
 	for slot_key in CharacterSkillDatabase.COMBAT_SLOTS:
 		var slot := str(slot_key)
-		var skill_id := str(loadout.get(slot, ""))
-		var skill: SkillData = skill_map.get(skill_id) as SkillData
+		var equipped_skill_id := str(loadout.get(slot, ""))
+		var preview_skill_id := equipped_skill_id
+		if preview_skill_id.is_empty() and slot in ["d", "f"]:
+			preview_skill_id = str(default_loadout.get(slot, ""))
+		var skill: SkillData = skill_map.get(preview_skill_id) as SkillData
+		var locked := skill != null and equipped_skill_id.is_empty() and slot in ["d", "f"]
 		var tooltip := "%s 슬롯 · 비어 있습니다. 스킬 화면에서 장착할 수 있습니다." % slot.to_upper()
 		var skill_name := "비어 있음"
 		if skill != null:
 			skill_name = skill.display_name if not skill.display_name.is_empty() else skill.reference_name
-			equipped_count += 1
+			if not locked:
+				equipped_count += 1
 			var kind := "Passive" if skill.cast_type == "passive" else "Active"
-			tooltip = "%s · %s · 누르면 미리보기 모션과 스킬 사운드를 재생합니다." % [slot.to_upper(), kind]
+			tooltip = "%s · %s · 데미지 설명 옆 ▶ 버튼에서 미리보기 모션과 스킬 사운드를 재생합니다." % [slot.to_upper(), kind]
+			if locked:
+				tooltip = "%s 슬롯 · 잠금 · 데미지 설명 옆 ▶에서 미리보기, 카드 본문에서 %d 다이아 해금, ?에서 상세 설명을 이용합니다." % [slot.to_upper(), GameData.CHARACTER_SKILL_SLOT_PRICE]
 			if slot == "r":
 				tooltip = "필살 슬롯 · 게이지 100% 및 주변 몬스터 5명 이상 밀집 시 자동 시전 · " + tooltip
 		var card := Control.new()
@@ -337,13 +422,14 @@ func _fill_skill_row(row: GridContainer) -> void:
 		card.custom_minimum_size = Vector2(0, 104)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.mouse_filter = Control.MOUSE_FILTER_PASS
-		card.set_meta("skill_id", skill_id)
+		card.set_meta("skill_id", preview_skill_id)
+		card.set_meta("locked", locked)
 		var button := Button.new()
-		button.name = "PreviewButton"
+		button.name = "SkillCardButton"
 		button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		button.tooltip_text = tooltip
-		button.set_meta("skill_id", skill_id)
-		var face := UiStyle.TEXT_SURFACE_DARK if skill != null else UiStyle.WOOD
+		button.set_meta("skill_id", preview_skill_id)
+		var face := UiStyle.WOOD if locked else (UiStyle.TEXT_SURFACE_DARK if skill != null else UiStyle.WOOD)
 		var edge := UiStyle.STEEL_DARK if skill != null else Color(UiStyle.STEEL_DARK, 0.75)
 		UiStyle.skin_button(button, face, edge, UiStyle.IVORY)
 		card.add_child(button)
@@ -364,37 +450,63 @@ func _fill_skill_row(row: GridContainer) -> void:
 		main_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		main_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(main_row)
+		var icon_holder := Control.new()
+		icon_holder.custom_minimum_size = Vector2(46.0, 46.0)
+		# The icon itself is informational. Stop its click from bubbling to the
+		# locked-card purchase button; playback is offered beside the damage line.
+		icon_holder.mouse_filter = Control.MOUSE_FILTER_STOP if skill != null else Control.MOUSE_FILTER_IGNORE
+		main_row.add_child(icon_holder)
 		var icon := UiStyle.make_label(skill.icon if skill != null else "-", 22, UiStyle.IVORY if skill != null else UiStyle.MUTED)
-		icon.custom_minimum_size.x = 28
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		main_row.add_child(icon)
+		icon_holder.add_child(icon)
 		var text_column := VBoxContainer.new()
 		text_column.alignment = BoxContainer.ALIGNMENT_CENTER
 		text_column.add_theme_constant_override("separation", 1)
 		text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		main_row.add_child(text_column)
-		var caption := UiStyle.make_label("%s · %s" % [slot.to_upper(), skill_name], SKILL_SLOT_FONT_SIZE, UiStyle.IVORY if skill != null else UiStyle.MUTED)
+		var caption_text := "%s · %s%s" % [slot.to_upper(), "잠금 · " if locked else "", skill_name]
+		var caption := UiStyle.make_label(caption_text, SKILL_SLOT_FONT_SIZE, UiStyle.GOLD_BRIGHT if locked else (UiStyle.IVORY if skill != null else UiStyle.MUTED))
 		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		text_column.add_child(caption)
 		if skill != null:
 			var description_text := skill.description if not skill.description.is_empty() else skill.reference_description
-			var description := UiStyle.make_label(description_text, 9, UiStyle.MUTED)
+			var description := UiStyle.make_label(description_text, 11, UiStyle.MUTED)
 			description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			description.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			text_column.add_child(description)
-		var damage_text := "스킬 장착 필요" if skill == null else _skill_damage_text(skill, skill_id)
-		var damage := UiStyle.make_label(damage_text, 10, UiStyle.GOLD_BRIGHT if skill != null else UiStyle.MUTED)
+		var damage_text := "스킬 장착 필요" if skill == null else ("🔒 %d 💎로 해금" % GameData.CHARACTER_SKILL_SLOT_PRICE if locked else _skill_damage_text(skill, preview_skill_id))
+		var damage_row := HBoxContainer.new()
+		damage_row.add_theme_constant_override("separation", 5)
+		damage_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		damage_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		damage_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(damage_row)
+		var damage := UiStyle.make_label(damage_text, 11, UiStyle.GOLD_BRIGHT if skill != null else UiStyle.MUTED)
+		damage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		damage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		damage.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		damage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		content.add_child(damage)
+		damage_row.add_child(damage)
 		if skill != null:
-			button.pressed.connect(_play_skill_preview.bind(skill, skill_id, slot))
+			var preview_button := Button.new()
+			preview_button.name = "SkillPreviewButton"
+			preview_button.text = "▶"
+			preview_button.custom_minimum_size = Vector2(28, 22)
+			preview_button.tooltip_text = "%s 스킬 미리보기%s" % [skill_name, " (잠금 상태에서도 확인 가능)" if locked else ""]
+			preview_button.accessibility_name = "%s 스킬 미리보기" % skill_name
+			UiStyle.skin_button(preview_button, UiStyle.TEXT_SURFACE_DARK if locked else UiStyle.INK_SOFT, UiStyle.STEEL, UiStyle.GOLD_BRIGHT)
+			preview_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
+			preview_button.pressed.connect(_play_skill_preview.bind(skill, preview_skill_id, slot))
+			damage_row.add_child(preview_button)
+		if skill != null:
+			if locked:
+				button.pressed.connect(_buy_locked_skill_slot.bind(slot, preview_skill_id))
 			var info_button := Button.new()
 			info_button.name = "InfoButton"
 			info_button.text = "?"
@@ -409,7 +521,7 @@ func _fill_skill_row(row: GridContainer) -> void:
 			info_button.accessibility_name = "%s 상세 설명" % skill_name
 			UiStyle.skin_button(info_button, UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL, UiStyle.GOLD_BRIGHT)
 			info_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
-			info_button.pressed.connect(_show_skill_info.bind(skill, skill_id, slot))
+			info_button.pressed.connect(_show_skill_info.bind(skill, preview_skill_id, slot))
 			card.add_child(info_button)
 		else:
 			button.pressed.connect(_on_empty_skill_slot_pressed.bind(slot))
@@ -641,6 +753,80 @@ func _on_empty_skill_slot_pressed(slot: String) -> void:
 		feedback_label.text = "%s 슬롯은 비어 있습니다. 스킬 화면에서 장착하세요." % slot.to_upper()
 
 
+func _buy_locked_skill_slot(slot: String, _skill_id: String) -> void:
+	if selected_character_id.is_empty() or _awaiting_skill_slot_ad:
+		return
+	if GameData.player_gems < GameData.CHARACTER_SKILL_SLOT_PRICE:
+		UiFeedback.confirm_yes_no(
+			"다이아 부족",
+			"이 스킬을 구매하려면 %d 다이아가 필요합니다.\n광고를 시청하고 다이아 %d개를 받으시겠습니까?" % [GameData.CHARACTER_SKILL_SLOT_PRICE, GameData.SKILL_SLOT_AD_GEM_REWARD],
+			Callable(self, "_request_skill_slot_ad").bind(slot)
+		)
+		return
+	var error_text := GameData.buy_character_skill_slot(selected_character_id, slot)
+	if not error_text.is_empty():
+		if feedback_label:
+			feedback_label.text = error_text
+			feedback_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT if GameData.player_gems >= GameData.CHARACTER_SKILL_SLOT_PRICE else Color(1.0, 0.45, 0.35))
+		return
+	if feedback_label:
+		feedback_label.text = "%s 슬롯 스킬을 해금했습니다. 이제 슬롯에서 미리보기와 장착이 가능합니다." % slot.to_upper()
+		feedback_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+	_refresh_wallet()
+	_update_selected_profile()
+
+
+func _request_skill_slot_ad(slot: String) -> void:
+	if _awaiting_skill_slot_ad or selected_character_id.is_empty():
+		return
+	_skill_slot_ad_slot = slot
+	if RewardedAdService.request_rewarded_ad("skill_slot_diamonds", selected_character_id):
+		_awaiting_skill_slot_ad = true
+		return
+	_skill_slot_ad_slot = ""
+	UiFeedback.show_error("광고를 준비할 수 없습니다. 잠시 후 다시 시도해 주세요.")
+
+
+func _on_skill_slot_ad_completed(reward_type: String, request_id: int) -> void:
+	if reward_type != "skill_slot_diamonds" or not _awaiting_skill_slot_ad:
+		return
+	_awaiting_skill_slot_ad = false
+	var slot := _skill_slot_ad_slot
+	_skill_slot_ad_slot = ""
+	if not GameData.grant_rewarded_ad_reward(reward_type, request_id):
+		UiFeedback.show_error("광고 보상을 저장하지 못했습니다. 다시 시도해 주세요.")
+		return
+	var gems_before_purchase := GameData.player_gems
+	# Always run the purchase transaction after the ad reward. The GameData
+	# method performs the >= 150 check itself, so an exact 150 balance is also
+	# charged and unlocked instead of being left in a preview-only state.
+	var purchase_error := GameData.buy_character_skill_slot(selected_character_id, slot)
+	var purchased := purchase_error.is_empty() and GameData.player_gems < gems_before_purchase
+	UiFeedback.show_reward("광고 보상 획득!", ["다이아 +%d" % GameData.SKILL_SLOT_AD_GEM_REWARD])
+	if purchased:
+		UiFeedback.show_success("%s 슬롯 스킬을 해금했습니다." % slot.to_upper())
+	elif not purchase_error.is_empty() or GameData.player_gems < GameData.CHARACTER_SKILL_SLOT_PRICE:
+		UiFeedback.show_info("다이아가 모이면 %s 슬롯을 구매할 수 있습니다." % slot.to_upper())
+	_refresh_wallet()
+	_update_selected_profile()
+
+
+func _on_skill_slot_ad_cancelled(_request_id: int) -> void:
+	if not _awaiting_skill_slot_ad:
+		return
+	_awaiting_skill_slot_ad = false
+	_skill_slot_ad_slot = ""
+	UiFeedback.show_info("광고 시청을 취소했습니다.")
+
+
+func _on_skill_slot_ad_failed(message: String) -> void:
+	if not _awaiting_skill_slot_ad:
+		return
+	_awaiting_skill_slot_ad = false
+	_skill_slot_ad_slot = ""
+	UiFeedback.show_error(message)
+
+
 func _refresh_detail_skill_row() -> void:
 	if is_instance_valid(detail_skill_row):
 		_fill_skill_row(detail_skill_row)
@@ -811,7 +997,7 @@ func _reset_preview_model_label() -> void:
 	if not is_instance_valid(preview_model_label):
 		return
 	var profile := GameData.get_character_profile(selected_character_id)
-	preview_model_label.text = "%s Model" % str(profile.get("name", "Character"))
+	preview_model_label.text = str(profile.get("name", "Character"))
 	preview_model_label.add_theme_color_override("font_color", UiStyle.MUTED)
 
 
@@ -977,13 +1163,13 @@ func _build_character_section(parent: Control):
 
 func _create_growth_button() -> Button:
 	var button := MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 48))
-	button.tooltip_text = "실제 저장 골드로 선택한 영웅의 영구 경험치를 구매합니다."
+	button.tooltip_text = "광고 시청으로 선택한 영웅의 영웅 경험치를 강화합니다."
 	button.pressed.connect(_open_growth)
 	return button
 
 
 func _create_deploy_button() -> Button:
-	var button := MobileChrome.screen_primary_button("Start", Vector2(0, 48))
+	var button := MobileChrome.screen_primary_button("스테이지 선택", Vector2(0, 48))
 	button.tooltip_text = "선택한 영웅의 던전 출격 준비 화면으로 이동합니다."
 	button.pressed.connect(_enter_selected_character)
 	return button
@@ -1081,11 +1267,11 @@ func _populate_stat_grid(stats: StatManager) -> void:
 		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(icon)
-		var code := UiStyle.make_label(stat_name, 8, UiStyle.GOLD_BRIGHT)
+		var code := UiStyle.make_label(stat_name, 10, UiStyle.GOLD_BRIGHT)
 		code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		code.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(code)
-		var value := UiStyle.make_label(str(stats.get_stat(stat_name)), 11, UiStyle.IVORY)
+		var value := UiStyle.make_label(str(stats.get_stat(stat_name)), 12, UiStyle.IVORY)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(value)
@@ -1154,11 +1340,20 @@ func _character_level(id: String) -> int:
 	return maxi(1, int(saved.get("level", int(saved.get("growth_level", 0)) + 1)))
 
 
-func _populate_characters():
-	for child in character_list.get_children():
-		character_list.remove_child(child)
-		child.queue_free()
-	var shown := 0
+func _on_roster_previous_pressed() -> void:
+	if roster_page <= 0:
+		return
+	roster_page -= 1
+	_populate_characters()
+
+
+func _on_roster_next_pressed() -> void:
+	roster_page += 1
+	_populate_characters()
+
+
+func _populate_characters() -> void:
+	var visible_characters: Array = []
 	for character in CharacterRegistry.all():
 		var id := character.id
 		if roster_filter == "OWNED" and GameData.get_character_profile(id).is_empty():
@@ -1167,9 +1362,25 @@ func _populate_characters():
 			continue
 		if roster_filter == "RANGED" and character.attack_style != "ranged":
 			continue
+		visible_characters.append(character)
+
+	var page_count := maxi(1, int(ceili(float(visible_characters.size()) / float(ROSTER_PAGE_SIZE))))
+	roster_page = clampi(roster_page, 0, page_count - 1)
+	if is_instance_valid(roster_pager):
+		roster_pager.visible = page_count > 1
+		roster_page_label.text = "%d / %d 페이지" % [roster_page + 1, page_count]
+		roster_previous_button.disabled = roster_page <= 0
+		roster_next_button.disabled = roster_page >= page_count - 1
+	for child in character_list.get_children():
+		character_list.remove_child(child)
+		child.queue_free()
+	var first_index := roster_page * ROSTER_PAGE_SIZE
+	var last_index := mini(first_index + ROSTER_PAGE_SIZE, visible_characters.size())
+	for index in range(first_index, last_index):
+		var character: CharacterData = visible_characters[index] as CharacterData
+		var id := character.id
 		var display_name := character.display_name if not character.display_name.is_empty() else character.id
-		var style_text := "Melee" if character.attack_style == "melee" else "Ranged"
-		var subtitle := style_text if character.role.is_empty() else "%s · %s" % [style_text, character.role]
+		var subtitle := ""
 		var button := _build_character_card(character, character.icon, display_name, _character_level(id), subtitle, id == selected_character_id)
 		button.tooltip_text = "고정 영웅 %s" % display_name
 		button.pressed.connect(_on_fixed_character_pressed.bind(id))
@@ -1178,15 +1389,37 @@ func _populate_characters():
 		# 즉시 _ready() 안에서 생성할 때 전환 직후 화면이 멈출 수 있습니다.
 		# 목록 UI를 먼저 표시한 다음 프레임에 모델을 준비합니다.
 		call_deferred("_setup_card_model_deferred", button, character)
-		shown += 1
-	if shown == 0:
-		character_list.add_child(UiStyle.make_label("조건에 맞는 영웅이 없습니다.", 14, MobileChrome.MUTED))
+	for placeholder_index in range(last_index - first_index, ROSTER_PAGE_SIZE):
+		character_list.add_child(_build_roster_placeholder_card())
+
+
+func _roster_card_height() -> float:
+	var viewport_size := get_viewport_rect().size
+	var safe := UiStyle.safe_insets(get_viewport())
+	var banner_inset := UiStyle.banner_bottom_inset(get_viewport())
+	# Reserve space for the top HUD, filter chips, page controls and body
+	# padding, then split the remaining portrait area into two equal rows.
+	var available_height := viewport_size.y - safe.y - safe.w - banner_inset - 150.0
+	return clampf((available_height - 10.0) * 0.5, 170.0, 520.0)
+
+
+func _build_roster_placeholder_card() -> Button:
+	var button := MobileChrome.hero_card("✦", "업데이트 예정", "새 영웅 준비 중", false)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, _roster_card_height())
+	button.disabled = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.tooltip_text = "새 영웅이 준비 중입니다."
+	return button
 
 
 func _build_character_card(character: CharacterData, icon: String, display_name: String, level: int, subtitle: String, selected: bool) -> Button:
 	var button := MobileChrome.hero_card("", "", "", selected)
 	button.text = ""
-	button.custom_minimum_size = Vector2(0, clampf(get_viewport_rect().size.y * 0.22, 145.0, 205.0))
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, _roster_card_height())
 	var content := MarginContainer.new()
 	content.name = "CardContent"
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1207,11 +1440,12 @@ func _build_character_card(character: CharacterData, icon: String, display_name:
 	name_label.clip_text = true
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(name_label)
-	var role_label := UiStyle.make_label(subtitle, 11, MobileChrome.MUTED)
-	role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	role_label.clip_text = true
-	role_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(role_label)
+	if not subtitle.is_empty():
+		var role_label := UiStyle.make_label(subtitle, 12, MobileChrome.MUTED)
+		role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		role_label.clip_text = true
+		role_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stack.add_child(role_label)
 	return button
 
 
@@ -1221,13 +1455,14 @@ func _build_card_model_slot() -> SubViewportContainer:
 	host.stretch = true
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	host.custom_minimum_size.y = 92
+	var model_height := maxf(120.0, _roster_card_height() - 48.0)
+	host.custom_minimum_size.y = model_height
 	if OS.has_feature("android"):
 		host.stretch_shrink = 2
 	var viewport := SubViewport.new()
 	viewport.name = "ModelViewport"
 	viewport.own_world_3d = true
-	viewport.size = Vector2i(176, 104)
+	viewport.size = Vector2i(176, maxi(104, int(model_height)))
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	host.add_child(viewport)
 	var environment := Environment.new()
@@ -1263,7 +1498,10 @@ func _build_card_model_slot() -> SubViewportContainer:
 	viewport.add_child(floor)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = CARD_CAMERA_SIZE
+	# The card is intentionally tall on portrait screens. Widen the
+	# orthographic span substantially so the full character reads as a small
+	# roster thumbnail instead of filling and cropping the card.
+	camera.size = clampf(CARD_CAMERA_SIZE * 2.30, 4.8, 5.2)
 	camera.look_at_from_position(Vector3(0.6, 1.7, 4.2), Vector3(0, CARD_CAMERA_TARGET_Y, 0))
 	viewport.add_child(camera)
 	camera.make_current()
@@ -1289,10 +1527,20 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 		return
 	card_player.name = "CardPlayer"
 	card_player.preview_only = true
-	card_player.process_mode = Node.PROCESS_MODE_DISABLED
+	# Let the imported skeleton/AnimationPlayer process during the initial
+	# settle frames; it is disabled again after the idle pose is captured.
+	card_player.process_mode = Node.PROCESS_MODE_INHERIT
 	card_player.is_combat_enabled = false
 	viewport.add_child(card_player)
 	card_player.set_character_appearance(character.id)
+	# The first appearance assignment can instantiate a GLB and its animation
+	# tree one frame after the card enters the scene. Keep the viewport updating
+	# while those transforms settle instead of capturing the initial partial pose.
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(card_player) or not is_instance_valid(viewport):
+		return
 	var visual := card_player.get_node_or_null("VisualRoot") as Node3D
 	if visual != null:
 		visual.rotation.y = deg_to_rad(28.0) if character.id in ["archer", "char01"] else 0.0
@@ -1305,6 +1553,8 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 			animation_player.play(StringName(idle_clip))
 			animation_player.seek(0.0, true)
 		animation_player.pause()
+	card_player.process_mode = Node.PROCESS_MODE_DISABLED
+	await get_tree().process_frame
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
@@ -1355,13 +1605,15 @@ func _update_selected_profile():
 		preview_visual.visible = exists
 	if is_instance_valid(growth_button):
 		growth_button.disabled = not exists
+		var ad_info := GameData.get_character_experience_ad_info()
 		UiStyle.set_attention(
 			growth_button,
-			exists and GameData.has_permanent_upgrade_available(selected_character_id),
-			"➤",
-			"골드로 선택한 영웅의 영구 능력치를 올릴 수 있습니다."
+			exists and int(ad_info.get("ads_remaining", 0)) > 0,
+			"!",
+			"광고를 보면 선택한 영웅의 영웅 경험치를 올릴 수 있습니다."
 		)
 	if is_instance_valid(deploy_button):
+		deploy_button.visible = true
 		deploy_button.disabled = not exists
 	if not exists:
 		detail_name.text = "저장된 캐릭터 없음"
@@ -1370,7 +1622,7 @@ func _update_selected_profile():
 		if detail_combat_summary != null:
 			detail_combat_summary.text = ""
 		if preview_model_label != null:
-			preview_model_label.text = "Character Model"
+			preview_model_label.text = "Character"
 		for detail_stat_grid_child in detail_stats_grid.get_children():
 			detail_stats_grid.remove_child(detail_stat_grid_child)
 			detail_stat_grid_child.queue_free()
@@ -1387,28 +1639,29 @@ func _update_selected_profile():
 	var state: Dictionary = profile.get("state", {})
 	var saved: Dictionary = state.get("characters", {}).get(class_id, {})
 	var saved_level := int(saved.get("level", int(saved.get("growth_level", 0)) + 1))
+	if selected_character_id == GameData.active_character_id and class_id == GameData.get_leader_id():
+		saved_level = GameData.get_character_total_level(class_id)
+	var registered := CharacterRegistry.get_by_id(class_id)
+	var canonical_name := registered.display_name if registered != null and not registered.display_name.is_empty() else str(class_data.get("name", profile.get("name", "Character")))
 	detail_name.text = UiStyle.character_identity_text(
-		str(profile.get("name", "")),
+		canonical_name,
 		maxi(1, saved_level),
 		str(class_data.get("icon", "⚔️"))
 	)
-	var registered := CharacterRegistry.get_by_id(class_id)
-	var role_text := registered.role if registered != null else ""
-	if role_text.is_empty():
-		role_text = "Melee" if (registered != null and registered.attack_style == "melee") else "Ranged"
-	detail_subtitle.text = role_text
-	detail_subtitle.visible = not role_text.is_empty()
+	detail_subtitle.text = ""
+	detail_subtitle.visible = false
 	if detail_combat_summary != null:
 		detail_combat_summary.text = "체력 %d · 공격력 %.1f · 이속 %.2f" % [
 			int(round(stats.max_hp())), stats.phys_atk(), stats.base_spd * stats.move_speed_multiplier()]
 	if preview_model_label != null:
-		preview_model_label.text = "%s Model" % str(profile.get("name", "Character"))
+		preview_model_label.text = canonical_name
 	_populate_stat_grid(stats)
 	_refresh_detail_skill_row()
 	_refresh_equipment_slots()
 	_refresh_inventory_grid()
 	if _is_portrait_layout():
-		detail_progress.text = _detail_description_text(class_id)
+		detail_progress.text = ""
+		detail_progress_block.visible = false
 	else:
 		detail_progress.text = "최고 생존 시간 %s · 최고 서바이벌 레벨 %d · 총 플레이 시간 %s · 마지막 접속 %s" % [
 			_format_survival_time(float(profile.get("best_survival_time", 0.0))), int(profile.get("best_survival_level", 1)),
@@ -1538,7 +1791,7 @@ func _build_inventory_section(parent: VBoxContainer) -> void:
 	title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
 	title_wrap.add_child(title)
 	inventory_count_label = UiStyle.make_label("", 13, UiStyle.MUTED)
-	inventory_count_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(10))
+	inventory_count_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
 	title_wrap.add_child(inventory_count_label)
 	var tools := HBoxContainer.new()
 	tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1546,17 +1799,17 @@ func _build_inventory_section(parent: VBoxContainer) -> void:
 	tools.add_theme_constant_override("separation", 3)
 	header.add_child(tools)
 	inventory_sort_button = MobileChrome.ghost_button("Sort", Vector2(61, 30))
-	inventory_sort_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(10))
+	inventory_sort_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
 	inventory_sort_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	inventory_sort_button.pressed.connect(_toggle_inventory_sort)
 	tools.add_child(inventory_sort_button)
 	var unequip_all := MobileChrome.ghost_button("일괄해제", Vector2(68, 30))
-	unequip_all.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(10))
+	unequip_all.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
 	unequip_all.size_flags_horizontal = Control.SIZE_SHRINK_END
 	unequip_all.pressed.connect(_unequip_all_selected)
 	tools.add_child(unequip_all)
 	var auto_equip := MobileChrome.screen_primary_button("⚡ 자동장착", Vector2(75, 30))
-	auto_equip.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(10))
+	auto_equip.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
 	auto_equip.size_flags_horizontal = Control.SIZE_SHRINK_END
 	auto_equip.pressed.connect(_auto_equip_selected)
 	tools.add_child(auto_equip)
@@ -1569,7 +1822,7 @@ func _build_inventory_section(parent: VBoxContainer) -> void:
 		var filter_id := str(entry[0])
 		var chip := MobileChrome.filter_chip(str(entry[1]), inventory_filter == filter_id)
 		chip.custom_minimum_size.y = 30
-		chip.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
+		chip.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
 		chip.pressed.connect(_set_inventory_filter.bind(filter_id))
 		filters.add_child(chip)
 		inventory_filter_buttons[filter_id] = chip
@@ -1647,7 +1900,7 @@ func _refresh_inventory_grid() -> void:
 		button.name = "InvItem_%s" % item_id
 		button.custom_minimum_size = INVENTORY_CELL_MIN_SIZE
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		button.autowrap_mode = TextServer.AUTOWRAP_OFF
 		button.text = "%s\n%s" % [str(item.get("icon", "?")), str(item.get("name", "Unknown"))]
@@ -1684,7 +1937,7 @@ func _refresh_inventory_grid() -> void:
 func _set_badge(button: Button, badge_name: String, text_value: String, preset: int, left: float, top: float, right: float, bottom: float, color: Color, visible_badge: bool) -> void:
 	var badge := button.get_node_or_null(badge_name) as Label
 	if badge == null:
-		badge = UiStyle.make_label("", 10, color)
+		badge = UiStyle.make_label("", 11, color)
 		badge.name = badge_name
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge.add_theme_constant_override("outline_size", 3)
@@ -1807,7 +2060,7 @@ func _open_item_modal(item_id: String) -> void:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_row.add_child(title)
 	if not grade.is_empty():
-		title_row.add_child(UiStyle.make_label(grade, 11, UiStyle.grade_color(grade)))
+		title_row.add_child(UiStyle.make_label(grade, 12, UiStyle.grade_color(grade)))
 	info_column.add_child(UiStyle.make_label(
 		"%s · 종합 %s" % [_equipment_slot_title(slot), _format_compare_value(GameData.equipment_score(item))],
 		12,
@@ -1989,7 +2242,7 @@ func _build_equipment_slots(left_column: Control, right_column: Control) -> void
 		button.name = "EquipSlot_%s" % slot
 		button.custom_minimum_size = Vector2(slot_width, slot_height)
 		button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		button.pressed.connect(_open_equipment_picker.bind(slot))
 		if index < 2:
@@ -2022,7 +2275,7 @@ func _build_preview(parent: Control, left_column: Control, right_column: Control
 	parent.add_child(preview_frame)
 	preview_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	preview_frame.add_child(preview_container)
-	preview_model_label = UiStyle.make_label("3D 미리보기 · 드래그로 회전", 10, UiStyle.MUTED)
+	preview_model_label = UiStyle.make_label("3D 미리보기 · 드래그로 회전", 12, UiStyle.MUTED)
 	preview_model_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(preview_model_label)
 	var zoom_box := PanelContainer.new()

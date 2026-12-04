@@ -25,8 +25,14 @@ func _process(delta: float):
 		boss_spawned = true
 		_spawn_boss()
 	
-	# Start at a lively pace and increase pressure toward the boss encounter.
-	spawn_interval = clamp(0.65 - (current_time / 180.0) * 0.30, 0.35, 0.65)
+	# Each selectable sub-stage owns its own pressure curve. This keeps the
+	# first stage approachable while later stages become denser without
+	# changing the shared scene or monster resources.
+	var stage := _stage_config()
+	var interval_start := maxf(0.20, float(stage.get("spawn_interval_start", 0.65)))
+	var interval_min := clampf(float(stage.get("spawn_interval_min", 0.35)), 0.20, interval_start)
+	var ramp_seconds := maxf(1.0, float(stage.get("spawn_ramp_seconds", 180.0)))
+	spawn_interval = clampf(interval_start - (current_time / ramp_seconds) * (interval_start - interval_min), interval_min, interval_start)
 	
 	if spawn_timer >= spawn_interval:
 		spawn_timer = 0.0
@@ -37,14 +43,15 @@ func _spawn_wave(current_time: float):
 	if active_count >= max_active_monsters:
 		return
 	
-	# Number of monsters in this burst
-	var burst_size = 2
+	# Number of monsters in this burst; later sub-stages start with larger waves.
+	var stage := _stage_config()
+	var burst_size := maxi(1, int(stage.get("burst_size", 2)))
 	if current_time > 45.0:
-		burst_size = 3
+		burst_size += 1
 	if current_time > 100.0:
-		burst_size = 4
+		burst_size += 1
 	if current_time > 150.0:
-		burst_size = 5
+		burst_size += 1
 	
 	for i in range(burst_size):
 		if active_count >= max_active_monsters:
@@ -55,18 +62,24 @@ func _spawn_wave(current_time: float):
 func _spawn_boss():
 	if player == null or not is_instance_valid(player):
 		return
-	UiFeedback.show_info("보스 등장! 거대 감염자를 처치하세요!")
+	var stage := _stage_config()
 	var dist := max_spawn_dist + 3.0
-	var boss_hp: float = 900.0 * (1.0 + float(GameManager.boss_defeated_count) * 0.35)
+	var boss_id := str(stage.get("boss_id", boss_monster_id))
+	var boss_definition := MonsterManager.get_definition(boss_id)
+	var boss_name := str(boss_definition.get("name", "보스"))
+	UiFeedback.show_info("보스 등장! %s를 처치하세요!" % boss_name)
+	var boss_hp: float = 900.0 * float(stage.get("boss_hp_multiplier", 1.0)) * (1.0 + float(GameManager.boss_defeated_count) * 0.35)
+	var boss_attack: float = 24.0 * float(stage.get("boss_attack_multiplier", 1.0)) * (1.0 + float(GameManager.boss_defeated_count) * 0.2)
+	var boss_speed: float = 1.7 * float(stage.get("enemy_speed_multiplier", 1.0)) + float(GameManager.boss_defeated_count) * 0.05
 	var spawn_pos := _get_safe_spawn_position(dist)
 	var boss := MonsterManager.spawn_monster(
-		boss_monster_id,
+		boss_id,
 		get_tree().current_scene,
 		spawn_pos,
 		{
 			"max_hp": boss_hp,
-			"move_speed": 1.7 + float(GameManager.boss_defeated_count) * 0.05,
-			"attack_damage": 24.0 * (1.0 + float(GameManager.boss_defeated_count) * 0.2),
+			"move_speed": boss_speed,
+			"attack_damage": boss_attack,
 			"attack_range": 3.0,
 			"xp_value": 60,
 			"visual_scale": Vector3(2.2, 2.2, 2.2),
@@ -87,18 +100,29 @@ func _on_boss_died(_boss: BaseMonster):
 func _spawn_single_monster(current_time: float):
 	var dist = randf_range(min_spawn_dist, max_spawn_dist)
 	var spawn_pos = _get_safe_spawn_position(dist)
-	
-	var monster_id := "infected"
-	if not monster_pool.is_empty():
-		monster_id = monster_pool[randi_range(0, monster_pool.size() - 1)]
+	var stage := _stage_config()
+	var configured_pool: Array = stage.get("monster_pool", monster_pool)
+	var pool: Array = configured_pool if not configured_pool.is_empty() else monster_pool
+	var monster_id := str(pool[randi_range(0, pool.size() - 1)]) if not pool.is_empty() else "infected"
 	var monster := MonsterManager.spawn_monster(monster_id, get_tree().current_scene, spawn_pos)
 	if monster == null:
 		return
-	var difficulty: float = 1.0 + floorf(current_time / 180.0) * 0.25
-	monster.max_hp *= difficulty
+	var time_scale: float = 1.0 + floorf(current_time / 180.0) * 0.25
+	var hp_scale := time_scale * float(stage.get("enemy_hp_multiplier", 1.0))
+	var attack_scale := time_scale * float(stage.get("enemy_attack_multiplier", 1.0))
+	var speed_scale := float(stage.get("enemy_speed_multiplier", 1.0))
+	monster.max_hp *= hp_scale
 	monster.current_hp = monster.max_hp
-	monster.attack_damage *= difficulty
+	monster.attack_damage *= attack_scale
+	monster.move_speed *= speed_scale
 	monster.global_position = spawn_pos
+
+func _stage_config() -> Dictionary:
+	if is_instance_valid(GameData):
+		var stage: Variant = GameData.stages.get(GameData.current_selected_stage_id, {})
+		if stage is Dictionary:
+			return stage
+	return {}
 
 func _constrain_spawn_position(world_position: Vector3) -> Vector3:
 	var scene := get_tree().current_scene

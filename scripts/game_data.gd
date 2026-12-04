@@ -26,6 +26,9 @@ const PLAY_COIN_CAP := 12
 const PLAY_COIN_REGEN_SECONDS := 1800
 const REWARDED_AD_COIN_REWARD := 1
 const REWARDED_AD_GEM_REWARD := 5
+const SKILL_SLOT_AD_GEM_REWARD := 100
+const CHARACTER_EXPERIENCE_AD_DAILY_LIMIT := 10
+const CHARACTER_SKILL_SLOT_PRICE := 150
 const CURRENCY_MIGRATION_VERSION := 1
 const KST_UTC_OFFSET_SECONDS := 9 * 60 * 60
 const CHARACTER_SKILL_DATABASE = preload("res://scripts/character_skill_database.gd")
@@ -62,14 +65,16 @@ const DEFAULT_EQUIPPED_GEAR := {
 }
 const EQUIPMENT_SLOTS := ["weapon", "armor", "accessory", "boots"]
 const DEFAULT_CHARACTER_STATS := {
-	"char01": {"base_hp": 105.0, "base_atk": 18.0, "base_def": 7.0},
+	"char01": {"base_hp": 150.0, "base_atk": 26.0, "base_def": 13.0},
 	"char02": {"base_hp": 120.0, "base_atk": 20.0, "base_def": 10.0}
 }
-const DEFAULT_CHARACTER_NAMES := {"fighter": "무도가", "fighter_2d": "화염권객", "char01": "검사", "char02": "마법사"}
+# char01 (마리아) 전사형 기본 능력치. 기존 궁수형 분포에서 STR/VIT 중심으로 이동.
+const CHAR01_WARRIOR_STATS_VERSION := 1
+const CHAR01_WARRIOR_BASE := {"STR": 8, "AGI": 5, "VIT": 8, "INT": 2, "DEX": 4, "LUK": 4}
+const CHAR01_WARRIOR_COMBAT := {"base_hp": 150.0, "base_atk": 26.0, "base_def": 13.0, "base_spd": 6.8}
+const CHAR01_LEGACY_BASE := {"STR": 4, "AGI": 8, "VIT": 4, "INT": 3, "DEX": 9, "LUK": 5}
+const DEFAULT_CHARACTER_NAMES := {"fighter": "무도가", "fighter_2d": "화염권객", "char01": "마리아", "char02": "마법사"}
 const EXPERIENCE_PURCHASE_CONFIG := {
-	"base_cost": 800,
-	"growth_rate": 1.25,
-	"xp_per_purchase": 25,
 	"base_xp_to_next": 100,
 	"xp_growth_rate": 1.2
 }
@@ -127,6 +132,9 @@ const MONSTER_BESTIARY: Dictionary = {
 
 # --- Survival run state (never persisted as permanent growth) ---
 var player_level: int = 1
+var survival_level_start: int = 1
+var run_hero_stats_before: Dictionary = {}
+var run_hero_skills_before: Dictionary = {}
 var player_current_xp: int = 0
 var player_xp_to_next: int = 10
 var player_gold: int = 1500
@@ -135,6 +143,8 @@ var play_coins: int = PLAY_COIN_CAP
 var play_coin_last_regen_at: int = 0
 var rewarded_ad_day_key: String = ""
 var rewarded_ad_views_today: int = 0
+var character_ad_day_key: String = ""
+var character_ad_views_today: int = 0
 var currency_migration_version: int = CURRENCY_MIGRATION_VERSION
 var pending_battle_entry_id: String = ""
 var skill_coins: int = 0
@@ -193,7 +203,7 @@ var skill_levels: Dictionary = {
 	"d": 1,
 	"f": 1
 }
-var skill_loadout: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(FIGHTER_ID)
+var skill_loadout: Dictionary = CHARACTER_SKILL_DATABASE.get_starting_loadout(FIGHTER_ID)
 var skill_meta: Dictionary = CHARACTER_SKILL_DATABASE.get_skill_set(FIGHTER_ID)
 
 # Runtime definitions may include reserved character templates. Playable lists
@@ -208,15 +218,15 @@ var characters: Dictionary = {
 		"base_hp": 112.0, "base_atk": 21.0, "base_def": 8.0, "base_spd": 7.2,
 		"signature_skill": "원소 폭발", "weapon_name": "지팡이", "combat_style": "원소 마법과 광역 공격",
 		"appearance": "char02", "desc": "원소 마법을 사용하는 마법사."
-	},
-	"char01": {
-		"id": "char01", "name": "검사", "title": "황야의 검사", "role": "검사",
-		"grade": "R", "icon": "⚔️", "color": Color(0.35, 0.66, 0.39), "unlocked": true,
+		},
+		"char01": {
+			"id": "char01", "name": "마리아", "title": "황야의 마리아", "role": "근접 전투가",
+			"grade": "R", "icon": "⚔️", "color": Color(0.35, 0.66, 0.39), "unlocked": true,
 		"model_scene": "res://assets/char/char01/char01.glb", "model_scale": Vector3.ONE, "animation_profile": "swordsman",
-		"base_attributes": {"STR": 4, "AGI": 8, "VIT": 4, "INT": 3, "DEX": 9, "LUK": 5},
-		"base_hp": 105.0, "base_atk": 18.0, "base_def": 7.0, "base_spd": 7.4,
+		"base_attributes": {"STR": 8, "AGI": 5, "VIT": 8, "INT": 2, "DEX": 4, "LUK": 4},
+		"base_hp": 150.0, "base_atk": 26.0, "base_def": 13.0, "base_spd": 6.8,
 		"signature_skill": "검기 난무", "weapon_name": "검", "combat_style": "근접 검술",
-		"desc": "char01 모델을 사용하는 검사."
+			"desc": "char01 모델을 사용하는 마리아."
 	},
 }
 
@@ -236,40 +246,278 @@ var stages: Dictionary = {
 		"name": "평화로운 초원 외곽",
 		"art_key": "grassland",
 		"chapter": "제 1장 : 모험의 서막",
+		"stage_number": 1,
 		"level_req": 1,
 		"difficulty": "★☆☆☆☆",
 		"desc": "마을 북쪽 성문 밖 초원에 몬스터들이 출몰하기 시작했습니다. 성문 밖으로 나가 침략을 저지하세요.",
 		"monster_types": ["감염자", "거대 감염자 (보스)"],
-		"rewards": {"gold": 400, "xp": 60, "items": ["강화석 x2"]},
+		"monster_pool": ["infected"],
+		"boss_id": "infected_boss",
+		"first_boss_time": 180.0,
+		"boss_interval": 60.0,
+		"enemy_hp_multiplier": 1.0,
+		"enemy_attack_multiplier": 1.0,
+		"enemy_speed_multiplier": 1.0,
+		"spawn_interval_start": 0.95,
+		"spawn_interval_min": 0.65,
+		"spawn_ramp_seconds": 180.0,
+		"burst_size": 1,
+		"boss_hp_multiplier": 1.0,
+		"boss_attack_multiplier": 1.0,
+		"rewards": {"xp": 60, "items": ["강화석 x2"]},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"preview_scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
 	"stage_2": {
 		"id": "stage_2",
-		"name": "어둠의 안개 숲",
-		"art_key": "forest",
+		"name": "초원 외곽 · 2단계",
+		"art_key": "grassland",
 		"requires_clear": "stage_1",
-		"chapter": "제 2장 : 음산한 숲길",
-		"level_req": 5,
-		"difficulty": "★★★☆☆",
-		"desc": "짙은 안개 속에서 고대의 언데드들이 끝없이 몰려옵니다. 강력한 화력과 방어 전략이 요구됩니다.",
-		"monster_types": ["감염자", "거대 감염자 (보스)"],
-		"rewards": {"gold": 900, "xp": 140, "items": ["강화석 x5"]},
+		"chapter": "제 1장 : 초원 수색",
+		"stage_number": 2,
+		"level_req": 3,
+		"difficulty": "★★☆☆☆",
+		"desc": "같은 초원 외곽에서 더 많은 감염자와 좀비가 몰려옵니다. 기본 스킬 운용을 익히세요.",
+		"monster_types": ["감염자", "좀비", "거대 감염자 (보스)"],
+		"monster_pool": ["infected", "zombie"],
+		"boss_id": "infected_boss",
+		"first_boss_time": 175.0,
+		"boss_interval": 58.0,
+		"enemy_hp_multiplier": 1.08,
+		"enemy_attack_multiplier": 1.05,
+		"enemy_speed_multiplier": 1.02,
+		"spawn_interval_start": 0.90,
+		"spawn_interval_min": 0.60,
+		"spawn_ramp_seconds": 175.0,
+		"burst_size": 2,
+		"boss_hp_multiplier": 1.15,
+		"boss_attack_multiplier": 1.08,
+		"rewards": {"xp": 140, "items": ["강화석 x5"]},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
 	"stage_3": {
 		"id": "stage_3",
-		"name": "망자의 지하 묘지",
-		"art_key": "crypt",
+		"name": "초원 외곽 · 3단계",
+		"art_key": "grassland",
 		"requires_clear": "stage_2",
-		"chapter": "제 3장 : 심연의 군주",
-		"level_req": 10,
+		"chapter": "제 1장 : 초원 수색",
+		"stage_number": 3,
+		"level_req": 5,
+		"difficulty": "★★★☆☆",
+		"desc": "초원 외곽의 넓은 길을 따라 몬스터 군단이 밀려옵니다. 이동과 광역 스킬이 필요합니다.",
+		"monster_types": ["감염자", "좀비", "스켈레톤", "거대 감염자 (보스)"],
+		"monster_pool": ["infected", "zombie", "skeleton"],
+		"boss_id": "infected_boss",
+		"first_boss_time": 170.0,
+		"boss_interval": 56.0,
+		"enemy_hp_multiplier": 1.18,
+		"enemy_attack_multiplier": 1.10,
+		"enemy_speed_multiplier": 1.04,
+		"spawn_interval_start": 0.86,
+		"spawn_interval_min": 0.56,
+		"spawn_ramp_seconds": 170.0,
+		"burst_size": 2,
+		"boss_hp_multiplier": 1.35,
+		"boss_attack_multiplier": 1.18,
+		"rewards": {"xp": 350, "items": []},
+		"scene": "res://scenes/stages/stage_grassland.tscn",
+		"cleared": false
+	},
+	"stage_4": {
+		"id": "stage_4",
+		"name": "초원 외곽 · 4단계",
+		"art_key": "grassland",
+		"requires_clear": "stage_3",
+		"chapter": "제 1장 : 초원 수색",
+		"stage_number": 4,
+		"level_req": 7,
+		"difficulty": "★★★☆☆",
+		"desc": "초원 외곽의 먼 구역에서 빠른 감염자와 해골들이 길을 막습니다.",
+		"monster_types": ["좀비", "스켈레톤", "뮤턴트 군주 (보스)"],
+		"monster_pool": ["zombie", "skeleton"],
+		"boss_id": "mutant_lord",
+		"first_boss_time": 165.0,
+		"boss_interval": 54.0,
+		"enemy_hp_multiplier": 1.28,
+		"enemy_attack_multiplier": 1.15,
+		"enemy_speed_multiplier": 1.06,
+		"spawn_interval_start": 0.82,
+		"spawn_interval_min": 0.53,
+		"spawn_ramp_seconds": 165.0,
+		"burst_size": 2,
+		"boss_hp_multiplier": 1.55,
+		"boss_attack_multiplier": 1.28,
+		"rewards": {"xp": 230, "items": ["강화석 x7"]},
+		"scene": "res://scenes/stages/stage_grassland.tscn",
+		"cleared": false
+	},
+	"stage_5": {
+		"id": "stage_5",
+		"name": "초원 외곽 · 5단계",
+		"art_key": "grassland",
+		"requires_clear": "stage_4",
+		"chapter": "제 1장 : 초원 수색",
+		"stage_number": 5,
+		"level_req": 9,
+		"difficulty": "★★★☆☆",
+		"desc": "초원 외곽의 넓은 공터에 정예 뮤턴트가 합류합니다. 움직임을 멈추지 마세요.",
+		"monster_types": ["빠른 좀비", "뮤턴트", "뮤턴트 군주 (보스)"],
+		"monster_pool": ["zombie", "fast_zombie", "mutant"],
+		"boss_id": "mutant_lord",
+		"first_boss_time": 160.0,
+		"boss_interval": 52.0,
+		"enemy_hp_multiplier": 1.40,
+		"enemy_attack_multiplier": 1.20,
+		"enemy_speed_multiplier": 1.08,
+		"spawn_interval_start": 0.78,
+		"spawn_interval_min": 0.50,
+		"spawn_ramp_seconds": 160.0,
+		"burst_size": 3,
+		"boss_hp_multiplier": 1.80,
+		"boss_attack_multiplier": 1.38,
+		"rewards": {"xp": 280, "items": ["강화석 x8"]},
+		"scene": "res://scenes/stages/stage_grassland.tscn",
+		"cleared": false
+	},
+	"stage_6": {
+		"id": "stage_6",
+		"name": "초원 외곽 · 6단계",
+		"art_key": "grassland",
+		"requires_clear": "stage_5",
+		"chapter": "제 1장 : 초원 수색",
+		"stage_number": 6,
+		"level_req": 11,
+		"difficulty": "★★★★☆",
+		"desc": "초원 외곽의 좁은 통로로 해골과 뮤턴트가 동시에 몰려옵니다.",
+		"monster_types": ["스켈레톤", "뮤턴트", "빠른 좀비", "뮤턴트 군주 (보스)"],
+		"monster_pool": ["skeleton", "mutant", "fast_zombie"],
+		"boss_id": "mutant_lord",
+		"first_boss_time": 155.0,
+		"boss_interval": 50.0,
+		"enemy_hp_multiplier": 1.55,
+		"enemy_attack_multiplier": 1.28,
+		"enemy_speed_multiplier": 1.10,
+		"spawn_interval_start": 0.74,
+		"spawn_interval_min": 0.47,
+		"spawn_ramp_seconds": 155.0,
+		"burst_size": 3,
+		"boss_hp_multiplier": 2.10,
+		"boss_attack_multiplier": 1.52,
+		"rewards": {"xp": 340, "items": ["강화석 x9"]},
+		"scene": "res://scenes/stages/stage_grassland.tscn",
+		"cleared": false
+	},
+	"stage_7": {
+		"id": "stage_7",
+		"name": "초원 외곽 · 7단계",
+		"art_key": "grassland",
+		"requires_clear": "stage_6",
+		"chapter": "제 1장 : 초원 수색",
+		"stage_number": 7,
+		"level_req": 13,
+		"difficulty": "★★★★☆",
+		"desc": "초원 외곽의 바위 주변에서 정예 뮤턴트의 공격을 피해야 합니다.",
+		"monster_types": ["뮤턴트", "정예 뮤턴트", "뮤턴트 군주 (보스)"],
+		"monster_pool": ["mutant", "elite"],
+		"boss_id": "mutant_lord",
+		"first_boss_time": 150.0,
+		"boss_interval": 48.0,
+		"enemy_hp_multiplier": 1.70,
+		"enemy_attack_multiplier": 1.36,
+		"enemy_speed_multiplier": 1.12,
+		"spawn_interval_start": 0.70,
+		"spawn_interval_min": 0.44,
+		"spawn_ramp_seconds": 150.0,
+		"burst_size": 3,
+		"boss_hp_multiplier": 2.45,
+		"boss_attack_multiplier": 1.68,
+		"rewards": {"xp": 410, "items": ["강화석 x10"]},
+		"scene": "res://scenes/stages/stage_grassland.tscn",
+		"cleared": false
+	},
+	"stage_8": {
+		"id": "stage_8",
+		"name": "초원 외곽 · 8단계",
+		"art_key": "grassland",
+		"requires_clear": "stage_7",
+		"chapter": "제 1장 : 초원 수색",
+		"stage_number": 8,
+		"level_req": 15,
+		"difficulty": "★★★★☆",
+		"desc": "초원 외곽의 고밀도 구역에서 빠른 좀비와 정예 뮤턴트가 접근합니다.",
+		"monster_types": ["빠른 좀비", "정예 뮤턴트", "뮤턴트 군주 (보스)"],
+		"monster_pool": ["fast_zombie", "elite", "mutant"],
+		"boss_id": "mutant_lord",
+		"first_boss_time": 145.0,
+		"boss_interval": 46.0,
+		"enemy_hp_multiplier": 1.90,
+		"enemy_attack_multiplier": 1.45,
+		"enemy_speed_multiplier": 1.15,
+		"spawn_interval_start": 0.66,
+		"spawn_interval_min": 0.41,
+		"spawn_ramp_seconds": 145.0,
+		"burst_size": 4,
+		"boss_hp_multiplier": 2.85,
+		"boss_attack_multiplier": 1.85,
+		"rewards": {"xp": 490, "items": ["강화석 x12"]},
+		"scene": "res://scenes/stages/stage_grassland.tscn",
+		"cleared": false
+	},
+	"stage_9": {
+		"id": "stage_9",
+		"name": "초원 외곽 · 9단계",
+		"art_key": "grassland",
+		"requires_clear": "stage_8",
+		"chapter": "제 1장 : 초원 수색",
+		"stage_number": 9,
+		"level_req": 17,
 		"difficulty": "★★★★★",
-		"desc": "봉인된 심연의 문에서 쏟아져 나오는 몬스터 군단. 수련한 무공으로 군단을 돌파하세요.",
-		"monster_types": ["감염자", "거대 감염자 (보스)"],
-		"rewards": {"gold": 3000, "xp": 350, "items": []},
+		"desc": "초원 외곽 전역에서 강화된 정예들이 쉬지 않고 등장합니다.",
+		"monster_types": ["정예 뮤턴트", "뮤턴트", "뮤턴트 군주 (보스)"],
+		"monster_pool": ["elite", "mutant"],
+		"boss_id": "mutant_lord",
+		"first_boss_time": 140.0,
+		"boss_interval": 44.0,
+		"enemy_hp_multiplier": 2.10,
+		"enemy_attack_multiplier": 1.55,
+		"enemy_speed_multiplier": 1.18,
+		"spawn_interval_start": 0.62,
+		"spawn_interval_min": 0.38,
+		"spawn_ramp_seconds": 140.0,
+		"burst_size": 4,
+		"boss_hp_multiplier": 3.30,
+		"boss_attack_multiplier": 2.05,
+		"rewards": {"xp": 580, "items": ["강화석 x14"]},
+		"scene": "res://scenes/stages/stage_grassland.tscn",
+		"cleared": false
+	},
+	"stage_10": {
+		"id": "stage_10",
+		"name": "초원 외곽 · 10단계",
+		"art_key": "grassland",
+		"requires_clear": "stage_9",
+		"chapter": "제 1장 : 초원 수색",
+		"stage_number": 10,
+		"level_req": 20,
+		"difficulty": "★★★★★",
+		"desc": "같은 초원 외곽에서 군주와 끝없는 군단을 돌파하는 최종 시험입니다.",
+		"monster_types": ["빠른 좀비", "정예 뮤턴트", "뮤턴트", "뮤턴트 군주 (보스)"],
+		"monster_pool": ["fast_zombie", "elite", "mutant"],
+		"boss_id": "mutant_lord",
+		"first_boss_time": 135.0,
+		"boss_interval": 42.0,
+		"enemy_hp_multiplier": 2.35,
+		"enemy_attack_multiplier": 1.70,
+		"enemy_speed_multiplier": 1.22,
+		"spawn_interval_start": 0.58,
+		"spawn_interval_min": 0.35,
+		"spawn_ramp_seconds": 135.0,
+		"burst_size": 4,
+		"boss_hp_multiplier": 3.85,
+		"boss_attack_multiplier": 2.30,
+		"rewards": {"xp": 700, "items": ["강화석 x18"]},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	}
@@ -330,10 +578,10 @@ var all_upgrades: Array[Dictionary] = [
 
 # --- Quests & Achievements ---
 var quests: Array[Dictionary] = [
-	{"id": "q_first_battle", "title": "첫 출격 준비", "desc": "전투 스테이지에 1회 출격하여 몬스터 10마리 처치", "target": 10, "current": 0, "reward_gold": 500, "reward_gems": 0, "claimed": false},
-	{"id": "q_slay_50", "title": "몬스터 사냥꾼", "desc": "누적 몬스터 50마리 처치", "target": 50, "current": 0, "reward_gold": 1200, "reward_gems": 0, "claimed": false},
-	{"id": "q_upgrade_char", "title": "성장의 첫걸음", "desc": "캐릭터 1회 레벨업 진행하기", "target": 1, "current": 0, "reward_gold": 800, "reward_gems": 0, "claimed": false},
-	{"id": "q_reach_time", "title": "생존의 달인", "desc": "전투에서 2분 이상 생존하기", "target": 120, "current": 0, "reward_gold": 1500, "reward_gems": 0, "claimed": false}
+	{"id": "q_first_battle", "title": "첫 출격 준비", "desc": "전투 스테이지에 1회 출격하여 몬스터 10마리 처치", "target": 10, "current": 0, "reward_gems": 50, "claimed": false},
+	{"id": "q_slay_50", "title": "몬스터 사냥꾼", "desc": "누적 몬스터 50마리 처치", "target": 50, "current": 0, "reward_gems": 120, "claimed": false},
+	{"id": "q_upgrade_char", "title": "성장의 첫걸음", "desc": "캐릭터 1회 레벨업 진행하기", "target": 1, "current": 0, "reward_gems": 80, "claimed": false},
+	{"id": "q_reach_time", "title": "생존의 달인", "desc": "전투에서 2분 이상 생존하기", "target": 120, "current": 0, "reward_gems": 150, "claimed": false}
 ]
 
 # --- Last Battle Summary Cache ---
@@ -342,7 +590,20 @@ var last_battle_result: Dictionary = {
 	"time": 0.0,
 	"kills": 0,
 	"survival_level": 1,
-	"gold_earned": 0,
+	"survival_level_before": 1,
+	"hero_stats_before": {},
+	"hero_stats_after": {},
+	"hero_skills_before": {},
+	"hero_skills_after": {},
+	"hero_id": FIGHTER_ID,
+	"hero_xp_earned": 0,
+	"hero_level_before": 1,
+	"hero_xp_before": 0,
+	"hero_xp_to_next_before": EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next,
+	"hero_level_after": 1,
+	"hero_xp_after": 0,
+	"hero_xp_to_next_after": EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next,
+	"hero_level_ups": 0,
 	"items_earned": []
 }
 
@@ -360,10 +621,12 @@ var _default_runtime_template: Dictionary = {}
 var _profile_playtime_accumulator: float = 0.0
 var _save_in_progress := false
 var _primary_save_valid := false
-var _direct_growth_migration_pending := false
 var _economy_migration_pending := false
+var _char01_stats_migration_pending := false
 var _processed_rewarded_ad_requests: Dictionary = {}
 var _pending_rewarded_ad_requests: Dictionary = {}
+var _pending_rewarded_ad_contexts: Dictionary = {}
+var last_character_ad_result: Dictionary = {}
 
 func _ready():
 	for character in CharacterRegistry.all():
@@ -372,25 +635,25 @@ func _ready():
 			definition["id"] = character.id
 			characters[character.id] = definition
 	_migrate_character_attributes()
-	_migrate_direct_gold_growth()
 	_migrate_character_progress()
 	_ensure_character_equipment_entries()
 	_ensure_default_boots_item()
 	_set_character_skill_set(get_leader_id())
 	play_coin_last_regen_at = _now_unix()
 	rewarded_ad_day_key = _get_kst_day_key(play_coin_last_regen_at)
+	character_ad_day_key = rewarded_ad_day_key
 	_default_runtime_template = _serialize_runtime_state()
 	add_child(character_slot_manager)
-	_direct_growth_migration_pending = false
 	var loaded_existing_save := load_from_disk()
 	_migrate_character_attributes()
-	_migrate_direct_gold_growth()
 	_migrate_character_progress()
+	if loaded_existing_save:
+		_migrate_char01_warrior_stats()
 	_migrate_skill_loadout(skill_loadout)
 	_ensure_character_equipment_entries()
 	_ensure_default_boots_item()
 	recalculate_party_stats()
-	if loaded_existing_save and (_direct_growth_migration_pending or _economy_migration_pending):
+	if loaded_existing_save and (_economy_migration_pending or _char01_stats_migration_pending):
 		call_deferred("save_to_disk")
 
 func _process(delta: float):
@@ -423,6 +686,10 @@ func _migrate_character_attributes():
 		character["attributes"] = attributes
 		character["stat_points"] = max(0, int(character.get("stat_points", 0)))
 		character["stat_points_spent"] = max(0, int(character.get("stat_points_spent", 0)))
+		var skill_slot_unlocks: Dictionary = character.get("skill_slot_unlocks", {})
+		for slot in ["d", "f"]:
+			skill_slot_unlocks[slot] = bool(skill_slot_unlocks.get(slot, false))
+		character["skill_slot_unlocks"] = skill_slot_unlocks
 		# Legacy character levels granted raw base stats. Convert each old level
 		# into one unspent permanent attribute point exactly once.
 		if not bool(character.get("growth_migration_v2", false)):
@@ -430,25 +697,50 @@ func _migrate_character_attributes():
 			character["growth_migration_v2"] = true
 		character["level"] = maxi(1, int(character.get("level", 1)))
 
-func _migrate_direct_gold_growth():
-	for char_id in characters:
-		var character: Dictionary = characters[char_id]
-		if bool(character.get("direct_gold_growth_migration_v3", false)):
+## char01을 궁수형 분포에서 전사형 분포로 한 번만 이전한다.
+## 기존 저장의 능력치에서 이미 투자한 포인트(현재값 - 당시 기본값)는 그대로 보존한다.
+func _migrate_char01_warrior_stats() -> void:
+	var migrated := false
+	if characters.has("char01") and characters["char01"] is Dictionary:
+		if _apply_char01_warrior_stats(characters["char01"]):
+			migrated = true
+	for profile_id in character_profiles:
+		var profile_value: Variant = character_profiles[profile_id]
+		if not profile_value is Dictionary:
 			continue
-		var unused_points := maxi(0, int(character.get("stat_points", 0)))
-		var historical_spent := maxi(0, int(character.get("stat_points_spent", 0)))
-		var legacy_point_value := 100 + floori(float(historical_spent) / 12.0) * 100
-		if unused_points > 0:
-			player_gold += unused_points * legacy_point_value
-		character["stat_points"] = 0
-		var defaults := StatManager.get_default_stats(str(char_id), character)
-		var attributes: Dictionary = character.get("attributes", defaults)
-		var total_upgrades := 0
-		for stat_name in StatManager.STAT_KEYS:
-			total_upgrades += maxi(0, int(attributes.get(stat_name, defaults[stat_name])) - int(defaults[stat_name]))
-		character["stat_points_spent"] = total_upgrades
-		character["direct_gold_growth_migration_v3"] = true
-		_direct_growth_migration_pending = true
+		var profile: Dictionary = profile_value
+		var state_value: Variant = profile.get("state", {})
+		if not state_value is Dictionary:
+			continue
+		var state: Dictionary = state_value
+		var state_characters_value: Variant = state.get("characters", {})
+		if not state_characters_value is Dictionary:
+			continue
+		var state_characters: Dictionary = state_characters_value
+		if not state_characters.has("char01") or not state_characters["char01"] is Dictionary:
+			continue
+		if _apply_char01_warrior_stats(state_characters["char01"]):
+			migrated = true
+	if migrated:
+		_char01_stats_migration_pending = true
+
+
+func _apply_char01_warrior_stats(character: Dictionary) -> bool:
+	if int(character.get("warrior_stats_version", 0)) >= CHAR01_WARRIOR_STATS_VERSION:
+		return false
+	var stored_base_value: Variant = character.get("base_attributes", {})
+	var stored_base: Dictionary = stored_base_value if stored_base_value is Dictionary else {}
+	var attributes_value: Variant = character.get("attributes", {})
+	var attributes: Dictionary = attributes_value if attributes_value is Dictionary else {}
+	for stat_name in StatManager.STAT_KEYS:
+		var previous_base := int(stored_base.get(stat_name, CHAR01_LEGACY_BASE.get(stat_name, 1)))
+		var invested := maxi(0, int(attributes.get(stat_name, previous_base)) - previous_base)
+		attributes[stat_name] = int(CHAR01_WARRIOR_BASE[stat_name]) + invested
+	character["attributes"] = attributes
+	character["base_attributes"] = CHAR01_WARRIOR_BASE.duplicate(true)
+	character.merge(CHAR01_WARRIOR_COMBAT.duplicate(true), true)
+	character["warrior_stats_version"] = CHAR01_WARRIOR_STATS_VERSION
+	return true
 
 func _migrate_character_progress() -> void:
 	var base_xp := maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next))
@@ -735,39 +1027,98 @@ func get_character_xp_to_next(char_id: String = "") -> int:
 		return maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next))
 	return maxi(1, int(characters[target_id].get("character_xp_to_next", EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next)))
 
-func get_character_xp_per_purchase() -> int:
-	return maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.xp_per_purchase))
-
-func get_character_experience_purchase_cost(char_id: String) -> int:
-	if not characters.has(char_id):
-		return 0
-	var base_cost := float(EXPERIENCE_PURCHASE_CONFIG.base_cost)
-	var growth_rate := float(EXPERIENCE_PURCHASE_CONFIG.growth_rate)
-	return maxi(1, ceili(base_cost * pow(growth_rate, float(get_character_growth_level(char_id)))))
-
-func has_permanent_upgrade_available(char_id: String = "") -> bool:
+func get_character_experience_ad_xp(char_id: String = "") -> int:
 	var target_id := char_id if not char_id.is_empty() else get_leader_id()
-	var cost := get_character_experience_purchase_cost(target_id)
-	return cost > 0 and player_gold >= cost
+	return maxi(1, floori(float(get_character_xp_to_next(target_id)) * 0.5))
 
-func purchase_character_experience(char_id: String) -> bool:
-	if not characters.has(char_id):
+## Permanent character growth purchases use the same progression path as
+## result/ad XP.  Keeping the amount and price here prevents the growth popup
+## from displaying a value that is different from the committed profile data.
+func get_character_xp_per_purchase() -> int:
+	return 25
+
+func get_character_experience_purchase_cost(char_id: String = "") -> int:
+	var target_id := char_id if not char_id.is_empty() else get_leader_id()
+	if not characters.has(target_id):
+		return 0
+	return 800
+
+func purchase_character_experience(char_id: String = "") -> bool:
+	var target_id := char_id if not char_id.is_empty() else get_leader_id()
+	if not characters.has(target_id):
 		return false
-	var cost := get_character_experience_purchase_cost(char_id)
-	if cost <= 0 or player_gold < cost:
+	var cost: int = get_character_experience_purchase_cost(target_id)
+	var amount: int = get_character_xp_per_purchase()
+	if cost <= 0 or amount <= 0 or player_gold < cost:
 		return false
-	var character: Dictionary = characters[char_id]
+	var previous_gold: int = player_gold
+	var previous_character: Dictionary = characters[target_id].duplicate(true)
+	var previous_quests: Array[Dictionary] = quests.duplicate(true)
+	var previous_profile_state: Dictionary = {}
+	if not active_character_id.is_empty() and character_profiles.has(active_character_id):
+		var profile: Dictionary = character_profiles[active_character_id]
+		var state_value: Variant = profile.get("state", {})
+		if state_value is Dictionary:
+			previous_profile_state = state_value.duplicate(true)
 	player_gold -= cost
-	var current_xp := get_character_current_xp(char_id) + get_character_xp_per_purchase()
-	var xp_to_next := get_character_xp_to_next(char_id)
-	var total_level := get_character_total_level(char_id)
-	var level_ups := 0
-	while current_xp >= xp_to_next:
-		current_xp -= xp_to_next
+	grant_character_experience(target_id, amount)
+	currency_changed.emit(player_gold, player_gems)
+	if not save_to_disk():
+		player_gold = previous_gold
+		characters[target_id] = previous_character
+		quests = previous_quests
+		if not previous_profile_state.is_empty() and character_profiles.has(active_character_id):
+			character_profiles[active_character_id]["state"] = previous_profile_state
+		recalculate_party_stats()
+		data_updated.emit()
+		currency_changed.emit(player_gold, player_gems)
+		return false
+	return true
+
+## Result-screen progression is based only on the player's contribution during
+## the run.  Keep this separate from the gold formula so first-clear rewards,
+## item rewards, and gold bonuses never inflate hero experience.
+func get_battle_contribution_experience(kills: int, time_sec: float) -> int:
+	return maxi(0, maxi(0, kills) * 12 + int(maxf(0.0, time_sec) * 3.0))
+
+func _character_progress_snapshot(char_id: String) -> Dictionary:
+	return {
+		"level": get_character_total_level(char_id),
+		"xp": get_character_current_xp(char_id),
+		"xp_to_next": get_character_xp_to_next(char_id)
+	}
+
+## Applies result XP to the persistent hero profile.  Runtime survival levels
+## intentionally remain separate and are reset by begin_survival_run().
+func grant_character_experience(char_id: String, amount: int) -> Dictionary:
+	var before := _character_progress_snapshot(char_id)
+	var earned := maxi(0, amount)
+	var applied := earned
+	if applied <= 0 or not characters.has(char_id):
+		var unchanged: Dictionary = before.duplicate(true)
+		unchanged["level_before"] = before.level
+		unchanged["xp_before"] = before.xp
+		unchanged["xp_to_next_before"] = before.xp_to_next
+		unchanged["level_ups"] = 0
+		unchanged["xp_earned"] = 0
+		unchanged["level_after"] = before.level
+		unchanged["xp_after"] = before.xp
+		unchanged["xp_to_next_after"] = before.xp_to_next
+		return unchanged
+	var character: Dictionary = characters[char_id]
+	var current_xp: int = int(before.get("xp", 0))
+	var xp_to_next: int = maxi(1, int(before.get("xp_to_next", 1)))
+	var total_level: int = maxi(1, int(before.get("level", 1)))
+	var level_ups: int = 0
+	while current_xp + applied >= xp_to_next:
+		var needed: int = xp_to_next - current_xp
+		applied -= needed
+		current_xp = 0
 		total_level += 1
 		level_ups += 1
 		xp_to_next = maxi(1, ceili(float(xp_to_next) * float(EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
 		_apply_character_level_growth(char_id, character)
+	current_xp += applied
 	character["level"] = total_level
 	character["growth_level"] = total_level - 1
 	character["character_xp"] = current_xp
@@ -776,10 +1127,38 @@ func purchase_character_experience(char_id: String) -> bool:
 	if level_ups > 0:
 		_update_quest_progress("q_upgrade_char", level_ups)
 	recalculate_party_stats()
-	currency_changed.emit(player_gold, player_gems)
+	_sync_active_profile_character(char_id)
+	# Notify every open screen immediately; callers may still persist the
+	# transaction and publish their specialized result payload afterward.
 	data_updated.emit()
-	save_to_disk()
-	return true
+	return {
+		"level_before": before.level,
+		"xp_before": before.xp,
+		"xp_to_next_before": before.xp_to_next,
+		"level_ups": level_ups,
+		"xp_earned": earned,
+		"level_after": total_level,
+		"xp_after": current_xp,
+		"xp_to_next_after": xp_to_next
+	}
+
+func _sync_active_profile_character(char_id: String) -> void:
+	if active_character_id.is_empty() or not character_profiles.has(active_character_id):
+		return
+	var profile: Dictionary = character_profiles[active_character_id]
+	if str(profile.get("class_id", "")) != char_id or not characters.has(char_id):
+		return
+	var state_value: Variant = profile.get("state", {})
+	var state: Dictionary = state_value if state_value is Dictionary else {}
+	var state_characters_value: Variant = state.get("characters", {})
+	var state_characters: Dictionary = state_characters_value if state_characters_value is Dictionary else {}
+	state_characters[char_id] = characters[char_id].duplicate(true)
+	state["characters"] = state_characters
+	profile["state"] = state
+
+func has_permanent_upgrade_available(char_id: String = "") -> bool:
+	var target_id := char_id if not char_id.is_empty() else get_leader_id()
+	return characters.has(target_id) and character_ad_views_today < CHARACTER_EXPERIENCE_AD_DAILY_LIMIT
 
 func _apply_character_level_growth(char_id: String, character: Dictionary) -> void:
 	var attributes: Dictionary = character.get("attributes", StatManager.get_default_stats(char_id, character)).duplicate(true)
@@ -845,7 +1224,7 @@ func _ensure_default_boots_item() -> void:
 func _set_character_skill_set(character_class_id: String):
 	skill_meta = CHARACTER_SKILL_DATABASE.get_skill_set(character_class_id)
 	skill_levels = CHARACTER_SKILL_DATABASE.get_default_levels(character_class_id)
-	skill_loadout = CHARACTER_SKILL_DATABASE.get_default_loadout(character_class_id)
+	skill_loadout = CHARACTER_SKILL_DATABASE.get_starting_loadout(character_class_id)
 	_built_in_motions.clear()
 	_starting_combat_skills.clear()
 	_shop_combat_skills.clear()
@@ -867,30 +1246,6 @@ func _set_character_skill_set(character_class_id: String):
 	for skill_id in skill_meta:
 		skill_cooldowns[skill_id] = float(skill_meta[skill_id].get("base_cd", 1.0))
 
-func level_up_skill(skill_key: String) -> bool:
-	if not is_combat_skill_owned(skill_key) or not skill_levels.has(skill_key) or not skill_meta.get(skill_key, {}).has("cost_base"):
-		return false
-	var cur_lvl = skill_levels[skill_key]
-	if cur_lvl >= 10:
-		return false
-
-	var meta = skill_meta[skill_key]
-	var cost = meta.cost_base * cur_lvl
-	if player_gold < cost:
-		return false
-
-	player_gold -= cost
-	skill_levels[skill_key] = cur_lvl + 1
-
-	# update cooldown in dictionary
-	var new_cd = max(0.5, meta.base_cd - (meta.cd_step * (skill_levels[skill_key] - 1)))
-	skill_cooldowns[skill_key] = new_cd
-
-	currency_changed.emit(player_gold, player_gems)
-	data_updated.emit()
-	save_to_disk()
-	return true
-
 func get_equipped_skill(slot: String) -> String:
 	var raw_id := str(skill_loadout.get(slot, ""))
 	var id := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(get_leader_id(), slot, raw_id)
@@ -899,6 +1254,13 @@ func get_equipped_skill(slot: String) -> String:
 func is_combat_skill_owned(skill_id: String) -> bool:
 	if _starting_combat_skills.has(skill_id):
 		return true
+	var character_class_id := get_leader_id()
+	var character: Dictionary = characters.get(character_class_id, {})
+	var unlocks: Dictionary = character.get("skill_slot_unlocks", {})
+	var defaults: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(character_class_id)
+	for slot in ["d", "f"]:
+		if str(defaults.get(slot, "")) == skill_id:
+			return bool(unlocks.get(slot, false))
 	var clip := str(_shop_combat_skills.get(skill_id, ""))
 	return not clip.is_empty() and owns_skill_motion(clip)
 
@@ -927,7 +1289,7 @@ func equip_skill(slot: String, skill_id: String) -> bool:
 	save_to_disk()
 	return true
 
-func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictionary) -> Dictionary:
+func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictionary, unlocked_slots: Dictionary = {}) -> Dictionary:
 	var slots: Array = CHARACTER_SKILL_DATABASE.COMBAT_SLOTS
 	var defaults := CHARACTER_SKILL_DATABASE.get_default_loadout(character_class_id)
 	var class_skill_set := CHARACTER_SKILL_DATABASE.get_skill_set(character_class_id)
@@ -951,7 +1313,8 @@ func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictiona
 		var key := str(slot)
 		var normalized := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
 			character_class_id, key, str(source.get(key, "")))
-		if _is_skill_equippable_for_class(character_class_id, normalized, class_skill_set) and not assigned.has(normalized):
+		var is_unlocked_character_slot := key in ["d", "f"] and bool(unlocked_slots.get(key, false)) and normalized == str(defaults.get(key, ""))
+		if (_is_skill_equippable_for_class(character_class_id, normalized, class_skill_set) or is_unlocked_character_slot) and not assigned.has(normalized):
 			result[key] = normalized
 			assigned[normalized] = true
 	for slot in slots:
@@ -959,8 +1322,16 @@ func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictiona
 		if not result[key].is_empty():
 			continue
 		# D/F were introduced after the old saves. Keep them empty unless the
-		# profile explicitly saved a skill for them.
+		# profile explicitly saved a skill for them. A purchased slot also gets
+		# its canonical default back if an older save omitted the loadout key.
 		if key in ["d", "f"]:
+			if bool(unlocked_slots.get(key, false)):
+				var unlocked_default := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
+					character_class_id, key, str(defaults.get(key, "")))
+				if not unlocked_default.is_empty() and (_is_skill_equippable_for_class(character_class_id, unlocked_default, class_skill_set) or str(defaults.get(key, "")) == unlocked_default):
+					if not assigned.has(unlocked_default):
+						result[key] = unlocked_default
+						assigned[unlocked_default] = true
 			continue
 		var default_skill := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
 			character_class_id, key, str(defaults.get(key, "")))
@@ -976,7 +1347,7 @@ func _is_skill_equippable_for_class(character_class_id: String, skill_id: String
 	var meta: Dictionary = class_skill_set[skill_id]
 	if str(meta.get("cast_type", "passive")) in ["passive", "unassigned"]:
 		return false
-	var defaults := CHARACTER_SKILL_DATABASE.get_default_loadout(character_class_id)
+	var defaults := CHARACTER_SKILL_DATABASE.get_starting_loadout(character_class_id)
 	if defaults.values().has(skill_id):
 		return true
 	var character := CharacterRegistry.get_by_id(character_class_id)
@@ -989,7 +1360,9 @@ func _is_skill_equippable_for_class(character_class_id: String, skill_id: String
 
 
 func _migrate_skill_loadout(saved_loadout: Dictionary):
-	skill_loadout = resolve_profile_loadout(get_leader_id(), saved_loadout)
+	var active_character: Dictionary = characters.get(get_leader_id(), {})
+	var unlocked_slots: Dictionary = active_character.get("skill_slot_unlocks", {})
+	skill_loadout = resolve_profile_loadout(get_leader_id(), saved_loadout, unlocked_slots)
 
 func get_skill_damage_multiplier(skill_key: String) -> float:
 	if not skill_meta.has(skill_key):
@@ -1005,10 +1378,15 @@ func get_skill_damage_multiplier(skill_key: String) -> float:
 
 func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 	var new_stage_record := time_sec > get_stage_best_survival(current_selected_stage_id)
-	var stage = stages.get(current_selected_stage_id, stages["stage_1"])
+	var completed_stage_id := current_selected_stage_id
+	var stage = stages.get(completed_stage_id, stages["stage_1"])
 	var first_clear = won and not stage.get("cleared", false)
 
 	var base_gold = int(round((kills * 12 + int(time_sec * 3.0)) * (1.0 + get_survival_bonus("gold"))))
+	var hero_id := get_leader_id()
+	var hero_progress := grant_character_experience(hero_id, get_battle_contribution_experience(kills, time_sec))
+	var hero_stats_after := _snapshot_hero_stats(hero_id)
+	var hero_skills_after := get_profile_skill_loadout(hero_id).duplicate(true)
 	var earned_items: Array[String] = []
 
 	if won:
@@ -1040,12 +1418,33 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 		active_profile["best_survival_time"] = max(previous_best_time, time_sec)
 		active_profile["best_survival_level"] = max(previous_best_level, player_level)
 	_record_stage_survival(time_sec)
+	# A cleared stage advances the single chapter track to the next sub-stage.
+	# Keep the result screen tied to the completed stage while the next visit to
+	# the stage screen opens the newly unlocked 1-x entry automatically.
+	if won:
+		var next_stage_id := get_next_stage_id(completed_stage_id)
+		if not next_stage_id.is_empty():
+			current_selected_stage_id = next_stage_id
 	last_battle_result = {
 		"won": won,
 		"time": time_sec,
 		"kills": kills,
 		"survival_level": player_level,
+		"survival_level_before": survival_level_start,
+		"hero_stats_before": run_hero_stats_before.duplicate(true),
+		"hero_stats_after": hero_stats_after,
+		"hero_skills_before": run_hero_skills_before.duplicate(true),
+		"hero_skills_after": hero_skills_after,
 		"gold_earned": base_gold,
+		"hero_id": hero_id,
+		"hero_xp_earned": int(hero_progress.get("xp_earned", 0)),
+		"hero_level_before": int(hero_progress.get("level_before", 1)),
+		"hero_xp_before": int(hero_progress.get("xp_before", 0)),
+		"hero_xp_to_next_before": int(hero_progress.get("xp_to_next_before", 1)),
+		"hero_level_after": int(hero_progress.get("level_after", 1)),
+		"hero_xp_after": int(hero_progress.get("xp_after", 0)),
+		"hero_xp_to_next_after": int(hero_progress.get("xp_to_next_after", 1)),
+		"hero_level_ups": int(hero_progress.get("level_ups", 0)),
 		"cards_earned": [],
 		"items_earned": earned_items,
 		"stage_name": stage.name,
@@ -1076,10 +1475,25 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 		profile["best_survival_level"] = maxi(previous_level, player_level)
 	_record_stage_survival(time_sec)
 	var stage: Dictionary = stages.get(current_selected_stage_id, {})
+	var hero_id := get_leader_id()
+	var hero_progress := grant_character_experience(hero_id, get_battle_contribution_experience(kills, time_sec))
+	var hero_stats_after := _snapshot_hero_stats(hero_id)
+	var hero_skills_after := get_profile_skill_loadout(hero_id).duplicate(true)
 	player_gold += paid_gold
 	last_battle_result = {
 		"won": returned_to_town, "returned": returned_to_town, "time": time_sec,
-		"kills": kills, "survival_level": player_level, "gold_earned": paid_gold,
+		"kills": kills, "survival_level": player_level, "survival_level_before": survival_level_start, "gold_earned": paid_gold,
+		"hero_stats_before": run_hero_stats_before.duplicate(true), "hero_stats_after": hero_stats_after,
+		"hero_skills_before": run_hero_skills_before.duplicate(true), "hero_skills_after": hero_skills_after,
+		"hero_id": hero_id,
+		"hero_xp_earned": int(hero_progress.get("xp_earned", 0)),
+		"hero_level_before": int(hero_progress.get("level_before", 1)),
+		"hero_xp_before": int(hero_progress.get("xp_before", 0)),
+		"hero_xp_to_next_before": int(hero_progress.get("xp_to_next_before", 1)),
+		"hero_level_after": int(hero_progress.get("level_after", 1)),
+		"hero_xp_after": int(hero_progress.get("xp_after", 0)),
+		"hero_xp_to_next_after": int(hero_progress.get("xp_to_next_after", 1)),
+		"hero_level_ups": int(hero_progress.get("level_ups", 0)),
 		"gold_found": GameManager.dungeon_gold,
 		"cards_earned": [], "items_earned": [], "stage_name": stage.get("name", "무한 던전"),
 		"difficulty": stage.get("difficulty", ""),
@@ -1132,6 +1546,12 @@ func is_stage_unlocked(stage_id: String) -> bool:
 		return false
 	var prerequisite := str(stages[stage_id].get("requires_clear", ""))
 	return prerequisite.is_empty() or bool(stages.get(prerequisite, {}).get("cleared", false))
+
+func get_next_stage_id(stage_id: String) -> String:
+	for candidate_id in stages:
+		if str(stages[candidate_id].get("requires_clear", "")) == stage_id:
+			return str(candidate_id)
+	return ""
 
 func get_stage_lock_reason(stage_id: String) -> String:
 	var prerequisite := str(stages.get(stage_id, {}).get("requires_clear", ""))
@@ -1305,7 +1725,9 @@ func is_bestiary_unlocked(monster_id: String) -> bool:
 
 func begin_survival_run():
 	battle_damage_by_source.clear()
+	_capture_run_hero_snapshot()
 	player_level = 1
+	survival_level_start = player_level
 	player_current_xp = 0
 	player_xp_to_next = 10
 	attack_damage_mult = 1.0
@@ -1320,6 +1742,21 @@ func begin_survival_run():
 		skill_levels[skill_key] = 1
 		skill_cooldowns[skill_key] = float(meta.base_cd)
 	recalculate_party_stats()
+
+func _capture_run_hero_snapshot() -> void:
+	var hero_id := get_leader_id()
+	run_hero_stats_before = _snapshot_hero_stats(hero_id)
+	run_hero_skills_before = get_profile_skill_loadout(hero_id).duplicate(true)
+
+func _snapshot_hero_stats(hero_id: String) -> Dictionary:
+	var profile := get_character_profile(hero_id)
+	if profile.is_empty():
+		return {}
+	var stats := get_profile_stat_manager(profile)
+	var snapshot: Dictionary = {}
+	for stat_key in StatManager.STAT_KEYS:
+		snapshot[str(stat_key)] = stats.get_stat(str(stat_key))
+	return snapshot
 
 func end_survival_run():
 	begin_survival_run()
@@ -1457,6 +1894,10 @@ func _refresh_account_economy(now_unix: int) -> bool:
 		rewarded_ad_day_key = today_key
 		rewarded_ad_views_today = 0
 		changed = true
+	if character_ad_day_key != today_key:
+		character_ad_day_key = today_key
+		character_ad_views_today = 0
+		changed = true
 	return changed
 
 func _save_refreshed_account_economy(now_unix: int) -> void:
@@ -1480,28 +1921,45 @@ func get_play_coin_wallet_info(now_unix: int = -1) -> Dictionary:
 		"ads_remaining": -1
 	}
 
+func get_character_experience_ad_info(now_unix: int = -1) -> Dictionary:
+	var timestamp := _now_unix() if now_unix < 0 else now_unix
+	_save_refreshed_account_economy(timestamp)
+	return {
+		"ads_used": character_ad_views_today,
+		"ads_limit": CHARACTER_EXPERIENCE_AD_DAILY_LIMIT,
+		"ads_remaining": maxi(0, CHARACTER_EXPERIENCE_AD_DAILY_LIMIT - character_ad_views_today)
+	}
+
 func can_enter_dungeon() -> bool:
 	get_play_coin_wallet_info()
 	return play_coins > 0
 
-func reserve_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
+func reserve_rewarded_ad_reward(reward_type: String, request_id: int, context_id: String = "") -> bool:
 	var now_unix := _now_unix()
 	_save_refreshed_account_economy(now_unix)
 	if request_id <= 0 or _processed_rewarded_ad_requests.has(request_id):
 		return false
 	if _pending_rewarded_ad_requests.has(request_id):
 		return false
-	if reward_type not in ["play_coin", "diamonds"]:
+	if reward_type not in ["play_coin", "diamonds", "skill_slot_diamonds", "character_experience"]:
 		return false
 	if reward_type == "play_coin" and play_coins >= PLAY_COIN_CAP:
 		return false
+	if reward_type == "character_experience":
+		if context_id.is_empty() or not characters.has(context_id):
+			return false
+		if character_ad_views_today >= CHARACTER_EXPERIENCE_AD_DAILY_LIMIT:
+			return false
 	_pending_rewarded_ad_requests[request_id] = reward_type
+	if not context_id.is_empty():
+		_pending_rewarded_ad_contexts[request_id] = context_id
 	play_coin_wallet_changed.emit()
 	return true
 
 func cancel_rewarded_ad_reward(request_id: int) -> void:
 	if not _pending_rewarded_ad_requests.erase(request_id):
 		return
+	_pending_rewarded_ad_contexts.erase(request_id)
 	_save_refreshed_account_economy(_now_unix())
 	play_coin_wallet_changed.emit()
 
@@ -1520,24 +1978,55 @@ func grant_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
 	var previous_last_regen := play_coin_last_regen_at
 	var previous_gems := player_gems
 	var previous_views := rewarded_ad_views_today
+	var previous_character_views := character_ad_views_today
+	var character_id := str(_pending_rewarded_ad_contexts.get(request_id, ""))
+	var previous_character: Dictionary = characters.get(character_id, {}).duplicate(true) if characters.has(character_id) else {}
+	var previous_active_profile_state: Dictionary = {}
+	if reward_type == "character_experience" and not active_character_id.is_empty() and character_profiles.has(active_character_id):
+		var active_profile: Dictionary = character_profiles[active_character_id]
+		var active_state_value: Variant = active_profile.get("state", {})
+		if active_state_value is Dictionary:
+			previous_active_profile_state = active_state_value.duplicate(true)
+	var previous_quests: Array[Dictionary] = quests.duplicate(true)
+	var previous_character_result: Dictionary = last_character_ad_result.duplicate(true)
 	_pending_rewarded_ad_requests.erase(request_id)
+	_pending_rewarded_ad_contexts.erase(request_id)
 	if reward_type == "play_coin":
 		play_coins += REWARDED_AD_COIN_REWARD
 	elif reward_type == "diamonds":
 		player_gems += REWARDED_AD_GEM_REWARD
+	elif reward_type == "skill_slot_diamonds":
+		player_gems += SKILL_SLOT_AD_GEM_REWARD
+	elif reward_type == "character_experience":
+		if character_id.is_empty() or not characters.has(character_id) or character_ad_views_today >= CHARACTER_EXPERIENCE_AD_DAILY_LIMIT:
+			return false
+		last_character_ad_result = grant_character_experience(character_id, get_character_experience_ad_xp(character_id))
 	else:
 		push_error("Unsupported rewarded-ad reward type: %s" % reward_type)
 		return false
-	rewarded_ad_views_today += 1
+	if reward_type != "character_experience":
+		rewarded_ad_views_today += 1
+	else:
+		character_ad_views_today += 1
 	_processed_rewarded_ad_requests[request_id] = true
 	play_coin_wallet_changed.emit()
-	if reward_type == "diamonds":
+	if reward_type in ["diamonds", "skill_slot_diamonds"]:
 		currency_changed.emit(player_gold, player_gems)
+	if reward_type == "character_experience":
+		data_updated.emit()
 	if not save_to_disk():
 		play_coins = previous_coins
 		play_coin_last_regen_at = previous_last_regen
 		player_gems = previous_gems
 		rewarded_ad_views_today = previous_views
+		character_ad_views_today = previous_character_views
+		if reward_type == "character_experience" and characters.has(character_id):
+			characters[character_id] = previous_character
+			if not previous_active_profile_state.is_empty() and character_profiles.has(active_character_id):
+				character_profiles[active_character_id]["state"] = previous_active_profile_state
+			quests = previous_quests
+			last_character_ad_result = previous_character_result
+			recalculate_party_stats()
 		_processed_rewarded_ad_requests.erase(request_id)
 		play_coin_wallet_changed.emit()
 		currency_changed.emit(player_gold, player_gems)
@@ -1590,14 +2079,20 @@ func _apply_runtime_state(data: Dictionary):
 
 	if int(data.get("skill_loadout_version", 1)) >= SKILL_LOADOUT_VERSION and data.has("skill_loadout") and data["skill_loadout"] is Dictionary:
 		skill_loadout = data["skill_loadout"].duplicate(true)
+	var saved_loadout_for_migration: Dictionary = data.get("skill_loadout", {}) if data.get("skill_loadout", {}) is Dictionary else {}
 
 	if data.has("characters") and data["characters"] is Dictionary:
 		for character_id in data["characters"]:
 			if characters.has(character_id) and data["characters"][character_id] is Dictionary:
+				var saved_character_state: Dictionary = data["characters"][character_id]
+				if not saved_character_state.has("skill_slot_unlocks"):
+					var inferred_unlocks: Dictionary = {}
+					var character_default_loadout: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(str(character_id))
+					for slot in ["d", "f"]:
+						inferred_unlocks[slot] = str(saved_loadout_for_migration.get(slot, "")) == str(character_default_loadout.get(slot, "")) and not str(saved_loadout_for_migration.get(slot, "")).is_empty()
+					saved_character_state["skill_slot_unlocks"] = inferred_unlocks
 				if not data["characters"][character_id].has("growth_migration_v2"):
 					characters[character_id].erase("growth_migration_v2")
-				if not data["characters"][character_id].has("direct_gold_growth_migration_v3"):
-					characters[character_id].erase("direct_gold_growth_migration_v3")
 				if not data["characters"][character_id].has("character_progress_v1"):
 					characters[character_id].erase("character_progress_v1")
 				characters[character_id].merge(data["characters"][character_id], true)
@@ -1654,7 +2149,6 @@ func _apply_runtime_state(data: Dictionary):
 	if data.has("monster_kill_counts") and data["monster_kill_counts"] is Dictionary:
 		monster_kill_counts = data["monster_kill_counts"].duplicate(true)
 	_migrate_character_attributes()
-	_migrate_direct_gold_growth()
 	_migrate_character_progress()
 	_migrate_skill_loadout(skill_loadout)
 	recalculate_party_stats()
@@ -1673,7 +2167,79 @@ func get_profile_skill_loadout(profile_id: String) -> Dictionary:
 	var state: Dictionary = profile.get("state", {})
 	var saved: Variant = state.get("skill_loadout", {})
 	var saved_loadout: Dictionary = saved if saved is Dictionary else {}
-	return resolve_profile_loadout(class_id, saved_loadout)
+	var state_characters: Dictionary = state.get("characters", {})
+	var character_state: Dictionary = state_characters.get(class_id, {})
+	var unlocked_slots: Dictionary = character_state.get("skill_slot_unlocks", {})
+	if not character_state.has("skill_slot_unlocks"):
+		var legacy_defaults: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(class_id)
+		for slot in ["d", "f"]:
+			unlocked_slots[slot] = not str(saved_loadout.get(slot, "")).is_empty() and str(saved_loadout.get(slot, "")) == str(legacy_defaults.get(slot, ""))
+	return resolve_profile_loadout(class_id, saved_loadout, unlocked_slots)
+
+
+## Purchase the D/F skill slot for a specific hero profile. The skill itself is
+## the character's canonical D/F assignment; purchasing never changes the
+## shared skill shop and keeps the slot previewable before unlock.
+func buy_character_skill_slot(profile_id: String, slot: String) -> String:
+	var key := str(slot).to_lower()
+	if key not in ["d", "f"]:
+		return "이 슬롯은 구매할 수 없습니다."
+	var profile := get_character_profile(profile_id)
+	if profile.is_empty():
+		return "영웅 프로필을 찾을 수 없습니다."
+	var class_id := str(profile.get("class_id", FIGHTER_ID))
+	var defaults: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(class_id)
+	var skill_id := str(defaults.get(key, ""))
+	if skill_id.is_empty():
+		return "이 영웅에게 등록된 스킬이 없습니다."
+	var state: Dictionary = profile.get("state", {})
+	var state_characters: Dictionary = state.get("characters", {})
+	var character_state: Dictionary = state_characters.get(class_id, {})
+	if character_state.is_empty():
+		return "영웅 성장 데이터를 찾을 수 없습니다."
+	var unlocks: Dictionary = character_state.get("skill_slot_unlocks", {})
+	if bool(unlocks.get(key, false)):
+		return ""
+	if player_gems < CHARACTER_SKILL_SLOT_PRICE:
+		return "다이아가 부족합니다. (필요: %d 💎)" % CHARACTER_SKILL_SLOT_PRICE
+
+	var previous_gems := player_gems
+	player_gems -= CHARACTER_SKILL_SLOT_PRICE
+	var previous_unlocks: Dictionary = unlocks.duplicate(true)
+	
+	# Keep the selected profile's serialized state independent from the active
+	# runtime snapshot. If it is active, update both so the new skill is usable
+	# immediately in the next screen.
+	unlocks[key] = true
+	character_state["skill_slot_unlocks"] = unlocks
+	state_characters[class_id] = character_state
+	state["characters"] = state_characters
+	var profile_loadout_variant: Variant = state.get("skill_loadout", {})
+	var profile_loadout: Dictionary = profile_loadout_variant if profile_loadout_variant is Dictionary else {}
+	var previous_profile_loadout: Dictionary = profile_loadout.duplicate(true)
+	profile_loadout[key] = skill_id
+	state["skill_loadout"] = profile_loadout
+	profile["state"] = state
+	if profile_id == active_character_id:
+		if characters.has(class_id):
+			characters[class_id]["skill_slot_unlocks"] = unlocks.duplicate(true)
+		skill_loadout[key] = skill_id
+
+	if not save_to_disk():
+		player_gems = previous_gems
+		unlocks = previous_unlocks
+		character_state["skill_slot_unlocks"] = unlocks
+		state_characters[class_id] = character_state
+		state["characters"] = state_characters
+		state["skill_loadout"] = previous_profile_loadout
+		profile["state"] = state
+		if profile_id == active_character_id and characters.has(class_id):
+			characters[class_id]["skill_slot_unlocks"] = unlocks.duplicate(true)
+			_migrate_skill_loadout(skill_loadout)
+		return "구매 내용을 저장하지 못했습니다."
+	currency_changed.emit(player_gold, player_gems)
+	data_updated.emit()
+	return ""
 
 func get_profile_at_slot(slot_index: int) -> Dictionary:
 	var character_id: Variant = character_slot_manager.get_slot(slot_index)
@@ -1689,6 +2255,8 @@ func find_empty_character_slot() -> int:
 
 func get_profile_class_data(profile: Dictionary) -> Dictionary:
 	var class_id := str(profile.get("class_id", FIGHTER_ID))
+	if str(profile.get("id", "")) == active_character_id and characters.has(class_id):
+		return characters[class_id]
 	var state: Dictionary = profile.get("state", {})
 	var state_characters: Dictionary = state.get("characters", {})
 	if state_characters.has(class_id) and state_characters[class_id] is Dictionary:
@@ -1838,7 +2406,9 @@ func activate_character_profile(character_id: String) -> bool:
 	var class_id := str(profile.get("class_id", FIGHTER_ID))
 	party_slots.assign([class_id])
 	_set_character_skill_set(class_id)
-	skill_loadout = resolve_profile_loadout(class_id, saved_loadout)
+	var active_character: Dictionary = characters.get(class_id, {})
+	var unlocked_slots: Dictionary = active_character.get("skill_slot_unlocks", {})
+	skill_loadout = resolve_profile_loadout(class_id, saved_loadout, unlocked_slots)
 	active_character_id = character_id
 	last_selected_character_id = character_id
 	profile["last_played_at"] = Time.get_datetime_string_from_system(false, true)
@@ -1984,6 +2554,8 @@ func save_to_disk() -> bool:
 		"play_coin_last_regen_at": play_coin_last_regen_at,
 		"rewarded_ad_day_key": rewarded_ad_day_key,
 		"rewarded_ad_views_today": rewarded_ad_views_today,
+		"character_ad_day_key": character_ad_day_key,
+		"character_ad_views_today": character_ad_views_today,
 		"currency_migration_version": currency_migration_version,
 		"pending_battle_entry_id": pending_battle_entry_id
 	}
@@ -2034,6 +2606,8 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 		play_coin_last_regen_at = int(saved_economy.get("play_coin_last_regen_at", now_unix))
 		rewarded_ad_day_key = str(saved_economy.get("rewarded_ad_day_key", ""))
 		rewarded_ad_views_today = int(saved_economy.get("rewarded_ad_views_today", 0))
+		character_ad_day_key = str(saved_economy.get("character_ad_day_key", _get_kst_day_key(now_unix)))
+		character_ad_views_today = int(saved_economy.get("character_ad_views_today", 0))
 		currency_migration_version = int(saved_economy.get("currency_migration_version", 0))
 		pending_battle_entry_id = str(saved_economy.get("pending_battle_entry_id", ""))
 	elif schema_version < SAVE_SCHEMA_VERSION:
@@ -2041,6 +2615,8 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 		play_coin_last_regen_at = now_unix
 		rewarded_ad_day_key = _get_kst_day_key(now_unix)
 		rewarded_ad_views_today = 0
+		character_ad_day_key = rewarded_ad_day_key
+		character_ad_views_today = 0
 		currency_migration_version = 0
 		pending_battle_entry_id = ""
 	else:
@@ -2049,6 +2625,8 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 		play_coin_last_regen_at = now_unix
 		rewarded_ad_day_key = _get_kst_day_key(now_unix)
 		rewarded_ad_views_today = 0
+		character_ad_day_key = rewarded_ad_day_key
+		character_ad_views_today = 0
 		currency_migration_version = 0
 		pending_battle_entry_id = ""
 		changed = true
@@ -2060,6 +2638,7 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 		changed = true
 
 	_pending_rewarded_ad_requests.clear()
+	_pending_rewarded_ad_contexts.clear()
 	_processed_rewarded_ad_requests.clear()
 	if not pending_battle_entry_id.is_empty():
 		play_coins = mini(PLAY_COIN_CAP, play_coins + 1)
@@ -2152,7 +2731,6 @@ func _migrate_to_fighter(state: Dictionary, old_class: String, saved_name: Strin
 	hero.name = saved_name
 	hero.stat_points = int(old_hero.get("stat_points", 0))
 	hero.stat_points_spent = int(old_hero.get("stat_points_spent", 0))
-	hero.erase("direct_gold_growth_migration_v3")
 	if not bool(old_hero.get("growth_migration_v2", false)):
 		hero.stat_points += maxi(0, int(old_hero.get("level", 1)) - 1)
 	var old_base: Dictionary = StatManager.LEGACY_STATS.get(old_class, StatManager.FIGHTER_STATS)
@@ -2212,10 +2790,14 @@ func reset_save() -> bool:
 	play_coin_last_regen_at = _now_unix()
 	rewarded_ad_day_key = _get_kst_day_key(play_coin_last_regen_at)
 	rewarded_ad_views_today = 0
+	character_ad_day_key = rewarded_ad_day_key
+	character_ad_views_today = 0
 	currency_migration_version = CURRENCY_MIGRATION_VERSION
 	pending_battle_entry_id = ""
 	_pending_rewarded_ad_requests.clear()
+	_pending_rewarded_ad_contexts.clear()
 	_processed_rewarded_ad_requests.clear()
+	last_character_ad_result.clear()
 	player_current_hp = 100.0
 	attack_damage_mult = 1.0
 	attack_speed_mult = 1.0
@@ -2225,12 +2807,14 @@ func reset_save() -> bool:
 	survival_card_counts.clear()
 	survival_kills = 0
 	battle_damage_by_source.clear()
+	run_hero_stats_before.clear()
+	run_hero_skills_before.clear()
 	skill_coins = 0
 	_owned_skill_motions.clear()
 	party_slots.assign([FIGHTER_ID])
 	leader_index = 0
 	_set_character_skill_set(get_leader_id())
-	skill_loadout = CHARACTER_SKILL_DATABASE.get_default_loadout(get_leader_id())
+	skill_loadout = CHARACTER_SKILL_DATABASE.get_starting_loadout(get_leader_id())
 	inventory = DEFAULT_INVENTORY.duplicate(true)
 	equipped_gear = DEFAULT_EQUIPPED_GEAR.duplicate(true)
 	_ensure_character_equipment_entries()
@@ -2245,6 +2829,7 @@ func reset_save() -> bool:
 		characters[char_id]["character_progress_v1"] = true
 		characters[char_id]["stat_points"] = 0
 		characters[char_id]["stat_points_spent"] = 0
+		characters[char_id]["skill_slot_unlocks"] = {}
 		characters[char_id]["growth_migration_v2"] = true
 	for quest in quests:
 		quest["current"] = 0
@@ -2274,7 +2859,21 @@ func reset_save() -> bool:
 		"time": 0.0,
 		"kills": 0,
 		"survival_level": 1,
+		"survival_level_before": 1,
+		"hero_stats_before": {},
+		"hero_stats_after": {},
+		"hero_skills_before": {},
+		"hero_skills_after": {},
 		"gold_earned": 0,
+		"hero_id": FIGHTER_ID,
+		"hero_xp_earned": 0,
+		"hero_level_before": 1,
+		"hero_xp_before": 0,
+		"hero_xp_to_next_before": EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next,
+		"hero_level_after": 1,
+		"hero_xp_after": 0,
+		"hero_xp_to_next_after": EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next,
+		"hero_level_ups": 0,
 		"cards_earned": [],
 		"items_earned": []
 	}

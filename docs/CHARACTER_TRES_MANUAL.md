@@ -50,8 +50,8 @@
 [resource]
 script = ExtResource("character_data.gd")
 id = "char01"
-display_name = "검사"
-role = "검사"
+display_name = "마리아"
+role = "근접 전투가"
 model_scene = ExtResource("char01.glb")
 animation_profile = "archer"
 skills = Array[SkillData]([...])

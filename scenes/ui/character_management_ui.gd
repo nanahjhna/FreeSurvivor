@@ -39,7 +39,7 @@ var gold_label: Label
 var feedback_label: Label
 var portrait: CHARACTER_PORTRAIT
 var stat_rows: Dictionary = {}
-var experience_purchase_button: Button
+var experience_ad_button: Button
 var total_level_label: Label
 var character_exp_bar: ProgressBar
 var character_exp_label: Label
@@ -56,10 +56,14 @@ var chrome_exp_label: Label
 var chrome_bar: ProgressBar
 var chrome_compare_rows: Dictionary = {}
 var chrome_feedback: Label
-var chrome_buy_button: Button
+var chrome_ad_button: Button
+var chrome_stage_button: Button
+var stage_select_button: Button
 var growth_compare_box: GridContainer
 var growth_skill_box: GridContainer
 var growth_animation_running := false
+var _awaiting_experience_ad := false
+var _experience_ad_char_id := ""
 
 
 func _ready() -> void:
@@ -71,6 +75,10 @@ func _ready() -> void:
 	else:
 		_build_legacy_layout()
 	GameData.data_updated.connect(_refresh_ui)
+	RewardedAdService.reward_completed.connect(_on_rewarded_ad_completed)
+	RewardedAdService.reward_cancelled.connect(_on_rewarded_ad_cancelled)
+	RewardedAdService.request_failed.connect(_on_rewarded_ad_failed)
+	RewardedAdService.state_changed.connect(func(_state: String): _refresh_ui())
 	if standalone_mode:
 		GameData.currency_changed.connect(_on_currency_changed)
 		GameData.play_coin_wallet_changed.connect(_on_play_coin_wallet_changed)
@@ -126,7 +134,7 @@ func _build_standalone_layout() -> void:
 	var hud := MobileChrome.add_hud(column, back_text, close)
 	chrome_wallet = MobileChrome.wallet_in(hud)
 	var body := MobileChrome.add_body(column)
-	body.add_child(MobileChrome.heading("영구 강화"))
+	body.add_child(MobileChrome.heading("영웅 강화"))
 
 	var exp_card := PanelContainer.new()
 	exp_card.add_theme_stylebox_override("panel", MobileChrome.surface())
@@ -172,9 +180,12 @@ func _build_standalone_layout() -> void:
 	chrome_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(chrome_feedback)
 	var footer := MobileChrome.add_footer(column)
-	chrome_buy_button = MobileChrome.screen_primary_button("골드 투자", Vector2(0, 52))
-	chrome_buy_button.pressed.connect(_on_purchase_experience)
-	footer.add_child(chrome_buy_button)
+	chrome_ad_button = MobileChrome.screen_secondary_button("광고 시청 (+50% EXP)", Vector2(0, 52))
+	chrome_ad_button.pressed.connect(_on_experience_ad_pressed)
+	footer.add_child(chrome_ad_button)
+	chrome_stage_button = MobileChrome.screen_primary_button("스테이지 선택", Vector2(0, 52))
+	chrome_stage_button.pressed.connect(_on_stage_select_pressed)
+	footer.add_child(chrome_stage_button)
 
 
 func _fit_screen() -> void:
@@ -187,12 +198,20 @@ func _build_growth_footer() -> void:
 	growth_footer.name = "GrowthFooter"
 	growth_footer.add_theme_constant_override("separation", 8)
 	growth_footer.visible = false
-	detail_content.remove_child(experience_purchase_button)
 	detail_content.remove_child(feedback_label)
 	var outer := $Panel/Margin/VBox as VBoxContainer
 	UiStyle.divider(outer)
 	outer.add_child(growth_footer)
-	growth_footer.add_child(experience_purchase_button)
+	experience_ad_button = UiStyle.make_button("광고 시청 (+50% EXP)", Vector2(0, 54), true)
+	experience_ad_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
+	experience_ad_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	experience_ad_button.pressed.connect(_on_experience_ad_pressed)
+	growth_footer.add_child(experience_ad_button)
+	stage_select_button = UiStyle.make_button("스테이지 선택", Vector2(0, 54), true)
+	stage_select_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
+	stage_select_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_select_button.pressed.connect(_on_stage_select_pressed)
+	growth_footer.add_child(stage_select_button)
 	growth_footer.add_child(feedback_label)
 
 
@@ -273,8 +292,8 @@ func _build_approved_growth() -> void:
 	screen.page.add_child(growth_card)
 	screen.place(growth_card, Rect2(28, 347, 496, 349))
 	screen.mask(Rect2(52, 823, 448, 57), Rect2(38, 823, 57, 57))
-	screen.live_text(Rect2(46, 825, 460, 53), func(): return experience_purchase_button.text, 34, HORIZONTAL_ALIGNMENT_CENTER)
-	screen.relay(Rect2(18, 807, 518, 93), experience_purchase_button)
+	screen.live_text(Rect2(46, 825, 460, 53), func(): return experience_ad_button.text, 30, HORIZONTAL_ALIGNMENT_CENTER)
+	screen.relay(Rect2(18, 807, 518, 93), experience_ad_button)
 	screen.live_text(Rect2(25, 900, 501, 33), func(): return feedback_label.text if feedback_label.visible else "", 16, HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -283,6 +302,10 @@ func close() -> void:
 		return
 	if standalone_mode:
 		get_tree().paused = false
+		# The overlay is owned by GameManager even when it is displayed as a
+		# standalone scene. Emit the close signal before navigating so the stale
+		# overlay reference cannot block the next growth screen.
+		closed.emit()
 		if GameManager.growth_return == "deploy":
 			GameManager.go_to_deploy(GameData.current_selected_stage_id)
 		else:
@@ -343,11 +366,6 @@ func _build_stats() -> void:
 	growth_column.add_theme_constant_override("separation", 11)
 	UiStyle.make_margin(growth_preview, 22).add_child(growth_column)
 	_build_growth_detail_sections(growth_column)
-	experience_purchase_button = UiStyle.make_button("경험치 구매", Vector2(0, 54), true)
-	experience_purchase_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
-	experience_purchase_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	experience_purchase_button.pressed.connect(_on_purchase_experience)
-	detail_content.add_child(experience_purchase_button)
 
 	feedback_label = UiStyle.make_label("", 16, BONUS_COLOR)
 	feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -382,7 +400,7 @@ func _stat_cell(
 	var value := UiStyle.make_label("", 20)
 	cell.add_child(value)
 	if not linked_caption.is_empty():
-		var linked_label := UiStyle.make_label(linked_caption, 11, UiStyle.MUTED)
+		var linked_label := UiStyle.make_label(linked_caption, 12, UiStyle.MUTED)
 		linked_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		cell.add_child(linked_label)
 	var detail := UiStyle.make_label("", 14)
@@ -429,20 +447,27 @@ func _refresh_ui() -> void:
 		if growth_enabled and recommended:
 			detail.add_theme_color_override("font_color", BONUS_COLOR)
 
-	var purchase_cost := GameData.get_character_experience_purchase_cost(selected_char_id)
 	stat_table.visible = not growth_enabled
 	growth_preview.visible = growth_enabled
 	growth_footer.visible = growth_enabled
-	experience_purchase_button.visible = growth_enabled
-	experience_purchase_button.disabled = growth_animation_running or not growth_enabled or purchase_cost <= 0 or GameData.player_gold <= 0
+	var ad_info := GameData.get_character_experience_ad_info()
+	var ad_remaining := int(ad_info.get("ads_remaining", 0))
+	experience_ad_button.visible = growth_enabled
+	experience_ad_button.disabled = growth_animation_running or _awaiting_experience_ad or not growth_enabled or ad_remaining <= 0 or RewardedAdService.is_busy()
+	experience_ad_button.text = "광고 시청 (+%d EXP) · 오늘 %d/%d" % [
+		GameData.get_character_experience_ad_xp(selected_char_id),
+		int(ad_info.get("ads_used", 0)),
+		int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
+	] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
 	UiStyle.set_attention(
-		experience_purchase_button,
-		growth_enabled and not experience_purchase_button.disabled and GameData.has_permanent_upgrade_available(selected_char_id),
-		"➤",
-		"골드로 영구 능력치를 올릴 수 있습니다."
+		experience_ad_button,
+		growth_enabled and not experience_ad_button.disabled,
+		"!",
+		"광고를 보면 현재 레벨 요구 EXP의 50%를 얻습니다."
 	)
-	experience_purchase_button.text = "경험치 구매 (%d G → +%d EXP)" % [purchase_cost, GameData.get_character_xp_per_purchase()] if purchase_cost > 0 else "최대 성장"
-	_refresh_growth_detail_sections(stats, _projected_stats_for_purchase(selected_char_id, stats))
+	stage_select_button.visible = growth_enabled
+	stage_select_button.disabled = growth_animation_running or _awaiting_experience_ad
+	_refresh_growth_detail_sections(stats, _projected_stats_for_ad(selected_char_id, stats))
 
 
 func _refresh_chrome_ui() -> void:
@@ -452,28 +477,34 @@ func _refresh_chrome_ui() -> void:
 	var total_level := GameData.get_character_total_level(selected_char_id)
 	var current_xp := GameData.get_character_current_xp(selected_char_id)
 	var xp_to_next := GameData.get_character_xp_to_next(selected_char_id)
-	var cost := GameData.get_character_experience_purchase_cost(selected_char_id)
-	var xp_gain := GameData.get_character_xp_per_purchase() if cost > 0 else 0
+	var ad_info := GameData.get_character_experience_ad_info()
+	var ad_remaining := int(ad_info.get("ads_remaining", 0))
+	var xp_gain := GameData.get_character_experience_ad_xp(selected_char_id) if ad_remaining > 0 else 0
 	chrome_level_label.text = "성장 Lv.%d" % total_level
 	chrome_exp_label.text = "%d / %d EXP" % [current_xp, xp_to_next]
 	if not growth_animation_running:
 		chrome_bar.max_value = xp_to_next
 		chrome_bar.value = current_xp
-	chrome_buy_button.text = "경험치 구매 (%d G → +%d EXP)" % [cost, GameData.get_character_xp_per_purchase()] if cost > 0 else "최대 성장"
-	chrome_buy_button.disabled = growth_animation_running or cost <= 0 or GameData.player_gold <= 0
+	chrome_ad_button.text = "광고 시청 (+%d EXP) · 오늘 %d/%d" % [
+		GameData.get_character_experience_ad_xp(selected_char_id),
+		int(ad_info.get("ads_used", 0)),
+		int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
+	] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
+	chrome_ad_button.disabled = growth_animation_running or _awaiting_experience_ad or ad_remaining <= 0 or RewardedAdService.is_busy()
 	UiStyle.set_attention(
-		chrome_buy_button,
-		not chrome_buy_button.disabled and GameData.has_permanent_upgrade_available(selected_char_id),
-		"➤",
-		"골드로 영구 능력치를 올릴 수 있습니다."
+		chrome_ad_button,
+		not chrome_ad_button.disabled,
+		"!",
+		"광고를 보면 현재 레벨 요구 EXP의 50%를 얻습니다."
 	)
+	chrome_stage_button.disabled = growth_animation_running or _awaiting_experience_ad
 
 	var current_stats := GameData.get_character_stat_manager(selected_char_id)
 	var projected := GameData.get_character_stat_manager(selected_char_id)
 	var remaining_xp := current_xp + xp_gain
 	var next_requirement := xp_to_next
 	var level_ups := 0
-	while cost > 0 and remaining_xp >= next_requirement:
+	while ad_remaining > 0 and remaining_xp >= next_requirement:
 		remaining_xp -= next_requirement
 		next_requirement = maxi(1, ceili(float(next_requirement) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
 		level_ups += 1
@@ -521,13 +552,13 @@ func _build_growth_detail_sections(parent: Control) -> void:
 	parent.add_child(skills_card)
 
 
-func _projected_stats_for_purchase(char_id: String, _current: StatManager) -> StatManager:
+func _projected_stats_for_ad(char_id: String, _current: StatManager) -> StatManager:
 	var projected := GameData.get_character_stat_manager(char_id)
-	var cost := GameData.get_character_experience_purchase_cost(char_id)
-	var xp := GameData.get_character_current_xp(char_id) + GameData.get_character_xp_per_purchase()
+	var ad_info := GameData.get_character_experience_ad_info()
+	var xp := GameData.get_character_current_xp(char_id) + GameData.get_character_experience_ad_xp(char_id)
 	var requirement := GameData.get_character_xp_to_next(char_id)
 	var level_ups := 0
-	while cost > 0 and xp >= requirement:
+	while int(ad_info.get("ads_remaining", 0)) > 0 and xp >= requirement:
 		xp -= requirement
 		requirement = maxi(1, ceili(float(requirement) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
 		level_ups += 1
@@ -636,7 +667,13 @@ func _set_growth_feedback(text: String) -> void:
 
 
 func _show_profile_stat_info(stat_name: String) -> void:
-	var profile := GameData.get_character_profile(selected_char_id)
+	# selected_char_id is a class id (for example char01), while profile
+	# records use the generated character id. Use the active profile first so
+	# the popup reads the same live stats that the detail screen displays.
+	var profile_id := GameData.active_character_id
+	var profile := GameData.get_character_profile(profile_id)
+	if profile.is_empty():
+		profile = GameData.get_character_profile(selected_char_id)
 	var stats := GameData.get_profile_stat_manager(profile)
 	if stats == null:
 		return
@@ -740,7 +777,7 @@ func _on_purchase_experience() -> void:
 	var purchase_count := 0
 	growth_animation_running = true
 	while GameData.player_gold > 0:
-		var cost := GameData.get_character_experience_purchase_cost(class_id)
+		var cost: int = int(GameData.get_character_experience_purchase_cost(class_id))
 		if cost <= 0 or GameData.player_gold < cost:
 			break
 		var before_level := GameData.get_character_total_level(class_id)
@@ -749,7 +786,7 @@ func _on_purchase_experience() -> void:
 		if not GameData.purchase_character_experience(class_id):
 			break
 		purchase_count += 1
-		var remaining := GameData.get_character_xp_per_purchase()
+		var remaining: int = int(GameData.get_character_xp_per_purchase())
 		var segment_level := before_level
 		var segment_xp := before_xp
 		var segment_need := before_need
@@ -768,6 +805,87 @@ func _on_purchase_experience() -> void:
 		_refresh_ui()
 		return
 	_animate_growth_segments(segments)
+
+
+func _on_experience_ad_pressed() -> void:
+	if growth_animation_running or _awaiting_experience_ad:
+		return
+	var class_id := selected_char_id
+	var ad_info := GameData.get_character_experience_ad_info()
+	if int(ad_info.get("ads_remaining", 0)) <= 0:
+		UiFeedback.show_error("오늘 영웅 강화 광고 한도(10회)를 모두 사용했습니다.")
+		_refresh_ui()
+		return
+	if RewardedAdService.request_rewarded_ad("character_experience", class_id):
+		_awaiting_experience_ad = true
+		_experience_ad_char_id = class_id
+		_refresh_ui()
+	else:
+		UiFeedback.show_error("광고를 준비할 수 없습니다. 잠시 후 다시 시도해 주세요.")
+		_refresh_ui()
+
+
+func _on_stage_select_pressed() -> void:
+	if growth_animation_running or _awaiting_experience_ad:
+		return
+	GameManager.growth_return = "deploy"
+	close()
+	if not standalone_mode:
+		GameManager.go_to_deploy.call_deferred(GameData.current_selected_stage_id)
+
+
+func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
+	if reward_type != "character_experience" or not _awaiting_experience_ad:
+		return
+	_awaiting_experience_ad = false
+	if not GameData.grant_rewarded_ad_reward(reward_type, request_id):
+		_experience_ad_char_id = ""
+		UiFeedback.show_error("영웅 강화 경험치를 저장하지 못했습니다. 다시 시도해 주세요.")
+		_refresh_ui()
+		return
+	_experience_ad_char_id = ""
+	var result: Dictionary = GameData.last_character_ad_result.duplicate(true)
+	var earned := int(result.get("xp_earned", 0))
+	UiFeedback.show_reward("광고 보상 획득!", ["영웅 강화 EXP +%d" % earned])
+	growth_animation_running = true
+	_animate_growth_segments(_growth_segments_from_result(result))
+
+
+func _on_rewarded_ad_cancelled(_request_id: int) -> void:
+	if not _awaiting_experience_ad:
+		return
+	_awaiting_experience_ad = false
+	_experience_ad_char_id = ""
+	UiFeedback.show_error("광고 시청이 완료되지 않아 영웅 경험치를 지급하지 않았습니다.")
+	_refresh_ui()
+
+
+func _on_rewarded_ad_failed(message: String) -> void:
+	if not _awaiting_experience_ad:
+		return
+	_awaiting_experience_ad = false
+	_experience_ad_char_id = ""
+	UiFeedback.show_error(message)
+	_refresh_ui()
+
+
+func _growth_segments_from_result(result: Dictionary) -> Array[Dictionary]:
+	var segments: Array[Dictionary] = []
+	var remaining := maxi(0, int(result.get("xp_earned", 0)))
+	var segment_level := maxi(1, int(result.get("level_before", 1)))
+	var segment_xp := maxi(0, int(result.get("xp_before", 0)))
+	var segment_need := maxi(1, int(result.get("xp_to_next_before", 1)))
+	while remaining > 0:
+		var applied: int = mini(remaining, maxi(1, segment_need - segment_xp))
+		segments.append({"level": segment_level, "from": segment_xp, "to": segment_xp + applied, "need": segment_need})
+		remaining -= applied
+		if remaining > 0:
+			segment_level += 1
+			segment_xp = 0
+			segment_need = maxi(1, ceili(float(segment_need) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
+		else:
+			segment_xp += applied
+	return segments
 
 
 func _animate_growth_segments(segments: Array[Dictionary]) -> void:

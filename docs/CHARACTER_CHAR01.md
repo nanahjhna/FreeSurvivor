@@ -1,6 +1,6 @@
-# 캐릭터 검사 (`char01`) — FreeSurvivor 참조 문서
+# 캐릭터 마리아 (`char01`) — FreeSurvivor 참조 문서
 
-이 문서는 FreeSurvivor의 플레이어 캐릭터 검사(`char01`)에 대한 참조 문서입니다. 캐릭터 정의 파일, 기본 능력치, 스킬, 애니메이션, 무기, 관련 리소스와 문서를 정리합니다.
+이 문서는 FreeSurvivor의 플레이어 캐릭터 마리아(`char01`)에 대한 참조 문서입니다. 캐릭터 정의 파일, 기본 능력치, 스킬, 애니메이션, 무기, 관련 리소스와 문서를 정리합니다.
 
 - 작성일: 2026-11-28
 - 캐릭터 ID: `char01`
@@ -12,9 +12,9 @@
 | --- | --- |
 | 캐릭터 ID | `char01` |
 | 레거시 ID | `archer` |
-| 표시 이름 | 검사 |
+| 표시 이름 | 마리아 |
 | 칭호 | 근접 전투가 |
-| 직업 / 역할 | 검사 |
+| 직업 / 역할 | 근접 전투가 |
 | 등급 | R |
 | 아이콘 | ⚔️ |
 | 테마 색상 | `Color(0.35, 0.66, 0.39, 1)` |
@@ -30,7 +30,7 @@
 ### 2.1 캐릭터 주요 필드
 
 - `id = "char01"`, `legacy_id = "archer"`
-- `display_name = "검사"`, `title = "근접 전투가"`, `role = "검사"`
+- `display_name = "마리아"`, `title = "황야의 마리아"`, `role = "근접 전투가"`
 - `icon = "⚔️"`, `color = Color(0.35, 0.66, 0.39, 1)`
 - `model_scene = "res://assets/char/char01/char01.glb"`
 - `animation_profile = "swordsman"`
@@ -44,19 +44,20 @@
 
 | 능력치 | 값 |
 | --- | --- |
-| STR | 4 |
-| AGI | 8 |
-| VIT | 4 |
-| INT | 3 |
-| DEX | 9 |
-| LUK | 5 |
-| 기본 HP | 105 |
-| 기본 ATK | 18 |
-| 기본 DEF | 7 |
-| 기본 SPD | 7.4 |
+| STR | 8 |
+| AGI | 5 |
+| VIT | 8 |
+| INT | 2 |
+| DEX | 4 |
+| LUK | 4 |
+| 기본 HP | 150 |
+| 기본 ATK | 26 |
+| 기본 DEF | 13 |
+| 기본 SPD | 6.8 |
 
 - 능력치는 `CharacterData.base_str` ~ `base_luk`에, 전투 수치는 `base_hp`, `base_atk`, `base_def`, `base_spd`에 저장됩니다.
 - `scripts/game_data.gd`의 `DEFAULT_CHARACTER_STATS["char01"]`와 값이 일치합니다.
+- 2026-12-04에 궁수형 분포(STR 4 / AGI 8 / VIT 4 / DEX 9)에서 전사형 분포로 변경했습니다. 기존 저장의 char01은 `_migrate_char01_warrior_stats()`가 1회 실행되어 새 기본값으로 이전되고, 레벨업·투자로 올린 추가 포인트는 그대로 보존됩니다.
 
 ## 4. 스킬 구성 (Q/W/E/R/D/F)
 
@@ -219,7 +220,7 @@
 ## 8. 문서와 코드의 충돌 / 주의사항
 
 - `scripts/game_data.gd`의 `characters["char01"]` 카탈로그와 `data/characters/char01.tres` 값이 일부 다릅니다.
-  - title: `근접 전투가` vs `황야의 검사`
+  - title: `근접 전투가` vs `황야의 마리아`
   - signature_skill: `삼연 검격` vs `검기 난무`
   - weapon_name: `강철 검` vs `검`
   - combat_style: `대검 베기와 연속 검격` vs `근접 검술`
@@ -227,5 +228,5 @@
 
 ## 9. 구현 상태 요약 (2026-12-02 기준)
 
-- 구현: 검사 Q/W/E/R 스킬과 실제 GLB 클립 연결, R A→B→C 연속 검격, 기본공격 제거 후 액티브 스킬 전투로 전환, 자동 스킬 시전 연동, Q/W/E/R/D/F 슬롯별 스킬 사운드 재생.
+- 구현: 마리아 Q/W/E/R 스킬과 실제 GLB 클립 연결, R A→B→C 연속 검격, 기본공격 제거 후 액티브 스킬 전투로 전환, 자동 스킬 시전 연동, Q/W/E/R/D/F 슬롯별 스킬 사운드 재생.
 - 미확인: 실기기/에디터 화면에서의 타격 타이밍·검기 방향·시각 검증, 스킬 사운드 타이밍·볼륨, Android 실기기 검증.

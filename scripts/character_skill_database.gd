@@ -132,6 +132,17 @@ static func get_default_loadout(character_class_id: String) -> Dictionary:
 	return result
 
 
+## Combat slots that are granted when a hero profile is created. D/F remain
+## visible through the full default loadout so the detail screen can preview
+## their data, but they are intentionally empty until the profile purchases
+## the slot unlock.
+static func get_starting_loadout(character_class_id: String) -> Dictionary:
+	var result: Dictionary = get_default_loadout(character_class_id)
+	result["d"] = ""
+	result["f"] = ""
+	return result
+
+
 static func normalize_saved_skill_id(character_class_id: String, slot: String, skill_id: String) -> String:
 	var candidate := str(skill_id)
 	if candidate.is_empty():

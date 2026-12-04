@@ -468,7 +468,7 @@ func _refresh_attention_badges() -> void:
 			var hint := ""
 			match id:
 				"shop": hint = "구매할 수 있는 스킬 동작이 있습니다."
-				"inn": hint = "영구 능력치 강화가 가능합니다."
+				"inn": hint = "영웅 능력치 강화가 가능합니다."
 				"quest": hint = "수령할 수 있는 퀘스트 보상이 있습니다."
 			UiStyle.set_attention(travel_button, needs_attention, "➤", hint)
 		var attention_mark := _travel_attention_badges.get(id) as Control

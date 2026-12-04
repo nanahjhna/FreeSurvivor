@@ -33,6 +33,7 @@ var _growth_opener: Control
 var _last_time_signal_second: int = -1
 var _pending_battle_entry_id := ""
 var _pending_battle_target_path := ""
+var _exit_confirmation_open := false
 
 var stat_manager: StatManager = StatManager.new()
 var skill_loadout: SkillLoadoutManager = SkillLoadoutManager.new()
@@ -45,6 +46,67 @@ func _ready():
 		add_child(manager)
 	if GameData.ensure_fixed_character_profiles():
 		GameData.save_to_disk()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_handle_back_request()
+
+func _handle_back_request() -> void:
+	if SceneTransition.is_transitioning:
+		return
+	if UiFeedback.handle_back_request():
+		return
+
+	if is_instance_valid(_growth_overlay) and _growth_overlay.visible:
+		if _growth_overlay.has_method("close"):
+			_growth_overlay.call("close")
+		else:
+			_growth_overlay.queue_free()
+		return
+
+	# A settings modal opened from the battle pause menu must close before the
+	# pause state itself is changed.
+	var current_scene := get_tree().current_scene
+	var settings_ui := (current_scene.find_child("SettingsUI", true, false) as Control) if current_scene else null
+	if settings_ui != null and settings_ui.visible and settings_ui.has_method("close"):
+		settings_ui.call("close")
+		return
+
+	if current_location == Location.BATTLE:
+		match current_state:
+			GameState.PLAYING:
+				pause_game()
+			GameState.PAUSED:
+				resume_game()
+			GameState.LEVEL_UP, GameState.BOSS_DECISION, GameState.GAME_OVER, GameState.VICTORY:
+				# These states own a modal/result flow. Do not dismiss the choice or
+				# settle/rewrite the run because Android back was pressed.
+				pass
+		return
+
+	match current_location:
+		Location.TITLE:
+			_confirm_exit_game()
+		Location.CHARACTER_SELECT:
+			go_to_title()
+		Location.DEPLOY, Location.GROWTH:
+			go_to_character_select()
+		Location.LOBBY:
+			go_to_character_select()
+
+func _confirm_exit_game() -> void:
+	if _exit_confirmation_open:
+		return
+	_exit_confirmation_open = true
+	UiFeedback.confirm_with_cancel(
+		"앱 종료",
+		"앱을 종료하시겠습니까?",
+		func():
+			_exit_confirmation_open = false
+			get_tree().quit(),
+		func():
+			_exit_confirmation_open = false
+	)
 
 func _process(delta: float):
 	if current_location == Location.BATTLE and current_state == GameState.PLAYING and not SceneTransition.is_transitioning:
@@ -110,6 +172,11 @@ func go_to_growth(return_to: String = "select") -> void:
 		return
 	_growth_opener = get_viewport().gui_get_focus_owner()
 	_growth_overlay = overlay
+	# The growth scene is also opened from the stage-selection CanvasLayer
+	# (layer 45). Its scene default is layer 40, which would render the modal
+	# behind the stage screen. Always raise this transient overlay above the
+	# current screen before adding it.
+	overlay.layer = 100
 	current_scene.add_child(overlay)
 	GameData.save_to_disk()
 	overlay.call("open", true)
@@ -118,6 +185,11 @@ func go_to_growth(return_to: String = "select") -> void:
 func _on_growth_overlay_closed(overlay: CanvasLayer) -> void:
 	if _growth_overlay == overlay:
 		_growth_overlay = null
+	# The growth popup can be opened over the detail screen. Persist and publish
+	# one final snapshot on close so the underlying screen never keeps the
+	# pre-growth profile dictionary after the overlay is removed.
+	GameData.save_to_disk()
+	GameData.data_updated.emit()
 	if is_instance_valid(_growth_opener) and _growth_opener.is_visible_in_tree():
 		_growth_opener.grab_focus()
 	_growth_opener = null
@@ -180,6 +252,7 @@ func _on_scene_transition_completed(target_path: String, succeeded: bool) -> voi
 
 func _prepare_battle(stage_id: String) -> void:
 	GameData.current_selected_stage_id = stage_id
+	var stage_info: Dictionary = GameData.stages.get(stage_id, GameData.stages["stage_1"])
 	GameData.begin_survival_run()
 	starting_draft_picks = 10
 	level_card_picks = 0
@@ -188,7 +261,7 @@ func _prepare_battle(stage_id: String) -> void:
 	boss_defeated_count = 0
 	boss_decision_pending = false
 	boss_reward_multiplier = 1.0
-	next_boss_time = FIRST_BOSS_TIME
+	next_boss_time = float(stage_info.get("first_boss_time", FIRST_BOSS_TIME))
 	battle_time = 0.0
 	_last_time_signal_second = 0
 	kill_count = 0
@@ -284,7 +357,8 @@ func continue_boss_chain():
 	if not boss_decision_pending or current_state != GameState.BOSS_DECISION:
 		return
 	boss_decision_pending = false
-	next_boss_time = battle_time + 60.0
+	var stage_info: Dictionary = GameData.stages.get(GameData.current_selected_stage_id, {})
+	next_boss_time = battle_time + float(stage_info.get("boss_interval", 60.0))
 	current_state = GameState.PLAYING
 	get_tree().paused = false
 	time_updated.emit(battle_time)

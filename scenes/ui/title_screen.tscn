@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_ui.tscn" id="2_settings"]
 
 [sub_resource type="SystemFont" id="SystemFont_title"]
-font_names = PackedStringArray("Arial Black", "Verdana", "Noto Sans")
+font_names = PackedStringArray("Georgia", "Times New Roman", "Noto Serif", "Arial Black", "Verdana", "Noto Sans")
 font_weight = 900
 
 [node name="TitleScreen" type="Control"]

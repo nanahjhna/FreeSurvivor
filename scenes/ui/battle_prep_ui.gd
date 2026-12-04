@@ -2,11 +2,24 @@ extends CanvasLayer
 
 signal closed()
 
-const STAGE_TAB_NAMES := {"stage_1": "초원 외곽", "stage_2": "안개 숲", "stage_3": "지하 묘지"}
+const STAGE_TAB_NAMES := {
+	"stage_1": "1-1",
+	"stage_2": "1-2",
+	"stage_3": "1-3",
+	"stage_4": "1-4",
+	"stage_5": "1-5",
+	"stage_6": "1-6",
+	"stage_7": "1-7",
+	"stage_8": "1-8",
+	"stage_9": "1-9",
+	"stage_10": "1-10"
+}
+const CHAPTER_TAB_NAME := "제1장 · 초원"
 
 var current_stage_id := ""
 var stage_buttons := {}
-var art: TextureRect
+var stage_preview: SubViewportContainer
+var stage_preview_root: Node3D
 var stage_name: Label
 var chapter: Label
 var record: Label
@@ -16,9 +29,6 @@ var enemies: Label
 var rewards: Label
 var start_button: Button
 var hero_container: Control
-var hero_icon_label: Label
-var hero_name_label: Label
-var hero_equipment_label: Label
 var legacy_frame: PanelContainer
 var wallet_label: Label
 var chrome_root: Control
@@ -85,26 +95,30 @@ func _build_legacy_layout() -> void:
 	wallet_label = UiStyle.make_label("", 16, UiStyle.GOLD_BRIGHT)
 	wallet_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	layout.add_child(wallet_label)
-	_build_play_coin_controls(layout, false)
 
-	var selector := ScrollContainer.new()
-	selector.custom_minimum_size.y = 61
-	selector.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	selector.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	UiStyle.hide_scrollbars(selector)
+	var selector := VBoxContainer.new()
+	selector.add_theme_constant_override("separation", 5)
+	selector.custom_minimum_size.y = 86
 	layout.add_child(selector)
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
-	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	selector.add_child(tabs)
+	var chapter_tab := UiStyle.make_button(CHAPTER_TAB_NAME, Vector2(0, 42), true)
+	chapter_tab.disabled = true
+	chapter_tab.focus_mode = Control.FOCUS_NONE
+	selector.add_child(chapter_tab)
+	var stage_scroll := ScrollContainer.new()
+	stage_scroll.custom_minimum_size.y = 39
+	stage_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	stage_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UiStyle.hide_scrollbars(stage_scroll)
+	selector.add_child(stage_scroll)
+	var stage_track := HBoxContainer.new()
+	stage_track.add_theme_constant_override("separation", 4)
+	stage_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_scroll.add_child(stage_track)
 	for id in GameData.stages:
-		var stage: Dictionary = GameData.stages[id]
-		var button := UiStyle.make_button(str(STAGE_TAB_NAMES.get(id, stage.get("name", id))), Vector2(0, 58))
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.pressed.connect(_select_stage.bind(str(id)))
-		tabs.add_child(button)
-		stage_buttons[id] = button
+		var stage_button := UiStyle.make_button(str(STAGE_TAB_NAMES.get(id, GameData.stages[id].get("name", id))), Vector2(64, 36))
+		stage_button.pressed.connect(_select_stage.bind(str(id)))
+		stage_track.add_child(stage_button)
+		stage_buttons[id] = stage_button
 
 	var hero := Control.new()
 	hero_container = hero
@@ -112,13 +126,7 @@ func _build_legacy_layout() -> void:
 	hero.clip_contents = true
 	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(hero)
-	art = TextureRect.new()
-	art.texture = UiStyle.stage_art_texture("grassland", 1024, 576)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_SCALE
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.tooltip_text = "던전 배경 · 1024×576"
-	hero.add_child(art)
+	_build_stage_preview(hero)
 	hero.resized.connect(_fit_art_slot)
 	var shade := TextureRect.new()
 	var gradient := Gradient.new()
@@ -148,7 +156,6 @@ func _build_legacy_layout() -> void:
 	UiStyle.ink_outline(stage_name, 6)
 	stage_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	caption.add_child(stage_name)
-	_build_hero_identity(hero)
 	briefing = PanelContainer.new()
 	briefing.add_theme_stylebox_override("panel", UiStyle.art_panel())
 	layout.add_child(briefing)
@@ -181,26 +188,31 @@ func _build_standalone_layout() -> void:
 	var tabs_frame := PanelContainer.new()
 	tabs_frame.add_theme_stylebox_override("panel", MobileChrome.surface())
 	body.add_child(tabs_frame)
+	var tabs_column := VBoxContainer.new()
+	tabs_column.add_theme_constant_override("separation", 4)
+	tabs_frame.add_child(tabs_column)
+	var chapter_tab := MobileChrome.filter_chip(CHAPTER_TAB_NAME, true)
+	chapter_tab.disabled = true
+	chapter_tab.focus_mode = Control.FOCUS_NONE
+	tabs_column.add_child(chapter_tab)
 	var tabs_scroll := ScrollContainer.new()
 	tabs_scroll.name = "StageTabsScroll"
-	tabs_scroll.custom_minimum_size.y = 46
+	tabs_scroll.custom_minimum_size.y = 42
 	tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	UiStyle.hide_scrollbars(tabs_scroll)
-	tabs_frame.add_child(tabs_scroll)
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 4)
-	tabs.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	tabs_scroll.add_child(tabs)
+	tabs_column.add_child(tabs_scroll)
+	var stage_track := HBoxContainer.new()
+	stage_track.add_theme_constant_override("separation", 4)
+	stage_track.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tabs_scroll.add_child(stage_track)
 	for id in GameData.stages:
-		var stage: Dictionary = GameData.stages[id]
-		var button := MobileChrome.filter_chip(str(STAGE_TAB_NAMES.get(id, stage.get("name", id))), false)
-		button.custom_minimum_size.x = 96
-		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		button.pressed.connect(_select_stage.bind(str(id)))
-		tabs.add_child(button)
-		stage_buttons[id] = button
-	_build_play_coin_controls(body, true)
+		var stage_button := MobileChrome.filter_chip(str(STAGE_TAB_NAMES.get(id, GameData.stages[id].get("name", id))), false)
+		stage_button.custom_minimum_size.x = 64
+		stage_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		stage_button.pressed.connect(_select_stage.bind(str(id)))
+		stage_track.add_child(stage_button)
+		stage_buttons[id] = stage_button
 
 	var art_frame := PanelContainer.new()
 	art_frame.add_theme_stylebox_override("panel", MobileChrome.surface())
@@ -210,13 +222,7 @@ func _build_standalone_layout() -> void:
 	hero_container.clip_contents = true
 	hero_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	art_frame.add_child(hero_container)
-	art = TextureRect.new()
-	art.texture = UiStyle.stage_art_texture("grassland", 1024, 576)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_SCALE
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.tooltip_text = "던전 배경 · 1024×576"
-	hero_container.add_child(art)
+	_build_stage_preview(hero_container)
 	hero_container.resized.connect(_fit_art_slot)
 	var shade := TextureRect.new()
 	var gradient := Gradient.new()
@@ -246,8 +252,6 @@ func _build_standalone_layout() -> void:
 	stage_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiStyle.ink_outline(stage_name, 6)
 	caption.add_child(stage_name)
-	_build_hero_identity(hero_container)
-
 	briefing = PanelContainer.new()
 	briefing.add_theme_stylebox_override("panel", MobileChrome.surface())
 	body.add_child(briefing)
@@ -260,52 +264,12 @@ func _build_standalone_layout() -> void:
 	record = _briefing_row(report, "최고 기록")
 
 	var footer := MobileChrome.add_footer(column)
-	var growth_button := MobileChrome.screen_secondary_button("영구 강화", Vector2(0, 52))
+	var growth_button := MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
 	growth_button.pressed.connect(_on_growth_pressed)
 	footer.add_child(growth_button)
 	start_button = MobileChrome.screen_primary_button("던전 입장", Vector2(0, 52))
 	start_button.pressed.connect(_on_start_battle_pressed)
 	footer.add_child(start_button)
-
-
-func _build_hero_identity(parent: Control) -> void:
-	var center := CenterContainer.new()
-	center.name = "HeroIdentity"
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(center)
-	var identity := VBoxContainer.new()
-	identity.alignment = BoxContainer.ALIGNMENT_CENTER
-	identity.add_theme_constant_override("separation", 2)
-	identity.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(identity)
-	hero_icon_label = UiStyle.make_label("", 120, UiStyle.GOLD_BRIGHT)
-	hero_icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hero_icon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hero_icon_label.custom_minimum_size = Vector2(0, 132)
-	identity.add_child(hero_icon_label)
-	hero_name_label = UiStyle.make_label("", 20, UiStyle.IVORY)
-	hero_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	identity.add_child(hero_name_label)
-	hero_equipment_label = UiStyle.make_label("", 12, UiStyle.GOLD_BRIGHT)
-	hero_equipment_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	identity.add_child(hero_equipment_label)
-	_refresh_hero_identity()
-
-
-func _refresh_hero_identity() -> void:
-	if hero_icon_label == null:
-		return
-	var hero_id := GameData.get_leader_id()
-	var hero := CharacterRegistry.get_by_id(hero_id)
-	hero_icon_label.text = hero.icon if hero != null else "◆"
-	hero_name_label.text = hero.display_name if hero != null else hero_id
-	var gear := GameData.get_character_equipped_gear(hero_id)
-	var equipped_count := 0
-	for item_id in gear.values():
-		if not str(item_id).is_empty():
-			equipped_count += 1
-	hero_equipment_label.text = "장착 장비 %d / %d" % [equipped_count, gear.size()]
 
 
 func _on_growth_pressed() -> void:
@@ -342,7 +306,7 @@ func _fit_layout() -> void:
 
 
 func _fit_art_slot() -> void:
-	if hero_container == null or art == null:
+	if hero_container == null or stage_preview == null:
 		return
 	# Keep the future illustration slot at the documented 16:9 ratio on both
 	# portrait and landscape viewports instead of stretching the drawn preview.
@@ -354,8 +318,41 @@ func _fit_art_slot() -> void:
 		target_size.x = target_size.y * 16.0 / 9.0
 	else:
 		target_size.y = target_size.x * 9.0 / 16.0
-	art.position = (hero_size - target_size) * 0.5
-	art.size = target_size
+	stage_preview.position = (hero_size - target_size) * 0.5
+	stage_preview.size = target_size
+
+
+func _build_stage_preview(parent: Control) -> void:
+	stage_preview = SubViewportContainer.new()
+	stage_preview.name = "ActualStagePreview"
+	stage_preview.stretch = true
+	stage_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(stage_preview)
+	var viewport := SubViewport.new()
+	viewport.name = "StagePreviewViewport"
+	viewport.size = Vector2i(480, 270)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.handle_input_locally = false
+	stage_preview.add_child(viewport)
+	var preview_config: Dictionary = GameData.stages.get(GameData.current_selected_stage_id, GameData.stages.get("stage_1", {}))
+	var stage_path := str(preview_config.get("preview_scene", "res://scenes/stages/stage_grassland.tscn"))
+	var packed := load(stage_path) as PackedScene
+	if packed != null:
+		stage_preview_root = packed.instantiate() as Node3D
+		if stage_preview_root != null:
+			stage_preview_root.set("preview_only", true)
+			for child in stage_preview_root.get_children():
+				if child.name in ["Player", "MonsterSpawner", "HUD", "LevelUpPanel", "PauseMenu", "GameOverScreen", "VictoryScreen"]:
+					stage_preview_root.remove_child(child)
+					child.free()
+			viewport.add_child(stage_preview_root)
+	var camera := Camera3D.new()
+	camera.name = "StagePreviewCamera"
+	camera.position = Vector3(0.0, 19.0, 25.0)
+	camera.fov = 58.0
+	viewport.add_child(camera)
+	camera.look_at(Vector3(0.0, 0.0, -18.0), Vector3.UP)
+	camera.make_current()
 
 
 func open(stage_id: String = "") -> void:
@@ -364,7 +361,6 @@ func open(stage_id: String = "") -> void:
 	show()
 	_refresh_wallet()
 	_refresh_play_coin_panel()
-	_refresh_hero_identity()
 	_select_stage(current_stage_id)
 	if standalone_mode and chrome_root != null:
 		UiStyle.polish_screen_in(chrome_root)
@@ -438,39 +434,43 @@ func _build_play_coin_controls(parent: Control, mobile_style: bool) -> void:
 	ad_actions.add_child(rewarded_diamond_button)
 
 func _refresh_play_coin_panel() -> void:
-	if play_coin_label == null:
-		return
 	var wallet := GameData.get_play_coin_wallet_info()
 	var balance := int(wallet["balance"])
 	var cap := int(wallet["cap"])
 	var seconds_to_next := int(wallet["seconds_to_next"])
-	play_coin_label.text = "🪙 플레이 코인 %d / %d · 입장 비용 1개" % [balance, cap]
-	play_coin_timer_label.text = (
-		"가득 참" if balance >= cap else "다음 회복 %s" % _format_countdown(seconds_to_next)
-	)
+	if play_coin_label != null:
+		play_coin_label.text = "🪙 플레이 코인 %d / %d · 입장 비용 1개" % [balance, cap]
+	if play_coin_timer_label != null:
+		play_coin_timer_label.text = (
+			"가득 참" if balance >= cap else "다음 회복 %s" % _format_countdown(seconds_to_next)
+		)
 	var provider_available := RewardedAdService.supports_rewarded_ads()
 	var service_busy := RewardedAdService.is_busy()
-	rewarded_ad_count_label.text = "광고 보상 제한 없음"
-	rewarded_coin_button.visible = provider_available
-	rewarded_coin_button.disabled = (
-		not provider_available or service_busy or balance >= cap
-	)
-	rewarded_diamond_button.disabled = (
-		not provider_available or service_busy
-	)
-	if RewardedAdService.is_pc_editor_mock_enabled():
-		rewarded_ad_status_label.text = (
-			"PC 개발용 모의 광고 · 확인 시 보상 완료 처리 · 실제 광고 아님"
+	if rewarded_ad_count_label != null:
+		rewarded_ad_count_label.text = "광고 보상 제한 없음"
+	if rewarded_coin_button != null:
+		rewarded_coin_button.visible = provider_available
+		rewarded_coin_button.disabled = (
+			not provider_available or service_busy or balance >= cap
 		)
-	elif not provider_available:
-		rewarded_ad_status_label.text = RewardedAdService.get_unavailable_reason()
-	elif service_busy:
-		rewarded_ad_status_label.text = (
-			"광고를 재생 중입니다." if RewardedAdService.get_state() == "showing"
-			else "광고를 준비하고 있습니다."
+	if rewarded_diamond_button != null:
+		rewarded_diamond_button.disabled = (
+			not provider_available or service_busy
 		)
-	else:
-		rewarded_ad_status_label.text = "광고 완료 시 선택한 보상 지급 · 일일 제한 없음"
+	if rewarded_ad_status_label != null:
+		if RewardedAdService.is_pc_editor_mock_enabled():
+			rewarded_ad_status_label.text = (
+				"PC 개발용 모의 광고 · 확인 시 보상 완료 처리 · 실제 광고 아님"
+			)
+		elif not provider_available:
+			rewarded_ad_status_label.text = RewardedAdService.get_unavailable_reason()
+		elif service_busy:
+			rewarded_ad_status_label.text = (
+				"광고를 재생 중입니다." if RewardedAdService.get_state() == "showing"
+				else "광고를 준비하고 있습니다."
+			)
+		else:
+			rewarded_ad_status_label.text = "광고 완료 시 선택한 보상 지급 · 일일 제한 없음"
 	if start_button != null:
 		var stage_unlocked := GameData.is_stage_unlocked(current_stage_id)
 		start_button.disabled = (
@@ -563,22 +563,32 @@ func _select_stage(stage_id: String) -> void:
 	var stage: Dictionary = GameData.stages[stage_id]
 	var unlocked := GameData.is_stage_unlocked(stage_id)
 	briefing.visible = unlocked
-	var art_kind := str(stage.get("art_key", "grassland"))
-	art.texture = UiStyle.stage_art_texture(art_kind, 1024, 576)
-	art.tooltip_text = "던전 배경 · %s · 1024×576" % str(stage.get("name", stage_id))
+	if stage_preview != null:
+		stage_preview.tooltip_text = "실제 스테이지 미리보기 · %s" % str(stage.get("name", stage_id))
 	if not unlocked:
-		art.visible = false
-		stage_name.text = str(stage.get("name", stage_id))
+		stage_preview.visible = false
+		stage_name.text = "%s  %s" % [STAGE_TAB_NAMES.get(stage_id, stage_id), str(stage.get("name", stage_id))]
 		chapter.text = GameData.get_stage_lock_reason(stage_id)
 		start_button.disabled = true
 		start_button.text = "잠긴 던전"
 	else:
-		art.show()
-		stage_name.text = str(stage.get("name", stage_id))
+		stage_preview.show()
+		stage_name.text = "%s  %s" % [STAGE_TAB_NAMES.get(stage_id, stage_id), str(stage.get("name", stage_id))]
 		chapter.text = "%s  ·  %s" % [stage.get("chapter", ""), stage.get("difficulty", "")]
-		objective.text = "무한 생존 · 첫 보스 %s" % UiStyle.format_time(GameManager.FIRST_BOSS_TIME)
+		objective.text = "생존 · 첫 보스 %s · 권장 Lv.%d" % [
+			UiStyle.format_time(float(stage.get("first_boss_time", GameManager.FIRST_BOSS_TIME))),
+			int(stage.get("level_req", 1))
+		]
 		enemies.text = ", ".join(stage.get("monster_types", []))
-		rewards.text = "보스 장비 · 처치 골드 · 포탈 귀환 100% / 사망 50%"
+		var stage_rewards: Dictionary = stage.get("rewards", {})
+		var reward_items := ", ".join(stage_rewards.get("items", []))
+		rewards.text = "첫 클리어 골드 %d · EXP %d" % [
+			int(stage_rewards.get("gold", 0)),
+			int(stage_rewards.get("xp", 0))
+		]
+		if not reward_items.is_empty():
+			rewards.text += " · " + reward_items
+		rewards.text += "\n보스 장비 · 사망 시 골드 50%"
 		var best := GameData.get_stage_best_survival(stage_id)
 		record.text = "%s  ·  %s" % [
 			UiStyle.format_time(best) if best > 0.0 else "—",

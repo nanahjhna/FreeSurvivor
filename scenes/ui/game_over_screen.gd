@@ -24,7 +24,7 @@ func _ready() -> void:
 	body = MobileChrome.add_body(column)
 	body.add_child(MobileChrome.heading("전투 결과"))
 	var footer := MobileChrome.add_footer(column)
-	var growth := MobileChrome.screen_secondary_button("영구 강화", Vector2(0, 52))
+	var growth := MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
 	growth.pressed.connect(func(): GameManager.go_to_growth("result"))
 	footer.add_child(growth)
 	var retry := MobileChrome.screen_primary_button("다시 도전", Vector2(0, 52))
@@ -96,8 +96,8 @@ func _render_result(result: Dictionary) -> void:
 	var total := 0.0
 	for amount in damage.values():
 		total += float(amount)
-	body.add_child(MobileChrome.section_label("획득 보상"))
-	_add_reward_items(result)
+	# 보상 카드는 제거하고, 결과 화면 상단에서 이번 전투의 핵심 기록과
+	# 누적 피해를 먼저 확인할 수 있도록 배치합니다.
 	body.add_child(MobileChrome.section_label("전투 기록"))
 	var metrics := HBoxContainer.new()
 	metrics.add_theme_constant_override("separation", 10)
@@ -119,7 +119,198 @@ func _render_result(result: Dictionary) -> void:
 		var empty_detail := UiStyle.make_label("기록된 전투 피해가 없습니다.", 17, UiStyle.MUTED)
 		empty_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		breakdown.add_child(empty_detail)
+	_add_hero_experience_result(result)
+	_add_result_character_details(hero_id, result)
 	legacy_layout.show()
+
+
+func _add_hero_experience_result(result: Dictionary) -> void:
+	body.add_child(MobileChrome.section_label("영웅 경험치"))
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", MobileChrome.surface())
+	card.custom_minimum_size.y = 124
+	body.add_child(card)
+	var margin := UiStyle.make_margin(card, 12)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	margin.add_child(column)
+	var level_before := int(result.get("hero_level_before", GameData.get_character_total_level()))
+	var level_after := int(result.get("hero_level_after", level_before))
+	var xp_before := int(result.get("hero_xp_before", 0))
+	var xp_after := int(result.get("hero_xp_after", xp_before))
+	var xp_need_before := maxi(1, int(result.get("hero_xp_to_next_before", 1)))
+	var xp_need_after := maxi(1, int(result.get("hero_xp_to_next_after", xp_need_before)))
+	var earned := maxi(0, int(result.get("hero_xp_earned", 0)))
+	var level_ups := maxi(0, int(result.get("hero_level_ups", 0)))
+	var result_hero_id := str(result.get("hero_id", GameData.get_leader_id()))
+	var survival_level_before := int(result.get("survival_level_before", 1))
+	var survival_level_after := maxi(survival_level_before, int(result.get("survival_level", survival_level_before)))
+	var actual_level_after := GameData.get_character_total_level(result_hero_id)
+	level_after = maxi(level_after, actual_level_after)
+	var level_label := UiStyle.make_label("영웅 레벨  Lv.%d  →  Lv.%d" % [level_before, level_after], 16, UiStyle.IVORY)
+	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var earned_label := UiStyle.make_label("+%d EXP  ·  처치·생존 기여" % earned, 14, UiStyle.GOLD_BRIGHT)
+	var header := HBoxContainer.new()
+	header.add_child(level_label)
+	header.add_child(earned_label)
+	column.add_child(header)
+	var stage_level_label := UiStyle.make_label(
+		"스테이지 레벨  Lv.%d  →  Lv.%d" % [survival_level_before, survival_level_after],
+		13, UiStyle.MUTED)
+	column.add_child(stage_level_label)
+	var level_up_badge := UiStyle.make_label("LEVEL UP!", 13, UiStyle.GOLD_BRIGHT)
+	level_up_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	level_up_badge.visible = false
+	column.add_child(level_up_badge)
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size.y = 16
+	bar.max_value = xp_need_before if level_ups > 0 else xp_need_after
+	bar.value = clampi(xp_before, 0, int(bar.max_value))
+	bar.show_percentage = false
+	bar.add_theme_stylebox_override("background", UiStyle.panel_style(UiStyle.ASPHALT, UiStyle.STEEL_DARK, 1))
+	bar.add_theme_stylebox_override("fill", UiStyle.panel_style(UiStyle.AMBER, UiStyle.GOLD_BRIGHT, 1))
+	column.add_child(bar)
+	var progress_label := UiStyle.make_label("%d / %d EXP" % [xp_before, xp_need_before], 13, UiStyle.MUTED)
+	progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	column.add_child(progress_label)
+	bar.process_mode = Node.PROCESS_MODE_ALWAYS
+	var tween := bar.create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if level_ups > 0:
+		tween.tween_property(bar, "value", xp_need_before, 0.38)
+		tween.tween_callback(func():
+			bar.max_value = xp_need_after
+			bar.value = 0
+			progress_label.text = "0 / %d EXP" % xp_need_after
+			level_up_badge.visible = true
+			level_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+			var badge_tween := level_up_badge.create_tween()
+			badge_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			badge_tween.tween_property(level_up_badge, "modulate:a", 0.35, 0.18)
+			badge_tween.tween_property(level_up_badge, "modulate:a", 1.0, 0.18)
+		)
+		tween.tween_property(bar, "value", clampi(xp_after, 0, xp_need_after), 0.62)
+		tween.parallel().tween_method(func(value: float):
+			progress_label.text = "%d / %d EXP" % [roundi(value), xp_need_after], 0.0, float(clampi(xp_after, 0, xp_need_after)), 0.62)
+	else:
+		tween.tween_property(bar, "value", clampi(xp_after, 0, xp_need_after), 0.9)
+		tween.parallel().tween_method(func(value: float):
+			progress_label.text = "%d / %d EXP" % [roundi(value), xp_need_after], float(clampi(xp_before, 0, xp_need_after)), float(clampi(xp_after, 0, xp_need_after)), 0.9)
+
+
+func _add_result_character_details(hero_id: String, result: Dictionary) -> void:
+	var profile := GameData.get_character_profile(hero_id)
+	var stats_after := GameData.get_profile_stat_manager(profile)
+	if stats_after == null:
+		return
+	var before_stats_raw: Variant = result.get("hero_stats_before", {})
+	var before_stats: Dictionary = before_stats_raw if before_stats_raw is Dictionary else {}
+	var after_stats_raw: Variant = result.get("hero_stats_after", {})
+	var after_stats: Dictionary = after_stats_raw if after_stats_raw is Dictionary else {}
+	var stats_before := GameData.get_profile_stat_manager(profile)
+	for stat_key in StatManager.STAT_KEYS:
+		var stat_name := str(stat_key)
+		stats_before.set_stat(stat_name, int(before_stats.get(stat_name, stats_after.get_stat(stat_name))))
+	body.add_child(MobileChrome.section_label("Base Stats"))
+	body.add_child(UiStyle.make_label("전투 전  →  전투 후", 11, UiStyle.MUTED))
+	var stat_grid := GridContainer.new()
+	stat_grid.columns = 3
+	stat_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stat_grid.add_theme_constant_override("h_separation", 5)
+	stat_grid.add_theme_constant_override("v_separation", 5)
+	body.add_child(stat_grid)
+	var stat_icons := {"STR": "💪", "AGI": "⚡", "VIT": "❤️", "INT": "📘", "DEX": "🎯", "LUK": "🍀"}
+	for stat_key in StatManager.STAT_KEYS:
+		var stat_name := str(stat_key)
+		var before_value := int(before_stats.get(stat_name, stats_before.get_stat(stat_name)))
+		var after_value := int(after_stats.get(stat_name, stats_after.get_stat(stat_name)))
+		var stat_card := UiStyle.make_button(
+			"%s %s\n%d  →  %d" % [str(stat_icons.get(stat_name, "*")), stat_name, before_value, after_value],
+			Vector2(0, 54))
+		stat_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stat_card.focus_mode = Control.FOCUS_NONE
+		UiStyle.skin_button(stat_card, UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL_DARK, UiStyle.IVORY)
+		stat_card.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
+		stat_grid.add_child(stat_card)
+	var derived := UiStyle.make_label(
+		"HP %.0f → %.0f · 공격 %.1f → %.1f · 이속 x%.2f → x%.2f · 치명타 %.1f%% → %.1f%%" % [
+			stats_before.max_hp(), stats_after.max_hp(), stats_before.phys_atk(), stats_after.phys_atk(),
+			stats_before.move_speed_multiplier(), stats_after.move_speed_multiplier(),
+			stats_before.crit_rate(), stats_after.crit_rate()],
+		14, UiStyle.MUTED)
+	derived.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(derived)
+
+	body.add_child(MobileChrome.section_label("보유 스킬"))
+	body.add_child(UiStyle.make_label("전투 전  →  전투 후", 11, UiStyle.MUTED))
+	var skill_grid := GridContainer.new()
+	skill_grid.columns = 2
+	skill_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	skill_grid.add_theme_constant_override("h_separation", 5)
+	skill_grid.add_theme_constant_override("v_separation", 5)
+	body.add_child(skill_grid)
+	var class_id := str(profile.get("class_id", hero_id))
+	var before_skills_raw: Variant = result.get("hero_skills_before", {})
+	var before_skills: Dictionary = before_skills_raw if before_skills_raw is Dictionary else {}
+	var after_skills_raw: Variant = result.get("hero_skills_after", {})
+	var after_skills: Dictionary = after_skills_raw if after_skills_raw is Dictionary else GameData.get_profile_skill_loadout(hero_id)
+	var defaults := CharacterSkillDatabase.get_default_loadout(class_id)
+	for slot_key in CharacterSkillDatabase.COMBAT_SLOTS:
+		var slot := str(slot_key)
+		var before_id := str(before_skills.get(slot, ""))
+		var after_id := str(after_skills.get(slot, ""))
+		var before_preview_id := before_id if not before_id.is_empty() else (str(defaults.get(slot, "")) if slot in ["d", "f"] else "")
+		var after_preview_id := after_id if not after_id.is_empty() else (str(defaults.get(slot, "")) if slot in ["d", "f"] else "")
+		var before_skill = _result_skill_for(class_id, before_preview_id)
+		var after_skill = _result_skill_for(class_id, after_preview_id)
+		var before_name := _result_skill_name(before_skill)
+		var after_name := _result_skill_name(after_skill)
+		var skill_desc := _result_skill_summary(after_skill)
+		var after_locked := after_id.is_empty() and slot in ["d", "f"]
+		var transition := "%s (유지)" % after_name if before_name == after_name else "%s → %s" % [before_name, after_name]
+		if after_locked:
+			skill_desc = "잠금"
+		var skill_card := UiStyle.make_button(
+			"%s  %s\n%s\n%s" % [slot.to_upper(), after_skill.icon if after_skill != null else "-", transition, skill_desc],
+			Vector2(0, 66))
+		skill_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		skill_card.focus_mode = Control.FOCUS_NONE
+		skill_card.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiStyle.skin_button(skill_card, UiStyle.TEXT_SURFACE_DARK if after_skill != null else UiStyle.WOOD, UiStyle.STEEL_DARK, UiStyle.IVORY)
+		skill_card.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
+		skill_grid.add_child(skill_card)
+
+
+func _result_skill_name(skill) -> String:
+	if skill == null:
+		return "비어 있음"
+	return skill.display_name if not skill.display_name.is_empty() else skill.reference_name
+
+
+func _result_skill_summary(skill) -> String:
+	if skill == null:
+		return "장착된 스킬 없음"
+	if skill.cast_type == "passive":
+		return "패시브 효과"
+	if skill.damage_ratio > 0.0:
+		return "계수 ×%.2f" % skill.damage_ratio
+	return skill.description if not skill.description.is_empty() else skill.reference_description
+
+
+func _result_skill_for(class_id: String, skill_id: String):
+	if skill_id.is_empty():
+		return null
+	var character := CharacterRegistry.get_by_id(class_id)
+	if character != null:
+		for index in range(character.skills.size()):
+			var skill = character.skills[index]
+			if skill == null:
+				continue
+			var runtime_id := CharacterSkillDatabase.get_runtime_skill_id(character, skill, index)
+			if skill_id in [runtime_id, skill.id, skill.legacy_id]:
+				return skill
+	return SkillRegistry.get_by_id(skill_id)
 
 
 func _build_approved_result(result: Dictionary, heading: String) -> void:
@@ -144,20 +335,16 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 	screen.text(Rect2(65, 370, 260, 48), "생존 시간", 25, HORIZONTAL_ALIGNMENT_LEFT, UiStyle.GOLD_BRIGHT)
 	screen.field(Rect2(372, 431, 141, 50), func(): return str(result.get("kills", 0)), 35, HORIZONTAL_ALIGNMENT_RIGHT)
 	screen.text(Rect2(65, 431, 260, 50), "처치한 적", 25, HORIZONTAL_ALIGNMENT_LEFT, UiStyle.GOLD_BRIGHT)
-	screen.text(Rect2(65, 650, 190, 28), "획득 골드", 20, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.MUTED)
-	screen.field(Rect2(87, 684, 169, 51), func(): return "%d G" % int(result.get("gold_earned", 0)), 31, HORIZONTAL_ALIGNMENT_CENTER)
-	var extra := PackedStringArray()
-	for item in result.get("items_earned", []):
-		extra.append(str(item))
+	var damage: Dictionary = result.get("damage_by_source", {})
+	var total_damage := 0.0
+	for amount in damage.values():
+		total_damage += float(amount)
+	screen.text(Rect2(65, 650, 190, 28), "총 피해량", 20, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.MUTED)
+	screen.field(Rect2(87, 684, 169, 51), func(): return "%.0f" % total_damage, 31, HORIZONTAL_ALIGNMENT_CENTER)
 	screen.solid(Rect2(301, 590, 171, 141), UiStyle.TEXT_SURFACE)
-	screen.text(Rect2(303, 600, 169, 75), "◆" if not extra.is_empty() else "—", 53, HORIZONTAL_ALIGNMENT_CENTER, REFERENCE_SCREEN.AMBER)
-	var reward_title := "추가 보상 없음"
-	if extra.size() == 1:
-		reward_title = extra[0]
-	elif extra.size() > 1:
-		reward_title = "추가 보상 %d종" % extra.size()
-	screen.text(Rect2(295, 683, 188, 56), reward_title, 23, HORIZONTAL_ALIGNMENT_CENTER)
-	screen.hit(Rect2(69, 576, 423, 173), "획득 보상 상세", _show_result_details)
+	screen.text(Rect2(303, 600, 169, 75), "⚔", 53, HORIZONTAL_ALIGNMENT_CENTER, REFERENCE_SCREEN.AMBER)
+	screen.text(Rect2(295, 683, 188, 56), "누적 피해 상세", 20, HORIZONTAL_ALIGNMENT_CENTER)
+	screen.hit(Rect2(69, 576, 423, 173), "누적 피해 상세", _show_result_details)
 	var detail_button := screen.styled_button(Rect2(124, 746, 304, 48), "상세 전투 기록", _show_result_details)
 	detail_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
 	screen.hit(Rect2(19, 797, 236, 102), "영웅 선택", GameManager.go_to_character_select)
@@ -282,41 +469,3 @@ func _stat_row(parent: Control, caption: String, value: String) -> void:
 	row.add_child(UiStyle.make_label(value, 22))
 
 
-func _add_reward_items(result: Dictionary) -> void:
-	var rewards: Array[Dictionary] = [{
-		"name": "골드", "type": "material", "icon": "🟡", "count": int(result.get("gold_earned", 0))
-	}]
-	for reward in result.get("items_earned", []):
-		var text := str(reward)
-		var separator := text.rfind(" x")
-		var name := text if separator < 0 else text.substr(0, separator)
-		var count := 1 if separator < 0 else maxi(1, int(text.substr(separator + 2)))
-		var item := {"name": name, "icon": "◆", "count": count}
-		for stored in GameData.inventory:
-			if stored.get("name") == name:
-				item = stored.duplicate()
-				item["count"] = count
-				break
-		rewards.append(item)
-	if rewards.is_empty():
-		return
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	body.add_child(grid)
-	for item in rewards:
-		var button := UiStyle.make_button(
-			"%s  %s\n×%d" % [str(item.get("icon", "◆")), str(item.get("name", "보상")), int(item.get("count", 1))],
-			Vector2(0, 78)
-		)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.tooltip_text = str(item.name)
-		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
-		var trim := UiStyle.AMBER if item.name == "골드" else UiStyle.grade_color(str(item.get("grade", "")))
-		UiStyle.skin_button(button, UiStyle.INK_SOFT, trim, UiStyle.IVORY)
-		button.pressed.connect(func(): detail.show_item(item))
-		grid.add_child(button)
