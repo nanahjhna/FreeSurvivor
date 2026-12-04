@@ -1,7 +1,5 @@
 extends CanvasLayer
 
-const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
-
 signal closed()
 
 const CHARACTER_PORTRAIT := preload("res://scenes/ui/character_portrait.gd")
@@ -46,8 +44,6 @@ var character_exp_label: Label
 var stat_table: Control
 var growth_preview: PanelContainer
 var growth_footer: VBoxContainer
-var approved_profile: REFERENCE_SCREEN
-var approved_growth: REFERENCE_SCREEN
 var standalone_mode := false
 var chrome_root: Control
 var chrome_wallet: HBoxContainer
@@ -242,59 +238,6 @@ func open(show_growth: bool = false) -> void:
 	UiStyle.polish_popup_in($Panel, $Backdrop)
 	if not standalone_mode:
 		($Panel/Margin/VBox/Header/CloseBtn as Button).grab_focus()
-
-
-func _build_approved_profile() -> void:
-	approved_profile = REFERENCE_SCREEN.new()
-	var screen := approved_profile
-	screen.build(self, "profile")
-	screen.hit(Rect2(483, 28, 55, 52), "닫기", close)
-	screen.mask(Rect2(39, 116, 186, 198), Rect2(44, 340, 99, 10))
-	screen.native(portrait, Rect2(49, 126, 165, 176))
-	portrait.stretch_shrink = 1
-	portrait.set_framing(1.45, 2.09, 0.78)
-	screen.show_label(name_label, Rect2(312, 145, 220, 56), 33)
-	screen.bar(Rect2(263, 229, 248, 14), func(): return character_exp_bar.ratio, Color("#ecac48"))
-	screen.show_label(character_exp_label, Rect2(254, 254, 267, 36), 24, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE_DARK)
-	for index in range(StatManager.STAT_KEYS.size()):
-		var data: Dictionary = stat_rows[StatManager.STAT_KEYS[index]]
-		var stat_name: String = StatManager.STAT_KEYS[index]
-		var y := 348 + 52 * index
-		screen.mask(Rect2(408, y, 105, 42), Rect2(276, y, 105, 42))
-		screen.text(Rect2(265, y, 101, 42), ATTRIBUTE_NAMES[stat_name], 23)
-		screen.live_text(Rect2(408, y, 87, 42), func(): return data.basic.text, 35, HORIZONTAL_ALIGNMENT_RIGHT)
-		var info_button := UiStyle.attention_button(32)
-		info_button.text = "?"
-		info_button.tooltip_text = "%s 상세 능력치" % ATTRIBUTE_NAMES[stat_name]
-		info_button.pressed.connect(_show_profile_stat_info.bind(stat_name))
-		screen.page.add_child(info_button)
-		screen.place(info_button, Rect2(370, y + 5, 32, 32))
-	for index in range(3):
-		var stat_name: String = ["STR", "VIT", "DEX"][index]
-		var data: Dictionary = stat_rows[stat_name]
-		var y := 702 + 61 * index
-		screen.mask(Rect2(379, y, 136, 48), Rect2(276, y, 91, 48))
-		screen.text(Rect2(255, y, 118, 48), str(LINKED_STATS[stat_name][0]), 20)
-		screen.live_text(Rect2(382, y, 118, 48), func(): return data.detail.text, 30, HORIZONTAL_ALIGNMENT_RIGHT)
-func _build_approved_growth() -> void:
-	approved_growth = REFERENCE_SCREEN.new()
-	var screen := approved_growth
-	screen.build(self, "growth")
-	screen.hit(Rect2(482, 28, 55, 55), "닫기", close)
-	screen.show_label(name_label, Rect2(91, 118, 222, 57), 33)
-	screen.show_label(gold_label, Rect2(390, 116, 139, 61), 29, HORIZONTAL_ALIGNMENT_RIGHT)
-	screen.bar(Rect2(36, 199, 475, 16), func(): return character_exp_bar.ratio, Color("#eaa443"))
-	screen.live_text(Rect2(27, 189, 493, 37), func(): return character_exp_label.text, 24, HORIZONTAL_ALIGNMENT_CENTER)
-	screen.solid(Rect2(28, 347, 496, 349), UiStyle.TEXT_SURFACE_DARK)
-	var growth_card := PanelContainer.new()
-	growth_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	growth_card.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE, UiStyle.RUST, 2))
-	screen.page.add_child(growth_card)
-	screen.place(growth_card, Rect2(28, 347, 496, 349))
-	screen.mask(Rect2(52, 823, 448, 57), Rect2(38, 823, 57, 57))
-	screen.live_text(Rect2(46, 825, 460, 53), func(): return experience_ad_button.text, 30, HORIZONTAL_ALIGNMENT_CENTER)
-	screen.relay(Rect2(18, 807, 518, 93), experience_ad_button)
-	screen.live_text(Rect2(25, 900, 501, 33), func(): return feedback_label.text if feedback_label.visible else "", 16, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func close() -> void:

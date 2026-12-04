@@ -240,6 +240,10 @@ var inventory: Array[Dictionary] = DEFAULT_INVENTORY.duplicate(true)
 var equipped_gear: Dictionary = DEFAULT_EQUIPPED_GEAR.duplicate(true)
 
 # --- Stage Database ---
+# The first grassland stage is the only playable entry for now.  The remaining
+# definitions stay in the data table so old save files and result history remain
+# readable, but all new navigation and battle entry is normalized to this id.
+const SINGLE_STAGE_ID: String = "stage_1"
 var stages: Dictionary = {
 	"stage_1": {
 		"id": "stage_1",
@@ -253,17 +257,19 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "거대 감염자 (보스)"],
 		"monster_pool": ["infected"],
 		"boss_id": "infected_boss",
-		"first_boss_time": 180.0,
-		"boss_interval": 60.0,
-		"enemy_hp_multiplier": 1.0,
-		"enemy_attack_multiplier": 1.0,
-		"enemy_speed_multiplier": 1.0,
-		"spawn_interval_start": 0.95,
-		"spawn_interval_min": 0.65,
-		"spawn_ramp_seconds": 180.0,
+		"enemy_hp_multiplier": 0.72,
+		"enemy_attack_multiplier": 0.65,
+		"enemy_speed_multiplier": 0.90,
+		"spawn_interval_start": 1.30,
+		"spawn_interval_min": 1.05,
+		"spawn_ramp_seconds": 240.0,
 		"burst_size": 1,
-		"boss_hp_multiplier": 1.0,
-		"boss_attack_multiplier": 1.0,
+		"burst_growth_enabled": false,
+		"max_active_monsters": 28,
+		"boss_hp_multiplier": 0.72,
+		"boss_attack_multiplier": 0.65,
+		"first_boss_time": 210.0,
+		"boss_interval": 90.0,
 		"rewards": {"xp": 60, "items": ["강화석 x2"]},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"preview_scene": "res://scenes/stages/stage_grassland.tscn",
@@ -523,7 +529,10 @@ var stages: Dictionary = {
 	}
 }
 
-var current_selected_stage_id: String = "stage_1"
+var current_selected_stage_id: String = SINGLE_STAGE_ID
+
+func normalize_stage_id(_stage_id: String = "") -> String:
+	return SINGLE_STAGE_ID
 
 # --- In-Game Roguelite Upgrade Pool ---
 var all_upgrades: Array[Dictionary] = [
@@ -1418,13 +1427,9 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 		active_profile["best_survival_time"] = max(previous_best_time, time_sec)
 		active_profile["best_survival_level"] = max(previous_best_level, player_level)
 	_record_stage_survival(time_sec)
-	# A cleared stage advances the single chapter track to the next sub-stage.
-	# Keep the result screen tied to the completed stage while the next visit to
-	# the stage screen opens the newly unlocked 1-x entry automatically.
-	if won:
-		var next_stage_id := get_next_stage_id(completed_stage_id)
-		if not next_stage_id.is_empty():
-			current_selected_stage_id = next_stage_id
+	# There is one playable stage in the current build.  Keep the completed id
+	# stable instead of advancing to the archived 1-2 ... 1-10 definitions.
+	current_selected_stage_id = SINGLE_STAGE_ID
 	last_battle_result = {
 		"won": won,
 		"time": time_sec,
@@ -1542,20 +1547,13 @@ func _grant_reward_item(reward: String):
 	})
 
 func is_stage_unlocked(stage_id: String) -> bool:
-	if not stages.has(stage_id):
-		return false
-	var prerequisite := str(stages[stage_id].get("requires_clear", ""))
-	return prerequisite.is_empty() or bool(stages.get(prerequisite, {}).get("cleared", false))
+	return (stage_id.is_empty() or stage_id == SINGLE_STAGE_ID) and stages.has(SINGLE_STAGE_ID)
 
-func get_next_stage_id(stage_id: String) -> String:
-	for candidate_id in stages:
-		if str(stages[candidate_id].get("requires_clear", "")) == stage_id:
-			return str(candidate_id)
+func get_next_stage_id(_stage_id: String) -> String:
 	return ""
 
-func get_stage_lock_reason(stage_id: String) -> String:
-	var prerequisite := str(stages.get(stage_id, {}).get("requires_clear", ""))
-	return "%s 클리어 후 해금" % stages.get(prerequisite, {}).get("name", "이전 던전")
+func get_stage_lock_reason(_stage_id: String) -> String:
+	return "현재 단일 스테이지"
 
 func get_stage_best_survival(stage_id: String) -> float:
 	var profile := get_character_profile(active_character_id)
@@ -2117,7 +2115,9 @@ func _apply_runtime_state(data: Dictionary):
 		for stage_id in data["stages"]:
 			if stages.has(stage_id):
 				stages[stage_id]["cleared"] = bool(data["stages"][stage_id].get("cleared", false))
-	current_selected_stage_id = str(data.get("current_selected_stage_id", current_selected_stage_id))
+	# Older saves may contain a 1-2 ... 1-10 selection.  Normalize it while
+	# retaining their clear flags and other progress data.
+	current_selected_stage_id = SINGLE_STAGE_ID
 	if data.has("last_battle_result") and data["last_battle_result"] is Dictionary:
 		last_battle_result = data["last_battle_result"].duplicate(true)
 
@@ -2836,7 +2836,7 @@ func reset_save() -> bool:
 		quest["claimed"] = false
 	for stage_id in stages:
 		stages[stage_id]["cleared"] = false
-	current_selected_stage_id = "stage_1"
+	current_selected_stage_id = SINGLE_STAGE_ID
 	input_mode = "auto"
 	camera_view_mode = "quarter"
 	camera_elevation_degrees = 35.0

@@ -22,15 +22,19 @@ var _stretch := 0.0
 
 static func wave(host: Node3D, style: String, step: int, dimensions: Vector3, duration: float) -> void:
 	var effect := _mount(host, Vector3.ZERO, duration)
-	effect.scale = dimensions
+	var final_strike := style == "sword_combo" and step == 2
+	var volume_boost := 1.28 if final_strike else 1.14
+	effect.scale = dimensions * volume_boost
 	var color: Color = COLORS[style]
-	if style == "sword_combo" and step == 2:
+	if final_strike:
 		color = Color("#ef8dff")
 	var key := "%s_%d" % [style, step]
 	if not _ribbon_meshes.has(key):
 		_ribbon_meshes[key] = _wave_mesh(style, step)
 	effect._renderer(_ribbon_meshes[key], color)
-	effect._particles(18 if step == 2 else 11, color, Vector3.BACK + Vector3.UP * 0.35, 5.5, 2.5, 0.28)
+	effect._particles(34 if final_strike else 17, color, Vector3.BACK + Vector3.UP * 0.35, 7.2 if final_strike else 6.1, 2.8, 0.36 if final_strike else 0.31, 0.050 if final_strike else 0.040)
+	if final_strike:
+		effect._particles(18, color.lightened(0.35), Vector3(0.0, 0.55, -0.35), 8.4, 2.0, 0.42, 0.042)
 
 
 static func ground(host: Node3D, world_point: Vector3, radius: float) -> void:
@@ -40,29 +44,31 @@ static func ground(host: Node3D, world_point: Vector3, radius: float) -> void:
 		_ribbon_meshes["ring"] = _ring_mesh()
 		_ribbon_meshes["fractures"] = _fracture_mesh()
 	var cracks := effect._renderer(_ribbon_meshes["fractures"], color)
-	cracks.scale = Vector3(radius, 1.0, radius)
+	cracks.scale = Vector3(radius * 1.12, 1.0, radius * 1.12)
 	var leading := effect._renderer(_ribbon_meshes["ring"], Color("#ffc654"))
 	leading.position.y = 0.025
 	var echo := effect._renderer(_ribbon_meshes["ring"], color)
 	echo.position.y = 0.085
 	echo.rotation.y = PI
-	effect._stretch = radius
+	effect._stretch = radius * 1.12
 	effect._set_ring(1, 0.0, 1.0)
 	effect._set_ring(2, 0.0, 0.62)
 	var burst := effect._renderer(_cached_spark_mesh(), Color("#ffbd48"))
 	burst.position.y = 0.38
-	burst.scale = Vector3(2.1, 1.8, 2.1)
-	effect._particles(24, Color("#ffb442"), Vector3.UP, 6.4, 5.5, 0.51)
-	effect._particles(11, Color("#cc6d37"), Vector3.UP, 4.3, 3.3, 0.61, 0.14)
+	burst.scale = Vector3(2.8, 2.25, 2.8)
+	effect._particles(44, Color("#ffb442"), Vector3.UP, 8.0, 5.8, 0.58, 0.18)
+	effect._particles(22, Color("#cc6d37"), Vector3.UP, 5.6, 3.2, 0.70, 0.17)
+	effect._particles(16, Color("#ffe29a"), Vector3(0.0, 1.0, 0.12), 6.8, 1.9, 0.82, 0.060)
 
 
 static func spark(host: Node3D, world_point: Vector3, style: String, strength: float = 1.0) -> void:
 	var effect := _mount(host, host.to_local(world_point), 0.30)
-	effect.scale = Vector3.ONE * strength
+	effect.scale = Vector3.ONE * strength * 1.32
 	var tint: Color = COLORS[style]
 	var flashes := effect._renderer(_cached_spark_mesh(), tint)
 	flashes.rotation.y = 0.45
-	effect._particles(7, tint.lightened(0.2), Vector3.UP, 4.0 * strength, 2.2, 0.27)
+	effect._particles(13, tint.lightened(0.2), Vector3.UP, 6.2 * strength, 2.2, 0.34, 0.050)
+	effect._particles(7, tint.lightened(0.45), Vector3(0.0, 0.8, -0.2), 7.4 * strength, 1.4, 0.28, 0.034)
 
 
 static func _mount(host: Node3D, offset: Vector3, duration: float) -> SwordSkillVisual:
@@ -104,8 +110,8 @@ func _particles(count: int, color: Color, heading: Vector3, speed: float, gravit
 	process.initial_velocity_max = speed
 	process.gravity = Vector3.DOWN * gravity
 	process.particle_flag_align_y = true
-	process.scale_min = 0.36
-	process.scale_max = 1.12
+	process.scale_min = 0.50
+	process.scale_max = 1.45
 	var fade := GradientTexture1D.new()
 	fade.gradient = Gradient.new()
 	fade.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
@@ -113,7 +119,7 @@ func _particles(count: int, color: Color, heading: Vector3, speed: float, gravit
 	process.color_ramp = fade
 	particles.process_material = process
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(thickness * 2.6, 0.33)
+	mesh.size = Vector2(thickness * 3.4, 0.42)
 	var material := ShaderMaterial.new()
 	material.shader = SPARK_SHADER
 	material.set_shader_parameter("spark_color", color)
@@ -153,13 +159,16 @@ static func _wave_mesh(style: String, step: int) -> ArrayMesh:
 	var sweep := style == "sword_sweep"
 	var final_strike := style == "sword_combo" and step == 2
 	var lean := 0.15 if sweep else (-0.8 if step == 1 else 0.82)
-	var reach := 1.48 if final_strike else 1.32
+	var reach := 1.68 if final_strike else 1.48
 	var layers: Array[Vector4] = [Vector4(1.0, 0.0, 0.0, 1.0),
-		Vector4(0.91, 0.38, -0.19, 0.82), Vector4(0.70, 0.79, 0.20, 0.48)]
+		Vector4(0.94, 0.36, -0.19, 0.90), Vector4(0.76, 0.80, 0.20, 0.62),
+		Vector4(0.58, 0.60, -0.08, 0.46)]
 	if sweep or final_strike:
-		layers.append(Vector4(0.98, 0.94, -0.25, 0.65))
+		layers.append(Vector4(1.04, 0.94, -0.25, 0.76))
+		layers.append(Vector4(0.82, 0.70, 0.12, 0.54))
 	if final_strike:
-		layers.append(Vector4(0.83, 0.51, 0.06, 0.82))
+		layers.append(Vector4(0.92, 0.51, 0.06, 0.94))
+		layers.append(Vector4(-0.78, 0.42, -0.18, 0.72))
 	for layer_index in layers.size():
 		var layer := layers[layer_index]
 		var tilt := -0.58 if final_strike and layer_index == layers.size() - 1 else lean
@@ -169,10 +178,10 @@ static func _wave_mesh(style: String, step: int) -> ArrayMesh:
 			var t := float(index) / SEGMENTS
 			var side := t * 2.0 - 1.0
 			var taper := maxf(0.002, pow(sin(t * PI), 0.88))
-			var belly := 1.12 if sweep or final_strike else 0.87
+			var belly := 1.34 if sweep or final_strike else 1.04
 			points.append(Vector3(side * reach * layer.x, side * tilt + layer.z + taper * 0.16,
 				-belly * taper + layer.y + side * 0.19))
-			var width := (0.46 if sweep or final_strike else 0.37) * taper
+			var width := (0.60 if sweep or final_strike else 0.48) * taper
 			edges.append(Vector3(0, -0.57, 1.0) * width * (1.0 if layer.y == 0.0 else 0.56))
 		_ribbon(mesh, points, edges, layer.w)
 	return mesh.commit()
@@ -186,9 +195,9 @@ static func _ring_mesh() -> ArrayMesh:
 	for index in range(SEGMENTS * 2 + 1):
 		var t := float(index) / (SEGMENTS * 2)
 		var radial := Vector3(cos(t * TAU), 0, sin(t * TAU))
-		var jagged := 0.02 * sin(t * TAU * 13.0)
+		var jagged := 0.035 * sin(t * TAU * 13.0) + 0.016 * sin(t * TAU * 23.0)
 		points.append(radial * (0.93 + jagged))
-		edges.append(radial * (0.045 + 0.018 * sin(t * TAU * 7.0)))
+		edges.append(radial * (0.070 + 0.026 * sin(t * TAU * 7.0)))
 	_ribbon(mesh, points, edges, 1.0)
 	return mesh.commit()
 
@@ -198,15 +207,15 @@ static func _fracture_mesh() -> ArrayMesh:
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 835926
-	for spoke in range(10):
+	for spoke in range(16):
 		var angle := float(spoke) * TAU / 10.0 + rng.randf_range(-0.12, 0.12)
 		var radial := Vector3(cos(angle), 0, sin(angle))
 		var side := radial.cross(Vector3.UP)
 		var points := PackedVector3Array([radial * 0.025])
-		var length := rng.randf_range(0.68, 0.98)
+		var length := rng.randf_range(0.78, 1.16)
 		for step in range(1, 6):
 			points.append(radial * length * (float(step) / 5.0) + side * rng.randf_range(-0.055, 0.055))
-		var thickness := rng.randf_range(0.008, 0.017)
+		var thickness := rng.randf_range(0.014, 0.027)
 		var edges := PackedVector3Array([side * thickness, side * thickness, side * thickness,
 			side * thickness * 0.62, side * thickness * 0.36, side * 0.001])
 		_ribbon(mesh, points, edges, 0.86)
@@ -214,6 +223,9 @@ static func _fracture_mesh() -> ArrayMesh:
 		var fork := points[2].lerp(tip, 0.56) + side * 0.03
 		_ribbon(mesh, PackedVector3Array([points[2], fork, tip]),
 			PackedVector3Array([side * thickness * 0.5, side * thickness * 0.30, side * 0.001]), 0.73)
+		var fork_tip := points[3] + radial * rng.randf_range(0.10, 0.22) - side * 0.10
+		_ribbon(mesh, PackedVector3Array([points[3], points[3].lerp(fork_tip, 0.5), fork_tip]),
+			PackedVector3Array([side * thickness * 0.42, side * thickness * 0.22, side * 0.001]), 0.62)
 	return mesh.commit()
 
 
@@ -224,9 +236,9 @@ static func _spark_mesh() -> ArrayMesh:
 		var angle := TAU * float(index) / 7.0
 		var radial := Vector3(cos(angle), sin(angle), 0)
 		var side := radial.cross(Vector3.FORWARD)
-		var length := 0.5 + 0.2 * sin(float(index) * 2.1)
+		var length := 0.72 + 0.30 * sin(float(index) * 2.1)
 		_ribbon(mesh, PackedVector3Array([Vector3.ZERO, radial * (length * 0.26), radial * length]),
-			PackedVector3Array([side * 0.07, side * 0.05, side * 0.005]), 1.0)
+			PackedVector3Array([side * 0.10, side * 0.072, side * 0.005]), 1.0)
 	return mesh.commit()
 
 

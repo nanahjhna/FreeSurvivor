@@ -17,6 +17,9 @@ const LEGACY_SLOT_REPLACEMENTS := {
 			"Sword_Regular_B_Rec": "Sword_Dash_RM",
 			"Sword_Regular_C_RM": "Sword_Dash_RM",
 		},
+		"d": {
+			"Sword_And_Shield_Attack": "Great_Sword_Slide_Attack",
+		},
 	},
 }
 

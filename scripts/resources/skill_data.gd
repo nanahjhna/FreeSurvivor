@@ -32,6 +32,9 @@ extends Resource
 @export_range(0.0, 20.0, 0.1) var dash_distance: float = 0.0
 ## Time base for dash_distance. Scaled by skill playback rate at cast time.
 @export_range(0.0, 3.0, 0.01) var dash_duration: float = 0.0
+## Optional temporary shield granted when the skill starts, based on magic power.
+@export var shield_magic_ratio: float = 0.0
+@export_range(0.0, 10.0, 0.1) var shield_duration: float = 0.0
 ## Optional effect timings for a combo skill, measured from cast start.
 @export var effect_sequence_delays: PackedFloat32Array = PackedFloat32Array()
 ## Optional per-effect damage ratios for a combo skill.
@@ -41,6 +44,8 @@ extends Resource
 @export var effect_color: Color = Color.WHITE
 ## Presentation preset for the registered effect scene.
 @export_enum("legacy", "sword_cut", "sword_sweep", "sword_impact", "sword_combo") var effect_visual: String = "legacy"
+## Optional BinbunVFX Vol.2 scene used by the retro-magic effect adapter.
+@export var retro_vfx_scene: String = ""
 @export var uses_magic_power: bool = false
 @export var cast_pattern: String = ""
 @export var projectile_count: int = 1
@@ -78,12 +83,15 @@ func to_game_dictionary() -> Dictionary:
 		"impact_delay": impact_delay,
 		"dash_distance": dash_distance,
 		"dash_duration": dash_duration,
+		"shield_magic_ratio": shield_magic_ratio,
+		"shield_duration": shield_duration,
 		"effect_sequence_delays": effect_sequence_delays,
 		"effect_sequence_damage_ratios": effect_sequence_damage_ratios,
 		"bonus_type": bonus_type,
 		"effect_scene": effect_scene.resource_path if effect_scene != null else "",
 		"visual_color": effect_color.to_html(false),
 		"effect_visual": effect_visual,
+		"retro_vfx_scene": retro_vfx_scene,
 		"uses_magic_power": uses_magic_power,
 		"cast_pattern": cast_pattern,
 		"projectile_count": projectile_count,

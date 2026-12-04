@@ -12,10 +12,12 @@ void fragment() {
 	float feather = smoothstep(0.0, 0.12, across) * smoothstep(0.0, 0.55, 1.0 - across);
 	float crest = 1.0 - smoothstep(0.025, 0.19, abs(across - 0.17));
 	float inner = 1.0 - smoothstep(0.012, 0.070, abs(across - 0.45));
-	float bands = 0.78 + 0.22 * sin(UV.x * 31.0 - phase * 19.0 + across * 13.0);
-	float hot = max(crest, inner * 0.46 * bands);
-	vec3 colored = mix(edge_color.rgb * (0.45 + bands * 0.55), core_color.rgb, hot);
+	float flow = 0.5 + 0.5 * sin(UV.x * 44.0 - phase * 30.0 + across * 18.0);
+	float bands = 0.68 + 0.32 * sin(UV.x * 31.0 - phase * 19.0 + across * 13.0);
+	float hot = max(crest, inner * (0.52 + flow * 0.28) * bands);
+	vec3 edge_tint = edge_color.rgb * (0.62 + bands * 0.72 + flow * 0.18);
+	vec3 colored = mix(edge_tint, core_color.rgb * 1.12, hot);
 	ALBEDO = colored;
-	EMISSION = colored * (0.12 + hot * 1.22);
-	ALPHA = COLOR.a * feather * tip_fade * intensity * (0.61 + 0.39 * hot);
+	EMISSION = colored * (0.30 + hot * 2.20 + flow * 0.22);
+	ALPHA = COLOR.a * feather * tip_fade * intensity * (0.68 + 0.32 * hot);
 }

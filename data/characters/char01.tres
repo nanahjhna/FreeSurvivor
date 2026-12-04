@@ -28,9 +28,10 @@ animation_source_clips = {
 "Great_Sword_Slash": "Great_Sword_Slash",
 "Great_Sword_Jump_Attack": "Great_Sword_Jump_Attack",
 "Great_Sword_Kick": "Great_Sword_Kick",
+"Great_Sword_Slide_Attack": "Great_Sword_Slide_Attack",
 "Sword_Dash_RM": "Sword_Dash_RM",
 "Sword_And_Shield_Attack": "Sword_And_Shield_Attack",
-"Sword_And_Shield_Casting": "Sword_And_Shield_Power_Up",
+"Sword_And_Shield_Casting": "Sword_And_Shield_Casting",
 "Sword_And_Shield_Power_Up": "Sword_And_Shield_Power_Up",
 "UnarmedIdle": "Standing_Idle",
 "UnarmedWalk": "Unarmed_Walk_Forward",
@@ -70,6 +71,7 @@ animation_aliases = {
 "Great_Sword_Jump_Attack": ["Great_Sword_Jump_Attack"],
 "Great_Sword_Kick": ["Great_Sword_Kick"],
 "Great_Sword_Kick_Attack": ["Great_Sword_Kick"],
+"Great_Sword_Slide_Attack": ["Great_Sword_Slide_Attack"],
 "Sword_Dash_RM": ["Sword_Dash_RM"],
 "Sword_And_Shield_Attack": ["Sword_And_Shield_Attack"],
 "Sword_And_Shield_Casting": ["Sword_And_Shield_Casting"],
@@ -91,17 +93,17 @@ base_hp = 150.0
 base_atk = 26.0
 base_def = 13.0
 base_spd = 6.8
-skill_ids = Array[String](["Great_Sword_Kick_Attack", "Two_Hand_Sword_Combo", "Great_Sword_Jump_Attack", "Sword_Dash_RM", "Sword_And_Shield_Attack", "Sword_And_Shield_Casting"])
+skill_ids = Array[String](["Great_Sword_Kick_Attack", "Two_Hand_Sword_Combo", "Great_Sword_Jump_Attack", "Sword_Dash_RM", "Great_Sword_Slide_Attack", "Sword_And_Shield_Casting"])
 skill_loadout = {
 "q": "Great_Sword_Kick_Attack",
 "w": "Two_Hand_Sword_Combo",
 "e": "Sword_Dash_RM",
 "r": "Great_Sword_Jump_Attack",
-"d": "Sword_And_Shield_Attack",
+"d": "Great_Sword_Slide_Attack",
 "f": "Sword_And_Shield_Casting"
 }
 skill_sounds = {
-"d": "res://assets/audio/char01/d_universfield-cartoon-explosion-impact-352744.mp3",
+"d": "res://assets/audio/char01/d_floraphonic-cartoon-slap-1-189830.mp3",
 "e": "res://assets/audio/char01/e_freesounds-4u-explosion-1-422786.mp3",
 "f": "res://assets/audio/char01/f_phatphrogstudio-rpg-female-attack-grunt-no-ai-481720.mp3",
 "q": "res://assets/audio/char01/q_universfield-punch-impact-hit-567196.mp3",

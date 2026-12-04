@@ -1,7 +1,5 @@
 extends CanvasLayer
 
-const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
-
 signal closed()
 
 @onready var master_slider: HSlider = $CenterContainer/Panel/Margin/VBox/Content/VolumeBox/MasterRow/MasterSlider
@@ -29,7 +27,6 @@ var _camera_direction_value: Label
 var _camera_distance_value: Label
 var _camera_settings_changed := false
 var _updating_camera_controls := false
-var _approved_settings: REFERENCE_SCREEN
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -469,51 +466,6 @@ func open():
 	$CenterContainer.show()
 	UiStyle.center_popup_control(panel, Vector2(20, 20))
 
-
-func _build_approved_settings() -> void:
-	_approved_settings = REFERENCE_SCREEN.new()
-	var screen := _approved_settings
-	screen.build(self, "settings")
-	screen.hit(Rect2(482, 30, 55, 57), "닫기", close)
-	screen.hit(Rect2(23, 794, 506, 91), "완료", close)
-	_approved_audio(screen, 0, "BGM", bgm_slider)
-	_approved_audio(screen, 1, "SFX", sfx_slider)
-	screen.text(Rect2(34, 151, 192, 45), "음악", 26)
-	screen.text(Rect2(34, 287, 192, 45), "효과음", 26)
-	screen.mask(Rect2(397, 419, 128, 68), Rect2(272, 419, 105, 68))
-	screen.text(Rect2(34, 430, 220, 47), "진동", 25)
-	screen.live_text(Rect2(410, 429, 108, 57), func(): return "미지원", 22, HORIZONTAL_ALIGNMENT_RIGHT)
-	screen.mask(Rect2(344, 520, 181, 65), Rect2(272, 419, 105, 68))
-	screen.text(Rect2(34, 529, 275, 48), "그래픽 품질", 25)
-	screen.live_text(Rect2(351, 528, 172, 53), func(): return "기본", 24, HORIZONTAL_ALIGNMENT_CENTER)
-	var controls_button := screen.hit(Rect2(22, 613, 508, 88), "조작 설정", func():
-		screen.hide()
-		$CenterContainer.show()
-		_set_advanced_open(true)
-	)
-	controls_button.disabled = true
-
-
-func _approved_audio(screen: REFERENCE_SCREEN, index: int, bus: String, slider: HSlider) -> void:
-	var y := 136 + index * 136
-	var source := slider
-	screen.mask(Rect2(116, y + 69, 405, 51), Rect2(89, y + 69, 25, 51))
-	if AudioServer.get_bus_index(bus) < 0:
-		screen.field(Rect2(403, y + 21, 118, 46), func(): return "꺼짐", 22, HORIZONTAL_ALIGNMENT_RIGHT)
-		return
-	screen.field(Rect2(412, y + 21, 107, 46), func(): return "%d%%" % roundi(source.value), 29, HORIZONTAL_ALIGNMENT_RIGHT)
-	# Share the value and signal with the original audio control used by advanced settings.
-	var live := HSlider.new()
-	live.min_value = source.min_value
-	live.max_value = source.max_value
-	live.step = source.step
-	live.set_value_no_signal(source.value)
-	for key in ["slider", "grabber_area", "grabber_area_highlight"]:
-		live.add_theme_stylebox_override(key, source.get_theme_stylebox(key))
-	live.value_changed.connect(func(value: float): source.value = value)
-	source.value_changed.connect(live.set_value_no_signal)
-	screen.page.add_child(live)
-	screen.place(live, Rect2(121, y + 74, 392, 43))
 
 func close():
 	if _awaiting_action != "":

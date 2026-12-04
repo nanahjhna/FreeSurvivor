@@ -62,6 +62,9 @@ var _hud_skill_selected_style: StyleBox
 var _hud_skill_disabled_style: StyleBox
 var speed_button: Button
 var settings_button: Button
+var shield_overlay: ColorRect
+var _shield_value: float = 0.0
+var _hp_maximum_value: float = 0.0
 
 # HTML v6의 presentation-only HUD 이벤트 상태입니다. 실제 전투·저장 데이터는
 # 읽기만 하고, 숫자 보간·펄스·상태 전환 연출만 여기서 관리합니다.
@@ -85,6 +88,7 @@ const HUD_ACCENT := Color("#b9f3ff")
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_shield_overlay()
 	_connect_signals()
 	_style_action_panels()
 	_build_infinite_dungeon_controls()
@@ -131,12 +135,45 @@ func _setup_player(p: Node3D):
 	if p.has_signal("hp_changed"):
 		p.hp_changed.connect(_on_hp_changed)
 		_on_hp_changed(float(p.get("current_hp")), float(p.get("max_hp")))
+	if p.has_signal("shield_changed"):
+		p.shield_changed.connect(_on_shield_changed)
+		if p.has_method("get_total_shield"):
+			_on_shield_changed(float(p.call("get_total_shield")), 0.0)
 	if p.has_signal("exp_changed"):
 		p.exp_changed.connect(_on_exp_changed)
 	if p.has_signal("leveled_up"):
 		p.leveled_up.connect(_on_leveled_up)
 	skill_manager = p.get_node_or_null("SkillManager")
 	_resolve_skill_manager()
+
+func _build_shield_overlay() -> void:
+	if shield_overlay != null or hp_bar == null:
+		return
+	shield_overlay = ColorRect.new()
+	shield_overlay.name = "ShieldOverlay"
+	shield_overlay.color = Color(0.28, 0.82, 1.0, 0.92)
+	shield_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shield_overlay.z_index = 1
+	hp_bar.add_child(shield_overlay)
+	# Keep the HP number above the colored shield segment.
+	hp_bar.move_child(shield_overlay, hp_bar.get_child_count() - 1)
+	hp_bar.move_child(hp_label, hp_bar.get_child_count() - 1)
+	_update_shield_overlay()
+
+func _update_shield_overlay() -> void:
+	if shield_overlay == null or hp_bar == null:
+		return
+	var total_capacity := _hp_maximum_value + _shield_value
+	if total_capacity <= 0.0 or _shield_value <= 0.0:
+		shield_overlay.visible = false
+		return
+	var inner_width := maxf(0.0, hp_bar.size.x - 4.0)
+	var inner_height := maxf(0.0, hp_bar.size.y - 4.0)
+	var current_ratio := clampf(_last_hp_value / total_capacity, 0.0, 1.0)
+	var shield_ratio := clampf(_shield_value / total_capacity, 0.0, 1.0 - current_ratio)
+	shield_overlay.position = Vector2(2.0 + inner_width * current_ratio, 2.0)
+	shield_overlay.size = Vector2(inner_width * shield_ratio, inner_height)
+	shield_overlay.visible = shield_overlay.size.x > 0.5 and shield_overlay.size.y > 0.5
 
 func _resolve_skill_manager() -> Node:
 	if player_node == null or not is_instance_valid(player_node):
@@ -478,6 +515,7 @@ func _on_viewport_resized() -> void:
 	if _hud_preset == 0:
 		_layout_battle_hud()
 		_register_hud_controls()
+	_update_shield_overlay()
 
 func _layout_battle_hud() -> void:
 	var viewport := get_viewport()
@@ -1488,15 +1526,26 @@ func _unhandled_input(event: InputEvent):
 func _on_hp_changed(curr: float, maximum: float):
 	var previous := _last_hp_value
 	_last_hp_value = curr
-	hp_bar.max_value = maximum
+	_hp_maximum_value = maximum
+	hp_bar.max_value = maximum + _shield_value
 	_animate_hud_progress(hp_bar, curr, 0.16)
 	hp_label.text = "%d / %d" % [ceili(curr), ceili(maximum)]
+	_update_shield_overlay()
 	var took_damage := previous >= 0.0 and curr < previous - 0.001
 	if previous >= 0.0 and not is_equal_approx(previous, curr):
 		_pulse_hud(hp_bar, UiStyle.ATTACK if took_damage else UiStyle.RECOVERY, 0.24)
 	if took_damage:
 		_pulse_hud(hp_label, UiStyle.DANGER_EDGE, 0.30)
 	_update_damage_feedback(curr, maximum, took_damage)
+
+func _on_shield_changed(amount: float, _duration_remaining: float = 0.0) -> void:
+	_shield_value = maxf(0.0, amount)
+	if _hp_maximum_value <= 0.0 and player_node != null:
+		_hp_maximum_value = float(player_node.get("max_hp"))
+	hp_bar.max_value = _hp_maximum_value + _shield_value
+	_update_shield_overlay()
+	if _shield_value > 0.0:
+		_pulse_hud(hp_bar, UiStyle.RECOVERY, 0.25)
 
 func _on_exp_changed(curr: int, needed: int):
 	var previous := _last_exp_value

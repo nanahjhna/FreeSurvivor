@@ -1,8 +1,5 @@
 extends CanvasLayer
 
-const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
-var approved: REFERENCE_SCREEN
-
 @onready var settings_ui = $SettingsUI
 @onready var resume_button: Button = $CenterContainer/VBoxContainer/ResumeButton
 @onready var restart_button: Button = $CenterContainer/VBoxContainer/RestartButton

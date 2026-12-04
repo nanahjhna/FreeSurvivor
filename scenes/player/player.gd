@@ -2,6 +2,7 @@ class_name PlayerCharacter
 extends CharacterBody3D
 
 signal hp_changed(current_hp, max_hp)
+signal shield_changed(current_shield, duration_remaining)
 signal exp_changed(current_xp, xp_to_next)
 signal leveled_up(new_level)
 signal died()
@@ -40,6 +41,8 @@ var _time_since_last_damage: float = 0.0
 var card_hit_bonuses: Dictionary = {}
 var survival_shield: float = 0.0
 var survival_shield_timer: float = 0.0
+var skill_shield: float = 0.0
+var skill_shield_timer: float = 0.0
 var last_stand_used: bool = false
 var revive_used: bool = false
 
@@ -136,6 +139,7 @@ func _ready():
 	GameData.player_current_hp = current_hp
 	
 	emit_signal("hp_changed", current_hp, max_hp)
+	emit_signal("shield_changed", get_total_shield(), 0.0)
 	emit_signal("exp_changed", current_xp, xp_to_next_level)
 	if slash_effect:
 		slash_effect.visible = false
@@ -157,6 +161,7 @@ func _physics_process(delta: float):
 	_release_aimed_shots()
 	_update_hp_regeneration(delta)
 	_update_survival_shield(delta)
+	_update_skill_shield(delta)
 	
 	# 전투 피해는 액티브 스킬을 통해서만 발생합니다. 기존 기본공격 자동 경로는 비활성화합니다.
 
@@ -813,6 +818,23 @@ func _update_survival_shield(delta: float):
 	if survival_shield_timer >= 30.0:
 		survival_shield_timer = 0.0
 		survival_shield = minf(max_hp * 0.5, survival_shield + max_hp * shield_rate)
+		emit_signal("shield_changed", get_total_shield(), maxf(skill_shield_timer, survival_shield_timer))
+
+func grant_skill_shield(amount: float, duration: float) -> void:
+	skill_shield = maxf(skill_shield, maxf(0.0, amount))
+	skill_shield_timer = maxf(skill_shield_timer, maxf(0.0, duration))
+	emit_signal("shield_changed", get_total_shield(), maxf(skill_shield_timer, survival_shield_timer))
+
+func get_total_shield() -> float:
+	return maxf(0.0, skill_shield + survival_shield)
+
+func _update_skill_shield(delta: float) -> void:
+	if skill_shield_timer <= 0.0:
+		return
+	skill_shield_timer = maxf(0.0, skill_shield_timer - delta)
+	if skill_shield_timer <= 0.0:
+		skill_shield = 0.0
+		emit_signal("shield_changed", get_total_shield(), maxf(skill_shield_timer, survival_shield_timer))
 
 func take_damage(amount: float):
 	_apply_incoming_damage(amount, stat_manager.phys_def())
@@ -837,9 +859,14 @@ func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = fals
 	var reduced_damage := amount * 100.0 / (100.0 + maxf(0.0, defense)) * (1.0 - clampf(reduction, -0.5, 0.75))
 	if reduced_damage > 0.0:
 		_time_since_last_damage = 0.0
-	var absorbed := minf(survival_shield, reduced_damage)
-	survival_shield -= absorbed
+	var absorbed := minf(skill_shield, reduced_damage)
+	skill_shield -= absorbed
 	reduced_damage -= absorbed
+	var survival_absorbed := minf(survival_shield, reduced_damage)
+	survival_shield -= survival_absorbed
+	reduced_damage -= survival_absorbed
+	if absorbed > 0.0 or survival_absorbed > 0.0:
+		emit_signal("shield_changed", get_total_shield(), maxf(skill_shield_timer, survival_shield_timer))
 	current_hp = max(0.0, current_hp - reduced_damage)
 	if current_hp <= 0.0 and GameData.get_survival_bonus("last_stand") > 0.0 and not last_stand_used:
 		last_stand_used = true

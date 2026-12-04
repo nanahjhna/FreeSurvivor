@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/skills/retro_magic_effect.gd" id="1_retro"]
+
+[node name="RetroMagicEffect" type="Area3D"]
+collision_layer = 4
+collision_mask = 2
+monitoring = true
+monitorable = false
+script = ExtResource("1_retro")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+disabled = true

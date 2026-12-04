@@ -135,6 +135,12 @@ func _load_bindings():
 		if movement_keys.has(int(bindings.get(action_id, 0))):
 			bindings[action_id] = int(ACTIONS[action_id].key)
 			migrated = true
+	# Older builds stored the W skill under the legacy Z shortcut. Keep the
+	# saved config compatible, but make the current skill layout consistently
+	# use W. This also fixes existing user://keybinds.cfg files on next launch.
+	if int(bindings.get("skill_w", KEY_W)) == KEY_Z:
+		bindings["skill_w"] = KEY_W
+		migrated = true
 	if migrated:
 		_save_bindings()
 

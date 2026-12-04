@@ -49,6 +49,8 @@ static func skill_damage_changes(upgrade_data: Dictionary) -> Array[Dictionary]:
 			"name": str(meta.get("name", "")),
 			"before": roundi(_preview_skill_damage(skill_id, meta, "", 0.0)),
 			"after": roundi(_preview_skill_damage(skill_id, meta, stat, value)),
+			"range_before": _preview_skill_range(meta, "", 0.0),
+			"range_after": _preview_skill_range(meta, stat, value),
 		})
 	return changes
 
@@ -59,7 +61,7 @@ static func _skill_application_summary(upgrade_data: Dictionary) -> String:
 	if stat in damage_stats:
 		var results := PackedStringArray()
 		for change in skill_damage_changes(upgrade_data):
-			results.append("%s %d → %d" % [change.slot, change.before, change.after])
+			results.append("%s %d → %d · 범위 %.1f → %.1f" % [change.slot, change.before, change.after, change.range_before, change.range_after])
 		if results.is_empty():
 			return "장착한 스킬 중 피해 적용 대상 없음" if stat != "area_damage" else "범위 피해 적용 대상 없음"
 		var lines := PackedStringArray()
@@ -126,3 +128,32 @@ static func _preview_skill_damage(skill_id: String, meta: Dictionary, bonus_stat
 			sequence_total += float(hit_ratio) * ratio / base_ratio
 		return power * sequence_total * multiplier
 	return power * ratio * multiplier
+
+
+static func _preview_skill_range(meta: Dictionary, bonus_stat: String, bonus_value: float) -> float:
+	var cast_type := str(meta.get("cast_type", ""))
+	var is_area := cast_type in ["spin", "burst", "flame"] or str(meta.get("bonus_type", "")) == "area"
+	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if is_area else 0.0
+	if bonus_stat == "attack_range" and is_area:
+		attack_range_bonus += bonus_value
+	var damage_bonus := GameData.get_survival_bonus("damage")
+	damage_bonus += GameData.get_survival_bonus("damage_reckless")
+	damage_bonus += GameData.get_survival_bonus("skill_damage")
+	var uses_magic := bool(meta.get("uses_magic_power", false))
+	damage_bonus += GameData.get_survival_bonus("magic_damage") if uses_magic else GameData.get_survival_bonus("physical_damage")
+	if str(meta.get("bonus_type", "")) == "fire":
+		damage_bonus += GameData.get_survival_bonus("fire_damage")
+	if str(meta.get("bonus_type", "")) == "area":
+		damage_bonus += GameData.get_survival_bonus("area_damage")
+	if bonus_stat in ["damage", "damage_reckless", "skill_damage"]:
+		damage_bonus += bonus_value
+	elif bonus_stat == "physical_damage" and not uses_magic:
+		damage_bonus += bonus_value
+	elif bonus_stat == "magic_damage" and uses_magic:
+		damage_bonus += bonus_value
+	elif bonus_stat == "fire_damage" and str(meta.get("bonus_type", "")) == "fire":
+		damage_bonus += bonus_value
+	elif bonus_stat == "area_damage" and str(meta.get("bonus_type", "")) == "area":
+		damage_bonus += bonus_value
+	var range_multiplier := clampf((1.0 + attack_range_bonus) * (1.0 + maxf(0.0, damage_bonus) * 0.60), 1.0, 2.5)
+	return maxf(0.1, float(meta.get("range", 8.0))) * range_multiplier

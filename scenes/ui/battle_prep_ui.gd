@@ -3,16 +3,7 @@ extends CanvasLayer
 signal closed()
 
 const STAGE_TAB_NAMES := {
-	"stage_1": "1-1",
-	"stage_2": "1-2",
-	"stage_3": "1-3",
-	"stage_4": "1-4",
-	"stage_5": "1-5",
-	"stage_6": "1-6",
-	"stage_7": "1-7",
-	"stage_8": "1-8",
-	"stage_9": "1-9",
-	"stage_10": "1-10"
+	"stage_1": "초원"
 }
 const CHAPTER_TAB_NAME := "제1장 · 초원"
 
@@ -114,7 +105,7 @@ func _build_legacy_layout() -> void:
 	stage_track.add_theme_constant_override("separation", 4)
 	stage_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage_scroll.add_child(stage_track)
-	for id in GameData.stages:
+	for id in [GameData.SINGLE_STAGE_ID]:
 		var stage_button := UiStyle.make_button(str(STAGE_TAB_NAMES.get(id, GameData.stages[id].get("name", id))), Vector2(64, 36))
 		stage_button.pressed.connect(_select_stage.bind(str(id)))
 		stage_track.add_child(stage_button)
@@ -206,7 +197,7 @@ func _build_standalone_layout() -> void:
 	stage_track.add_theme_constant_override("separation", 4)
 	stage_track.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	tabs_scroll.add_child(stage_track)
-	for id in GameData.stages:
+	for id in [GameData.SINGLE_STAGE_ID]:
 		var stage_button := MobileChrome.filter_chip(str(STAGE_TAB_NAMES.get(id, GameData.stages[id].get("name", id))), false)
 		stage_button.custom_minimum_size.x = 64
 		stage_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -356,7 +347,7 @@ func _build_stage_preview(parent: Control) -> void:
 
 
 func open(stage_id: String = "") -> void:
-	current_stage_id = stage_id if GameData.stages.has(stage_id) else str(GameData.stages.keys().front())
+	current_stage_id = GameData.normalize_stage_id(stage_id)
 	get_tree().paused = true
 	show()
 	_refresh_wallet()
@@ -559,6 +550,7 @@ func _on_rewarded_ad_state_changed(_state: String) -> void:
 
 
 func _select_stage(stage_id: String) -> void:
+	stage_id = GameData.normalize_stage_id(stage_id)
 	current_stage_id = stage_id
 	var stage: Dictionary = GameData.stages[stage_id]
 	var unlocked := GameData.is_stage_unlocked(stage_id)

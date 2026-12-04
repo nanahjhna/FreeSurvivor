@@ -18,7 +18,6 @@ func _ready():
 	collision_mask = 2  # Layer 2: Enemies
 	body_entered.connect(_on_body_entered)
 	
-	var range_multiplier := maxf(1.0, float(get_meta("range_multiplier", 1.0)))
 	var effect_range := maxf(0.1, float(get_meta("effect_range", 8.5)))
 	var size_multiplier := effect_range / 8.5
 	scale = Vector3(0.1, 0.1, 0.1) * size_multiplier

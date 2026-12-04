@@ -1,7 +1,5 @@
 extends CanvasLayer
 
-const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
-
 signal closed()
 
 const CHARACTER_PORTRAIT := preload("res://scenes/ui/character_portrait.gd")
@@ -23,8 +21,6 @@ var skill_preview_label: Label
 var skill_slide_hint: Label
 var skill_page_dots: Label
 var _preview_skill_id := ""
-var _approved: REFERENCE_SCREEN
-var _swipe_start := Vector2.INF
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -76,132 +72,6 @@ func open():
 	$Panel.show()
 	UiStyle.center_popup_control($Panel)
 
-
-func _build_approved_skills() -> void:
-	_approved = REFERENCE_SCREEN.new()
-	var screen := _approved
-	screen.build(self, "skills")
-	screen.hit(Rect2(482, 27, 56, 55), "닫기", close)
-	screen.smithy(Rect2(0, 89, 552, 291), Rect2(171, 90, 225, 287))
-	screen.native(skill_preview, Rect2(89, 92, 374, 283))
-	skill_preview.set_framing(3.0, 1.20, 2.6)
-	skill_preview.stretch_shrink = 1 if not OS.has_feature("android") else 2
-	var swipe := Control.new()
-	swipe.mouse_filter = Control.MOUSE_FILTER_STOP
-	swipe.gui_input.connect(_on_approved_skill_swipe)
-	screen.page.add_child(swipe)
-	screen.place(swipe, Rect2(78, 90, 396, 289))
-	screen.styled_button(Rect2(22, 215, 50, 62), "‹", _change_approved_skill.bind(-1))
-	screen.styled_button(Rect2(480, 215, 50, 62), "›", _change_approved_skill.bind(1))
-	screen.field(Rect2(40, 410, 98, 92), func(): return _approved_skill_value("icon"), 61, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE)
-	screen.field(Rect2(169, 394, 350, 41), func(): return _approved_skill_value("name"), 32)
-	for index in range(3):
-		var key: String = ["cooldown", "ratio", "range"][index]
-		screen.field(Rect2(166 + index * 122, 475, 109, 37), _approved_skill_value.bind(key), 27, HORIZONTAL_ALIGNMENT_CENTER)
-	var formula := screen.field(Rect2(81, 539, 437, 46), _approved_skill_value.bind("damage"), 20, HORIZONTAL_ALIGNMENT_CENTER)
-	formula.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	formula.max_lines_visible = 2
-	for index in range(3):
-		screen.text(Rect2(166 + index * 122, 449, 109, 22), ["재사용", "계수", "사거리"][index], 15, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.MUTED)
-	var slot_feedback := screen.field(Rect2(144, 606, 261, 38), func():
-		if feedback_label.text.is_empty():
-			return "장착할 슬롯 선택"
-		return feedback_label.text
-		, 22, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE_DARK)
-	slot_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	slot_feedback.max_lines_visible = 2
-	for index in range(CharacterSkillDatabase.COMBAT_SLOTS.size()):
-		var slot: String = str(CharacterSkillDatabase.COMBAT_SLOTS[index])
-		var rect := Rect2(18 + index * 86, 666, 80, 82)
-		screen.field(Rect2(rect.position, Vector2(rect.size.x, 46)), func():
-			var equipped: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(slot), {})
-			return str(equipped.get("icon", "—"))
-		, 30, HORIZONTAL_ALIGNMENT_CENTER)
-		screen.solid(Rect2(rect.position + Vector2(0, 46), Vector2(rect.size.x, 36)), UiStyle.TEXT_SURFACE_DARK)
-		screen.text(Rect2(rect.position + Vector2(0, 46), Vector2(rect.size.x, 17)), slot.to_upper(), 12, HORIZONTAL_ALIGNMENT_CENTER)
-		screen.live_text(Rect2(rect.position + Vector2(0, 61), Vector2(rect.size.x, 20)), _approved_slot_damage.bind(slot), 14, HORIZONTAL_ALIGNMENT_CENTER, REFERENCE_SCREEN.AMBER)
-		var touch := screen.hit(Rect2(rect.position.x - 1, 653, 82, 138), "%s 슬롯" % slot.to_upper(), _on_loadout_slot_pressed.bind(slot), false)
-		var highlight := UiStyle.frame(Color.TRANSPARENT, UiStyle.AMBER, 9, 3)
-		highlight.shadow_size = 0
-		screen.updates.append(func():
-			if selected_slot == slot and _slot_target_chosen:
-				touch.add_theme_stylebox_override("normal", highlight)
-			elif touch.get_theme_stylebox("normal") == highlight:
-				touch.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		)
-	# The approved artwork already contains the CTA label. Drawing a second
-	# live label here caused "스킬 선택" to render twice and overlap.
-	screen.hit(Rect2(18, 807, 518, 90), "스킬 선택", func(): _on_skill_selected(_preview_skill_id))
-	var passive := screen.live_text(Rect2(21, 899, 509, 32), func():
-		return passive_info_label.text if passive_info_label.visible else ""
-	, 16, HORIZONTAL_ALIGNMENT_CENTER)
-	var passive_help := screen.hit(Rect2(20, 898, 512, 34), "패시브 설명", func():
-		UiFeedback.show_reward("패시브 스킬", [passive_info_label.text])
-	, false)
-	screen.updates.append(func(): passive_help.visible = not passive.text.is_empty())
-
-
-func _change_approved_skill(step: int) -> void:
-	var cards := skill_cards_box.get_children()
-	if cards.size() <= 1:
-		return
-	for index in range(cards.size()):
-		if str(cards[index].get_meta("skill_id", "")) == _preview_skill_id:
-			_preview_skill_id = str(cards[posmod(index + step, cards.size())].get_meta("skill_id"))
-			_set_skill_preview(_preview_skill_id)
-			feedback_label.text = ""
-			return
-
-
-func _on_approved_skill_swipe(event: InputEvent) -> void:
-	var touch: bool = event is InputEventScreenTouch and event.index == 0
-	var mouse: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
-	if not touch and not mouse:
-		return
-	if event.pressed:
-		_swipe_start = event.position
-	elif _swipe_start != Vector2.INF:
-		var displacement: Vector2 = event.position - _swipe_start
-		_swipe_start = Vector2.INF
-		if absf(displacement.x) >= 55.0 and absf(displacement.x) > absf(displacement.y):
-			_change_approved_skill(1 if displacement.x < 0.0 else -1)
-
-
-func _approved_skill_value(key: String) -> String:
-	var meta: Dictionary = GameData.skill_meta.get(_preview_skill_id, {})
-	if meta.is_empty():
-		return "—"
-	var level := int(GameData.skill_levels.get(_preview_skill_id, 1))
-	match key:
-		"icon", "name": return str(meta.get(key, "—"))
-		"cooldown": return "%.1f초" % maxf(0.5, float(meta.base_cd) - float(meta.cd_step) * (level - 1))
-		"ratio": return "×%.2f" % (float(meta.base_dmg_ratio) + float(meta.dmg_step) * (level - 1))
-		"range": return "%.1fm" % float(meta.get("range", 0.0))
-		"damage": return _damage_summary_text(meta, level).replace("피해 공식: ", "").replace(" 공격력", "")
-	return "—"
-
-func _approved_slot_damage(slot: String) -> String:
-	var skill_id := GameData.get_equipped_skill(slot)
-	var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
-	if meta.is_empty():
-		return "—"
-	var level := int(GameData.skill_levels.get(skill_id, 1))
-	if str(meta.get("cast_type", "")) == "heal":
-		return "회복 %.0f%%" % (float(meta.get("heal_ratio", 0.2)) * 100.0)
-	var stats := GameData.get_character_stat_manager(GameData.get_leader_id())
-	var base_power := stats.mag_atk() if bool(meta.get("uses_magic_power", false)) else stats.phys_atk()
-	var power := base_power * GameData.attack_damage_mult
-	var ratio := float(meta.get("base_dmg_ratio", 0.0)) + float(meta.get("dmg_step", 0.0)) * float(level - 1)
-	var multiplier := _preview_skill_bonus_multiplier(meta)
-	var sequence := PackedFloat32Array(meta.get("effect_sequence_damage_ratios", PackedFloat32Array()))
-	var damage := power * ratio * multiplier
-	if not sequence.is_empty():
-		var base_ratio := maxf(0.001, float(meta.get("base_dmg_ratio", 1.0)))
-		var total_ratio := 0.0
-		for hit_ratio in sequence:
-			total_ratio += float(hit_ratio) * ratio / base_ratio
-		damage = power * total_ratio * multiplier
-	return "%.0f" % damage
 
 func close():
 	if skill_preview:

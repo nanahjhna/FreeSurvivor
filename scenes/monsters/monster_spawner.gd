@@ -40,21 +40,24 @@ func _process(delta: float):
 
 func _spawn_wave(current_time: float):
 	var active_count := get_tree().get_nodes_in_group("enemies").size()
-	if active_count >= max_active_monsters:
+	var stage := _stage_config()
+	var active_limit := maxi(1, int(stage.get("max_active_monsters", max_active_monsters)))
+	if active_count >= active_limit:
 		return
 	
-	# Number of monsters in this burst; later sub-stages start with larger waves.
-	var stage := _stage_config()
+	# Number of monsters in this burst.  The single entry stage intentionally
+	# keeps its wave size flat so the opening remains approachable.
 	var burst_size := maxi(1, int(stage.get("burst_size", 2)))
-	if current_time > 45.0:
-		burst_size += 1
-	if current_time > 100.0:
-		burst_size += 1
-	if current_time > 150.0:
-		burst_size += 1
+	if bool(stage.get("burst_growth_enabled", true)):
+		if current_time > 45.0:
+			burst_size += 1
+		if current_time > 100.0:
+			burst_size += 1
+		if current_time > 150.0:
+			burst_size += 1
 	
 	for i in range(burst_size):
-		if active_count >= max_active_monsters:
+		if active_count >= active_limit:
 			break
 		_spawn_single_monster(current_time)
 		active_count += 1
@@ -119,7 +122,8 @@ func _spawn_single_monster(current_time: float):
 
 func _stage_config() -> Dictionary:
 	if is_instance_valid(GameData):
-		var stage: Variant = GameData.stages.get(GameData.current_selected_stage_id, {})
+		var stage_id := GameData.normalize_stage_id(GameData.current_selected_stage_id)
+		var stage: Variant = GameData.stages.get(stage_id, {})
 		if stage is Dictionary:
 			return stage
 	return {}

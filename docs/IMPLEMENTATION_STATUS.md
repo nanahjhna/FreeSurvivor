@@ -1566,6 +1566,12 @@ Godot 4.7.2에서 캐릭터 선택 씬 headless 실행은 통과했습니다. �
 - 스테이지 바닥 영역을 360×360으로 확장하고 경계선 메시를 숨겼습니다.
 - 지평선은 밝은 녹색 벽 대신 하늘과 자연스럽게 이어지는 저채도 원경 필드 색을 사용합니다.
 
+## 2026-12-04 — char01 D 스킬을 대검 슬라이드 공격으로 교체
+
+- 상태: 구현
+- `Great_Sword_Slide_Attack` 스킬 리소스에 `Great_Sword_Slide_Attack` 애니메이션, 대검 파동 효과, 전진 대시, 범위 피해를 연결했습니다.
+- 기존 char01 저장 데이터의 D 슬롯 ID는 슬롯별 마이그레이션으로 새 스킬 ID로 변환됩니다.
+
 ## 2026-12-04 나무·관목·풀·꽃 없는 초원 장식 재구성
 - 구현: `scenes/stages/stage_grassland.gd`의 런타임 환경 생성에서 나무 RNG 더미 배치, `Bush_*`, `Grass_*`, `Flower_*`, `Mushroom_*` 식생 풀과 사용되지 않은 꽃 멀티메시 생성 함수를 제거했습니다.
 - 구현: 기존 키트의 `Rock_Medium_1~3`을 외곽 링(반경 18~76)에 배치하고, `Pebble_Round_*`/`Pebble_Square_*`를 비충돌 장식으로 추가했습니다. 중앙 전투 공간과 북쪽 이동 경로는 큰 바위 배치에서 제외했습니다.
@@ -1594,3 +1600,128 @@ Godot 4.7.2에서 캐릭터 선택 씬 headless 실행은 통과했습니다. �
 - 카메라 컨트롤의 기본 Rect는 안전 영역 기준 좌측 `x=22`, 우측 `x=300`으로 확장하고 기존 세로 배치(`y=184`, 좁은 세로 화면은 `y=284`, 각각 `44px` 높이)를 유지했습니다. `CameraZoomControl`은 가상 조이스틱의 터치 제외 목록에 등록되어 카메라 버튼 터치가 이동 입력으로 전달되지 않습니다.
 - 전투 HUD의 `DungeonGoldLabel`만 `visible = false`로 처리했습니다. `GameManager.dungeon_gold` 갱신과 보상 데이터는 유지하며, 메뉴·캐릭터 선택·강화·결과 화면의 `MobileChrome` 지갑은 수정하지 않았습니다.
 - 엔진 실행 파일이 현재 장치에서 확인되지 않아 Godot 실제 파싱·렌더링·터치 시각 검증은 남아 있습니다. 정적 검증에서 버튼 생성 함수·씬 트리 추가(`add_child(camera_zoom_control)` 및 `camera_zoom_control.add_child(camera_view_button)`), 보간 함수, 터치 필터와 조이스틱 제외 연결을 확인해야 합니다.
+
+## 2026-12-04 — char01 F 스킬 시전 애니메이션과 마법 보호막
+
+- 상태: 구현 및 GDScript 파싱 검증 완료
+- `char01` F 슬롯이 실제 `Sword_And_Shield_Casting` 애니메이션 클립을 재생하도록 매핑했습니다.
+- `SkillData`에 `shield_magic_ratio`와 `shield_duration`을 추가하고, F 스킬을 마법 공격력 × 1.0 보호막으로 설정했습니다.
+- 플레이어는 스킬 보호막으로 받은 피해를 먼저 흡수하며, 보호막 타이머가 3초에 도달하면 0으로 정리됩니다. 기존 생존 보호막은 별도로 유지됩니다.
+- 사용자 요청의 5초·3초 지속 시간이 상충하여 현재 동작은 3초 후 해제를 기준으로 합니다. Godot 실행 파일이 없어 실제 애니메이션·화면 검증은 보류입니다.
+
+## 2026-12-04 — HP 바 보호막 시각화
+
+- 상태: 구현 및 GDScript 파싱 검증 완료
+- 전투 HUD HP 바를 `최대 HP + 보호막` 용량으로 확장해 빨간 체력 구간 뒤에 청록색 보호막 구간을 표시합니다.
+- `Player.shield_changed` 신호가 보호막 생성·피해 흡수·만료 시 갱신되며, 보호막 만료 후 HP 바는 기존 최대 HP 기준으로 돌아갑니다.
+- Godot 실행 파일이 없어 실제 모바일 화면 렌더링 검증은 보류입니다.
+
+## 2026-12-04 — char01 BinbunVFX Vol.2 이펙트 매칭
+
+- 상태: 구현 및 GDScript 파싱 검증 완료
+- Q `Great_Sword_Kick_Attack` → `blast_vfx_01`
+- W `Two_Hand_Sword_Combo` → `mega_projectile_vfx_01`
+- E `Sword_Dash_RM` → `projectile_vfx_01`
+- R `Great_Sword_Jump_Attack` → `ground_blast_vfx_01`
+- D `Great_Sword_Slide_Attack` → `mega_projectile_vfx_01`
+- F `Sword_And_Shield_Casting` → `pillar_vfx_01`
+- `retro_magic_effect.gd/tscn`이 외부 VFX의 Node3D 연출과 기존 Area3D 피해 판정을 연결합니다. 외부 씬의 잘못된 `res://assets/BinbunVFX_Vol2` 경로는 실제 `retro_magic_fx_free/assets` 위치로 보정했습니다.
+- Godot 실행 파일이 없어 실제 모바일 렌더링은 미검증입니다.
+
+## 2026-12-04 — 미사용 UI·기능 화면 감사
+
+- 상태: 조사 완료, 삭제 보류
+- `REFERENCE_SCREEN` 기반의 캐릭터·장비·스킬·퀘스트·설정 시안 생성 함수는 현재 호출되지 않는 것으로 확인했습니다.
+- 전투 HUD의 구형 컨테이너·미니맵·전투 골드 영역과 스테이지 경계 장식은 현재 숨김 상태입니다.
+- 상세 분류와 근거는 `docs/UNUSED_UI_AUDIT.md`에 기록했으며, 활성 화면·저장 데이터는 변경하지 않았습니다.
+
+## 2026-12-04 — 미사용 참조 시안 및 백업 삭제
+
+- 상태: 구현 및 GDScript 파싱 검증 완료
+- `character_select.gd.before-encoding-repair`와 `stage_grassland.gd.before-clean-20261204.bak` 백업 파일을 삭제했습니다.
+- 캐릭터 상세·성장, 장비·증강 카드, 스킬, 퀘스트, 설정 화면에서 호출되지 않던 `REFERENCE_SCREEN` 시안 생성 함수와 보조 상태를 제거했습니다.
+- 전투 결과 화면이 실제로 사용하는 `REFERENCE_SCREEN`과 활성 화면·저장 호환 코드는 유지했습니다.
+
+## 2026-12-04 — BinbunVFX null scale 초기화 오류 수정
+
+- 상태: 구현 및 GDScript 파싱 검증 완료
+- BinbunVFX `effect_scale` setter가 자식 노드 생성 전에도 실행될 수 있는 점을 반영해 `GroundArea`, `Pillar1/2`, `Side`, `Front`, `base_mesh` 접근을 유효성 검사 뒤에 수행합니다.
+- `retro_magic_effect.gd`는 외부 VFX 인스턴스가 유효한 경우에만 위치·스케일을 설정합니다.
+- `retro_magic_effect.gd` 및 수정된 BinbunVFX 스크립트 3개는 `gdparse`를 통과했습니다. Godot 실행 파일이 없어 실제 모바일 실행 검증은 보류입니다.
+
+## 2026-12-05 — W 스킬 단축키 복원
+
+- 상태: 구현 및 GDScript 파싱 검증 완료
+- `scripts/game_actions.gd`가 기존 저장 설정의 `skill_w=Z`를 감지하면 `skill_w=W`로 변환해 저장합니다.
+- 현재 `char01` 스킬 로드아웃·HUD·입력 액션은 Q/W/E/R/D/F 기준이며, 기존 저장 데이터 호환을 위해 레거시 키만 자동 보정합니다.
+
+## 2026-12-05 — 스킬 이펙트 확대 및 피해 보너스 범위 연동
+
+- 상태: 구현 및 GDScript 파싱 검증 완료
+- `skill_manager.gd`가 등록 이펙트에 기본 1.45배 VFX 배율을 전달합니다.
+- 스킬 피해·물리·마법·화염·범위 피해 증강 보너스의 60%를 실제 스킬 범위 배율에 반영합니다. 공격 범위 증강은 기존처럼 별도로 적용됩니다.
+- retro, 폭발, 화염, 회전, 검파, 투사체 효과의 시각 크기와 피해 판정 크기를 공통 배율에 맞춰 확장했습니다.
+
+## 2026-12-05 — 스킬 이펙트 확대·범위 연동 롤백
+
+- 상태: 롤백 완료 및 GDScript 파싱 검증 완료
+- 직전 작업에서 추가한 공통 VFX 확대 및 스킬 피해 보너스→범위 연동 로직을 제거했습니다.
+- 기존 스킬 모션·이펙트 크기·피해 범위 계산을 복구했으며, BinbunVFX 초기화 null 방어 코드는 유지합니다.
+
+## 2026-12-05 — BinbunVFX 매칭 이전 버전으로 복구
+
+- 상태: 구현 및 리소스 참조 검증 완료
+- char01 활성 스킬은 BinbunVFX 어댑터를 더 이상 사용하지 않고 기존 효과 씬을 사용합니다: Q/W/E/D=`sword_wave`, R=`spin_attack`, F=`flame_attack`.
+- `retro_vfx_scene` 활성 참조는 제거했으며, 캐릭터 애니메이션 클립과 W 입력 마이그레이션은 유지합니다.
+
+## 2026-12-05 — 검기·지면·타격 이펙트 화려화
+
+- 상태: 구현 및 GDScript 파싱 검증 완료, Godot 셰이더·렌더링은 실행 파일 부재로 미검증
+- `sword_skill_visual.gd`에서 리본 레이어·크기·균열 가지·링 잔상·버스트·파티클·방사형 스파크를 확대했습니다.
+- 기존 `_ribbon_meshes` 정적 캐시, `ground()`의 `_ribbons[0..3]` 순서와 `_materials[3]` 플래시 타이밍, `_process(delta)`의 유니폼 갱신 방식은 유지했습니다.
+- `sword_ribbon.gdshader`와 `sword_spark.gdshader`의 UV 흐름과 발광 대비를 강화했습니다.
+
+## 2026-12-05 — 증강카드 피해·범위 연동
+
+- 상태: 구현 및 GDScript 파싱 검증 완료
+- `skill_manager.gd`의 스킬 피해 계열 보너스가 `effect_range`와 `range_multiplier`에 반영됩니다. 피해 보너스의 60%를 범위 증가로 사용하며 최대 범위 배율은 2.5배입니다.
+- `augment_preview.gd`에 스킬별 피해량·범위 전후 표시를 추가했습니다.
+
+## 2026-12-05 — 단일 스테이지 전환 및 난이도 완화
+
+- 상태: 구현 및 GDScript 파싱 검증 완료
+- `GameData.SINGLE_STAGE_ID`를 기준으로 출격 준비·전투 진입·저장 로드의 스테이지 선택을 `stage_1`로 정규화했습니다.
+- 출격 준비 화면에는 단일 스테이지만 표시하며, 결과 후 다음 1-x 스테이지로 자동 이동하지 않습니다.
+- 기존 스테이지 정의는 저장 데이터 호환성을 위해 남겨두고 플레이 가능한 목록에서는 숨깁니다.
+- `stage_1`의 적 HP 0.72배, 공격력 0.65배, 이동 속도 0.90배, 생성 간격 1.30→1.05초, 동시 적 28마리, 보스 HP·공격력 0.72/0.65배로 완화했습니다. 시간 경과에 따른 웨이브 인원 증가는 끕니다.
+
+## 2026-12-05 — char01 D 스킬 효과음 교체
+
+- 상태: 리소스 경로 교체 완료
+- `data/characters/char01.tres`의 D 슬롯이 `res://assets/audio/char01/d_freesound_community-big-punch-with-whoosh-103638.mp3`를 사용합니다.
+- 전투 시전과 캐릭터 상세 미리보기는 공통 `CharacterSkillAudio` 매핑을 사용하므로 동일한 효과음이 재생됩니다.
+
+## 2026-12-05 — char01 D 스킬 효과음 재교체
+
+- 상태: 리소스 경로 교체 완료
+- D 슬롯이 `res://assets/audio/char01/d_floraphonic-cartoon-slap-1-189830.mp3`를 사용합니다.
+
+## 2026-12-05 — 개별 HUD 이미지 실제 적용
+
+- 상태: 구현 및 `gdparse` 검증 완료
+- `assets/ui/hud/`에 HUD 프레임·오버레이·스킬 아이콘 12개를 추가했습니다.
+- `scenes/ui/hud.gd`가 상단 정보 패널, HP/EXP 바, 스킬 슬롯, 쿨다운 오버레이, 자동 시전 버튼에 해당 텍스처를 실제로 적용합니다.
+- 스킬 수치·한글 라벨은 기존 런타임 Label을 유지해 해상도와 상태 변화에 맞게 표시합니다.
+
+## 2026-12-05 — HUD 배치 정리 및 스킬 아이콘 제거
+
+- 상태: 구현 및 `gdparse` 검증 완료
+- 프로젝트에서 생성형 Q/W/E/R/D/F 스킬 아이콘 PNG와 import 파일을 제거했습니다.
+- 스킬 슬롯은 기존 런타임 수치·단축키·쿨다운 표시만 사용합니다.
+- `encounter_strip`의 y 위치를 상단 상태 패널의 실제 하단 기준으로 계산해 모바일 세로 화면에서 겹치지 않게 했습니다.
+
+## 2026-12-05 — HUD 리디자인 명령 이전 상태로 롤백
+
+- 상태: 롤백 완료 및 `gdparse` 검증 완료
+- 생성형 HUD 이미지 12개와 관련 preload·스타일 연결을 제거했습니다.
+- `hud.gd`는 리디자인 전의 코드 기반 패널, HP/EXP 바, 쿨다운 ColorRect, 자동 시전 버튼 스타일과 원래 배치 계산을 사용합니다.

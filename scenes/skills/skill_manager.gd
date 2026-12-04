@@ -67,6 +67,8 @@ const ULTIMATE_CHARGE_PER_KILL := 10.0
 ## 0 means R has no nearby-enemy requirement; a full gauge is the only gate.
 const ULTIMATE_AUTO_MIN_TARGETS := 0
 const ENEMY_SCAN_INTERVAL := 0.10
+## Damage augments also make the impact volume read larger in combat.
+const DAMAGE_TO_RANGE_SCALE := 0.60
 var _enemy_scan_timer := 0.0
 var _enemy_snapshot: Array[Node3D] = []
 var _effect_scene_cache: Dictionary = {}
@@ -259,6 +261,11 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	if dash_distance > 0.0 and dash_duration > 0.0:
 		# Match the animation clock so the hit lands at the dash destination.
 		player.start_skill_dash(direction, dash_distance, maxf(0.01, dash_duration / maxf(0.01, playback_rate)))
+	var shield_ratio := maxf(0.0, float(meta.get("shield_magic_ratio", 0.0)))
+	var shield_duration := maxf(0.0, float(meta.get("shield_duration", 0.0)))
+	if shield_ratio > 0.0 and shield_duration > 0.0 and player.has_method("grant_skill_shield"):
+		var magic_power := _get_skill_attack_power(definition)
+		player.grant_skill_shield(magic_power * shield_ratio, shield_duration)
 	var facing := direction if directional else Vector3.ZERO
 	var aim := {
 		"target": weakref(target) if is_instance_valid(target) else null,
@@ -303,12 +310,26 @@ func _get_skill_total_multiplier(_skill_id: String, definition: Dictionary) -> f
 
 
 func _get_skill_range_multiplier(definition: Dictionary) -> float:
-	# area_damage is damage-only; only attack_range expands the actual hit radius.
+	# Attack range remains its own direct bonus. Damage augments additionally
+	# expand the effective impact/travel range so stronger cards feel stronger.
 	var cast_type := str(definition.get("cast_type", ""))
 	var is_area := cast_type in ["spin", "burst", "flame"] or str(definition.get("bonus_type", "")) == "area"
-	if not is_area:
-		return 1.0
-	return maxf(1.0, 1.0 + GameData.get_survival_bonus("attack_range"))
+	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if is_area else 0.0
+	var damage_range_bonus := _get_skill_damage_bonus(definition) * DAMAGE_TO_RANGE_SCALE
+	return clampf((1.0 + attack_range_bonus) * (1.0 + damage_range_bonus), 1.0, 2.5)
+
+
+func _get_skill_damage_bonus(definition: Dictionary) -> float:
+	var bonus := GameData.get_survival_bonus("damage")
+	bonus += GameData.get_survival_bonus("damage_reckless")
+	bonus += GameData.get_survival_bonus("skill_damage")
+	var uses_magic := bool(definition.get("uses_magic_power", false))
+	bonus += GameData.get_survival_bonus("magic_damage") if uses_magic else GameData.get_survival_bonus("physical_damage")
+	if str(definition.get("bonus_type", "")) == "fire":
+		bonus += GameData.get_survival_bonus("fire_damage")
+	if str(definition.get("bonus_type", "")) == "area":
+		bonus += GameData.get_survival_bonus("area_damage")
+	return maxf(0.0, bonus)
 
 
 func _release_skill_impact(

@@ -1,14 +1,10 @@
 extends CanvasLayer
 
-const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
-
 signal closed()
 
 var _list: VBoxContainer
 var _summary: Label
-var _approved: REFERENCE_SCREEN
 var _legacy_root: Control
-var _approved_quests: Control
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -111,93 +107,6 @@ func _refresh():
 		in_progress, claimable, claimed_count
 	]
 
-
-func _build_approved_quest_screen() -> void:
-	_approved = REFERENCE_SCREEN.new()
-	_approved.build(self, "quest")
-	_approved.smithy(Rect2(0, 103, 552, 831), Rect2(20, 231, 518, 597))
-	_approved.solid(Rect2(9, 218, 534, 650), Color("#14110ed1"))
-	_approved.hit(Rect2(487, 31, 57, 62), "닫기", close_screen)
-	_approved.live_text(Rect2(30, 158, 492, 40), func(): return _summary.text, 24, HORIZONTAL_ALIGNMENT_CENTER)
-	_legacy_root.hide()
-
-
-func _refresh_approved_quests(quests: Array) -> void:
-	if not _approved:
-		return
-	if _approved_quests:
-		_approved.page.remove_child(_approved_quests)
-		_approved_quests.queue_free()
-	_approved_quests = Control.new()
-	_approved_quests.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_approved.page.add_child(_approved_quests)
-	_approved.place(_approved_quests, Rect2(23, 223, 508, 637))
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_approved_quests.add_child(scroll)
-	var rows := VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation", 13)
-	scroll.add_child(rows)
-	for quest in quests:
-		var claimable := _can_claim(quest)
-		var claimed := bool(quest.get("claimed", false))
-		var target := maxi(1, int(quest.get("target", 1)))
-		var current := clampi(int(quest.get("current", 0)), 0, target)
-		var card := Panel.new()
-		card.custom_minimum_size.y = 144
-		rows.add_child(card)
-		var band := Rect2(22, 241, 508, 248) if claimable else Rect2(22, 515, 508, 140)
-		card.add_theme_stylebox_override("panel", _approved.trim(band, 13, false))
-		var inside := ColorRect.new()
-		inside.color = UiStyle.TEXT_SURFACE
-		inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		inside.offset_left = 16
-		inside.offset_right = -16
-		inside.offset_top = 13
-		inside.offset_bottom = -13
-		inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(inside)
-		var stack := VBoxContainer.new()
-		stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		stack.offset_left = 21
-		stack.offset_right = -21
-		stack.offset_top = 15
-		stack.add_theme_constant_override("separation", 2)
-		card.add_child(stack)
-		var row := HBoxContainer.new()
-		stack.add_child(row)
-		var icon_name := "skill" if str(quest.get("id")) in ["q_slay_50", "q_first_battle"] else "quest"
-		row.add_child(UiStyle.icon_view(icon_name, 32))
-		var heading := UiStyle.make_label(str(quest.get("title", "")), 29)
-		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(heading)
-		var status_text := "수령 완료" if claimed else ("수령 가능" if claimable else "%d / %d" % [current, target])
-		var status_color := UiStyle.GOLD_BRIGHT if claimable else (UiStyle.RECOVERY if claimed else UiStyle.MUTED)
-		row.add_child(UiStyle.make_label(status_text, 22, status_color))
-		var description := UiStyle.make_label(str(quest.get("desc", "")), 17, UiStyle.MUTED)
-		description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		stack.add_child(description)
-		var progress := ProgressBar.new()
-		progress.custom_minimum_size.y = 11
-		progress.show_percentage = false
-		progress.max_value = target
-		progress.value = current
-		progress.add_theme_stylebox_override("background", UiStyle.frame(UiStyle.ASPHALT, UiStyle.RUST))
-		progress.add_theme_stylebox_override("fill", UiStyle.frame(UiStyle.RECOVERY if current >= target else UiStyle.AMBER, Color.TRANSPARENT))
-		stack.add_child(progress)
-		var reward := HBoxContainer.new()
-		stack.add_child(reward)
-		var reward_gold := int(quest.get("reward_gold", 0)) + int(quest.get("reward_gems", 0)) * 10
-		var coins := UiStyle.make_label("%d G" % reward_gold, 20)
-		coins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		reward.add_child(coins)
-		if claimable:
-			var claim := UiStyle.make_button("보상 받기", Vector2(135, 41), true)
-			UiStyle.set_attention(claim, true, "➤", "완료된 퀘스트 보상을 수령할 수 있습니다.")
-			claim.pressed.connect(_claim_quest.bind(str(quest.get("id", ""))))
-			reward.add_child(claim)
 
 func _can_claim(quest: Dictionary) -> bool:
 	return not bool(quest.get("claimed", false)) and int(quest.get("current", 0)) >= int(quest.get("target", 1))

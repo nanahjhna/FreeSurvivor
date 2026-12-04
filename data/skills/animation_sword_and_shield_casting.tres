@@ -7,7 +7,7 @@
 script = ExtResource("1_skill")
 id = "Sword_And_Shield_Casting"
 display_name = "검과 방패 시전"
-description = "검과 방패를 들어 힘을 모아 전방에 마법 충격을 발생시킵니다."
+description = "검과 방패를 들어 마법 공격력에 비례한 보호막을 얻고 전방에 마법 충격을 발생시킵니다. 보호막은 3초 후 해제됩니다."
 icon = "✨"
 cooldown = 6.5
 damage_ratio = 1.6
@@ -18,5 +18,7 @@ impact_delay = 0.6
 bonus_type = "magic"
 effect_scene = ExtResource("2_effect")
 uses_magic_power = true
+shield_magic_ratio = 1.0
+shield_duration = 3.0
 implemented = true
 support_status = "animation_skill"

@@ -135,13 +135,12 @@ func go_to_deploy(stage_id: String = "") -> void:
 	if GameData.active_character_id.is_empty():
 		go_to_character_select()
 		return
-	var target_id := stage_id if not stage_id.is_empty() else GameData.current_selected_stage_id
+	var target_id := GameData.normalize_stage_id(stage_id if not stage_id.is_empty() else GameData.current_selected_stage_id)
 	SceneTransition.change_scene("res://scenes/ui/battle_prep_ui.tscn", _prepare_deploy.bind(target_id))
 
 
 func _prepare_deploy(stage_id: String = "") -> void:
-	if not stage_id.is_empty() and GameData.stages.has(stage_id):
-		GameData.current_selected_stage_id = stage_id
+	GameData.current_selected_stage_id = GameData.normalize_stage_id(stage_id)
 	GameData.save_to_disk()
 	_set_playing_location(Location.DEPLOY)
 
@@ -218,7 +217,7 @@ func _set_playing_location(location: Location) -> void:
 	location_changed.emit(current_location)
 
 func go_to_battle(stage_id: String = "") -> bool:
-	var target_id := stage_id if not stage_id.is_empty() else GameData.current_selected_stage_id
+	var target_id := GameData.normalize_stage_id(stage_id if not stage_id.is_empty() else GameData.current_selected_stage_id)
 	if (
 		SceneTransition.is_transitioning
 		or not _pending_battle_entry_id.is_empty()
@@ -251,8 +250,9 @@ func _on_scene_transition_completed(target_path: String, succeeded: bool) -> voi
 		UiFeedback.show_error("던전 입장 재화 상태를 저장하지 못했습니다.")
 
 func _prepare_battle(stage_id: String) -> void:
-	GameData.current_selected_stage_id = stage_id
-	var stage_info: Dictionary = GameData.stages.get(stage_id, GameData.stages["stage_1"])
+	var normalized_stage_id := GameData.normalize_stage_id(stage_id)
+	GameData.current_selected_stage_id = normalized_stage_id
+	var stage_info: Dictionary = GameData.stages.get(normalized_stage_id, GameData.stages["stage_1"])
 	GameData.begin_survival_run()
 	starting_draft_picks = 10
 	level_card_picks = 0

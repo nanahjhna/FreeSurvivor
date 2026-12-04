@@ -1,7 +1,5 @@
 extends CanvasLayer
 
-const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
-
 signal closed()
 
 const CHARACTER_PORTRAIT := preload("res://scenes/ui/character_portrait.gd")
@@ -41,14 +39,6 @@ var equipment_slots: HBoxContainer
 var equipment_platform: PanelContainer
 var mode_buttons: Dictionary = {}
 var slot_buttons: Dictionary = {}
-var _approved_catalog: REFERENCE_SCREEN
-var _approved_card: REFERENCE_SCREEN
-var _approved_forge: REFERENCE_SCREEN
-var _approved_forge_heading: Button
-var _approved_forge_cards_tab: Button
-var _approved_card_icon := ""
-var _approved_card_category := ""
-var _approved_damage_changes: Array[Dictionary] = []
 var _legacy_layout: Control
 
 
@@ -201,7 +191,7 @@ func _layout_equipment() -> void:
 		while font_size > 14 and font.get_string_size(SLOT_TITLES[type], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > slot_side - 14.0:
 			font_size -= 1
 		slot.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(font_size))
-	if portrait != null and is_instance_valid(portrait) and _approved_forge == null:
+	if portrait != null and is_instance_valid(portrait):
 		var portrait_side := clampf(workbench_width - 24.0, 120.0, 640.0)
 		var portrait_height := maxf(110.0, panel_height - row_height - 14.0)
 		portrait.custom_minimum_size = Vector2(portrait_side, portrait_height)
@@ -311,138 +301,6 @@ func _sync_approved_screen() -> void:
 	_legacy_layout.show()
 
 
-func _build_approved_forge() -> void:
-	_approved_forge = REFERENCE_SCREEN.new()
-	var screen := _approved_forge
-	screen.build(self, "forge")
-	_build_reference_tabs(screen, true)
-	screen.smithy(Rect2(0, 70, 552, 371), Rect2(166, 89, 212, 333))
-	screen.native(portrait, Rect2(145, 77, 263, 365))
-	portrait.set_framing(3.13, 1.29, 1.7)
-	portrait.stretch_shrink = 1 if not OS.has_feature("android") else 2
-	var rectangles := [Rect2(51, 148, 107, 107), Rect2(413, 148, 107, 107),
-		Rect2(51, 272, 107, 105), Rect2(413, 272, 107, 105)]
-	for index in range(EQUIPMENT_TYPES.size()):
-		var type: String = EQUIPMENT_TYPES[index]
-		var rect: Rect2 = rectangles[index]
-		var target := screen.relay(rect, slot_buttons[type])
-		var trim := UiStyle.frame(Color.TRANSPARENT, UiStyle.AMBER, 10, 3)
-		trim.shadow_size = 0
-		var neutral := StyleBoxEmpty.new()
-		screen.updates.append(func():
-			var selected: bool = selected_item.get("type", "") == type
-			var current := target.get_theme_stylebox("normal")
-			if selected and current != trim:
-				target.add_theme_stylebox_override("normal", trim)
-			elif not selected and current == trim:
-				target.add_theme_stylebox_override("normal", neutral)
-		)
-	screen.show_label(equipment_identity, Rect2(176, 419, 200, 28), 19, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE_DARK)
-	screen.mask(Rect2(331, 451, 204, 52), Rect2(152, 451, 173, 50))
-	screen.solid(Rect2(22, 512, 510, 127), UiStyle.TEXT_SURFACE_DARK)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	screen.page.add_child(scroll)
-	screen.place(scroll, Rect2(23, 514, 506, 126))
-	grid.reparent(scroll, false)
-	grid.columns = 4
-	screen.image(Rect2(23, 648, 504, 122), Rect2(23, 648, 504, 122))
-	screen.solid(Rect2(35, 655, 480, 107), UiStyle.TEXT_SURFACE)
-	screen.text(Rect2(40, 656, 465, 106), "장비를 누르면 착용 중인 장비와 비교합니다.", 20, HORIZONTAL_ALIGNMENT_CENTER)
-	screen.native(gear_comparison, Rect2(24, 649, 502, 122))
-	screen.relay(Rect2(20, 797, 512, 88), auto_equip)
-
-
-func _ensure_approved_catalog() -> void:
-	if _approved_catalog:
-		return
-	_approved_catalog = REFERENCE_SCREEN.new()
-	_approved_catalog.build(self, "catalog")
-	_approved_card = REFERENCE_SCREEN.new()
-	_approved_card.build(self, "card")
-	for screen in [_approved_catalog, _approved_card]:
-		_build_reference_tabs(screen, false)
-
-	_approved_catalog.solid(Rect2(19, 212, 516, 704), UiStyle.TEXT_SURFACE_DARK)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	_approved_catalog.page.add_child(scroll)
-	_approved_catalog.place(scroll, Rect2(20, 226, 515, 678))
-	card_list.reparent(scroll, false)
-	card_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card_list.add_theme_constant_override("separation", 15)
-	list_scroll = scroll
-	_approved_catalog.solid(Rect2(19, 112, 516, 91), UiStyle.TEXT_SURFACE_DARK)
-	_approved_catalog.live_text(Rect2(31, 123, 490, 70), func():
-		return "전투 증강 도감  ·  %s" % count_label.text
-	, 27, HORIZONTAL_ALIGNMENT_CENTER)
-
-	var screen := _approved_card
-	screen.hit(Rect2(32, 108, 187, 65), "목록으로", _close_card_detail)
-	var category_icon := screen.field(Rect2(33, 206, 138, 116), func(): return _approved_card_icon, 65, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE_DARK)
-	screen.updates.append(func(): category_icon.modulate = UiStyle.category_tint(_approved_card_category))
-	screen.show_label(card_detail_title, Rect2(199, 203, 326, 71), 40)
-	screen.show_label(card_detail_meta, Rect2(199, 276, 322, 44), 25)
-	screen.show_label(card_detail_text, Rect2(36, 378, 482, 102), 30, HORIZONTAL_ALIGNMENT_CENTER).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var preview := screen.field(Rect2(36, 497, 482, 234), func():
-		return card_detail_preview.text if _approved_damage_changes.is_empty() else "예상 스킬 피해"
-	, 28, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.TEXT_SURFACE, REFERENCE_SCREEN.AMBER)
-	preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	screen.updates.append(func(): preview.size.y = 234.0 if _approved_damage_changes.is_empty() else 53.0)
-	for index in range(4):
-		var position := Vector2(35 + index % 2 * 246, 560 + floori(index / 2.0) * 84)
-		var box := screen.image(Rect2(position, Vector2(236, 75)), Rect2(position, Vector2(236, 75)))
-		var fill := screen.solid(Rect2(position + Vector2(9, 7), Vector2(218, 61)))
-		var skill_name := screen.live_text(Rect2(position + Vector2(7, 5), Vector2(221, 29)),
-			func(): return "%s  %s" % [_approved_damage_changes[index].slot, _approved_damage_changes[index].name] if index < _approved_damage_changes.size() else "",
-			21, HORIZONTAL_ALIGNMENT_CENTER)
-		var difference := screen.live_text(Rect2(position + Vector2(9, 34), Vector2(218, 36)),
-			func(): return "%d → %d" % [_approved_damage_changes[index].before, _approved_damage_changes[index].after] if index < _approved_damage_changes.size() else "",
-			25, HORIZONTAL_ALIGNMENT_CENTER, REFERENCE_SCREEN.AMBER)
-		screen.updates.append(func():
-			var shown := index < _approved_damage_changes.size()
-			for part in [box, fill, skill_name, difference]:
-				part.visible = shown
-		)
-	screen.solid(Rect2(28, 744, 496, 132), UiStyle.TEXT_SURFACE_DARK)
-	var scope_panel := PanelContainer.new()
-	scope_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scope_panel.add_theme_stylebox_override("panel", UiStyle.frame(UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL, 1))
-	screen.page.add_child(scope_panel)
-	screen.place(scope_panel, Rect2(28, 744, 496, 132))
-	screen.text(Rect2(45, 758, 462, 25), "적용 대상 스킬", 17, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.GOLD_BRIGHT)
-	var scope_label := screen.live_text(Rect2(45, 790, 462, 38), _approved_card_scope_text, 24, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.IVORY)
-	scope_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	screen.text(Rect2(45, 835, 462, 25), "장착 중인 스킬 기준으로 계산된 예상값", 14, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.MUTED)
-
-
-func _build_reference_tabs(screen: REFERENCE_SCREEN, forge_screen: bool) -> void:
-	# Keep navigation in one predictable strip. The old forge screen mixed a
-	# title, a small card button and a separate close button in different sizes.
-	# A two-tab strip makes the current area obvious at a glance.
-	var bar_height := 76.0 if forge_screen else 100.0
-	screen.solid(Rect2(0, 0, 552, bar_height), UiStyle.ASPHALT)
-	var first_width := 220.0 if forge_screen else 224.0
-	var second_x := 246.0 if forge_screen else 238.0
-	var second_width := 236.0 if forge_screen else 238.0
-	var close_x := 490.0 if forge_screen else 490.0
-	var first := screen.styled_button(Rect2(18, 13, first_width, 52), "장비 관리", func(): _show_mode("equipment"))
-	var second := screen.styled_button(Rect2(second_x, 13, second_width, 52), "증강 카드", func(): _show_mode("cards"))
-	var close_button := screen.styled_button(Rect2(close_x, 15, 46, 48), "×", close)
-	first.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18 if forge_screen else 20))
-	second.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18 if forge_screen else 20))
-	close_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(24))
-	if forge_screen:
-		_approved_forge_heading = first
-		_approved_forge_cards_tab = second
-	screen.updates.append(func():
-		var equipment_selected := current_mode == "equipment"
-		UiStyle.style_clean_button(first, equipment_selected)
-		UiStyle.style_clean_button(second, not equipment_selected)
-	)
-
-
 func _build_card_detail(parent: VBoxContainer) -> void:
 	card_detail = VBoxContainer.new()
 	card_detail.add_theme_constant_override("separation", 14)
@@ -490,19 +348,6 @@ func _add_card_row(title: String, meta: String, description: String, grade: Stri
 	var button := UiStyle.make_button("", Vector2(0, 100))
 	var edge := UiStyle.grade_color(str({"일반": "N", "희귀": "R", "영웅": "SR", "전설": "SSR"}.get(grade, grade)))
 	UiStyle.skin_button(button, UiStyle.INK_SOFT, edge, UiStyle.IVORY)
-	if _approved_catalog:
-		button.custom_minimum_size.y = 141
-		var trim := _approved_catalog.trim(Rect2(21, 233, 510, 142), 12, false)
-		button.add_theme_stylebox_override("normal", trim)
-		var background := ColorRect.new()
-		background.color = UiStyle.TEXT_SURFACE
-		background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		background.offset_left = 17
-		background.offset_right = -17
-		background.offset_top = 16
-		background.offset_bottom = -16
-		button.add_child(background)
 	var margin := UiStyle.make_margin(button, 12)
 	margin.name = "CardTextMargin"
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -534,7 +379,7 @@ func _add_card_row(title: String, meta: String, description: String, grade: Stri
 	row.add_child(arrow)
 	# Button children do not contribute to the button's minimum height.
 	margin.minimum_size_changed.connect(func():
-		button.custom_minimum_size.y = maxf(141 if _approved_catalog else 100, margin.get_combined_minimum_size().y)
+		button.custom_minimum_size.y = maxf(100, margin.get_combined_minimum_size().y)
 	)
 	button.pressed.connect(_show_card_detail.bind(title, meta, description, upgrade))
 	card_list.add_child(button)
@@ -546,25 +391,11 @@ func _show_card_detail(title: String, meta: String, description: String, upgrade
 	card_detail_meta.text = meta
 	card_detail_text.text = description
 	card_detail_preview.text = AUGMENT_PREVIEW.describe(upgrade) if not upgrade.is_empty() else ""
-	_approved_card_category = SurvivalCardDatabase.get_category(str(upgrade.stat)) if upgrade.has("stat") else ""
-	_approved_card_icon = {"attack": "⚔", "defense": "⛨", "recovery": "✚"}.get(_approved_card_category, "◆")
-	_approved_damage_changes = AUGMENT_PREVIEW.skill_damage_changes(upgrade)
 	card_detail_preview.visible = not card_detail_preview.text.is_empty()
 	card_list.hide()
 	card_detail.show()
 	list_scroll.set_deferred("scroll_vertical", 0)
 	_sync_approved_screen()
-
-func _approved_card_scope_text() -> String:
-	if not _approved_damage_changes.is_empty():
-		var slots := PackedStringArray()
-		for change in _approved_damage_changes:
-			slots.append(str(change.get("slot", "")))
-		return " · ".join(slots)
-	if not card_detail_preview.text.is_empty():
-		return card_detail_preview.text
-	return "카드 효과에 따라 적용 대상이 결정됩니다"
-
 
 func _close_card_detail() -> void:
 	if not card_detail.visible:
