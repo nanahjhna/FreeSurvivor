@@ -1,7 +1,6 @@
 extends Area3D
 class_name PickupGem
 
-const EXPERIENCE_RUNE_SCENE: PackedScene = preload("res://assets/MedievalItems_FBX/MedievalItems/Items/Models/IT_scroll.fbx")
 
 @export var xp_value: int = 1
 @export_enum("경험치", "골드") var reward_type: String = "경험치"
@@ -31,8 +30,6 @@ func _ready():
 	bob_offset = randf() * TAU
 	base_y = position.y
 	body_entered.connect(_on_body_entered)
-	if reward_type == "경험치":
-		_replace_experience_visual()
 	if reward_type != "경험치":
 		# XP is already communicated by the bottom EXP bar.  A Label3D on every
 		# gem becomes a stack of overlapping "EXP" labels when a crowd is
@@ -65,57 +62,6 @@ func _ready():
 		# the single readable source of experience feedback.
 		pass
 
-
-func _replace_experience_visual() -> void:
-	if EXPERIENCE_RUNE_SCENE == null:
-		return
-	var scroll := EXPERIENCE_RUNE_SCENE.instantiate() as Node3D
-	if scroll == null:
-		return
-	scroll.name = "ExperienceRune"
-	scroll.scale = Vector3.ONE
-	add_child(scroll)
-	var bounds_result := _experience_model_bounds(scroll)
-	if not bool(bounds_result[0]):
-		scroll.queue_free()
-		return
-	# Normalize the imported FBX dimensions and center its mesh at the pickup
-	# origin. Different FBX packs use different unit scales/origins.
-	var bounds: AABB = bounds_result[1]
-	var max_dimension := maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
-	if max_dimension <= 0.001:
-		scroll.queue_free()
-		return
-	var normalized_scale := clampf(0.78 / max_dimension, 0.05, 4.0)
-	scroll.scale = Vector3.ONE * normalized_scale
-	scroll.position = Vector3(
-		-(bounds.position.x + bounds.size.x * 0.5) * normalized_scale,
-		0.18 - bounds.position.y * normalized_scale,
-		-(bounds.position.z + bounds.size.z * 0.5) * normalized_scale
-	)
-	base_mesh_instance.visible = false
-	mesh_instance = scroll
-
-
-func _experience_model_bounds(node: Node, parent_transform: Transform3D = Transform3D.IDENTITY) -> Array:
-	var result := [false, AABB()]
-	var current_transform := parent_transform
-	if node is Node3D:
-		current_transform = parent_transform * (node as Node3D).transform
-	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
-		result[0] = true
-		result[1] = current_transform * (node as MeshInstance3D).mesh.get_aabb()
-	for child in node.get_children():
-		var child_result: Array = _experience_model_bounds(child, current_transform)
-		if not bool(child_result[0]):
-			continue
-		if not bool(result[0]):
-			result[0] = true
-			result[1] = child_result[1]
-		else:
-			var existing_bounds: AABB = result[1]
-			result[1] = existing_bounds.merge(child_result[1])
-	return result
 
 func refresh_label():
 	if pickup_label and reward_type == "경험치":

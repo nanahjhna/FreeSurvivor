@@ -28,20 +28,20 @@ ambient_light_energy = 0.62
 tonemap_mode = 2
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
-size = Vector3(360, 0.2, 360)
+size = Vector3(128, 0.2, 128)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
-size = Vector2(360, 360)
+size = Vector2(128, 128)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
 albedo_color = Color(0.22, 0.34, 0.16, 1)
 roughness = 0.85
 
 [sub_resource type="BoxMesh" id="BoxMesh_border_ns"]
-size = Vector3(180, 0.018, 0.12)
+size = Vector3(128, 0.018, 0.12)
 
 [sub_resource type="BoxMesh" id="BoxMesh_border_ew"]
-size = Vector3(0.12, 0.018, 180)
+size = Vector3(0.12, 0.018, 128)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_border"]
 albedo_color = Color(0.012, 0.012, 0.012, 1)
@@ -75,22 +75,22 @@ surface_material_override/0 = SubResource("StandardMaterial3D_grass")
 visible = false
 
 [node name="North" type="MeshInstance3D" parent="StageBorderLines"]
-position = Vector3(0, 0.016, -89.85)
+position = Vector3(0, 0.016, -63.85)
 mesh = SubResource("BoxMesh_border_ns")
 material_override = SubResource("StandardMaterial3D_border")
 
 [node name="South" type="MeshInstance3D" parent="StageBorderLines"]
-position = Vector3(0, 0.016, 89.85)
+position = Vector3(0, 0.016, 63.85)
 mesh = SubResource("BoxMesh_border_ns")
 material_override = SubResource("StandardMaterial3D_border")
 
 [node name="West" type="MeshInstance3D" parent="StageBorderLines"]
-position = Vector3(-89.85, 0.016, 0)
+position = Vector3(-63.85, 0.016, 0)
 mesh = SubResource("BoxMesh_border_ew")
 material_override = SubResource("StandardMaterial3D_border")
 
 [node name="East" type="MeshInstance3D" parent="StageBorderLines"]
-position = Vector3(89.85, 0.016, 0)
+position = Vector3(63.85, 0.016, 0)
 mesh = SubResource("BoxMesh_border_ew")
 material_override = SubResource("StandardMaterial3D_border")
 

@@ -207,9 +207,6 @@ func die():
 	if player and player.has_method("on_monster_killed"):
 		player.on_monster_killed(self)
 	if is_boss:
-		var equipment_drop := GameData.grant_boss_equipment()
-		if not equipment_drop.is_empty():
-			UiFeedback.show_success("보스 장비 획득: %s" % str(equipment_drop.get("name", "장비")))
 		GameManager.register_boss_defeat()
 	
 	# Keep the imported death animation visible before removing the monster.

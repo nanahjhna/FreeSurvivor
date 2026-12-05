@@ -1,11 +1,9 @@
 extends CanvasLayer
 
-const ITEM_DETAIL := preload("res://scenes/ui/item_detail.gd")
 const RESULT_CREST := preload("res://scenes/ui/result_crest.gd")
 const REFERENCE_SCREEN := preload("res://scripts/reference_screen.gd")
 
 var body: VBoxContainer
-var detail: ITEM_DETAIL
 var approved: REFERENCE_SCREEN
 var legacy_layout: Control
 var current_result: Dictionary = {}
@@ -31,8 +29,6 @@ func _ready() -> void:
 	UiStyle.button_icon(retry, "restart", 25)
 	retry.pressed.connect(GameManager.restart)
 	footer.add_child(retry)
-	detail = ITEM_DETAIL.new()
-	add_child(detail)
 	GameManager.state_changed.connect(_on_state_changed)
 
 
@@ -41,7 +37,6 @@ func _result_state() -> int:
 
 
 func _on_state_changed(state: int) -> void:
-	detail.hide()
 	if combat_log_popup:
 		combat_log_popup.queue_free()
 		combat_log_popup = null
@@ -111,7 +106,7 @@ func _render_result(result: Dictionary) -> void:
 	body.add_child(breakdown)
 	var sources := damage.keys()
 	sources.sort_custom(func(a: String, b: String): return float(damage[a]) > float(damage[b]))
-	var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "item": "전투 아이템", "other": "기타"}
+	var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "other": "기타"}
 	for source in sources:
 		var amount := float(damage[source])
 		_stat_row(breakdown, _damage_source_label(source, captions), "%.0f  ·  %.1f%%" % [amount, 100.0 * amount / maxf(total, 0.001)])
@@ -353,7 +348,6 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 
 
 func _show_approved_summary() -> void:
-	detail.hide()
 	legacy_layout.show()
 	if combat_log_popup:
 		combat_log_popup.queue_free()
@@ -416,7 +410,7 @@ func _build_combat_log_popup() -> void:
 		total += float(amount)
 	var sources := damage.keys()
 	sources.sort_custom(func(a: String, b: String): return float(damage[a]) > float(damage[b]))
-	var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "item": "전투 아이템", "other": "기타"}
+	var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "other": "기타"}
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

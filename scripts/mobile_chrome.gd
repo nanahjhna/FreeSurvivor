@@ -107,7 +107,7 @@ static func add_hud(column: VBoxContainer, nav_text: String, nav_action: Callabl
 	pad.add_child(hud)
 	column.add_child(pad)
 	if not nav_text.is_empty():
-		var nav_kind := "home" if nav_text == "홈" else "back"
+		var nav_kind := "home" if nav_text in ["홈", "타이틀 화면"] else "back"
 		var nav := screen_nav_button(nav_text, nav_kind)
 		nav.pressed.connect(nav_action)
 		hud.add_child(nav)
@@ -353,12 +353,44 @@ static func wallet_in(hud: HBoxContainer) -> HBoxContainer:
 	return hud.get_node("Wallet") as HBoxContainer
 
 
+static func style_large_hud(hud: HBoxContainer) -> void:
+	# Shared enlarged top bar used by the character roster/detail and stage
+	# screens so their HUD heights stay identical across screens.
+	var wallet := wallet_in(hud)
+	if is_instance_valid(wallet):
+		wallet.visible = true
+		wallet.custom_minimum_size.y = 58
+		wallet.add_theme_constant_override("separation", 8)
+		for child in wallet.get_children():
+			var chip := child as PanelContainer
+			if chip == null:
+				continue
+			chip.custom_minimum_size = Vector2(96, 56)
+			var content := chip.get_node_or_null("Content") as HBoxContainer
+			if content:
+				content.add_theme_constant_override("separation", 5)
+			var icon_label := chip.get_node_or_null("Content/Icon") as Label
+			if icon_label:
+				icon_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
+			var value_label := chip.get_node_or_null("Content/Value") as Label
+			if value_label:
+				value_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
+	if hud == null or hud.get_child_count() == 0:
+		return
+	var navigation_button := hud.get_child(0) as Button
+	if navigation_button == null:
+		return
+	navigation_button.custom_minimum_size = Vector2(88, 56)
+	navigation_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
+	navigation_button.add_theme_constant_override("icon_max_width", 26)
+
+
 static func update_wallet(wallet: HBoxContainer) -> void:
 	if wallet == null:
 		return
-	_set_chip(wallet, "gold", "%s G" % _format_currency(GameData.player_gold))
-	_set_chip(wallet, "gems", "💎%s" % _format_currency(GameData.player_gems))
-	_set_chip(wallet, "play_coins", "🪙%d/%d" % [GameData.play_coins, GameData.PLAY_COIN_CAP])
+	_set_chip(wallet, "gold", _format_currency(GameData.player_gold))
+	_set_chip(wallet, "gems", _format_currency(GameData.player_gems))
+	_set_chip(wallet, "play_coins", "%d/%d" % [GameData.play_coins, GameData.PLAY_COIN_CAP])
 
 
 static func _format_currency(value: int) -> String:
@@ -386,16 +418,30 @@ static func _currency_chip(chip_name: String, color: Color) -> PanelContainer:
 	style.content_margin_top = 4
 	style.content_margin_bottom = 4
 	chip.add_theme_stylebox_override("panel", style)
+	var content := HBoxContainer.new()
+	content.name = "Content"
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 2)
+	chip.add_child(content)
+	var icon := Label.new()
+	icon.name = "Icon"
+	icon.text = "💎" if chip_name == "gems" else "🪙"
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	icon.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
+	icon.add_theme_color_override("font_color", color)
+	content.add_child(icon)
 	var label := Label.new()
 	label.name = "Value"
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
 	label.add_theme_color_override("font_color", color)
-	chip.add_child(label)
+	content.add_child(label)
 	return chip
 
 
 static func _set_chip(wallet: HBoxContainer, chip_name: String, text: String) -> void:
-	var label := wallet.get_node_or_null("%s/Value" % chip_name) as Label
+	var label := wallet.get_node_or_null("%s/Content/Value" % chip_name) as Label
 	if label:
 		label.text = text
 

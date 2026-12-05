@@ -23,7 +23,6 @@
 - `signature_skill`: 대표 스킬 이름
 - `weapon_name`, `weapon_scene`, `weapon_bone_name` 등 무기 장착 정보
 - `combat_style`, `description`
-- `starting_gear`
 
 ## 3. 모델/애니메이션
 - `model_scene`은 실제 존재하는 `.glb` 경로여야 합니다.
@@ -43,7 +42,7 @@
 ## 6. 주의사항
 - 참조 경로(`model_scene`, `effect_scene`, `weapon_scene`)가 실제로 존재해야 합니다.
 - `char01`/`char02` 외의 캐릭터는 GameData 카탈로그와 UI에서 노출 여부를 함께 확인해야 합니다.
-- 기본 캐릭터(`FIGHTER_ID`) 변경 시 `DEFAULT_EQUIPPED_GEAR`, `DEFAULT_CHARACTER_STATS`도 함께 갱신해야 합니다.
+- 캐릭터 무기 표시와 파지는 `weapon_scene`, 손 뼈 및 위치 설정으로 관리합니다. 장비 인벤토리 데이터는 없습니다.
 
 ## 7. 최소 예시 구조
 ```text

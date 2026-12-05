@@ -295,6 +295,8 @@ func _refresh_diamond_ad_bar() -> void:
 			"광고를 재생 중입니다." if RewardedAdService.get_state() == "showing"
 			else "광고를 준비하고 있습니다."
 		)
+	elif not RewardedAdService.is_rewarded_ad_ready("diamonds"):
+		_ad_status_label.text = "광고를 준비하고 있습니다. 누르면 준비 후 자동으로 재생됩니다."
 	else:
 		_ad_status_label.text = "광고 완료 시 +5 💎 · 일일 제한 없음"
 

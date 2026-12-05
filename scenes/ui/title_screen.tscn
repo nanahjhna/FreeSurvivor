@@ -85,4 +85,4 @@ theme_override_font_sizes/font_size = 18
 
 [connection signal="pressed" from="Center/VBox/Buttons/StartBtn" to="." method="_on_start_btn_pressed"]
 [connection signal="pressed" from="Center/VBox/Buttons/SettingsBtn" to="." method="_on_settings_btn_pressed"]
-[connection signal="pressed" from="Center/VBox/Buttons/QuitBtn" to="." method="_on_quit_btn_pressed"]
+[connection signal="pressed" from="Center/VBox/Buttons/QuitBtn" to="." method="_on_other_apps_btn_pressed"]

@@ -29,6 +29,9 @@ const BANNER_PADDING_VP := 24.0
 const BANNER_FALLBACK_DP := 60.0
 const EDITOR_BANNER_PREVIEW_HEIGHT_VP := 100.0
 const EDITOR_BANNER_LAYER := 90
+const REWARDED_RETRY_BASE_DELAY_SEC := 4.0
+const REWARDED_RETRY_MAX_DELAY_SEC := 30.0
+const MAX_ACTIVE_LOAD_RETRIES := 3
 
 class EditorBannerGuide extends Control:
 	var unit_id := ""
@@ -94,6 +97,8 @@ var _is_initializing := false
 var _is_initialized := false
 var _rewarded_ads: Dictionary = {}
 var _loading_reward_types: Dictionary = {}
+var _rewarded_retry_counts: Dictionary = {}
+var _rewarded_retry_timers: Dictionary = {}
 var _load_callbacks: Dictionary = {}
 var _content_callbacks: Dictionary = {}
 var _initialization_listener: OnInitializationCompleteListener
@@ -101,6 +106,7 @@ var _reward_listener: OnUserEarnedRewardListener
 var _is_showing := false
 var _active_request_id := 0
 var _active_reward_type := ""
+var _active_load_retry_count := 0
 var _next_request_id := 0
 var _reward_callback_received := false
 var _editor_mock_dialog: ConfirmationDialog
@@ -177,6 +183,12 @@ func is_busy() -> bool:
 
 func get_state() -> String:
 	return _state
+
+
+func is_rewarded_ad_ready(reward_type: String) -> bool:
+	if _pc_editor_mock_enabled:
+		return true
+	return _rewarded_ads.get(reward_type) != null
 
 
 func should_show_banner() -> bool:
@@ -256,6 +268,7 @@ func request_rewarded_ad(reward_type: String, context_id: String = "") -> bool:
 		return false
 	_active_request_id = _next_request_id
 	_active_reward_type = reward_type
+	_active_load_retry_count = 0
 	_reward_callback_received = false
 	if _pc_editor_mock_enabled:
 		_show_pc_editor_mock()
@@ -491,6 +504,9 @@ func _load_rewarded_ad(reward_type: String) -> void:
 		return
 	if _loading_reward_types.get(reward_type, false) or _rewarded_ads.get(reward_type) != null:
 		return
+	# A manual request can start a new load before the scheduled retry fires.
+	# The timer callback checks its identity and will then safely do nothing.
+	_rewarded_retry_timers.erase(reward_type)
 	var ad_unit_id := get_rewarded_ad_unit_id(reward_type)
 	if ad_unit_id.is_empty():
 		return
@@ -506,6 +522,8 @@ func _load_rewarded_ad(reward_type: String) -> void:
 
 func _on_ad_loaded(ad: RewardedAd, reward_type: String) -> void:
 	_loading_reward_types.erase(reward_type)
+	_rewarded_retry_counts.erase(reward_type)
+	_rewarded_retry_timers.erase(reward_type)
 	_load_callbacks.erase(reward_type)
 	_rewarded_ads[reward_type] = ad
 	var content_callback := FullScreenContentCallback.new()
@@ -514,9 +532,13 @@ func _on_ad_loaded(ad: RewardedAd, reward_type: String) -> void:
 	_content_callbacks[reward_type] = content_callback
 	ad.full_screen_content_callback = content_callback
 	if _active_request_id != 0 and _active_reward_type == reward_type:
+		_active_load_retry_count = 0
 		_show_rewarded_ad(reward_type)
 	elif _active_request_id == 0:
 		_set_state("ready")
+		# The service may already be in "ready" while this reward type was still
+		# preloading. Notify screens so their availability text refreshes.
+		state_changed.emit(_state)
 
 
 func _on_ad_failed_to_load(error: LoadAdError, reward_type: String) -> void:
@@ -524,7 +546,37 @@ func _on_ad_failed_to_load(error: LoadAdError, reward_type: String) -> void:
 	_load_callbacks.erase(reward_type)
 	_destroy_rewarded_ad(reward_type)
 	if _active_request_id != 0 and _active_reward_type == reward_type:
-		_fail_active_request("광고를 불러오지 못했습니다: %s" % error.message)
+		_active_load_retry_count += 1
+		if _active_load_retry_count > MAX_ACTIVE_LOAD_RETRIES:
+			_fail_active_request("광고 연결이 지연되고 있습니다. 잠시 뒤 다시 시도해 주세요.")
+		else:
+			_set_state("loading")
+	_schedule_rewarded_retry(reward_type)
+	if error != null:
+		push_warning("RewardedAdService: %s 광고 로드 실패, 자동 재시도합니다: %s" % [reward_type, error.message])
+
+
+func _schedule_rewarded_retry(reward_type: String) -> void:
+	if not is_inside_tree() or _rewarded_retry_timers.has(reward_type):
+		return
+	var retry_count := int(_rewarded_retry_counts.get(reward_type, 0)) + 1
+	_rewarded_retry_counts[reward_type] = retry_count
+	var exponent := mini(retry_count - 1, 3)
+	var delay := minf(REWARDED_RETRY_BASE_DELAY_SEC * pow(2.0, float(exponent)), REWARDED_RETRY_MAX_DELAY_SEC)
+	var timer := get_tree().create_timer(delay)
+	_rewarded_retry_timers[reward_type] = timer
+	timer.timeout.connect(_on_rewarded_retry_timeout.bind(reward_type, timer), CONNECT_ONE_SHOT)
+
+
+func _on_rewarded_retry_timeout(reward_type: String, timer: SceneTreeTimer) -> void:
+	if _rewarded_retry_timers.get(reward_type) != timer:
+		return
+	_rewarded_retry_timers.erase(reward_type)
+	if not is_inside_tree() or not _is_initialized:
+		return
+	if _rewarded_ads.get(reward_type) != null or _loading_reward_types.get(reward_type, false):
+		return
+	_load_rewarded_ad(reward_type)
 
 
 func _show_rewarded_ad(reward_type: String) -> void:
@@ -576,6 +628,7 @@ func _fail_active_request(message: String) -> void:
 func _clear_active_request() -> void:
 	_active_request_id = 0
 	_active_reward_type = ""
+	_active_load_retry_count = 0
 	_reward_callback_received = false
 	_is_showing = false
 

@@ -182,15 +182,14 @@ func _check_title_resizing(title: Node) -> void:
 func _check_village() -> void:
 	var village := current_scene
 	var hud := village.get_node("VillageHUD")
-	await _tap(_find_button(hud, "장비"))
-	_check(hud.active_screen_id == "inventory", "village equipment tap did not work")
-	if hud.active_screen_id == "inventory":
-		var inventory: Node = hud.screens.inventory
-		await _tap(_find_button(inventory, "증강 카드"))
-		var catalog := inventory.find_child("Approved_catalog", true, false) as Control
-		_check(catalog != null and catalog.is_visible_in_tree(), "augment tab tap did not work")
-		await _tap(_find_button(inventory, "×"))
-		_check(hud.active_screen_id.is_empty() and not paused, "equipment close tap did not work")
+	_check(_find_button(hud, "장비") == null, "village equipment button is still present")
+	_check(not hud.screens.has("inventory"), "village inventory screen is still registered")
+	await _tap(_find_button(hud, "스킬"))
+	_check(hud.active_screen_id == "skill", "village skill tap did not work")
+	if hud.active_screen_id == "skill":
+		var skill_screen: Node = hud.screens.skill
+		await _tap(_find_button(skill_screen, "×"))
+		_check(hud.active_screen_id.is_empty() and not paused, "skill screen close tap did not work")
 	await _tap(hud.auto_move_button)
 	_check(hud.fast_travel_root.visible, "auto travel tap did not work")
 	hud.fast_travel_root.hide()

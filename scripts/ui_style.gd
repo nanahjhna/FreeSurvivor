@@ -52,7 +52,6 @@ const ICON_PATHS := {
 	"heal": "M8 2h8v6h6v8h-6v6H8v-6H2V8h6z",
 	"compass": "M12 1a11 11 0 1 0 0 22a11 11 0 0 0 0-22m0 2a9 9 0 1 1 0 18a9 9 0 0 1 0-18m5 4l-3 7l-7 3l3-7z",
 	"gate": "M1 6l4-4l4 4H7v6l5-4l5 4V6h-2l4-4l4 4h-2v15h-7v-5a2 2 0 0 0-4 0v5H3V6z",
-	"forge": "M2 5h20v3l-4 4h-4v4l5 2v3H5v-3l5-2v-4H7L2 8z",
 	"bed": "M2 4h2v8h2V8h5a3 3 0 0 1 3 3v1h1V9h4a3 3 0 0 1 3 3v8h-2v-3H4v3H2z",
 	"quest": "M5 2h14v16h-8l-4 4v-4H5zm3 4v2h8V6zm0 4v2h8v-2zm0 4v2h5v-2z",
 	"play": "M5 3l16 9L5 21z",

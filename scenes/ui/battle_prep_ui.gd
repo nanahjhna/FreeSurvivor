@@ -8,7 +8,6 @@ const STAGE_TAB_NAMES := {
 const CHAPTER_TAB_NAME := "제1장 · 초원"
 
 var current_stage_id := ""
-var stage_buttons := {}
 var stage_preview: SubViewportContainer
 var stage_preview_root: Node3D
 var stage_name: Label
@@ -89,27 +88,12 @@ func _build_legacy_layout() -> void:
 
 	var selector := VBoxContainer.new()
 	selector.add_theme_constant_override("separation", 5)
-	selector.custom_minimum_size.y = 86
+	selector.custom_minimum_size.y = 46
 	layout.add_child(selector)
 	var chapter_tab := UiStyle.make_button(CHAPTER_TAB_NAME, Vector2(0, 42), true)
 	chapter_tab.disabled = true
 	chapter_tab.focus_mode = Control.FOCUS_NONE
 	selector.add_child(chapter_tab)
-	var stage_scroll := ScrollContainer.new()
-	stage_scroll.custom_minimum_size.y = 39
-	stage_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	stage_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	UiStyle.hide_scrollbars(stage_scroll)
-	selector.add_child(stage_scroll)
-	var stage_track := HBoxContainer.new()
-	stage_track.add_theme_constant_override("separation", 4)
-	stage_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stage_scroll.add_child(stage_track)
-	for id in [GameData.SINGLE_STAGE_ID]:
-		var stage_button := UiStyle.make_button(str(STAGE_TAB_NAMES.get(id, GameData.stages[id].get("name", id))), Vector2(64, 36))
-		stage_button.pressed.connect(_select_stage.bind(str(id)))
-		stage_track.add_child(stage_button)
-		stage_buttons[id] = stage_button
 
 	var hero := Control.new()
 	hero_container = hero
@@ -170,6 +154,7 @@ func _build_standalone_layout() -> void:
 	var column := MobileChrome.column_of(chrome_root)
 	var hud := MobileChrome.add_hud(column, "뒤로", close)
 	chrome_wallet = MobileChrome.wallet_in(hud)
+	MobileChrome.style_large_hud(hud)
 	var body := MobileChrome.add_body(column)
 	var body_margin := body.get_parent() as MarginContainer
 	if body_margin != null:
@@ -186,24 +171,6 @@ func _build_standalone_layout() -> void:
 	chapter_tab.disabled = true
 	chapter_tab.focus_mode = Control.FOCUS_NONE
 	tabs_column.add_child(chapter_tab)
-	var tabs_scroll := ScrollContainer.new()
-	tabs_scroll.name = "StageTabsScroll"
-	tabs_scroll.custom_minimum_size.y = 42
-	tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	UiStyle.hide_scrollbars(tabs_scroll)
-	tabs_column.add_child(tabs_scroll)
-	var stage_track := HBoxContainer.new()
-	stage_track.add_theme_constant_override("separation", 4)
-	stage_track.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	tabs_scroll.add_child(stage_track)
-	for id in [GameData.SINGLE_STAGE_ID]:
-		var stage_button := MobileChrome.filter_chip(str(STAGE_TAB_NAMES.get(id, GameData.stages[id].get("name", id))), false)
-		stage_button.custom_minimum_size.x = 64
-		stage_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		stage_button.pressed.connect(_select_stage.bind(str(id)))
-		stage_track.add_child(stage_button)
-		stage_buttons[id] = stage_button
 
 	var art_frame := PanelContainer.new()
 	art_frame.add_theme_stylebox_override("panel", MobileChrome.surface())
@@ -460,6 +427,11 @@ func _refresh_play_coin_panel() -> void:
 				"광고를 재생 중입니다." if RewardedAdService.get_state() == "showing"
 				else "광고를 준비하고 있습니다."
 			)
+		elif (
+			not RewardedAdService.is_rewarded_ad_ready("play_coin")
+			or not RewardedAdService.is_rewarded_ad_ready("diamonds")
+		):
+			rewarded_ad_status_label.text = "광고를 준비하고 있습니다. 누르면 준비 후 자동으로 재생됩니다."
 		else:
 			rewarded_ad_status_label.text = "광고 완료 시 선택한 보상 지급 · 일일 제한 없음"
 	if start_button != null:
@@ -573,14 +545,11 @@ func _select_stage(stage_id: String) -> void:
 		]
 		enemies.text = ", ".join(stage.get("monster_types", []))
 		var stage_rewards: Dictionary = stage.get("rewards", {})
-		var reward_items := ", ".join(stage_rewards.get("items", []))
 		rewards.text = "첫 클리어 골드 %d · EXP %d" % [
 			int(stage_rewards.get("gold", 0)),
 			int(stage_rewards.get("xp", 0))
 		]
-		if not reward_items.is_empty():
-			rewards.text += " · " + reward_items
-		rewards.text += "\n보스 장비 · 사망 시 골드 50%"
+		rewards.text += "\n사망 시 골드 50%"
 		var best := GameData.get_stage_best_survival(stage_id)
 		record.text = "%s  ·  %s" % [
 			UiStyle.format_time(best) if best > 0.0 else "—",
@@ -588,17 +557,6 @@ func _select_stage(stage_id: String) -> void:
 		]
 		start_button.disabled = false
 		GameData.current_selected_stage_id = stage_id
-	for id in stage_buttons:
-		var button: Button = stage_buttons[id]
-		var entry: Dictionary = GameData.stages[id]
-		button.text = str(STAGE_TAB_NAMES.get(id, entry.get("name", id)))
-		if not GameData.is_stage_unlocked(id):
-			button.text = "🔒 " + button.text
-			button.tooltip_text = UiStyle.single_line_text(GameData.get_stage_lock_reason(id))
-		else:
-			button.tooltip_text = UiStyle.single_line_text(str(entry.get("name", id)))
-		var chosen: bool = id == stage_id
-		UiStyle.apply_tab_state(button, chosen, 17)
 	_refresh_play_coin_panel()
 
 

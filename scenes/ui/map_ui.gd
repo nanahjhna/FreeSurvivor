@@ -5,7 +5,6 @@ signal landmark_selected(landmark_id: String)
 
 const MINIMAP_SCENE: PackedScene = preload("res://scenes/ui/minimap.tscn")
 const LANDMARKS := {
-	"forge": ["대장간", "forge"],
 	"shop": ["스킬 상점", "skill"],
 	"inn": ["여관", "bed"],
 	"quest": ["게시판", "quest"],
@@ -113,9 +112,6 @@ func _set_landmark(landmark_id: String) -> void:
 			"quest":
 				attention = GameData.has_claimable_quest()
 				attention_hint = "수령할 수 있는 퀘스트 보상이 있습니다."
-			"forge":
-				attention = GameData.has_permanent_upgrade_available()
-				attention_hint = "영웅 능력치 강화가 가능합니다."
 			"skill":
 				attention = GameData.has_skill_shop_purchase_available()
 				attention_hint = "구매할 수 있는 스킬 동작이 있습니다."

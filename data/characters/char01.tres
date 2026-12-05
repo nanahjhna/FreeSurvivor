@@ -120,8 +120,3 @@ weapon_mount_rotation_degrees = Vector3(-90, 0, 0)
 weapon_mount_scale = Vector3(0.123, 0.123, 0.123)
 combat_style = "대검 베기와 연속 검격"
 description = "검술로 주변의 적을 상대하는 근접 전투가."
-starting_gear = {
-"accessory": null,
-"armor": null,
-"weapon": null
-}

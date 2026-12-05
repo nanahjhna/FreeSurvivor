@@ -15,7 +15,7 @@ const LINKED_STATS := {
 	"LUK": ["치명타 확률", "%.0f%%"],
 }
 const STAT_EXPLANATIONS := {
-	"STR": "힘은 물리 공격력을 높입니다. 장비·증강 효과가 실제 공격력에 함께 반영됩니다.",
+	"STR": "힘은 물리 공격력을 높입니다. 증강 효과가 실제 공격력에 함께 반영됩니다.",
 	"AGI": "민첩은 이동 속도를 높입니다. 전투에서 이동과 회피에 영향을 줍니다.",
 	"VIT": "체력은 최대 HP를 높여 생존력을 높입니다.",
 	"INT": "지능은 마법 공격력을 높이며 마법 계열 스킬 피해에 사용됩니다.",
@@ -397,11 +397,16 @@ func _refresh_ui() -> void:
 	var ad_remaining := int(ad_info.get("ads_remaining", 0))
 	experience_ad_button.visible = growth_enabled
 	experience_ad_button.disabled = growth_animation_running or _awaiting_experience_ad or not growth_enabled or ad_remaining <= 0 or RewardedAdService.is_busy()
-	experience_ad_button.text = "광고 시청 (+%d EXP) · 오늘 %d/%d" % [
-		GameData.get_character_experience_ad_xp(selected_char_id),
-		int(ad_info.get("ads_used", 0)),
-		int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
-	] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
+	if _awaiting_experience_ad:
+		experience_ad_button.text = "광고 재생 중..." if RewardedAdService.get_state() == "showing" else "광고 준비 중..."
+	elif not RewardedAdService.is_rewarded_ad_ready("character_experience"):
+		experience_ad_button.text = "광고 준비 중 · 누르면 자동 재생"
+	else:
+		experience_ad_button.text = "광고 시청 (+%d EXP) · 오늘 %d/%d" % [
+			GameData.get_character_experience_ad_xp(selected_char_id),
+			int(ad_info.get("ads_used", 0)),
+			int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
+		] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
 	UiStyle.set_attention(
 		experience_ad_button,
 		growth_enabled and not experience_ad_button.disabled,
@@ -428,11 +433,16 @@ func _refresh_chrome_ui() -> void:
 	if not growth_animation_running:
 		chrome_bar.max_value = xp_to_next
 		chrome_bar.value = current_xp
-	chrome_ad_button.text = "광고 시청 (+%d EXP) · 오늘 %d/%d" % [
-		GameData.get_character_experience_ad_xp(selected_char_id),
-		int(ad_info.get("ads_used", 0)),
-		int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
-	] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
+	if _awaiting_experience_ad:
+		chrome_ad_button.text = "광고 재생 중..." if RewardedAdService.get_state() == "showing" else "광고 준비 중..."
+	elif not RewardedAdService.is_rewarded_ad_ready("character_experience"):
+		chrome_ad_button.text = "광고 준비 중 · 누르면 자동 재생"
+	else:
+		chrome_ad_button.text = "광고 시청 (+%d EXP) · 오늘 %d/%d" % [
+			GameData.get_character_experience_ad_xp(selected_char_id),
+			int(ad_info.get("ads_used", 0)),
+			int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
+		] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
 	chrome_ad_button.disabled = growth_animation_running or _awaiting_experience_ad or ad_remaining <= 0 or RewardedAdService.is_busy()
 	UiStyle.set_attention(
 		chrome_ad_button,
@@ -621,19 +631,13 @@ func _show_profile_stat_info(stat_name: String) -> void:
 	if stats == null:
 		return
 	var value := int(stats.get_stat(stat_name))
-	var equipment := _popup_equipment_totals(selected_char_id)
-	var current_value := _popup_stat_value(stats, stat_name, equipment)
+	var current_value := _popup_stat_value(stats, stat_name)
 	var preview_stats := GameData.get_profile_stat_manager(profile)
 	preview_stats.set_stat(stat_name, value + 1)
-	var preview_value := _popup_stat_value(preview_stats, stat_name, equipment)
-	var equipment_text := "공격 +%.0f%% · HP +%.0f · 방어 +%.0f · 이동속도 +%.1f" % [
-		float(equipment.get("atk", 0.0)), float(equipment.get("hp", 0.0)),
-		float(equipment.get("def", 0.0)), float(equipment.get("spd", 0.0))
-	]
+	var preview_value := _popup_stat_value(preview_stats, stat_name)
 	var details: Array[Dictionary] = [
 		{"label": "현재 적용", "value": _popup_stat_text(stat_name, current_value)},
 		{"label": "능력치 계산", "value": _popup_stat_formula(stats, stat_name)},
-		{"label": "장착 장비 합계", "value": equipment_text},
 		{"label": "+1 올리면", "value": "%s (+%.2f)" % [_popup_stat_text(stat_name, preview_value), preview_value - current_value]},
 	]
 	var stat_icon := "i"
@@ -665,27 +669,12 @@ func _linked_value_text(stats: StatManager, stat_name: String) -> String:
 	return str(LINKED_STATS[stat_name][1]) % value
 
 
-func _popup_equipment_totals(character_id: String) -> Dictionary:
-	var totals := {"atk": 0.0, "def": 0.0, "hp": 0.0, "spd": 0.0}
-	var gear := GameData.get_character_equipped_gear(character_id)
-	for item_id in gear.values():
-		if item_id == null or str(item_id).is_empty():
-			continue
-		var item := GameData.get_character_inventory_item(character_id, str(item_id))
-		if item.is_empty():
-			continue
-		for field in ["atk", "def", "hp", "spd"]:
-			totals[field] = float(totals.get(field, 0.0)) + float(item.get(field, 0.0))
-	return totals
-
-
-func _popup_stat_value(stats: StatManager, stat_name: String, equipment: Dictionary) -> float:
-	var equipment_attack_multiplier := 1.0 + float(equipment.get("atk", 0.0)) / 100.0
+func _popup_stat_value(stats: StatManager, stat_name: String) -> float:
 	match stat_name:
-		"STR": return stats.phys_atk() * equipment_attack_multiplier
+		"STR": return stats.phys_atk()
 		"AGI": return stats.base_spd * stats.move_speed_multiplier()
-		"VIT": return stats.max_hp() + float(equipment.get("hp", 0.0))
-		"INT": return stats.mag_atk() * equipment_attack_multiplier
+		"VIT": return stats.max_hp()
+		"INT": return stats.mag_atk()
 		"DEX": return stats.cast_speed() * 100.0
 		"LUK": return stats.crit_rate()
 	return 0.0

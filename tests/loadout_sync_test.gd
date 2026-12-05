@@ -114,7 +114,7 @@ func _run() -> void:
 	_check_loadout(GameData.skill_loadout, expected_first, "saved loadout retained")
 
 	var result_screen = load("res://scenes/ui/game_over_screen.gd").new()
-	var result_captions := {"basic": "기본 공격", "card_effect": "카드 효과", "item": "전투 아이템", "other": "기타"}
+	var result_captions := {"basic": "기본 공격", "card_effect": "카드 효과", "other": "기타"}
 	var q_label: String = result_screen._damage_source_label("Great_Sword_Kick_Attack", result_captions)
 	var w_label: String = result_screen._damage_source_label("Two_Hand_Sword_Combo", result_captions)
 	var basic_label: String = result_screen._damage_source_label("basic", result_captions)

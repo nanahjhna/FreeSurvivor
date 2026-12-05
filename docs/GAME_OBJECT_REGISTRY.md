@@ -5,7 +5,7 @@
 ## 플레이어 추가
 
 1. `scripts/game_data.gd`의 `characters`에 고유 ID를 추가합니다.
-2. `model_scene`, `model_scale`, 재사용할 `animation_profile`, `base_attributes`, 기본 HP/공격/방어와 표시 데이터를 등록합니다. 시작 장비가 있으면 `starting_gear`도 등록합니다.
+2. `model_scene`, `model_scale`, 재사용할 `animation_profile`, `base_attributes`, 기본 HP/공격/방어와 표시 데이터를 등록합니다. 캐릭터 무기 씬·손 뼈·위치 설정은 필요할 때 별도로 지정합니다.
 3. `scripts/character_skill_database.gd`의 `CHARACTER_SKILL_ASSIGNMENTS`에 같은 ID를 추가하고, `scripts/skill_database.gd`에 등록된 스킬 ID를 연결합니다. 스킬 배정이 없는 캐릭터는 새 슬롯 캐릭터로 생성되지 않도록 검사합니다.
 4. 플레이어 모델은 `PlayerManager.create_model(player_id, parent)`가 데이터의 `model_scene`에서 불러옵니다. `player.tscn`은 캐릭터 모델 목록을 직접 보유하지 않습니다.
 

@@ -2,7 +2,8 @@ extends Node3D
 
 const BATTLE_CAMERA_FOV: float = 60.0
 const KIT_GLTF_ROOT := "res://assets/map/Stylized Nature MegaKit[Standard]/glTF/"
-const PLAYABLE_HALF_SIZE := 88.0
+# GroundMesh and Ground collision are 128×128, centered at the world origin.
+const PLAYABLE_HALF_SIZE := 64.0
 
 @export var preview_only: bool = false
 var _kit_scene_cache: Dictionary = {}
@@ -91,54 +92,35 @@ func _generate_environment(report_progress: Callable = Callable()):
 		await report_progress.call(84.0, "Placing rocks...")
 	var rock_pool := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
 	for i in range(42):
-		var rock_pos := _get_random_pos(22.0, 82.0, rng)
+		var rock_pos := _get_random_pos(18.0, 58.0, rng)
 		_spawn_kit(decor_root, rock_pool[i % rock_pool.size()], rock_pos, rng.randf_range(0.82, 1.18), rng.randf() * TAU, "rock")
 
 	if report_progress.is_valid():
 		await report_progress.call(90.0, "Placing path pebbles...")
 	var pebble_pool := ["Pebble_Round_1", "Pebble_Round_2", "Pebble_Round_3", "Pebble_Round_4", "Pebble_Round_5", "Pebble_Square_1", "Pebble_Square_2", "Pebble_Square_3", "Pebble_Square_4", "Pebble_Square_5", "Pebble_Square_6"]
 	for i in range(64):
-		var pebble_pos := _get_random_pos(12.0, 82.0, rng)
+		var pebble_pos := _get_random_pos(10.0, 58.0, rng)
 		_spawn_kit(decor_root, pebble_pool[i % pebble_pool.size()], pebble_pos, rng.randf_range(0.45, 0.72), rng.randf() * TAU)
 
 	if report_progress.is_valid():
 		await report_progress.call(96.0, "Arranging path stones...")
 	var path_pool := ["RockPath_Round_Small_1", "RockPath_Round_Small_2", "RockPath_Round_Small_3", "RockPath_Round_Thin", "RockPath_Round_Wide", "RockPath_Square_Small_1", "RockPath_Square_Small_2", "RockPath_Square_Small_3", "RockPath_Square_Thin", "RockPath_Square_Wide"]
-	for i in range(24):
-		var path_pos := Vector3(sin(float(i) * 0.45) * 3.5, 0.02, -8.0 - float(i) * 5.5)
+	for i in range(11):
+		var path_pos := Vector3(sin(float(i) * 0.45) * 3.5, 0.02, -8.0 - float(i) * 4.8)
 		_spawn_kit(decor_root, path_pool[i % path_pool.size()], path_pos, rng.randf_range(0.9, 1.15), rng.randf_range(-0.18, 0.18))
 		_spawn_kit(decor_root, pebble_pool[(i + 3) % pebble_pool.size()], path_pos + Vector3(6.5, 0.01, 0.6), 0.52, rng.randf() * TAU)
 		_spawn_kit(decor_root, pebble_pool[(i + 7) % pebble_pool.size()], path_pos + Vector3(-6.5, 0.01, -0.6), 0.52, rng.randf() * TAU)
 
 func _build_stage_landmarks(parent: Node3D):
-	var wall_material := StandardMaterial3D.new()
-	wall_material.albedo_color = Color(0.12, 0.68, 0.95, 1.0)
-	wall_material.emission_enabled = true
-	wall_material.emission = Color(0.03, 0.24, 0.48, 1.0)
-	wall_material.emission_energy_multiplier = 1.8
-	wall_material.roughness = 0.28
-
-	# Sky-blue outer walls. The north and south openings preserve the main route.
-	for side in [-1.0, 1.0]:
-		for x in [-72.0, -54.0, -36.0, 36.0, 54.0, 72.0]:
-			_spawn_boundary_piece(parent, wall_material, Vector3(x, 0.9, side * 85.0), Vector3(15.0, 1.8, 0.55), 0.0)
-		for z in [-72.0, -54.0, -36.0, -18.0, 0.0, 18.0, 36.0, 54.0, 72.0]:
-			_spawn_boundary_piece(parent, wall_material, Vector3(side * 85.0, 0.9, z), Vector3(0.55, 1.8, 15.0), 0.0)
-
-	# Brighter corner markers and two entrance markers frame the open north/south axis.
-	for x in [-85.0, 85.0]:
-		for z in [-85.0, 85.0]:
-			_spawn_boundary_piece(parent, wall_material, Vector3(x, 2.2, z), Vector3(2.6, 4.4, 2.6), 0.0)
-	for z in [-85.0, 85.0]:
-		_spawn_boundary_piece(parent, wall_material, Vector3(-14.0, 2.2, z), Vector3(2.0, 4.4, 2.0), 0.0)
-		_spawn_boundary_piece(parent, wall_material, Vector3(14.0, 2.2, z), Vector3(2.0, 4.4, 2.0), 0.0)
+	# No artificial wall is generated at the edge. When the camera reaches the
+	# 128×128 floor boundary, the world sky is visible instead of a blue wall.
 
 	# Decorative side clusters stay outside the central combat corridor.
 	var cluster_pool := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3", "RockPath_Round_Wide", "RockPath_Square_Wide"]
 	for side in [-1.0, 1.0]:
 		for z in [-66.0, -42.0, -18.0, 18.0, 42.0, 66.0]:
 			for j in range(4):
-				var cluster_pos := Vector3(side * (64.0 + float(j) * 3.0), 0.0, z + float(j - 1) * 1.8)
+				var cluster_pos := Vector3(side * (44.0 + float(j) * 3.0), 0.0, z + float(j - 1) * 1.8)
 				_spawn_kit(parent, cluster_pool[(int(abs(z)) + j) % cluster_pool.size()], cluster_pos, 0.82 + float(j) * 0.08, side * 0.35)
 
 	var corner_rocks := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
@@ -146,22 +128,11 @@ func _build_stage_landmarks(parent: Node3D):
 	for corner_x in [-1.0, 1.0]:
 		for corner_z in [-1.0, 1.0]:
 			for j in range(3):
-				var rock_pos := Vector3(corner_x * (77.0 + float(j) * 2.8), 0.0, corner_z * (77.0 + float(j) * 2.8))
+				var rock_pos := Vector3(corner_x * (52.0 + float(j) * 2.5), 0.0, corner_z * (52.0 + float(j) * 2.5))
 				_spawn_kit(parent, corner_rocks[j], rock_pos, 0.9 + float(j) * 0.12, float(j) * 0.4)
 			for j in range(4):
-				var pebble_pos := Vector3(corner_x * (70.0 + float(j) * 2.0), 0.01, corner_z * (70.0 + float(j) * 1.5))
+				var pebble_pos := Vector3(corner_x * (48.0 + float(j) * 1.5), 0.01, corner_z * (48.0 + float(j) * 1.2))
 				_spawn_kit(parent, corner_pebbles[j], pebble_pos, 0.48 + float(j) * 0.05, float(j) * 0.7)
-
-func _spawn_boundary_piece(parent: Node3D, material: StandardMaterial3D, pos: Vector3, size: Vector3, yaw: float):
-	var piece := MeshInstance3D.new()
-	piece.name = "SkyBlueBoundary_%d" % parent.get_child_count()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	piece.mesh = mesh
-	piece.material_override = material
-	piece.position = pos
-	piece.rotation.y = yaw
-	parent.add_child(piece)
 
 func _build_kit_ground_path(parent: Node3D):
 	var path_material := StandardMaterial3D.new()

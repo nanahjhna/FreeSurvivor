@@ -22,6 +22,7 @@ var dungeon_gold_label: Label
 var top_status_panel: PanelContainer
 var action_dock: PanelContainer
 var bottom_stats_panel: PanelContainer
+var hp_level_row: HBoxContainer
 var _action_scrim: TextureRect
 var exp_row: HBoxContainer
 var camera_zoom_control: HBoxContainer
@@ -962,12 +963,35 @@ func _build_battle_action_bar():
 	auto_battle_button.mouse_exited.connect(func(): UiFeedback.hide_tooltip())
 	controls.add_child(auto_battle_button)
 	controls.move_child(auto_battle_button, 0)
-	_reparent_control(hp_bar, controls)
-	controls.move_child(hp_bar, 1)
+	hp_level_row = HBoxContainer.new()
+	hp_level_row.name = "HpLevelRow"
+	hp_level_row.add_theme_constant_override("separation", 8)
+	hp_level_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hp_level_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	controls.add_child(hp_level_row)
+	controls.move_child(hp_level_row, 1)
+	_reparent_control(level_label, hp_level_row)
+	level_label.custom_minimum_size = Vector2(48, 24)
+	level_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	level_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
+	level_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+	UiStyle.ink_outline(level_label, 5)
+	_reparent_control(hp_bar, hp_level_row)
+	hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if exp_row != null:
 		_reparent_control(exp_row, controls)
 		controls.move_child(exp_row, 2)
+		exp_row.add_theme_constant_override("separation", 8)
 		exp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var exp_caption := exp_row.get_child(0) as Label
+		if exp_caption != null:
+			exp_caption.custom_minimum_size = Vector2(48, 24)
+			exp_caption.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			exp_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			exp_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			exp_caption.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
 		exp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		exp_bar.custom_minimum_size = Vector2(0, 14)
 	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1000,15 +1024,12 @@ func _build_camera_zoom_control():
 	camera_zoom_control.add_theme_constant_override("separation", 4)
 	camera_zoom_control.alignment = BoxContainer.ALIGNMENT_END
 	camera_zoom_control.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var caption := UiStyle.make_label("시점", 12, UiStyle.IVORY)
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	camera_zoom_control.add_child(caption)
 	var zoom_out := UiStyle.make_button("−", Vector2(36, 34))
 	zoom_out.tooltip_text = "카메라 축소"
 	zoom_out.pressed.connect(_adjust_game_camera_zoom.bind(-1))
 	camera_zoom_control.add_child(zoom_out)
 	var zoom_reset := UiStyle.make_button("기본", Vector2(48, 34))
-	zoom_reset.tooltip_text = "카메라 시점을 기본 거리로 되돌립니다."
+	zoom_reset.tooltip_text = "카메라 거리를 기본값으로 되돌립니다."
 	zoom_reset.pressed.connect(_reset_game_camera_zoom)
 	camera_zoom_control.add_child(zoom_reset)
 	var zoom_in := UiStyle.make_button("+", Vector2(36, 34))
@@ -1070,7 +1091,7 @@ func _update_camera_view_button() -> void:
 	if camera != null and camera.has_method("get_view_mode"):
 		mode = str(camera.call("get_view_mode"))
 	camera_view_button.text = "숄더뷰" if mode == "shoulder" else "쿼터뷰"
-	camera_view_button.tooltip_text = "현재 시점: %s · 눌러 전환" % camera_view_button.text
+	camera_view_button.tooltip_text = "현재 카메라: %s · 눌러 전환" % camera_view_button.text
 func _build_top_status_panel():
 	top_status_panel = PanelContainer.new()
 	top_status_panel.name = "TopStatusPanel"
@@ -1094,7 +1115,7 @@ func _build_top_status_panel():
 	stat_row.add_theme_constant_override("separation", 8)
 	stat_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stats.add_child(stat_row)
-	for label in [dungeon_gold_label, level_label, kill_label]:
+	for label in [dungeon_gold_label, kill_label]:
 		_reparent_control(label, stat_row)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1210,7 +1231,6 @@ func _layout_encounter_strip():
 	encounter_strip.offset_right = encounter_strip.offset_left + strip_width
 	encounter_strip.offset_top = safe.y + 78.0 * reference_scale
 	encounter_strip.offset_bottom = encounter_strip.offset_top + 58.0 * reference_scale
-	battle_title_label.text = "전투 중" if compact else "전투 진행 중"
 	battle_title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11 if compact else 12))
 	var timer_plate := time_label.get_parent() as PanelContainer
 	timer_plate.custom_minimum_size.x = clampf(96.0 * reference_scale, 78.0, 104.0)
@@ -1229,16 +1249,20 @@ func _update_encounter_strip():
 					break
 	var remaining := maxf(0.0, GameManager.next_boss_time - GameManager.battle_time)
 	var active := is_instance_valid(boss_target) and not bool(boss_target.get("is_dead"))
+	var kill_text := kill_label.text if is_instance_valid(kill_label) else "⚔ 0"
 	boss_health.visible = active
 	if active:
 		var definition := MonsterManager.get_definition(str(boss_target.get("monster_id")))
+		battle_title_label.text = "보스 진행 중   %s" % kill_text
 		encounter_label.text = str(definition.get("name", "보스"))
 		boss_health.max_value = float(boss_target.get("max_hp"))
 		boss_health.value = float(boss_target.get("current_hp"))
 	elif GameManager.boss_decision_pending:
+		battle_title_label.text = "보스 처치   %s" % kill_text
 		encounter_label.text = "보스 처치"
 	else:
-		encounter_label.text = "다음 보스  %s" % UiStyle.format_time(ceilf(remaining))
+		battle_title_label.text = "다음 보스  %s   %s" % [UiStyle.format_time(ceilf(remaining)), kill_text]
+		encounter_label.text = ""
 
 func _layout_minimap():
 	var minimap_container := $MinimapContainer as Control
@@ -1575,6 +1599,8 @@ func _on_time_updated(time_sec: float):
 
 func _on_kill_count_changed(count: int):
 	kill_label.text = "⚔ %d" % count
+	if encounter_strip != null and is_instance_valid(encounter_strip):
+		_update_encounter_strip()
 	if _last_kill_value >= 0 and count > _last_kill_value:
 		_pulse_hud(kill_label, UiStyle.RECOVERY, 0.24)
 	_last_kill_value = count

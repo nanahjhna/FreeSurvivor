@@ -100,7 +100,6 @@ func _draw_village_elements(center: Vector2, radius: float, p_pos: Vector3):
 				draw_line(first, last, UiStyle.AMBER, 2.0, true)
 	var colors := {
 		"fountain": Color(0.28, 0.72, 0.78),
-		"forge": Color(0.88, 0.52, 0.24),
 		"shop": Color(0.47, 0.77, 0.93),
 		"inn": Color(0.86, 0.52, 0.49),
 		"quest": Color(1.0, 0.81, 0.43),

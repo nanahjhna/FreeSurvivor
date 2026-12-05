@@ -35,8 +35,8 @@ func _build_ui():
 	var modal_padding := Vector2(16 + maxf(safe.x, safe.z), 24 + maxf(safe.y, safe.w))
 	var portrait := UiStyle.fit_modal(panel, Vector2(700, 1050), modal_padding)
 	get_viewport().size_changed.connect(func():
-		var safe := UiStyle.safe_insets(get_viewport())
-		UiStyle.fit_modal(panel, Vector2(700, 1050), Vector2(16 + maxf(safe.x, safe.z), 24 + maxf(safe.y, safe.w)))
+		var safe_insets := UiStyle.safe_insets(get_viewport())
+		UiStyle.fit_modal(panel, Vector2(700, 1050), Vector2(16 + maxf(safe_insets.x, safe_insets.z), 24 + maxf(safe_insets.y, safe_insets.w)))
 		UiStyle.center_modal(center, Vector2(12, 12))
 	)
 

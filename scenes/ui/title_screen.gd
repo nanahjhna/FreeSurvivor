@@ -1,6 +1,7 @@
 extends Control
 
 const TITLE_BACKGROUND_PATH := "res://assets/ui/title_screen_background_generated.png"
+const OTHER_APPS_URL := "https://play.google.com/store/apps/developer?id=H+H"
 
 @onready var start_button: Button = $Center/VBox/Buttons/StartBtn
 @onready var settings_button: Button = $Center/VBox/Buttons/SettingsBtn
@@ -12,8 +13,7 @@ var title_action_root: Control
 var title_footer: VBoxContainer
 var title_footer_margin: MarginContainer
 var title_footer_shade: TextureRect
-var title_action_row: HBoxContainer
-var settings_top_button: Button
+var title_action_row: VBoxContainer
 
 
 func _ready() -> void:
@@ -23,7 +23,7 @@ func _ready() -> void:
 		RewardedAdService.call_deferred("sync_banner_visibility")
 	start_button.text = "게임 시작"
 	settings_button.text = "환경 설정"
-	quit_button.text = "종료"
+	quit_button.text = "다른 앱 보기"
 	version_label.text = "v1.0.0"
 	MobileChrome.style_screen_primary_action(start_button)
 	start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
@@ -41,7 +41,7 @@ func _ready() -> void:
 		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
 	start_button.accessibility_name = "게임 시작"
 	settings_button.accessibility_name = "환경 설정"
-	quit_button.accessibility_name = "종료"
+	quit_button.accessibility_name = "다른 앱 보기"
 	_build_title_actions()
 	get_viewport().size_changed.connect(_layout)
 	var ad_service := UiStyle.ad_service()
@@ -103,32 +103,20 @@ func _build_title_actions() -> void:
 	title_action_root.add_child(title_footer_margin)
 	title_footer = VBoxContainer.new()
 	title_footer.alignment = BoxContainer.ALIGNMENT_END
-	title_footer.add_theme_constant_override("separation", 8)
+	title_footer.add_theme_constant_override("separation", 14)
 	title_footer_margin.add_child(title_footer)
-	var action_row := HBoxContainer.new()
+	var action_row := VBoxContainer.new()
 	action_row.name = "ActionRow"
 	title_action_row = action_row
 	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	action_row.add_theme_constant_override("separation", 8)
+	action_row.add_theme_constant_override("separation", 14)
 	title_footer.add_child(action_row)
 	for button in [start_button, settings_button, quit_button]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = 62
-		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
+		button.custom_minimum_size.y = 72
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17))
 		_use_compact_button_padding(button)
 		action_row.add_child(button)
-	settings_top_button = Button.new()
-	settings_top_button.name = "SettingsTopButton"
-	settings_top_button.tooltip_text = "환경 설정"
-	settings_top_button.accessibility_name = "환경 설정"
-	settings_top_button.custom_minimum_size = Vector2(68, 68)
-	settings_top_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	settings_top_button.visible = false
-	settings_top_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	settings_top_button.pressed.connect(_on_settings_btn_pressed)
-	UiStyle.skin_button(settings_top_button, MobileChrome.SCREEN_ACTION_FACE, MobileChrome.SCREEN_ACTION_EDGE, UiStyle.IVORY)
-	UiStyle.button_icon(settings_top_button, "settings", 32)
-	title_action_root.add_child(settings_top_button)
 
 
 func _use_compact_button_padding(button: Button) -> void:
@@ -166,8 +154,8 @@ func _layout() -> void:
 	UiStyle.apply_safe_margins($Center, 24)
 	$Center.add_theme_constant_override("margin_top", ceili(safe.y + viewport_size.y * (0.16 if portrait else 0.053)))
 	$Center.add_theme_constant_override("margin_bottom", ceili(safe.w + banner_inset + viewport_size.y * 0.065))
-	$Center/VBox/TitleGroup/MainTitle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(int(clampf(viewport_size.x * 0.086, 25, 37))))
-	$Center/VBox/TitleGroup/SecondTitle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(int(clampf(viewport_size.x * 0.075, 24, 32))))
+	$Center/VBox/TitleGroup/MainTitle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(int(clampf(viewport_size.x * 0.10, 30, 46))))
+	$Center/VBox/TitleGroup/SecondTitle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(int(clampf(viewport_size.x * 0.088, 28, 40))))
 	for label in [$Center/VBox/TitleGroup/MainTitle, $Center/VBox/TitleGroup/SecondTitle]:
 		label.add_theme_constant_override("outline_size", 5 if portrait else 2)
 		label.add_theme_constant_override("shadow_offset_y", 4 if portrait else 3)
@@ -175,34 +163,23 @@ func _layout() -> void:
 	title_action_root.offset_left = (viewport_size.x - content_width) * 0.5
 	title_action_root.offset_right = title_action_root.offset_left + content_width - viewport_size.x
 	if portrait:
-		if start_button.get_parent() != title_footer:
-			start_button.reparent(title_footer)
-		title_footer.move_child(start_button, 0)
-		title_action_row.visible = false
-		settings_button.visible = false
-		quit_button.visible = false
-		start_button.custom_minimum_size = Vector2(0, 70)
+		title_action_row.visible = true
+		for button in [start_button, settings_button, quit_button]:
+			button.visible = true
+			button.custom_minimum_size = Vector2(0, 72)
 		start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
-		settings_top_button.visible = true
-		settings_top_button.offset_left = -safe.z - 82
-		settings_top_button.offset_right = -safe.z - 14
-		settings_top_button.offset_top = safe.y + 14
-		settings_top_button.offset_bottom = safe.y + 82
 	else:
-		if start_button.get_parent() != title_action_row:
-			start_button.reparent(title_action_row)
 		title_action_row.visible = true
 		settings_button.visible = true
 		quit_button.visible = true
-		settings_top_button.visible = false
-		var action_width := maxf(60.0, (content_width - 28.0 - 16.0) / 3.0)
-		var start_font := int(clampf((action_width - 12.0) / maxf(1.0, float(start_button.text.length())), 11.0, 18.0))
-		start_button.add_theme_font_size_override("font_size", start_font)
+		for button in [start_button, settings_button, quit_button]:
+			button.custom_minimum_size = Vector2(0, 72)
+		start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 	title_footer_margin.add_theme_constant_override("margin_left", 14)
 	title_footer_margin.add_theme_constant_override("margin_right", 14)
 	title_footer_margin.add_theme_constant_override("margin_bottom", 14 + ceili(safe.w + banner_inset))
-	title_footer_margin.offset_top = (-96 if portrait else -142) - safe.w - banner_inset
-	title_footer_shade.offset_top = (-170 if portrait else -184) - safe.w - banner_inset
+	title_footer_margin.offset_top = -270 - safe.w - banner_inset
+	title_footer_shade.offset_top = -310 - safe.w - banner_inset
 	$BottomLeft.anchor_top = 0.0
 	$BottomLeft.anchor_bottom = 0.0
 	$BottomLeft.offset_left = 16 + safe.x
@@ -228,5 +205,5 @@ func _on_settings_btn_pressed() -> void:
 	settings_ui.call("open")
 
 
-func _on_quit_btn_pressed() -> void:
-	get_tree().quit()
+func _on_other_apps_btn_pressed() -> void:
+	OS.shell_open(OTHER_APPS_URL)

@@ -44,11 +44,6 @@ func _hint(id: String, text: String, button: String, action: String) -> Dictiona
 		"visible": not is_dismissed(id)
 	}
 
-func _leader_has_gear() -> bool:
-	var leader := GameData.get_leader_id()
-	var gear: Dictionary = GameData.equipped_gear.get(leader, {})
-	return gear.get("weapon", null) != null and gear.get("armor", null) != null
-
 func _claimable_quest() -> String:
 	for quest in GameData.quests:
 		if not quest.get("claimed", false) and int(quest.get("current", 0)) >= int(quest.get("target", 1)):

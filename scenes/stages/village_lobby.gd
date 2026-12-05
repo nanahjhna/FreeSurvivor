@@ -3,7 +3,6 @@ extends Node3D
 const NPC_CASTLE_GUARD: PackedScene = preload("res://assets/npc/castle_guard_01.fbx")
 const NPC_INNKEEPER: PackedScene = preload("res://assets/npc/Medea By M. Arrebola.fbx")
 const NPC_SKILL_MERCHANT: PackedScene = preload("res://assets/npc/Peasant Girl.fbx")
-const NPC_BLACKSMITH: PackedScene = preload("res://assets/npc/Peasant Man.fbx")
 
 @onready var player: PlayerCharacter = $Player
 @onready var battle_portal: Area3D = $BattlePortal
@@ -157,16 +156,12 @@ func _interact(entry: Dictionary):
 	match id:
 		"battle_start":
 			battle_prep_ui.call("open", GameData.current_selected_stage_id)
-		"forge":
-			_open_hud_screen("forge")
 		"shop":
 			_open_hud_screen("shop")
 		"inn":
 			_open_hud_screen("growth")
 		"quest":
 			_open_hud_screen("quest")
-		"npc_blacksmith":
-			_open_hud_screen("forge")
 		"npc_merchant":
 			_open_hud_screen("shop")
 		"npc_innkeeper":
@@ -258,7 +253,6 @@ func start_auto_move_to(interaction_id: String) -> bool:
 		return false
 	var approach: Vector3 = closest["node"].global_position
 	match interaction_id:
-		"forge": approach += Vector3(6, 0, 0)
 		"shop", "inn": approach += Vector3(-6, 0, 0)
 		"quest": approach += Vector3(0, 0, 2)
 		"battle_start": approach += Vector3(0, 0, 3)
@@ -356,7 +350,6 @@ func _build_village_environment(report_progress: Callable = Callable()) -> void:
 	environment.decorate_portal(battle_portal, "서바이벌 던전", Color(0.23, 0.7, 1.0))
 	_register_interactable(battle_portal, "battle_start", "서바이벌 던전 입장", 7.0)
 
-	_register_interactable(environment.destinations["forge"], "forge", "대장간 이용하기", 8.0)
 	_register_interactable(environment.destinations["shop"], "shop", "스킬 상점 열기", 8.0)
 	_register_interactable(environment.destinations["inn"], "inn", "여관에서 골드로 경험치 구매", 8.0)
 	_register_interactable(environment.destinations["quest"], "quest", "게시판 보기", 4.5)
@@ -383,18 +376,6 @@ func _spawn_npcs(report_progress: Callable):
 	npc_root.name = "NPCs"
 	add_child(npc_root)
 	
-	# 1. Blacksmith
-	var bs = npc_scene.instantiate()
-	bs.npc_name = "헤파이스토"
-	bs.npc_role = "대장장이"
-	bs.outfit_color = Color(0.6, 0.35, 0.15)
-	bs.model_scene = NPC_BLACKSMITH
-	bs.idle_source_clip = &"Weight_Shift"
-	bs.model_ground_offset = 0.02
-	bs.model_scale = Vector3.ONE * 1.28
-	bs.position = Vector3(-12.35, 0, -1.5)
-	npc_root.add_child(bs)
-	_register_interactable(bs, "npc_blacksmith", "헤파이스토와 대화하기", 3.8)
 	if report_progress.is_valid():
 		await report_progress.call(92.0, "스킬 상점 준비 중…")
 	

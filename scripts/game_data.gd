@@ -15,7 +15,7 @@ const SAVE_FILE_PATH = "user://freesurvivor_save.json"
 const SAVE_TEMP_PATH = "user://freesurvivor_save.tmp"
 const SAVE_BACKUP_PATH = "user://freesurvivor_save.backup.json"
 const SAVE_BACKUP_TEMP_PATH = "user://freesurvivor_save.backup.tmp"
-const SAVE_SCHEMA_VERSION = 5
+const SAVE_SCHEMA_VERSION = 6
 const MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 4
 const SKILL_LOADOUT_VERSION = 2
 const DEFAULT_CAMERA_SHOULDER_ELEVATION_DEGREES := 28.0
@@ -33,37 +33,6 @@ const CURRENCY_MIGRATION_VERSION := 1
 const KST_UTC_OFFSET_SECONDS := 9 * 60 * 60
 const CHARACTER_SKILL_DATABASE = preload("res://scripts/character_skill_database.gd")
 const CHARACTER_NAME_MAX_LENGTH = 20
-const DEFAULT_INVENTORY: Array[Dictionary] = [
-	{
-		"id": "wpn_handwraps", "type": "weapon", "name": "수련용 권갑", "grade": "N",
-		"atk": 8, "def": 0, "hp": 0, "spd": 0.0, "icon": "🥊",
-		"desc": "손목과 주먹을 보호하는 수련용 권갑."
-	},
-	{
-		"id": "wpn_iron_sword", "type": "weapon", "name": "철제 장검", "grade": "N",
-		"atk": 8, "def": 0, "hp": 0, "spd": 0.0, "icon": "🗡️",
-		"desc": "기본적인 단단한 쇠 검."
-	},
-	{
-		"id": "arm_leather", "type": "armor", "name": "가죽 갑옷", "grade": "N",
-		"atk": 0, "def": 6, "hp": 25, "spd": 0.1, "icon": "🥋",
-		"desc": "가볍고 질긴 기본 가죽 갑옷."
-	},
-	{
-		"id": "boots_leather", "type": "boots", "name": "가죽 장화", "grade": "N",
-		"atk": 0, "def": 1, "hp": 8, "spd": 0.35, "icon": "🥾",
-		"desc": "발걸음을 가볍게 해 주는 기본 가죽 장화."
-	},
-	{
-		"id": "mat_stone", "type": "material", "name": "장비 강화석", "count": 15,
-		"icon": "💎", "desc": "캐릭터 및 장비를 성장시킬 때 쓰이는 마법 원석."
-	}
-]
-const DEFAULT_EQUIPPED_GEAR := {
-	"char01": {"weapon": null, "armor": null, "accessory": null, "boots": "boots_leather"},
-	"char02": {"weapon": "wpn_iron_sword", "armor": "arm_leather", "accessory": null, "boots": "boots_leather"}
-}
-const EQUIPMENT_SLOTS := ["weapon", "armor", "accessory", "boots"]
 const DEFAULT_CHARACTER_STATS := {
 	"char01": {"base_hp": 150.0, "base_atk": 26.0, "base_def": 13.0},
 	"char02": {"base_hp": 120.0, "base_atk": 20.0, "base_def": 10.0}
@@ -87,37 +56,6 @@ const SKILL_SHOP_SOURCE := "res://assets/rig/exported-model.glb"
 const SKILL_MOTION_PRICE := 100
 const SKILL_SHOP_MOTIONS := preload("res://data/skill_shop_motions.gd").MOTIONS
 const CHARACTER_ANIMATION_SOURCE := preload("res://scripts/character_animation_source.gd")
-
-const BOSS_EQUIPMENT_CATALOG: Dictionary = {
-	"wpn_iron_sword": {
-		"id": "wpn_iron_sword", "type": "weapon", "name": "철제 장검", "grade": "N",
-		"atk": 8, "def": 0, "hp": 0, "spd": 0.0, "icon": "🗡️", "desc": "기본적인 단단한 쇠 검."
-	},
-	"wpn_flame_blade": {
-		"id": "wpn_flame_blade", "type": "weapon", "name": "작열의 검", "grade": "SR",
-		"atk": 25, "def": 0, "hp": 30, "spd": 0.2, "icon": "🔥", "desc": "화염의 기운이 깃든 명검."
-	},
-	"arm_plate": {
-		"id": "arm_plate", "type": "armor", "name": "기사단 판금 갑옷", "grade": "SSR",
-		"atk": 5, "def": 22, "hp": 100, "spd": -0.2, "icon": "🛡️", "desc": "왕실 수호 기사단의 견고한 갑옷."
-	},
-	"acc_ring_speed": {
-		"id": "acc_ring_speed", "type": "accessory", "name": "바람의 반지", "grade": "R",
-		"atk": 4, "def": 2, "hp": 10, "spd": 0.6, "icon": "💍", "desc": "착용자의 발걸음을 가볍게 합니다."
-	},
-	"boots_windstep": {
-		"id": "boots_windstep", "type": "boots", "name": "질풍의 장화", "grade": "R",
-		"atk": 0, "def": 3, "hp": 20, "spd": 0.9, "icon": "🥾", "desc": "바람의 힘이 깃들어 이동 속도를 높이는 장화."
-	}
-}
-
-# 장비는 보스 처치에서만 획득한다. 스테이지별 보상 장비를 명시해
-# 일반 몬스터·상점·스테이지 클리어 보상에서는 장비가 나오지 않게 한다.
-const BOSS_EQUIPMENT_BY_STAGE: Dictionary = {
-	"stage_1": ["wpn_iron_sword"],
-	"stage_2": ["wpn_flame_blade"],
-	"stage_3": ["arm_plate", "acc_ring_speed"]
-}
 
 const MONSTER_BESTIARY: Dictionary = {
 	"infected": {
@@ -171,7 +109,6 @@ var camera_shoulder_distance: float = DEFAULT_CAMERA_SHOULDER_DISTANCE
 var tutorial_flags: Dictionary = {
 	"seen_character": false,
 	"seen_party": false,
-	"seen_inventory": false,
 	"seen_skill": false,
 	"first_battle_done": false,
 	"post_battle_pending": false
@@ -234,10 +171,8 @@ var party_slots: Array[String] = [FIGHTER_ID]
 var leader_index: int = 0
 
 # --- Inventory & Equipment ---
-var inventory: Array[Dictionary] = DEFAULT_INVENTORY.duplicate(true)
 
 	# Character equipped slots: { char_id: { "weapon": null, "armor": null, "accessory": null, "boots": null } }
-var equipped_gear: Dictionary = DEFAULT_EQUIPPED_GEAR.duplicate(true)
 
 # --- Stage Database ---
 # The first grassland stage is the only playable entry for now.  The remaining
@@ -270,7 +205,7 @@ var stages: Dictionary = {
 		"boss_attack_multiplier": 0.65,
 		"first_boss_time": 210.0,
 		"boss_interval": 90.0,
-		"rewards": {"xp": 60, "items": ["강화석 x2"]},
+		"rewards": {"xp": 60},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"preview_scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
@@ -299,7 +234,7 @@ var stages: Dictionary = {
 		"burst_size": 2,
 		"boss_hp_multiplier": 1.15,
 		"boss_attack_multiplier": 1.08,
-		"rewards": {"xp": 140, "items": ["강화석 x5"]},
+		"rewards": {"xp": 140},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -327,7 +262,7 @@ var stages: Dictionary = {
 		"burst_size": 2,
 		"boss_hp_multiplier": 1.35,
 		"boss_attack_multiplier": 1.18,
-		"rewards": {"xp": 350, "items": []},
+		"rewards": {"xp": 350},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -355,7 +290,7 @@ var stages: Dictionary = {
 		"burst_size": 2,
 		"boss_hp_multiplier": 1.55,
 		"boss_attack_multiplier": 1.28,
-		"rewards": {"xp": 230, "items": ["강화석 x7"]},
+		"rewards": {"xp": 230},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -383,7 +318,7 @@ var stages: Dictionary = {
 		"burst_size": 3,
 		"boss_hp_multiplier": 1.80,
 		"boss_attack_multiplier": 1.38,
-		"rewards": {"xp": 280, "items": ["강화석 x8"]},
+		"rewards": {"xp": 280},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -411,7 +346,7 @@ var stages: Dictionary = {
 		"burst_size": 3,
 		"boss_hp_multiplier": 2.10,
 		"boss_attack_multiplier": 1.52,
-		"rewards": {"xp": 340, "items": ["강화석 x9"]},
+		"rewards": {"xp": 340},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -439,7 +374,7 @@ var stages: Dictionary = {
 		"burst_size": 3,
 		"boss_hp_multiplier": 2.45,
 		"boss_attack_multiplier": 1.68,
-		"rewards": {"xp": 410, "items": ["강화석 x10"]},
+		"rewards": {"xp": 410},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -467,7 +402,7 @@ var stages: Dictionary = {
 		"burst_size": 4,
 		"boss_hp_multiplier": 2.85,
 		"boss_attack_multiplier": 1.85,
-		"rewards": {"xp": 490, "items": ["강화석 x12"]},
+		"rewards": {"xp": 490},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -495,7 +430,7 @@ var stages: Dictionary = {
 		"burst_size": 4,
 		"boss_hp_multiplier": 3.30,
 		"boss_attack_multiplier": 2.05,
-		"rewards": {"xp": 580, "items": ["강화석 x14"]},
+		"rewards": {"xp": 580},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -523,7 +458,7 @@ var stages: Dictionary = {
 		"burst_size": 4,
 		"boss_hp_multiplier": 3.85,
 		"boss_attack_multiplier": 2.30,
-		"rewards": {"xp": 700, "items": ["강화석 x18"]},
+		"rewards": {"xp": 700},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	}
@@ -612,14 +547,13 @@ var last_battle_result: Dictionary = {
 	"hero_level_after": 1,
 	"hero_xp_after": 0,
 	"hero_xp_to_next_after": EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next,
-	"hero_level_ups": 0,
-	"items_earned": []
+	"hero_level_ups": 0
 }
 
 # --- One-account, multi-character profiles ---
 # Character profiles are keyed by the registered CharacterData ID. The account
 # owns shared currencies, while each profile owns a complete snapshot of the
-# legacy runtime state so combat, growth, equipment and skills remain isolated
+# legacy runtime state so combat, growth and skills remain isolated
 # per character. The old slot manager remains only so stale internal callers do
 # not crash; it is not serialized or restored in the new save schema.
 var character_slot_manager: CharacterSlotManager = CharacterSlotManager.new()
@@ -645,8 +579,6 @@ func _ready():
 			characters[character.id] = definition
 	_migrate_character_attributes()
 	_migrate_character_progress()
-	_ensure_character_equipment_entries()
-	_ensure_default_boots_item()
 	_set_character_skill_set(get_leader_id())
 	play_coin_last_regen_at = _now_unix()
 	rewarded_ad_day_key = _get_kst_day_key(play_coin_last_regen_at)
@@ -659,8 +591,6 @@ func _ready():
 	if loaded_existing_save:
 		_migrate_char01_warrior_stats()
 	_migrate_skill_loadout(skill_loadout)
-	_ensure_character_equipment_entries()
-	_ensure_default_boots_item()
 	recalculate_party_stats()
 	if loaded_existing_save and (_economy_migration_pending or _char01_stats_migration_pending):
 		call_deferred("save_to_disk")
@@ -786,18 +716,11 @@ func get_party_combat_power() -> int:
 	var stats := get_character_stat_manager(class_id)
 	var power := int(character.base_hp * 0.5 + character.base_atk * 3.0 + character.base_def * 2.0)
 	power += int(character_stat_delta(stats, class_id) * 10.0)
-	for item_id in equipped_gear.get(class_id, {}).values():
-		var item := _get_inventory_item(str(item_id))
-		power += int(item.get("hp", 0) * 0.5 + item.get("atk", 0) * 3 + item.get("def", 0) * 2)
 	return power
 
 func recalculate_party_stats():
 	max_hp_bonus = 0.0
 	attack_damage_mult = 1.0
-	for item_id in equipped_gear.get(get_leader_id(), {}).values():
-		var item := _get_inventory_item(str(item_id))
-		max_hp_bonus += float(item.get("hp", 0))
-		attack_damage_mult += float(item.get("atk", 0)) / 100.0
 	var player = get_tree().get_first_node_in_group("player")
 	if player and player.has_method("refresh_persistent_stats"):
 		player.refresh_persistent_stats()
@@ -808,186 +731,6 @@ func character_stat_delta(stats: StatManager, class_id: String) -> float:
 	for stat_name in StatManager.STAT_KEYS:
 		total += max(0, stats.get_stat(stat_name) - int(defaults[stat_name]))
 	return total
-
-func _get_inventory_item(item_id: String) -> Dictionary:
-	for item in inventory:
-		if item.get("id", "") == item_id:
-			return item
-	return {}
-
-
-func get_character_inventory(character_id: String) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	var profile := get_character_profile(character_id)
-	if profile.is_empty():
-		return result
-	var state_value: Variant = profile.get("state", {})
-	var state: Dictionary = state_value if state_value is Dictionary else {}
-	var source: Variant = inventory if character_id == active_character_id or active_character_id.is_empty() else state.get("inventory", [])
-	if not source is Array:
-		return result
-	for item in source:
-		if item is Dictionary:
-			result.append(item)
-	return result
-
-
-func get_character_inventory_item(character_id: String, item_id: String) -> Dictionary:
-	if item_id.is_empty():
-		return {}
-	for item in get_character_inventory(character_id):
-		if str(item.get("id", "")) == item_id:
-			return item
-	return {}
-
-
-func get_character_equipped_gear(character_id: String) -> Dictionary:
-	var profile := get_character_profile(character_id)
-	if profile.is_empty():
-		return {}
-	var class_id := str(profile.get("class_id", FIGHTER_ID))
-	var defaults_value: Variant = DEFAULT_EQUIPPED_GEAR.get(class_id, {})
-	var result: Dictionary = defaults_value.duplicate(true) if defaults_value is Dictionary else {}
-	var gear_value: Variant = {}
-	if character_id == active_character_id or active_character_id.is_empty():
-		gear_value = equipped_gear.get(class_id, {})
-	else:
-		var state_value: Variant = profile.get("state", {})
-		var state: Dictionary = state_value if state_value is Dictionary else {}
-		var gear_by_class_value: Variant = state.get("equipped_gear", {})
-		var gear_by_class: Dictionary = gear_by_class_value if gear_by_class_value is Dictionary else {}
-		gear_value = gear_by_class.get(class_id, {})
-	if gear_value is Dictionary:
-		result.merge(gear_value, true)
-	return result
-
-
-func equipment_score(item: Dictionary) -> float:
-	if item.is_empty():
-		return 0.0
-	return float(item.get("atk", 0)) * 3.0 + float(item.get("def", 0)) * 2.0 + float(item.get("hp", 0)) * 0.35 + float(item.get("spd", 0)) * 12.0
-
-
-func equipment_grade_rank(grade: String) -> int:
-	match grade:
-		"SSR": return 4
-		"SR": return 3
-		"R": return 2
-		"N": return 1
-	return 0
-
-
-func equipment_compare(candidate: Dictionary, equipped: Dictionary) -> Dictionary:
-	var fields: Array[Dictionary] = []
-	for entry in [["atk", "공격력"], ["def", "방어력"], ["hp", "체력"], ["spd", "이동속도"]]:
-		var key := str(entry[0])
-		var before := float(equipped.get(key, 0.0))
-		var after := float(candidate.get(key, 0.0))
-		fields.append({"key": key, "label": str(entry[1]), "before": before, "after": after, "delta": after - before})
-	var score_delta := equipment_score(candidate) - equipment_score(equipped)
-	var direction := 0
-	if score_delta > 0.001:
-		direction = 1
-	elif score_delta < -0.001:
-		direction = -1
-	return {"score_delta": score_delta, "direction": direction, "fields": fields}
-
-
-func best_equipment_for_slot(items: Array[Dictionary], slot: String) -> Dictionary:
-	var best: Dictionary = {}
-	var best_score := -INF
-	for item in items:
-		if str(item.get("type", "")) != slot:
-			continue
-		var score := equipment_score(item)
-		if score > best_score:
-			best = item
-			best_score = score
-	return best
-
-
-func equip_character_item(character_id: String, item_id: String) -> bool:
-	var item := get_character_inventory_item(character_id, item_id)
-	if item.is_empty():
-		return false
-	var slot := str(item.get("type", ""))
-	if not EQUIPMENT_SLOTS.has(slot):
-		return false
-	return _set_character_equipment(character_id, slot, item_id)
-
-
-func unequip_character_slot(character_id: String, slot: String) -> bool:
-	if not EQUIPMENT_SLOTS.has(slot):
-		return false
-	return _set_character_equipment(character_id, slot, null)
-
-
-func auto_equip_character(character_id: String) -> bool:
-	var items := get_character_inventory(character_id)
-	var gear := get_character_equipped_gear(character_id)
-	var changed := false
-	for slot in EQUIPMENT_SLOTS:
-		var best := best_equipment_for_slot(items, slot)
-		if best.is_empty():
-			continue
-		var best_id := str(best.get("id", ""))
-		if str(gear.get(slot, "")) != best_id:
-			gear[slot] = best_id
-			changed = true
-	if not changed:
-		return false
-	return _write_character_gear(character_id, gear)
-
-
-func unequip_all_character_slots(character_id: String) -> bool:
-	var gear := get_character_equipped_gear(character_id)
-	var changed := false
-	for slot in EQUIPMENT_SLOTS:
-		var equipped_id: Variant = gear.get(slot, null)
-		if equipped_id != null and not str(equipped_id).is_empty():
-			gear[slot] = null
-			changed = true
-	if not changed:
-		return false
-	return _write_character_gear(character_id, gear)
-
-
-func _set_character_equipment(character_id: String, slot: String, item_id: Variant) -> bool:
-	var gear := get_character_equipped_gear(character_id)
-	gear[slot] = null if item_id == null or str(item_id).is_empty() else str(item_id)
-	return _write_character_gear(character_id, gear)
-
-
-func _write_character_gear(character_id: String, gear: Dictionary) -> bool:
-	var profile: Dictionary = get_character_profile(character_id)
-	if profile.is_empty():
-		return false
-	var state_value: Variant = profile.get("state", {})
-	if not state_value is Dictionary:
-		return false
-	var state: Dictionary = state_value
-	var class_id := str(profile.get("class_id", FIGHTER_ID))
-	var defaults_value: Variant = DEFAULT_EQUIPPED_GEAR.get(class_id, {})
-	var defaults: Dictionary = defaults_value if defaults_value is Dictionary else {}
-	for key in defaults:
-		if not gear.has(key):
-			gear[key] = defaults[key]
-	var gear_by_class_value: Variant = state.get("equipped_gear", {})
-	var gear_by_class: Dictionary = gear_by_class_value if gear_by_class_value is Dictionary else {}
-	gear_by_class[class_id] = gear
-	state["equipped_gear"] = gear_by_class
-	profile["state"] = state
-	character_profiles[character_id] = profile
-	if character_id == active_character_id or active_character_id.is_empty():
-		var runtime_value: Variant = equipped_gear.get(get_leader_id(), {})
-		var runtime_gear: Dictionary = runtime_value if runtime_value is Dictionary else {}
-		for slot in EQUIPMENT_SLOTS:
-			runtime_gear[slot] = gear.get(slot, null)
-		equipped_gear[get_leader_id()] = runtime_gear
-		recalculate_party_stats()
-	data_updated.emit()
-	return save_to_disk()
-
 
 func set_party_member(_slot_idx: int, _char_id: String) -> bool:
 	return false
@@ -1210,26 +953,6 @@ func get_character_stat_manager(char_id: String) -> StatManager:
 	return stats
 
 
-func _ensure_character_equipment_entries() -> void:
-	for character_id in characters:
-		var default_gear: Dictionary = {"weapon": null, "armor": null, "accessory": null, "boots": null}
-		var has_saved_gear := equipped_gear.has(character_id) and equipped_gear[character_id] is Dictionary
-		if has_saved_gear:
-			default_gear.merge(equipped_gear[character_id], true)
-		var starting_gear: Variant = characters[character_id].get("starting_gear", {})
-		if not has_saved_gear and starting_gear is Dictionary:
-			default_gear.merge(starting_gear, true)
-		equipped_gear[character_id] = default_gear
-
-func _ensure_default_boots_item() -> void:
-	for item in inventory:
-		if str(item.get("id", "")) == "boots_leather":
-			return
-	for item in DEFAULT_INVENTORY:
-		if str(item.get("id", "")) == "boots_leather":
-			inventory.append(item.duplicate(true))
-			return
-
 func _set_character_skill_set(character_class_id: String):
 	skill_meta = CHARACTER_SKILL_DATABASE.get_skill_set(character_class_id)
 	skill_levels = CHARACTER_SKILL_DATABASE.get_default_levels(character_class_id)
@@ -1396,14 +1119,9 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 	var hero_progress := grant_character_experience(hero_id, get_battle_contribution_experience(kills, time_sec))
 	var hero_stats_after := _snapshot_hero_stats(hero_id)
 	var hero_skills_after := get_profile_skill_loadout(hero_id).duplicate(true)
-	var earned_items: Array[String] = []
-
 	if won:
 		if first_clear:
 			base_gold += stage.rewards.gold
-			for itm in stage.rewards.items:
-				earned_items.append(str(itm))
-				_grant_reward_item(str(itm))
 		stage["cleared"] = true
 	else:
 		# Partial rewards
@@ -1451,7 +1169,6 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 		"hero_xp_to_next_after": int(hero_progress.get("xp_to_next_after", 1)),
 		"hero_level_ups": int(hero_progress.get("level_ups", 0)),
 		"cards_earned": [],
-		"items_earned": earned_items,
 		"stage_name": stage.name,
 		"difficulty": stage.get("difficulty", ""),
 		"damage_by_source": battle_damage_by_source.duplicate(),
@@ -1500,7 +1217,7 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 		"hero_xp_to_next_after": int(hero_progress.get("xp_to_next_after", 1)),
 		"hero_level_ups": int(hero_progress.get("level_ups", 0)),
 		"gold_found": GameManager.dungeon_gold,
-		"cards_earned": [], "items_earned": [], "stage_name": stage.get("name", "무한 던전"),
+		"cards_earned": [], "stage_name": stage.get("name", "무한 던전"),
 		"difficulty": stage.get("difficulty", ""),
 		"damage_by_source": battle_damage_by_source.duplicate(),
 		"new_stage_record": new_stage_record,
@@ -1512,39 +1229,6 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 	data_updated.emit()
 	save_to_disk()
 	return last_battle_result
-
-func _grant_reward_item(reward: String):
-	var split_at = reward.rfind(" x")
-	var item_name = reward if split_at == -1 else reward.substr(0, split_at)
-	var count = 1 if split_at == -1 else max(1, int(reward.substr(split_at + 2)))
-	match item_name:
-		"강화석":
-			for item in inventory:
-				if item.get("id", "") == "mat_stone":
-					item["count"] = item.get("count", 0) + count
-					return
-		"다이아몬드":
-			player_gold += count * 10
-			return
-	for item in inventory:
-		if item.get("name", "") == item_name:
-			if item.has("count"):
-				item["count"] += count
-				return
-			var duplicate_item = item.duplicate(true)
-			duplicate_item["id"] = "%s_%d" % [item.get("id", "reward"), Time.get_ticks_msec()]
-			for _copy in range(count):
-				inventory.append(duplicate_item.duplicate(true))
-			return
-	inventory.append({
-		"id": "reward_%s" % item_name,
-		"type": "material",
-		"name": item_name,
-		"grade": "N",
-		"count": count,
-		"icon": "🎁",
-		"desc": "전투 보상으로 획득한 아이템."
-	})
 
 func is_stage_unlocked(stage_id: String) -> bool:
 	return (stage_id.is_empty() or stage_id == SINGLE_STAGE_ID) and stages.has(SINGLE_STAGE_ID)
@@ -1607,31 +1291,6 @@ func get_max_player_hp(stats: StatManager = null) -> float:
 	if stats == null:
 		stats = get_character_stat_manager(get_leader_id())
 	return (stats.max_hp() + max_hp_bonus) * (1.0 + get_survival_bonus("max_hp_percent"))
-
-func get_active_character_equipment_hp() -> float:
-	var class_id := get_leader_id()
-	var total := 0.0
-	for item_id in equipped_gear.get(class_id, {}).values():
-		var item := _get_inventory_item(str(item_id))
-		total += float(item.get("hp", 0.0))
-	return total
-
-
-func grant_boss_equipment() -> Dictionary:
-	var pool: Array = BOSS_EQUIPMENT_BY_STAGE.get(current_selected_stage_id, [])
-	if pool.is_empty():
-		return {}
-	var item_id := str(pool.pick_random())
-	var source: Dictionary = BOSS_EQUIPMENT_CATALOG.get(item_id, {})
-	if source.is_empty():
-		return {}
-	var drop := source.duplicate(true)
-	drop["id"] = "%s_boss_%d" % [item_id, Time.get_ticks_msec()]
-	drop.erase("count")
-	inventory.append(drop)
-	data_updated.emit()
-	save_to_disk()
-	return drop
 
 func mark_tutorial(flag: String):
 	tutorial_flags[flag] = true
@@ -1829,8 +1488,6 @@ func _serialize_runtime_state() -> Dictionary:
 		"class_id": get_leader_id(),
 		"skill_loadout": skill_loadout,
 		"characters": characters,
-		"inventory": inventory,
-		"equipped_gear": equipped_gear,
 		"quests": quests,
 		"stages": stages,
 		"current_selected_stage_id": current_selected_stage_id,
@@ -2096,15 +1753,6 @@ func _apply_runtime_state(data: Dictionary):
 				characters[character_id].merge(data["characters"][character_id], true)
 				if str(character_id) == "char01":
 					_refresh_swordsman_identity(characters[character_id])
-	if data.has("inventory") and data["inventory"] is Array:
-		inventory = Array(data["inventory"], TYPE_DICTIONARY, &"", null)
-	equipped_gear = DEFAULT_EQUIPPED_GEAR.duplicate(true)
-	if data.has("equipped_gear") and data["equipped_gear"] is Dictionary:
-		for character_id in data["equipped_gear"]:
-			if data["equipped_gear"][character_id] is Dictionary:
-				equipped_gear[character_id] = data["equipped_gear"][character_id].duplicate(true)
-	_ensure_character_equipment_entries()
-	_ensure_default_boots_item()
 
 	if data.has("quests") and data["quests"] is Array:
 		var loaded_quests: Array = data["quests"]
@@ -2120,6 +1768,8 @@ func _apply_runtime_state(data: Dictionary):
 	current_selected_stage_id = SINGLE_STAGE_ID
 	if data.has("last_battle_result") and data["last_battle_result"] is Dictionary:
 		last_battle_result = data["last_battle_result"].duplicate(true)
+	last_battle_result.erase("items_earned")
+	last_battle_result.erase("earned_items")
 
 	input_mode = str(data.get("input_mode", input_mode))
 	camera_view_mode = str(data.get("camera_view_mode", "quarter"))
@@ -2343,7 +1993,6 @@ func create_character_profile(slot_index: int, class_id: String, character_name:
 	_apply_runtime_state(_default_runtime_template.duplicate(true))
 	party_slots.assign([class_id])
 	_set_character_skill_set(class_id)
-	_ensure_character_equipment_entries()
 	characters[class_id]["name"] = clean_name
 	player_current_hp = get_max_player_hp()
 	var character_id := _generate_character_id()
@@ -2599,7 +2248,7 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 	var now_unix := _now_unix()
 	var changed := schema_version < SAVE_SCHEMA_VERSION
 	var saved_economy: Variant = save_data.get("account_economy", {})
-	if schema_version >= SAVE_SCHEMA_VERSION and saved_economy is Dictionary and not saved_economy.is_empty():
+	if save_data.has("account_economy") and saved_economy is Dictionary:
 		player_gold = maxi(0, int(saved_economy.get("player_gold", player_gold)))
 		player_gems = maxi(0, int(saved_economy.get("player_gems", player_gems)))
 		play_coins = int(saved_economy.get("play_coins", 0))
@@ -2620,7 +2269,7 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 		currency_migration_version = 0
 		pending_battle_entry_id = ""
 	else:
-		push_error("Save schema 5 is missing account economy data; initializing the wallet without a migration grant.")
+		push_error("Save is missing account economy data; initializing the wallet without a migration grant.")
 		play_coins = 0
 		play_coin_last_regen_at = now_unix
 		rewarded_ad_day_key = _get_kst_day_key(now_unix)
@@ -2676,6 +2325,16 @@ func load_from_disk() -> bool:
 		character_profiles = save_data.get("character_profiles", {}).duplicate(true)
 		for profile_id in character_profiles:
 			var profile: Dictionary = character_profiles[profile_id]
+			var profile_state_value: Variant = profile.get("state", {})
+			if profile_state_value is Dictionary:
+				var profile_state: Dictionary = profile_state_value
+				profile_state.erase("inventory")
+				profile_state.erase("equipped_gear")
+				var saved_result_value: Variant = profile_state.get("last_battle_result", {})
+				if saved_result_value is Dictionary:
+					saved_result_value.erase("items_earned")
+					saved_result_value.erase("earned_items")
+				profile["state"] = profile_state
 			var class_id := str(profile.get("class_id", FIGHTER_ID))
 			if not characters.has(class_id):
 				var state: Dictionary = profile.get("state", {}).duplicate(true)
@@ -2741,8 +2400,12 @@ func _migrate_to_fighter(state: Dictionary, old_class: String, saved_name: Strin
 	state["class_id"] = FIGHTER_ID
 	state.erase("party_slots")
 	state.erase("leader_index")
-	var gear: Dictionary = state.get("equipped_gear", {}).get(old_class, DEFAULT_EQUIPPED_GEAR[FIGHTER_ID]).duplicate()
-	state["equipped_gear"] = {FIGHTER_ID: gear}
+	state.erase("inventory")
+	state.erase("equipped_gear")
+	var saved_result_value: Variant = state.get("last_battle_result", {})
+	if saved_result_value is Dictionary:
+		saved_result_value.erase("items_earned")
+		saved_result_value.erase("earned_items")
 
 func _read_save_dictionary(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -2815,9 +2478,6 @@ func reset_save() -> bool:
 	leader_index = 0
 	_set_character_skill_set(get_leader_id())
 	skill_loadout = CHARACTER_SKILL_DATABASE.get_starting_loadout(get_leader_id())
-	inventory = DEFAULT_INVENTORY.duplicate(true)
-	equipped_gear = DEFAULT_EQUIPPED_GEAR.duplicate(true)
-	_ensure_character_equipment_entries()
 	for char_id in characters:
 		characters[char_id]["level"] = 1
 		characters[char_id].merge(DEFAULT_CHARACTER_STATS.get(char_id, {}), true)
@@ -2848,8 +2508,7 @@ func reset_save() -> bool:
 	tutorial_flags = {
 		"seen_character": false,
 		"seen_party": false,
-		"seen_inventory": false,
-		"seen_skill": false,
+			"seen_skill": false,
 		"first_battle_done": false,
 		"post_battle_pending": false
 	}
@@ -2874,8 +2533,7 @@ func reset_save() -> bool:
 		"hero_xp_after": 0,
 		"hero_xp_to_next_after": EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next,
 		"hero_level_ups": 0,
-		"cards_earned": [],
-		"items_earned": []
+		"cards_earned": []
 	}
 	character_profiles.clear()
 	active_character_id = ""

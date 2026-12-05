@@ -20,7 +20,7 @@
 - `scenes/ui/character_management_ui.gd`에서 삭제
   - `_build_approved_profile()`
   - `_build_approved_growth()`
-- `scenes/ui/inventory_ui.gd`에서 삭제
+- 장비 인벤토리 제거 결정(2026-12-05)에 따라 `scenes/ui/inventory_ui.gd`와 씬을 삭제
   - `_build_approved_forge()`
   - `_ensure_approved_catalog()`
   - `_approved_catalog`, `_approved_card`, `_approved_forge` 관련 화면 상태

@@ -70,7 +70,7 @@ func _pave(center: Vector2, size: Vector2, kind: String, y: float = 0.025) -> vo
 			_place(kind, Vector3(point.x, y, point.y), 0, Vector3(tile.x * 0.98, 0.06, tile.y * 0.98), false)
 
 func _build_houses() -> void:
-	destinations["forge"] = _house("Forge", Vector3(-18, 0, -3), PI * 0.5, 3, 4, 1, true, 0)
+	_house("WestHouse", Vector3(-18, 0, -3), PI * 0.5, 3, 4, 1, true, 0)
 	destinations["shop"] = _house("EquipmentShop", Vector3(18, 0, -3), -PI * 0.5, 3, 4, 2, false, 1)
 	destinations["inn"] = _house("Inn", Vector3(18, 0, 14), -PI * 0.5, 4, 4, 2, true, 2)
 	_house("WestGabledHouse", Vector3(-19, 0, -16), PI * 0.5, 4, 4, 2, true, 3)
@@ -80,7 +80,6 @@ func _build_houses() -> void:
 	_house("SouthCottage", Vector3(21, 0, 24), PI, 3, 4, 1, true, 0)
 	_house("NorthWestCottage", Vector3(-18, 0, -29), 0, 3, 4, 1, false, 1)
 	_house("NorthEastCottage", Vector3(18, 0, -29), 0, 3, 4, 1, true, 3)
-	_shop_sign(destinations["forge"], "대장간", Vector3(0, 2.85, 4.23))
 	_shop_sign(destinations["shop"], "스킬 상점", Vector3(0, 2.85, 4.23))
 	_shop_sign(destinations["inn"], "여관", Vector3(-1, 3.1, 4.23))
 

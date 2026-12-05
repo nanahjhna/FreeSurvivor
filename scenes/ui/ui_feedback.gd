@@ -344,7 +344,7 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 		row.add_child(label)
 		var value := UiStyle.make_label(str(entry.get("value", "")), 13, UiStyle.GOLD_BRIGHT)
 		# Keep the highlighted value column on one line. The old 112px column
-		# forced formulas and equipment summaries to wrap into tall yellow stacks.
+		# forced formulas and stat summaries to wrap into tall yellow stacks.
 		value.custom_minimum_size.x = 176.0
 		value.size_flags_horizontal = Control.SIZE_SHRINK_END
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT

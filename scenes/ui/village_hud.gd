@@ -1,7 +1,6 @@
 extends CanvasLayer
 
 const CHARACTER_UI: PackedScene = preload("res://scenes/ui/character_management_ui.tscn")
-const INVENTORY_UI: PackedScene = preload("res://scenes/ui/inventory_ui.tscn")
 const SKILL_UI: PackedScene = preload("res://scenes/ui/skill_ui.tscn")
 const SETTINGS_UI: PackedScene = preload("res://scenes/ui/settings_ui.tscn")
 const QUEST_UI: PackedScene = preload("res://scenes/ui/quest_ui.tscn")
@@ -10,7 +9,6 @@ const MAP_UI: PackedScene = preload("res://scenes/ui/map_ui.tscn")
 const VIRTUAL_DPAD: PackedScene = preload("res://scenes/ui/virtual_dpad.tscn")
 const ROUTE_COLOR := Color("#edbd71")
 const TRAVEL_DESTINATIONS := [
-	["대장간", "forge", "forge"],
 	["스킬 상점", "shop", "skill"],
 	["여관", "inn", "bed"],
 	["퀘스트 게시판", "quest", "quest"],
@@ -184,7 +182,7 @@ func _build_bottom_menu():
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 8)
 	margin.add_child(row)
-	for item in [["캐릭터", "character", "person"], ["장비", "equipment", "shield"], ["스킬", "skill", "skill"]]:
+	for item in [["캐릭터", "character", "person"], ["스킬", "skill", "skill"]]:
 		var button := UiStyle.make_button(str(item[0]), Vector2(64, 76))
 		MobileChrome.style_screen_secondary_action(button)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -207,15 +205,14 @@ func _build_bottom_menu():
 	for child in row.get_children():
 		(child as Button).custom_minimum_size.x = button_min_width
 	var frame_width := panel.get_theme_stylebox("panel").get_minimum_size().x
-	# Keep the four village menu buttons on a single row even on narrow phones.
-	# Instead of wrapping to a 2x2 grid, the buttons and their labels scale down.
-	row.columns = 4
+	# Keep the three menu buttons on a single row on narrow phones.
+	row.columns = 3
 	var fit := func():
 		var safe := UiStyle.safe_insets(get_viewport())
 		var width := get_viewport().get_visible_rect().size.x - safe.x - safe.z
 		var inset := maxf(12, (width - 680.0) * 0.5)
 		var inner_width := width - inset * 2.0 - frame_width - 8.0
-		var per_button := floorf((inner_width - 3.0 * 8.0) / 4.0)
+		var per_button := floorf((inner_width - 2.0 * 8.0) / 3.0)
 		var normal := per_button >= 120.0
 		var very_tight := per_button < 70.0
 		var menu_font := 18 if normal else (12 if very_tight else 14)
@@ -618,7 +615,6 @@ func _set_dpad_suppressed(suppressed: bool) -> void:
 func _load_screens():
 	var screen_scenes := {
 		"character": CHARACTER_UI,
-		"inventory": INVENTORY_UI,
 		"skill": SKILL_UI,
 		"settings": SETTINGS_UI,
 		"quest": QUEST_UI,
@@ -656,9 +652,6 @@ func _on_action_requested(action_id: String):
 	if action_id == "battle_start":
 		_open_battle_prep()
 		return
-	if action_id in ["equipment", "forge"]:
-		open_screen(action_id)
-		return
 	if not screens.has(action_id):
 		return
 	open_screen(action_id)
@@ -667,10 +660,6 @@ func open_screen(screen_id: String):
 	var growth := screen_id == "growth"
 	if growth:
 		screen_id = "character"
-	var at_forge := screen_id == "forge"
-	var equipment := at_forge or screen_id == "equipment"
-	if equipment:
-		screen_id = "inventory"
 	if not screens.has(screen_id):
 		return
 	if active_screen_id == screen_id:
@@ -684,9 +673,7 @@ func open_screen(screen_id: String):
 	active_screen_id = screen_id
 	_set_dpad_suppressed(true)
 	var screen = screens[screen_id]
-	if equipment:
-		screen.call("open", true, at_forge)
-	elif growth:
+	if growth:
 		screen.call("open", true)
 	else:
 		screen.call("open")
@@ -694,8 +681,6 @@ func open_screen(screen_id: String):
 	_switching = false
 	if screen_id == "character":
 		GameData.mark_tutorial("seen_character")
-	elif screen_id == "inventory":
-		GameData.mark_tutorial("seen_inventory")
 	elif screen_id == "skill":
 		GameData.mark_tutorial("seen_skill")
 

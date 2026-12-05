@@ -72,7 +72,6 @@ extends Resource
 @export var combat_style: String = ""
 @export_multiline var description: String = ""
 @export var appearance: String = ""
-@export var starting_gear: Dictionary = {}
 
 
 func get_base_attributes() -> Dictionary:
@@ -130,6 +129,5 @@ func to_legacy_dictionary() -> Dictionary:
 		"weapon_mount_scale": weapon_mount_scale,
 		"combat_style": combat_style,
 		"desc": description,
-		"appearance": appearance,
-		"starting_gear": starting_gear.duplicate(true)
+		"appearance": appearance
 	}

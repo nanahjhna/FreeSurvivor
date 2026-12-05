@@ -17,11 +17,6 @@ const ACTIONS := {
 		"context": "lobby", "rebindable": true,
 		"desc": "무도가의 능력치를 확인하고 성장시킵니다."
 	},
-	"inventory": {
-		"label": "장비", "icon": "🎒", "key": KEY_I, "input_action": "menu_inventory",
-		"context": "lobby", "rebindable": true,
-		"desc": "캐릭터의 무기와 방어구를 관리합니다."
-	},
 	"skill": {
 		"label": "스킬", "icon": "✨", "key": KEY_K, "input_action": "menu_skill",
 		"context": "lobby", "rebindable": true,
