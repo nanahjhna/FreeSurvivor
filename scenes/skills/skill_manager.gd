@@ -218,9 +218,6 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 	if cast_type == "heal":
 		player.play_skill_animation(skill_key, ability_id, PackedFloat32Array(), Callable(), playback_rate, Vector3.ZERO)
 		player.heal(player.max_hp * float(meta.get("heal_ratio", 0.2)))
-		var heal_sfx := get_tree().root.get_node_or_null("SfxManager")
-		if heal_sfx and heal_sfx.has_method("play"):
-			heal_sfx.play("heal", -2.0)
 		if is_automatic:
 			_auto_cast_counts[skill_key] = int(_auto_cast_counts.get(skill_key, 0)) + 1
 			skill_auto_cast.emit(skill_key)
@@ -396,17 +393,31 @@ func _play_character_skill_sound(skill_key: String, meta: Dictionary, playback_r
 	var character := _get_active_character_data()
 	if character == null or character.skill_sounds.is_empty():
 		return
+	var streams: Array[AudioStream] = []
 	var sound_path := CHARACTER_SKILL_AUDIO.get_sound_path(character, skill_key)
-	if sound_path.is_empty():
-		return
-	var stream := _get_skill_sound_stream(sound_path)
-	if stream == null:
+	if not sound_path.is_empty():
+		var stream := _get_skill_sound_stream(sound_path)
+		if stream != null:
+			streams.append(stream)
+	var normalized_slot := skill_key.to_lower()
+	if normalized_slot in ["q", "w", "e", "r", "d"]:
+		var f_sound_path := CHARACTER_SKILL_AUDIO.get_sound_path(character, "f")
+		if not f_sound_path.is_empty() and f_sound_path != sound_path:
+			var f_stream := _get_skill_sound_stream(f_sound_path)
+			if f_stream != null:
+				streams.append(f_stream)
+	if streams.is_empty():
 		return
 	var delay := _get_skill_sound_delay(skill_key, meta, playback_rate)
 	if delay <= 0.0:
-		_spawn_skill_sound(stream)
+		_spawn_skill_sounds(streams)
 		return
-	get_tree().create_timer(delay, false).timeout.connect(_spawn_skill_sound.bind(stream))
+	get_tree().create_timer(delay, false).timeout.connect(_spawn_skill_sounds.bind(streams))
+
+
+func _spawn_skill_sounds(streams: Array[AudioStream]) -> void:
+	for stream in streams:
+		_spawn_skill_sound(stream)
 
 func _get_active_character_data() -> CharacterData:
 	var character_id := GameData.get_leader_id()

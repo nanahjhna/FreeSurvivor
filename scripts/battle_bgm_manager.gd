@@ -3,7 +3,7 @@ extends Node
 ## Battle-only background music.
 ## Effect sounds stay disabled by user request; this manager only owns BGM.
 
-const BGM_PATH := "res://assets/audio/bgm/stage1_quiet_hollow.mp3"
+const BGM_PATH := "res://assets/audio/bgm/Morning_Tide_at_Low_Water.mp3"
 const BGM_BUS := "BGM"
 
 var _player: AudioStreamPlayer
@@ -20,7 +20,7 @@ func _ready() -> void:
 	_player.name = "BattleBgmPlayer"
 	_player.stream = stream
 	_player.bus = BGM_BUS if AudioServer.get_bus_index(BGM_BUS) >= 0 else "Master"
-	_player.volume_db = 0.0
+	_player.volume_db = -28.0
 	add_child(_player)
 	GameManager.location_changed.connect(_on_location_changed)
 	GameManager.state_changed.connect(_on_state_changed)

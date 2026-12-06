@@ -53,8 +53,6 @@ var chrome_bar: ProgressBar
 var chrome_compare_rows: Dictionary = {}
 var chrome_feedback: Label
 var chrome_ad_button: Button
-var chrome_stage_button: Button
-var stage_select_button: Button
 var growth_compare_box: GridContainer
 var growth_skill_box: GridContainer
 var growth_animation_running := false
@@ -179,9 +177,6 @@ func _build_standalone_layout() -> void:
 	chrome_ad_button = MobileChrome.screen_secondary_button("광고 시청 (+50% EXP)", Vector2(0, 52))
 	chrome_ad_button.pressed.connect(_on_experience_ad_pressed)
 	footer.add_child(chrome_ad_button)
-	chrome_stage_button = MobileChrome.screen_primary_button("스테이지 선택", Vector2(0, 52))
-	chrome_stage_button.pressed.connect(_on_stage_select_pressed)
-	footer.add_child(chrome_stage_button)
 
 
 func _fit_screen() -> void:
@@ -203,11 +198,6 @@ func _build_growth_footer() -> void:
 	experience_ad_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	experience_ad_button.pressed.connect(_on_experience_ad_pressed)
 	growth_footer.add_child(experience_ad_button)
-	stage_select_button = UiStyle.make_button("스테이지 선택", Vector2(0, 54), true)
-	stage_select_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
-	stage_select_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stage_select_button.pressed.connect(_on_stage_select_pressed)
-	growth_footer.add_child(stage_select_button)
 	growth_footer.add_child(feedback_label)
 
 
@@ -413,8 +403,6 @@ func _refresh_ui() -> void:
 		"!",
 		"광고를 보면 현재 레벨 요구 EXP의 50%를 얻습니다."
 	)
-	stage_select_button.visible = growth_enabled
-	stage_select_button.disabled = growth_animation_running or _awaiting_experience_ad
 	_refresh_growth_detail_sections(stats, _projected_stats_for_ad(selected_char_id, stats))
 
 
@@ -450,7 +438,6 @@ func _refresh_chrome_ui() -> void:
 		"!",
 		"광고를 보면 현재 레벨 요구 EXP의 50%를 얻습니다."
 	)
-	chrome_stage_button.disabled = growth_animation_running or _awaiting_experience_ad
 
 	var current_stats := GameData.get_character_stat_manager(selected_char_id)
 	var projected := GameData.get_character_stat_manager(selected_char_id)
@@ -755,15 +742,6 @@ func _on_experience_ad_pressed() -> void:
 	else:
 		UiFeedback.show_error("광고를 준비할 수 없습니다. 잠시 후 다시 시도해 주세요.")
 		_refresh_ui()
-
-
-func _on_stage_select_pressed() -> void:
-	if growth_animation_running or _awaiting_experience_ad:
-		return
-	GameManager.growth_return = "deploy"
-	close()
-	if not standalone_mode:
-		GameManager.go_to_deploy.call_deferred(GameData.current_selected_stage_id)
 
 
 func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:

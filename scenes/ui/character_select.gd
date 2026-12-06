@@ -34,6 +34,8 @@ var roster_next_button: Button
 var detail_name: Label
 var detail_subtitle: Label
 var detail_name_row: HBoxContainer
+var detail_class_icon: Label
+var detail_level_label: Label
 var detail_stats_grid: GridContainer
 var detail_stat_cells: Array[Control] = []
 var detail_combat_summary: Label
@@ -54,9 +56,11 @@ var preview_visual: Node3D
 var preview_model_label: Label
 # Roster card model framing: keep the full body visible while filling more of the card.
 const CARD_CAMERA_SIZE := 2.15
-const CARD_CAMERA_TARGET_Y := 1.0
-const PREVIEW_CAMERA_SIZE := 2.35
-var preview_zoom: float = 1.0
+const CARD_CAMERA_TARGET_Y := 1.45
+const PREVIEW_CAMERA_SIZE := 2.5
+const PREVIEW_CAMERA_TARGET_Y := 1.35
+const PREVIEW_DEFAULT_ZOOM := 1.12
+var preview_zoom: float = PREVIEW_DEFAULT_ZOOM
 const PREVIEW_ZOOM_MIN := 0.55
 const PREVIEW_ZOOM_MAX := 1.55
 const PREVIEW_ZOOM_STEP := 0.12
@@ -211,9 +215,8 @@ func _show_intro() -> void:
 	_refresh_wallet()
 	var body := MobileChrome.add_body(column)
 	body.add_theme_constant_override("separation", 10)
-	# Identity header: the character name gets its own large line, and the
-	# level/role moves to a second line so the title never competes with the
-	# currency HUD in the top row.
+	# Identity header: keep the requested order visible in one compact row:
+	# job mark → level → character name → role.
 	var identity := VBoxContainer.new()
 	identity.add_theme_constant_override("separation", 2)
 	body.add_child(identity)
@@ -227,7 +230,7 @@ func _show_intro() -> void:
 	var preview_host := PanelContainer.new()
 	preview_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_host.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	preview_host.custom_minimum_size.y = clampf(get_viewport_rect().size.y * 0.32, 245.0, 310.0)
+	preview_host.custom_minimum_size.y = clampf(get_viewport_rect().size.y * 0.39, 295.0, 380.0)
 	var preview_surface := MobileChrome.surface()
 	preview_surface.content_margin_left = 8
 	preview_surface.content_margin_right = 8
@@ -247,7 +250,7 @@ func _show_intro() -> void:
 	var stats_heading := HBoxContainer.new()
 	stats_heading.add_theme_constant_override("separation", 6)
 	stats_section.add_child(stats_heading)
-	stats_heading.add_child(MobileChrome.section_label("Base Stats"))
+	stats_heading.add_child(MobileChrome.section_label("기본 능력치"))
 	# The headline combat values get their own larger summary card above the
 	# six ability chips so HP/ATK/speed read at a glance.
 	var summary_card := PanelContainer.new()
@@ -859,8 +862,6 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: 
 		preview_model_label.text = "%s · 모션 미리보기" % skill_name
 		preview_model_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	_play_preview_skill_clip()
-	if feedback_label:
-		feedback_label.text = "스킬 모션 재생: %s" % skill_name
 
 
 func _play_preview_skill_sound(slot: String, skill: SkillData) -> void:
@@ -1127,15 +1128,28 @@ func _build_portrait_details(parent: Control) -> void:
 
 func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	var portrait := _is_portrait_layout()
+	detail_name_row = HBoxContainer.new()
+	detail_name_row.add_theme_constant_override("separation", 8)
+	detail_name_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(detail_name_row)
+	detail_class_icon = UiStyle.make_label("", 22 if portrait else 27, UiStyle.IVORY)
+	detail_class_icon.custom_minimum_size.x = 30
+	detail_class_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_name_row.add_child(detail_class_icon)
+	detail_level_label = UiStyle.make_label("", 14 if portrait else 17, UiStyle.GOLD_BRIGHT)
+	detail_level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_name_row.add_child(detail_level_label)
 	detail_name = UiStyle.make_title("", 24 if portrait else 31)
 	detail_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	panel.add_child(detail_name)
-	detail_name_row = null
+	detail_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_name_row.add_child(detail_name)
 	detail_subtitle = UiStyle.make_label("", 13 if portrait else 16, UiStyle.GOLD_BRIGHT if portrait else UiStyle.MUTED)
 	detail_subtitle.visible = false
+	detail_subtitle.size_flags_horizontal = Control.SIZE_SHRINK_END
 	detail_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	panel.add_child(detail_subtitle)
+	detail_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_name_row.add_child(detail_subtitle)
 	if include_stats:
 		UiStyle.divider(panel)
 		var stats_grid := GridContainer.new()
@@ -1167,7 +1181,7 @@ func _populate_stat_grid(stats: StatManager) -> void:
 		var stat_name := str(stat_key)
 		var button := Button.new()
 		button.name = "Stat_%s" % stat_name
-		button.custom_minimum_size = Vector2(0, 68)
+		button.custom_minimum_size = Vector2(0, 46)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.tooltip_text = "%s Details" % ATTRIBUTE_NAMES.get(stat_name, stat_name)
 		UiStyle.skin_button(button, Color("#263039"), Color("#a47b3d"), UiStyle.IVORY)
@@ -1183,21 +1197,27 @@ func _populate_stat_grid(stats: StatManager) -> void:
 		margin.add_theme_constant_override("margin_bottom", 1)
 		margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(margin)
-		var content := VBoxContainer.new()
+		var content := HBoxContainer.new()
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
-		content.add_theme_constant_override("separation", 0)
+		content.add_theme_constant_override("separation", 4)
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		margin.add_child(content)
-		var icon := UiStyle.make_label(str(ATTRIBUTE_ICONS.get(stat_name, "*")), 19, UiStyle.GOLD_BRIGHT)
+		var icon := UiStyle.make_label(str(ATTRIBUTE_ICONS.get(stat_name, "*")), 18, UiStyle.GOLD_BRIGHT)
+		icon.custom_minimum_size.x = 22
 		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(icon)
-		var code := UiStyle.make_label(stat_name, 12, UiStyle.GOLD_BRIGHT)
-		code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		code.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		content.add_child(code)
-		var value := UiStyle.make_label(str(stats.get_stat(stat_name)), 17, UiStyle.IVORY)
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var name_label := UiStyle.make_label(str(ATTRIBUTE_NAMES.get(stat_name, stat_name)), 12, UiStyle.GOLD_BRIGHT)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(name_label)
+		var value := UiStyle.make_label(str(stats.get_stat(stat_name)), 16, UiStyle.IVORY)
+		value.custom_minimum_size.x = 24
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(value)
 
@@ -1374,7 +1394,7 @@ func _build_card_model_slot() -> SubViewportContainer:
 	host.stretch = true
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var model_height := maxf(120.0, _roster_card_height() - 48.0)
+	var model_height := maxf(138.0, _roster_card_height() - 36.0)
 	host.custom_minimum_size.y = model_height
 	if OS.has_feature("android"):
 		host.stretch_shrink = 2
@@ -1420,7 +1440,7 @@ func _build_card_model_slot() -> SubViewportContainer:
 	# The card is intentionally tall on portrait screens. Widen the
 	# orthographic span substantially so the full character reads as a small
 	# roster thumbnail instead of filling and cropping the card.
-	camera.size = clampf(CARD_CAMERA_SIZE * 2.65, 5.4, 5.8)
+	camera.size = clampf(CARD_CAMERA_SIZE * 3.9, 8.0, 8.8)
 	camera.look_at_from_position(Vector3(0.6, 1.7, 4.2), Vector3(0, CARD_CAMERA_TARGET_Y, 0))
 	viewport.add_child(camera)
 	camera.make_current()
@@ -1536,6 +1556,8 @@ func _update_selected_profile():
 		deploy_button.disabled = not exists
 	if not exists:
 		detail_name.text = "저장된 캐릭터 없음"
+		detail_class_icon.text = ""
+		detail_level_label.text = ""
 		detail_subtitle.text = "등록된 캐릭터 프로필을 불러오지 못했습니다."
 		detail_subtitle.visible = true
 		if detail_combat_summary != null:
@@ -1561,7 +1583,9 @@ func _update_selected_profile():
 	var registered := CharacterRegistry.get_by_id(class_id)
 	var canonical_name := registered.display_name if registered != null and not registered.display_name.is_empty() else str(class_data.get("name", profile.get("name", "Character")))
 	var icon_text := str(class_data.get("icon", "⚔️"))
-	detail_name.text = "%s  %s" % [icon_text, canonical_name] if not icon_text.is_empty() else canonical_name
+	detail_class_icon.text = icon_text
+	detail_class_icon.visible = not icon_text.is_empty()
+	detail_name.text = canonical_name
 	var role_text := ""
 	if registered != null:
 		role_text = registered.role.strip_edges()
@@ -1569,7 +1593,8 @@ func _update_selected_profile():
 		role_text = str(class_data.get("role", "")).strip_edges()
 	if role_text.is_empty():
 		role_text = _detail_description_text(class_id)
-	detail_subtitle.text = "LV.%d · %s" % [maxi(1, saved_level), role_text] if not role_text.is_empty() else "LV.%d" % maxi(1, saved_level)
+	detail_level_label.text = "LV.%d" % maxi(1, saved_level)
+	detail_subtitle.text = role_text
 	detail_subtitle.visible = true
 	if detail_combat_summary != null:
 		detail_combat_summary.text = "체력 %d · 공격력 %.1f · 이동속도 %.2f" % [
@@ -1645,11 +1670,11 @@ func _enter_selected_character():
 
 
 func _build_preview(parent: Control):
-	preview_zoom = 1.0
+	preview_zoom = PREVIEW_DEFAULT_ZOOM
 	preview_container = SubViewportContainer.new()
 	var viewport_size := get_viewport_rect().size
 	var portrait := _is_portrait_layout()
-	var preview_height := clampf(viewport_size.y * 0.30, 235.0, 300.0) if portrait else 570.0
+	var preview_height := clampf(viewport_size.y * 0.34, 265.0, 330.0) if portrait else 570.0
 	var preview_width := 300.0 if portrait else 550.0
 	preview_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	preview_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1667,14 +1692,24 @@ func _build_preview(parent: Control):
 	preview_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	preview_frame.add_child(preview_container)
 	preview_model_label = UiStyle.make_label("3D 미리보기 · 드래그로 회전", 12, UiStyle.MUTED)
-	preview_model_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	parent.add_child(preview_model_label)
+	preview_model_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	preview_model_label.offset_left = -190.0
+	preview_model_label.offset_top = 8.0
+	preview_model_label.offset_right = -32.0
+	preview_model_label.offset_bottom = 32.0
+	preview_model_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	preview_model_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	preview_model_label.z_index = 15
+	preview_model_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_frame.add_child(preview_model_label)
 	var zoom_box := PanelContainer.new()
 	zoom_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	zoom_box.offset_left = -104.0
-	zoom_box.offset_top = -34.0
-	zoom_box.offset_right = -5.0
+	zoom_box.offset_left = -128.0
+	zoom_box.offset_top = -38.0
+	zoom_box.offset_right = -28.0
 	zoom_box.offset_bottom = -5.0
+	zoom_box.z_index = 20
+	zoom_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	zoom_box.add_theme_stylebox_override("panel", UiStyle.panel_style(Color(UiStyle.ASPHALT, 0.88), UiStyle.STEEL, 1))
 	preview_frame.add_child(zoom_box)
 	var zoom_row := HBoxContainer.new()
@@ -1742,7 +1777,7 @@ func _build_preview(parent: Control):
 	preview_camera = Camera3D.new()
 	preview_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	preview_viewport.add_child(preview_camera)
-	preview_camera.look_at_from_position(Vector3(0, 1.9, 5), Vector3(0, 1.25, 0))
+	preview_camera.look_at_from_position(Vector3(0, 1.9, 5), Vector3(0, PREVIEW_CAMERA_TARGET_Y, 0))
 	preview_camera.make_current()
 	_apply_preview_zoom()
 	_connect_preview_animation_finished()
@@ -1844,7 +1879,7 @@ func _adjust_preview_zoom(multiplier: float):
 
 
 func _reset_preview_zoom():
-	preview_zoom = 1.0
+	preview_zoom = PREVIEW_DEFAULT_ZOOM
 	_apply_preview_zoom()
 
 

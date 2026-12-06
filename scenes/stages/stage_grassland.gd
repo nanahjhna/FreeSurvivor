@@ -17,6 +17,7 @@ func _ready():
 		$DirectionalLight3D.directional_shadow_max_distance = 55.0
 	process_physics_priority = 100
 	GameManager.current_location = GameManager.Location.BATTLE
+	GameAudio.play_game_start_feedback()
 	# LevelUpPanel opens the ten-pick starting draft from its _ready().
 	# Do not overwrite its LEVEL_UP state while that draft is active.
 	if GameManager.starting_draft_picks <= 0:

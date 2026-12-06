@@ -313,6 +313,7 @@ func game_over():
 	if current_state == GameState.GAME_OVER or current_state == GameState.VICTORY:
 		return
 	current_state = GameState.GAME_OVER
+	GameAudio.play_game_over_feedback()
 	get_tree().paused = true
 	settle_dungeon(false)
 	state_changed.emit(current_state)

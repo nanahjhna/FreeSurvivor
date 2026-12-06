@@ -306,7 +306,7 @@ func _apply_upgrade_at(index: int):
 		str(selected_upgrade.get("name", "강화")),
 		UiStyle.category_tint(category)
 	)
-	UiStyle.play_sfx("card_apply", -2.0)
+	GameAudio.play_assigned_feedback()
 	GameData.apply_upgrade(selected_upgrade)
 	if is_start_draft:
 		GameManager.starting_draft_picks = maxi(0, GameManager.starting_draft_picks - 1)

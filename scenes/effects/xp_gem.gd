@@ -126,7 +126,6 @@ func collect():
 
 
 func _play_pickup_sound():
-	# Sound is intentionally disabled.  Do not allocate an AudioStreamPlayer3D
-	# for every pickup; a dense wave can otherwise create hundreds of short-lived
-	# nodes and audio buffers.
-	return
+	if reward_type != "경험치":
+		return
+	GameAudio.play_xp_pickup_feedback()

@@ -1,5 +1,13 @@
 # 변경 내역
 
+## 2026-12-06
+
+- 캐릭터 성장 팝업의 `스테이지 선택` 버튼을 제거했습니다. 독립 성장 화면과 오버레이 팝업 모두 광고 경험치 강화 버튼만 유지하며, 기존 뒤로가기·닫기 흐름은 보존합니다.
+
+## 2026-12-06
+
+- 타이틀에서 시작한 뒤 캐릭터 선택 화면이 회색으로 표시되던 원인을 수정했습니다. `scenes/ui/character_select.gd`의 `_show_intro()` 본문과 모델뷰 생성 블록에 섞인 추가 들여쓰기를 복구해 GDScript 로드 오류 경로를 제거했습니다. 문제 구간 정적 들여쓰기 검사와 `git diff --check`는 통과했으며 Godot 실행 파일 부재로 런타임 화면 검증은 남아 있습니다.
+
 ## 2026-12-03
 
 - `char01`의 Q/W/E/R/D/F 스킬 사운드(`data/characters/char01.tres` `skill_sounds`)를 `assets/audio/char01/`의 최신 6개 mp3 파일(`q_universfield-punch-impact-hit-567196.mp3`, `w_u_xg7ssi08yr-cartoon-punch-404407.mp3`, `e_freesounds-4u-explosion-1-422786.mp3`, `r_freesound_community-medium-explosion-40472.mp3`, `d_universfield-cartoon-explosion-impact-352744.mp3`, `f_phatphrogstudio-rpg-female-attack-grunt-no-ai-481720.mp3`)에 맞게 갱신했습니다.
@@ -1012,3 +1020,13 @@ HUD 스킬 패널과 공통 액션 버튼에서 홀드 타이머가 없는 상�
 - `character_select.gd`는 이 공용 함수를 호출하도록 정리하고, 출격 준비(스테이지) 화면도 같은 함수를 적용해 상단 크기를 영웅 화면과 똑같이 맞췄습니다.
 - 헤드리스 검증에서 세 화면의 HUD 수치(내비 버튼·지갑 높이·재화 칩 크기)가 모두 일치함을 확인했습니다(실기기 미검증).
 
+
+
+## 2026-12-06
+
+- 영웅 상세 헤더를 직업 마크·레벨·캐릭터 이름·역할 순서로 재배치했습니다. char01은 `⚔️ LV.x 마리아 근접 전투가`로 표시되며, 실제 GameData/CharacterRegistry 값을 사용합니다.
+
+
+## 2026-12-06
+
+- 영웅 상세 모델뷰 세로 영역을 확대하고 직교 카메라 framing을 보정해 캐릭터 머리 잘림을 줄였습니다.

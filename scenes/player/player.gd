@@ -754,6 +754,7 @@ func gain_xp(amount: int):
 	GameData.player_current_xp = current_xp
 	GameData.player_xp_to_next = xp_to_next_level
 	if gained_level:
+		GameAudio.play_assigned_feedback()
 		emit_signal("leveled_up", level)
 	if new_card_picks > 0:
 		GameManager.level_card_picks += new_card_picks
