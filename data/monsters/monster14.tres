@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/monsters/boss01/boss01.tscn" id="1_boss01"]
+[ext_resource type="Script" path="res://scripts/resources/monster_data.gd" id="2_data"]
+
+[resource]
+script = ExtResource("2_data")
+id = "monster14"
+legacy_id = "boss01"
+display_name = "바이킹 정복자"
+model_scene = ExtResource("1_boss01")
+hp = 1300.0
+speed = 1.55
+damage = 34.0
+attack_range = 3.2
+attack_interval = 2.2
+xp = 80
+gold = 650
+loot = {
+"gold": 650,
+"xp": 80
+}
+is_boss = true
+visual_scale = Vector3(1.05, 1.05, 1.05)
+collision_scale = Vector3(1, 1, 1)
+fall_on_death = false
+icon = "👑"
+grade = "보스"
+description = "공용 Ground Pound 동작으로 내려찍기와 충격파를 사용하는 바이킹 정복자."

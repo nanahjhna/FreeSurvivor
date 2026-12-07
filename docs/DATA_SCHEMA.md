@@ -38,6 +38,9 @@
 ## 몬스터와 던전
 
 - 몬스터 리소스는 `data/monsters/monsterNN.tres`를 기준으로 관리합니다.
+- 런타임 씬·전투 수치는 `scripts/monster_database.gd`에도 등록하므로 `MonsterData`와 `MonsterDatabase`의 ID, 씬, 이름, 전투 수치, 보상을 함께 맞춥니다. 신규 몬스터는 기존 `id`나 `legacy_id`를 재사용하지 않습니다.
+- 창 투척자는 리소스 ID `monster13`, 런타임/legacy ID `spear_thrower`를 사용하며 기존 `monster02`/`fast_zombie` 데이터와 독립적으로 등록합니다.
+- 바이킹 정복자는 리소스 ID `monster14`, 런타임/legacy ID `boss01`을 사용하며 기존 `monster04`/`infected_boss` 데이터와 독립적으로 등록합니다. 모델은 `boss01.glb`, 동작은 공용 `exported-model.glb`에서 리타게팅합니다.
 - 던전 UI에 표시하는 몬스터·보스·보상·난이도는 실제 데이터와 연결합니다.
 - 별도 던전 데이터가 없는 항목은 미구현으로 표시하고 가상 데이터를 만들지 않습니다.
 

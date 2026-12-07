@@ -42,12 +42,69 @@ static func apply_source_clip(model: Node3D, player: AnimationPlayer, source_pat
 	player.advance(0.0)
 	return true
 
-static func _get_idle_reference_pose(path: String, library: AnimationLibrary) -> Dictionary:
+static func apply_source_clips(model: Node3D, player: AnimationPlayer, source_path: String, source_clips: Dictionary, target_library_name: StringName = &"shared_source", loop_clips: Array = [&"Idle", &"Walk"], initial_clip: StringName = &"") -> bool:
+	if model == null or player == null or source_path.is_empty() or source_clips.is_empty():
+		return false
+	var rigs := model.find_children("*", "Skeleton3D", true, false)
+	var root := player.get_node_or_null(player.root_node)
+	if rigs.is_empty() or root == null:
+		return false
+	var target := rigs[0] as Skeleton3D
+	if _find_bone(target, "mixamorigHips") < 0:
+		return false
+	var target_path := root.get_path_to(target)
+	var cache_key := "%s|%s|%s|%s|%s" % [model.scene_file_path, source_path, str(source_clips), target_path, target_library_name]
+	var library := _libraries.get(cache_key) as AnimationLibrary
+	if library == null:
+		# Retain the packed source while reading both the clips and the rest pose.
+		var packed := load(source_path) as PackedScene
+		var source := _get_packed_source_library(packed)
+		if source == null:
+			push_warning("애니메이션 원본을 불러올 수 없습니다: " + source_path)
+			return false
+		var reference := _get_idle_reference_pose(source_path, source, packed)
+		if reference.is_empty():
+			push_warning("애니메이션 원본의 Rest_Pose를 찾을 수 없습니다: " + source_path)
+			return false
+		library = AnimationLibrary.new()
+		for alias_value in source_clips:
+			var alias := StringName(str(alias_value))
+			var source_clip := StringName(str(source_clips[alias_value]))
+			if not source.has_animation(source_clip):
+				push_warning("애니메이션을 찾을 수 없습니다: " + str(source_clip))
+				continue
+			var clip := _retarget_idle(source.get_animation(source_clip), target, target_path, reference)
+			if clip.get_track_count() == 0:
+				push_warning("대상 몬스터 리그와 일치하는 애니메이션 트랙이 없습니다: " + str(source_clip))
+				continue
+			clip.loop_mode = Animation.LOOP_LINEAR if loop_clips.has(alias) else Animation.LOOP_NONE
+			library.add_animation(alias, clip)
+		if library.get_animation_list().is_empty():
+			return false
+		_libraries[cache_key] = library
+
+	if player.has_animation_library(target_library_name):
+		player.remove_animation_library(target_library_name)
+	var add_error := player.add_animation_library(target_library_name, library)
+	if add_error != OK:
+		push_warning("애니메이션 라이브러리를 적용하지 못했습니다: " + str(add_error))
+		return false
+	target.reset_bone_poses()
+	var start_clip := initial_clip
+	if start_clip.is_empty() and library.has_animation(&"Idle"):
+		start_clip = &"Idle"
+	if not start_clip.is_empty() and library.has_animation(start_clip):
+		player.play(StringName(str(target_library_name) + "/" + str(start_clip)))
+		player.advance(0.0)
+	return true
+
+static func _get_idle_reference_pose(path: String, library: AnimationLibrary, packed: PackedScene = null) -> Dictionary:
 	if _idle_reference_poses.has(path):
 		return _idle_reference_poses[path]
 	if not library.has_animation(&"Rest_Pose"):
 		return {}
-	var packed := load(path) as PackedScene
+	if packed == null:
+		packed = load(path) as PackedScene
 	if packed == null:
 		return {}
 	var model := packed.instantiate()
@@ -142,7 +199,10 @@ static func _retarget_idle(animation: Animation, target: Skeleton3D, target_path
 	return clip
 
 static func get_source_library(source_path: String) -> AnimationLibrary:
-	var packed := load(source_path) as PackedScene
+	return _get_packed_source_library(load(source_path) as PackedScene)
+
+
+static func _get_packed_source_library(packed: PackedScene) -> AnimationLibrary:
 	if packed == null:
 		return null
 	var state := packed.get_state()

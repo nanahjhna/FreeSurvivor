@@ -10,12 +10,13 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/game_over_screen.tscn" id="8_over"]
 [ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="9_vic"]
 [ext_resource type="PackedScene" path="res://scenes/ui/boss_decision_panel.tscn" id="10_boss_decision"]
+[ext_resource type="Shader" path="res://scenes/stages/viking_meadow_ground.gdshader" id="11_viking_ground"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_stage"]
 sky_top_color = Color(0.35, 0.65, 0.95, 1)
 sky_horizon_color = Color(0.8, 0.9, 0.98, 1)
-ground_bottom_color = Color(0.14, 0.2, 0.17, 1)
-ground_horizon_color = Color(0.46, 0.55, 0.42, 1)
+ground_bottom_color = Color(0.42, 0.70, 0.95, 1)
+ground_horizon_color = Color(0.80, 0.90, 0.98, 1)
 
 [sub_resource type="Sky" id="Sky_stage"]
 sky_material = SubResource("ProceduralSkyMaterial_stage")
@@ -34,9 +35,8 @@ size = Vector3(128, 0.2, 128)
 [sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
 size = Vector2(128, 128)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
-albedo_color = Color(0.22, 0.34, 0.16, 1)
-roughness = 0.85
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_viking_meadow"]
+shader = ExtResource("11_viking_ground")
 
 [sub_resource type="BoxMesh" id="BoxMesh_border_ns"]
 size = Vector3(128, 0.018, 0.12)
@@ -70,7 +70,7 @@ shape = SubResource("BoxShape3D_ground")
 
 [node name="GroundMesh" type="MeshInstance3D" parent="Ground" unique_id=2078736404]
 mesh = SubResource("PlaneMesh_ground")
-surface_material_override/0 = SubResource("StandardMaterial3D_grass")
+surface_material_override/0 = SubResource("ShaderMaterial_viking_meadow")
 
 [node name="StageBorderLines" type="Node3D" parent="."]
 visible = false

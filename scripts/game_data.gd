@@ -10,6 +10,7 @@ signal play_coin_wallet_changed()
 signal skill_shop_updated()
 signal party_updated()
 signal save_status_changed(status: String)
+signal xp_magnet_range_changed(radius: float)
 
 const SAVE_FILE_PATH = "user://freesurvivor_save.json"
 const SAVE_TEMP_PATH = "user://freesurvivor_save.tmp"
@@ -67,6 +68,10 @@ const MONSTER_BESTIARY: Dictionary = {
 	"infected_boss": {
 		"name": "거대 감염자", "icon": "🧟", "grade": "보스",
 		"desc": "전투 중 일정 시간이 지나면 나타나는 거대한 감염자."
+	},
+	"boss01": {
+		"name": "바이킹 정복자", "icon": "👑", "grade": "보스",
+		"desc": "전투 초반의 길을 막아서는 바이킹 정복자. 내려찍기로 넓은 충격을 일으킵니다."
 	}
 }
 
@@ -193,9 +198,9 @@ var stages: Dictionary = {
 		"level_req": 1,
 		"difficulty": "★☆☆☆☆",
 		"desc": "마을 북쪽 성문 밖 초원에 몬스터들이 출몰하기 시작했습니다. 성문 밖으로 나가 침략을 저지하세요.",
-		"monster_types": ["감염자", "거대 감염자 (보스)"],
-		"monster_pool": ["infected"],
-		"boss_id": "infected_boss",
+		"monster_types": ["감염자", "창 투척자", "바이킹 정복자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
+		"boss_id": "boss01",
 		"enemy_hp_multiplier": 0.72,
 		"enemy_attack_multiplier": 0.65,
 		"enemy_speed_multiplier": 0.90,
@@ -1398,6 +1403,7 @@ func begin_survival_run():
 	survival_bonuses.clear()
 	survival_card_counts.clear()
 	survival_kills = 0
+	xp_magnet_range_changed.emit(0.0)
 	for skill_key in skill_meta:
 		var meta = skill_meta[skill_key]
 		skill_levels[skill_key] = 1
@@ -1443,6 +1449,8 @@ func apply_upgrade(upgrade: Dictionary):
 			var value := float(upgrade.get("value", 0.0))
 			survival_card_counts[id] = int(survival_card_counts.get(id, 0)) + 1
 			survival_bonuses[stat] = get_survival_bonus(stat) + value
+			if stat == "xp_magnet_range":
+				xp_magnet_range_changed.emit(get_survival_bonus(stat))
 			if stat == "damage_reckless":
 				survival_bonuses["damage_reduction"] = get_survival_bonus("damage_reduction") - 0.15
 			if stat in ["last_stand", "revive"]:
@@ -2551,6 +2559,7 @@ func reset_save() -> bool:
 	survival_bonuses.clear()
 	survival_card_counts.clear()
 	survival_kills = 0
+	xp_magnet_range_changed.emit(0.0)
 	battle_damage_by_source.clear()
 	run_hero_stats_before.clear()
 	run_hero_skills_before.clear()

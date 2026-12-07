@@ -1,6 +1,7 @@
 extends Control
 
 const TITLE_BACKGROUND_PATH := "res://assets/ui/title_screen_background_generated.png"
+const TITLE_MOTION_SHADER := preload("res://scenes/ui/title_background_motion.gdshader")
 const OTHER_APPS_URL := "https://play.google.com/store/apps/developer?id=H+H"
 
 @onready var start_button: Button = $Center/VBox/Buttons/StartBtn
@@ -10,6 +11,8 @@ const OTHER_APPS_URL := "https://play.google.com/store/apps/developer?id=H+H"
 @onready var version_label: Label = $BottomLeft/VersionLabel
 
 var title_action_root: Control
+var title_background_art: TextureRect
+var _title_motion_time: float = 0.0
 var title_footer: VBoxContainer
 var title_footer_margin: MarginContainer
 var title_footer_shade: TextureRect
@@ -56,20 +59,23 @@ func _ready() -> void:
 			if is_instance_valid(ad_service) and ad_service.banner_inset_changed.is_connected(_layout):
 				ad_service.banner_inset_changed.disconnect(_layout)
 		, CONNECT_ONE_SHOT)
-	var title_background := TextureRect.new()
-	title_background.name = "TitleBackgroundArt"
+	title_background_art = TextureRect.new()
+	title_background_art.name = "TitleBackgroundArt"
 	var title_background_texture := load(TITLE_BACKGROUND_PATH) as Texture2D
 	if title_background_texture == null:
 		# Keep the title screen usable if an export has not reimported the new
 		# generated texture yet.
 		title_background_texture = load("res://assets/ui/title_citadel_v2.png") as Texture2D
-	title_background.texture = title_background_texture
-	title_background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	title_background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	title_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(title_background)
-	move_child(title_background, 0)
+	title_background_art.texture = title_background_texture
+	var motion_material := ShaderMaterial.new()
+	motion_material.shader = TITLE_MOTION_SHADER
+	title_background_art.material = motion_material
+	title_background_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title_background_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	title_background_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_background_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(title_background_art)
+	move_child(title_background_art, 0)
 	var shade := ColorRect.new()
 	shade.color = Color(UiStyle.ASPHALT, 0.40)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,6 +87,19 @@ func _ready() -> void:
 	UiStyle.polish_screen_in(self)
 	_layout()
 	call_deferred("_maybe_show_daily_login_reward")
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(title_background_art):
+		return
+	_title_motion_time = fmod(_title_motion_time + delta, 1000.0)
+	var time := _title_motion_time
+	var viewport_size := get_viewport_rect().size
+	var drift := Vector2(sin(time * 0.18) * 4.0, cos(time * 0.14) * 2.5)
+	var zoom := 1.035 + sin(time * 0.12) * 0.008
+	title_background_art.pivot_offset = viewport_size * 0.5
+	title_background_art.position = drift
+	title_background_art.scale = Vector2.ONE * zoom
 
 
 func _build_title_actions() -> void:

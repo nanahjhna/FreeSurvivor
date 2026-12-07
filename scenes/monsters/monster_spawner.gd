@@ -12,6 +12,35 @@ var player: Node3D = null
 var boss_spawned: bool = false
 var next_elite_time: float = 45.0
 var elite_spawn_count: int = 0
+var _spawn_scenes: Dictionary = {}
+
+
+func prepare_spawn_resources() -> void:
+	var stage := _stage_config()
+	var configured_pool: Array = stage.get("monster_pool", monster_pool)
+	var ids: Array = (configured_pool if not configured_pool.is_empty() else monster_pool).duplicate()
+	ids.append(stage.get("boss_id", boss_monster_id))
+	for monster_id in ids:
+		var definition := MonsterManager.get_definition(str(monster_id))
+		var path := str(definition.get("scene", ""))
+		if path.is_empty() or _spawn_scenes.has(path):
+			continue
+		var packed := load(path) as PackedScene
+		if packed == null:
+			continue
+		# Keep the scene and its dependencies resident only for this battle.
+		_spawn_scenes[path] = packed
+		if monster_id in ["spear_thrower", "boss01"]:
+			# Build shared retargeted clips before the first combat spawn.
+			var instance := packed.instantiate()
+			var warmup := instance as BaseMonster
+			if warmup == null:
+				instance.free()
+				continue
+			warmup.hide()
+			warmup.process_mode = Node.PROCESS_MODE_DISABLED
+			add_child(warmup)
+			warmup.free()
 
 func _process(delta: float):
 	if GameManager.current_state != GameManager.GameState.PLAYING:
@@ -77,8 +106,10 @@ func _spawn_boss():
 	var boss_definition := MonsterManager.get_definition(boss_id)
 	var boss_name := str(boss_definition.get("name", "보스"))
 	UiFeedback.show_info("보스 등장! %s를 처치하세요!" % boss_name)
-	var boss_hp: float = 900.0 * float(stage.get("boss_hp_multiplier", 1.0)) * (1.0 + float(GameManager.boss_defeated_count) * 0.35)
-	var boss_attack: float = 24.0 * float(stage.get("boss_attack_multiplier", 1.0)) * (1.0 + float(GameManager.boss_defeated_count) * 0.2)
+	# Scale from the selected boss definition. The old generic baseline made
+	# boss01 ignore its own stronger HP and attack settings.
+	var boss_hp: float = float(boss_definition.get("hp", 900.0)) * float(stage.get("boss_hp_multiplier", 1.0)) * (1.0 + float(GameManager.boss_defeated_count) * 0.35)
+	var boss_attack: float = float(boss_definition.get("damage", 24.0)) * float(stage.get("boss_attack_multiplier", 1.0)) * (1.0 + float(GameManager.boss_defeated_count) * 0.2)
 	var boss_speed: float = 1.7 * float(stage.get("enemy_speed_multiplier", 1.0)) + float(GameManager.boss_defeated_count) * 0.05
 	var spawn_pos := _get_safe_spawn_position(dist)
 	var boss := MonsterManager.spawn_monster(

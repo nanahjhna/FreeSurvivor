@@ -15,6 +15,12 @@ const MONSTERS: Dictionary = {
 		"gold": 500, "is_boss": true, "visual_scale": Vector3(2.2, 2.2, 2.2),
 		"collision_scale": Vector3(2.2, 2.2, 2.2), "fall_on_death": false
 	},
+	"boss01": {
+		"name": "바이킹 정복자", "scene": "res://scenes/monsters/boss01/boss01.tscn",
+		"hp": 1300.0, "speed": 1.55, "damage": 34.0, "range": 3.2, "interval": 2.2, "xp": 80,
+		"gold": 650, "is_boss": true, "visual_scale": Vector3(1.05, 1.05, 1.05),
+		"collision_scale": Vector3(1.0, 1.0, 1.0), "fall_on_death": false
+	},
 	"zombie": {
 		"name": "좀비", "scene": "res://scenes/monsters/zombie/zombie.tscn",
 		"hp": 35.0, "speed": 3.2, "damage": 7.0, "range": 1.4, "interval": 1.0, "xp": 1,
@@ -35,6 +41,12 @@ const MONSTERS: Dictionary = {
 		"name": "빠른 좀비", "scene": "res://scenes/monsters/zombie/zombie.tscn",
 		"hp": 28.0, "speed": 4.6, "damage": 9.0, "range": 1.5, "interval": 0.8, "xp": 2,
 		"gold": 35, "is_boss": false
+	},
+	"spear_thrower": {
+		"name": "창 투척자", "scene": "res://scenes/monsters/spear_thrower.tscn",
+		"hp": 30.0, "speed": 2.4, "damage": 6.0, "range": 9.0, "interval": 2.4, "xp": 3,
+		"gold": 45, "is_boss": false,
+		"visual_scale": Vector3(0.65, 0.65, 0.65), "collision_scale": Vector3(0.75, 0.75, 0.75)
 	},
 	"elite": {
 		"name": "정예 뮤턴트", "scene": "res://scenes/monsters/mutant/mutant.tscn",

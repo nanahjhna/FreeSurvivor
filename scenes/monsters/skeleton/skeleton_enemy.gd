@@ -43,12 +43,7 @@ func _update_movement(delta: float):
 		if can_attack:
 			perform_attack()
 	
-	if not is_on_floor():
-		velocity.y -= 19.6 * delta
-	else:
-		velocity.y = 0.0
-	
-	move_and_slide()
+	_move_with_gravity(delta)
 
 func perform_attack():
 	can_attack = false

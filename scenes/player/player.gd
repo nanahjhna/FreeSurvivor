@@ -1,6 +1,8 @@
 class_name PlayerCharacter
 extends CharacterBody3D
 
+const DAMAGE_DIRECTION_INDICATOR_SCRIPT = preload("res://scenes/ui/damage_direction_indicator.gd")
+
 signal hp_changed(current_hp, max_hp)
 signal shield_changed(current_shield, duration_remaining)
 signal exp_changed(current_xp, xp_to_next)
@@ -38,6 +40,8 @@ var _pending_ranged_shots: Array[Callable] = []
 var manual_attack_cooldown: float = 0.0
 var _hp_regen_timer: float = 0.0
 var _time_since_last_damage: float = 0.0
+var _damage_direction_layer: CanvasLayer
+var _damage_direction_indicator: Control
 var card_hit_bonuses: Dictionary = {}
 var survival_shield: float = 0.0
 var survival_shield_timer: float = 0.0
@@ -888,13 +892,13 @@ func _update_skill_shield(delta: float) -> void:
 		skill_shield = 0.0
 		emit_signal("shield_changed", get_total_shield(), maxf(skill_shield_timer, survival_shield_timer))
 
-func take_damage(amount: float):
-	_apply_incoming_damage(amount, stat_manager.phys_def())
+func take_damage(amount: float, source_position: Variant = null):
+	_apply_incoming_damage(amount, stat_manager.phys_def(), false, source_position)
 
-func take_magic_damage(amount: float):
-	_apply_incoming_damage(amount, stat_manager.mag_def(), true)
+func take_magic_damage(amount: float, source_position: Variant = null):
+	_apply_incoming_damage(amount, stat_manager.mag_def(), true, source_position)
 
-func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = false):
+func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = false, source_position: Variant = null):
 	if is_dead:
 		return
 	if randf() * 100.0 < stat_manager.perfect_dodge():
@@ -912,6 +916,8 @@ func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = fals
 	var reduced_damage := amount * 100.0 / (100.0 + effective_defense) * (1.0 - clampf(reduction, -0.5, 0.75))
 	if reduced_damage > 0.0:
 		_time_since_last_damage = 0.0
+		if source_position is Vector3:
+			_show_damage_direction(source_position)
 	var absorbed := minf(skill_shield, reduced_damage)
 	skill_shield -= absorbed
 	reduced_damage -= absorbed
@@ -940,6 +946,18 @@ func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = fals
 			var damage_ratio := clampf(reduced_damage / maxf(1.0, max_hp), 0.0, 1.0)
 			camera_node.call("shake", clampf(0.07 + damage_ratio * 0.16, 0.07, 0.22), 0.16)
 		_play_model_animation("Hit", true)
+
+func _show_damage_direction(source_position: Vector3) -> void:
+	if _damage_direction_indicator == null or not is_instance_valid(_damage_direction_indicator):
+		_damage_direction_layer = CanvasLayer.new()
+		_damage_direction_layer.layer = 90
+		add_child(_damage_direction_layer)
+		_damage_direction_indicator = Control.new()
+		_damage_direction_indicator.set_script(DAMAGE_DIRECTION_INDICATOR_SCRIPT)
+		_damage_direction_indicator.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_damage_direction_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_damage_direction_layer.add_child(_damage_direction_indicator)
+	_damage_direction_indicator.call("show_from_world", self, source_position)
 
 func _play_damage_sound() -> void:
 	if preview_only or current_appearance != "char01":

@@ -27,6 +27,7 @@ var hp_level_row: HBoxContainer
 var _action_scrim: TextureRect
 var battle_title_label: Label
 var boss_health: ProgressBar
+var boss_health_value_label: Label
 var boss_target: Node3D
 var _boss_scan_timer := 0.0
 var landscape_skill_grid: GridContainer
@@ -367,7 +368,7 @@ func _layout_top_stack_portrait(screen: Vector2, safe: Vector4) -> void:
 	var stage_side := top_row.get_node_or_null("StageSide") as Control
 	if stage_side:
 		stage_side.custom_minimum_size = Vector2(150.0, 48.0)
-	boss_health.custom_minimum_size = Vector2(0.0, 14.0)
+	boss_health.custom_minimum_size = Vector2(0.0, 20.0)
 	boss_health.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _layout_top_stack_landscape(screen: Vector2, safe: Vector4) -> void:
@@ -384,7 +385,7 @@ func _layout_top_stack_landscape(screen: Vector2, safe: Vector4) -> void:
 	var timer_plate := time_label.get_parent() as PanelContainer
 	if timer_plate:
 		timer_plate.custom_minimum_size = Vector2(136.0, 52.0)
-	boss_health.custom_minimum_size = Vector2(minf(560.0, (screen.x - safe.x - safe.z) * 0.45), 14.0)
+	boss_health.custom_minimum_size = Vector2(minf(560.0, (screen.x - safe.x - safe.z) * 0.45), 20.0)
 	boss_health.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 func _layout_battle_hud() -> void:
@@ -516,8 +517,8 @@ func _style_native_hud() -> void:
 		timer.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 9))
 	stage_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15))
 	stage_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
-	battle_title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
-	boss_health.custom_minimum_size.y = 14
+	battle_title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
+	boss_health.custom_minimum_size.y = 20
 	exp_bar.custom_minimum_size.y = 14
 	_hud_skill_normal_style = _flat_style(HUD_SKILL_SURFACE, HUD_BORDER, 1, 9)
 	_hud_skill_selected_style = _flat_style(Color("#3b2d1c"), UiStyle.GOLD_BRIGHT, 2, 9)
@@ -851,7 +852,7 @@ func _build_top_stack() -> void:
 	top_controls.add_child(settings_button)
 	boss_row = VBoxContainer.new()
 	boss_row.name = "BossRow"
-	boss_row.add_theme_constant_override("separation", 2)
+	boss_row.add_theme_constant_override("separation", 4)
 	boss_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_stack.add_child(boss_row)
 	var status_row := HBoxContainer.new()
@@ -869,12 +870,18 @@ func _build_top_stack() -> void:
 	kill_label.add_theme_color_override("font_color", UiStyle.MUTED)
 	boss_health = ProgressBar.new()
 	boss_health.name = "BossHealth"
-	boss_health.custom_minimum_size = Vector2(0.0, 14.0)
+	boss_health.custom_minimum_size = Vector2(0.0, 20.0)
 	boss_health.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	boss_health.show_percentage = false
 	boss_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	boss_health.add_theme_stylebox_override("background", _flat_style(Color("#221521"), Color.TRANSPARENT, 0, 4))
-	boss_health.add_theme_stylebox_override("fill", _flat_style(Color("#cb595a"), Color.TRANSPARENT, 0, 4))
+	boss_health.add_theme_stylebox_override("background", _flat_style(Color("#221521"), Color("#80505b"), 1, 6))
+	boss_health.add_theme_stylebox_override("fill", _flat_style(Color("#e04f55"), Color("#ffd0b0"), 1, 6))
+	boss_health_value_label = UiStyle.make_label("", 12, UiStyle.IVORY)
+	boss_health_value_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	boss_health_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_health_value_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	boss_health_value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_health.add_child(boss_health_value_label)
 	boss_row.add_child(boss_health)
 	boss_health.hide()
 	_style_hud_buttons()
@@ -895,11 +902,21 @@ func _update_boss_row():
 	var remaining := maxf(0.0, GameManager.next_boss_time - GameManager.battle_time)
 	var active := is_instance_valid(boss_target) and not bool(boss_target.get("is_dead"))
 	boss_health.visible = active
+	if boss_health_value_label != null:
+		boss_health_value_label.visible = active
 	if active:
 		var definition := MonsterManager.get_definition(str(boss_target.get("monster_id")))
 		battle_title_label.text = str(definition.get("name", "보스"))
-		boss_health.max_value = float(boss_target.get("max_hp"))
-		boss_health.value = float(boss_target.get("current_hp"))
+		var max_hp := maxf(1.0, float(boss_target.get("max_hp")))
+		var current_hp := clampf(float(boss_target.get("current_hp")), 0.0, max_hp)
+		var previous_max := boss_health.max_value
+		boss_health.max_value = max_hp
+		if not is_equal_approx(previous_max, max_hp):
+			boss_health.value = current_hp
+		else:
+			_animate_hud_progress(boss_health, current_hp, 0.16)
+		if boss_health_value_label != null:
+			boss_health_value_label.text = "%d / %d" % [int(round(current_hp)), int(round(max_hp))]
 	elif GameManager.boss_decision_pending:
 		battle_title_label.text = "보스 처치"
 	else:

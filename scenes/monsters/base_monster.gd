@@ -16,6 +16,10 @@ signal died(monster)
 const DAMAGE_NUMBER_SCENE: PackedScene = preload("res://scenes/effects/damage_number.tscn")
 const XP_GEM_SCENE: PackedScene = preload("res://scenes/effects/xp_gem.tscn")
 const HIT_BURST_SCENE: PackedScene = preload("res://scenes/effects/hit_burst.tscn")
+const HIT_BURSTS_PER_FRAME := 6
+
+static var _hit_burst_frame := -1
+static var _hit_bursts_in_frame := 0
 
 var current_hp: float
 var target: Node3D = null
@@ -28,6 +32,11 @@ var hit_flash_cooldown: float = 0.0
 var hit_burst_cooldown: float = 0.0
 var knockback_velocity := Vector3.ZERO
 var knockback_remaining := 0.0
+var _model_animator: AnimationPlayer
+var _animator_process_mode: Node.ProcessMode
+var _visual_visibility: VisibleOnScreenNotifier3D
+var _hit_flash_tween: Tween
+var _hit_flash_rest_scale := Vector3.ONE
 
 @onready var visual_root: Node3D = $VisualRoot
 
@@ -38,11 +47,11 @@ func _ready():
 	current_hp = max_hp
 
 func _physics_process(delta: float):
+	if is_dead:
+		return
 	damage_popup_cooldown = maxf(0.0, damage_popup_cooldown - delta)
 	hit_flash_cooldown = maxf(0.0, hit_flash_cooldown - delta)
 	hit_burst_cooldown = maxf(0.0, hit_burst_cooldown - delta)
-	if is_dead:
-		return
 	if not card_statuses.is_empty():
 		_tick_card_statuses(delta)
 		if is_dead:
@@ -116,12 +125,37 @@ func _update_movement(delta: float):
 		if can_attack:
 			perform_attack()
 	
-	if not is_on_floor():
-		velocity.y -= 19.6 * delta
-	else:
+	_move_with_gravity(delta)
+
+func _move_with_gravity(delta: float) -> void:
+	if is_on_floor():
 		velocity.y = 0.0
-	
+		if velocity.is_zero_approx() and get_platform_velocity().is_zero_approx():
+			return
+	else:
+		velocity.y -= 19.6 * delta
 	move_and_slide()
+
+func _track_model_visibility(animator: AnimationPlayer) -> void:
+	_model_animator = animator
+	_animator_process_mode = animator.process_mode
+	_visual_visibility = VisibleOnScreenNotifier3D.new()
+	_visual_visibility.aabb = AABB(Vector3(-1.35, -0.35, -1.35), Vector3(2.7, 3.7, 2.7))
+	visual_root.add_child(_visual_visibility)
+
+func _skip_offscreen_locomotion(has_action: bool) -> bool:
+	if not is_instance_valid(_visual_visibility):
+		return false
+	if has_action or _visual_visibility.is_on_screen():
+		_resume_model_animation()
+		return false
+	if _model_animator.process_mode != Node.PROCESS_MODE_DISABLED:
+		_model_animator.process_mode = Node.PROCESS_MODE_DISABLED
+	return true
+
+func _resume_model_animation() -> void:
+	if is_instance_valid(_model_animator) and _model_animator.process_mode != _animator_process_mode:
+		_model_animator.process_mode = _animator_process_mode
 
 func apply_knockback(direction: Vector3, distance: float, duration: float) -> void:
 	if is_dead or distance <= 0.0 or duration <= 0.0:
@@ -146,7 +180,7 @@ func perform_attack():
 	if target and is_instance_valid(target) and target.has_method("take_damage"):
 		var dist = global_position.distance_to(target.global_position)
 		if dist <= attack_range + 0.8:
-			target.take_damage(attack_damage)
+			target.take_damage(attack_damage, global_position)
 
 func take_damage(amount: float, is_crit: bool = false, source: String = "other"):
 	if is_dead:
@@ -172,14 +206,24 @@ func _flash_hit():
 		return
 	hit_flash_cooldown = 0.10
 	if visual_root:
-		var rest_scale := visual_root.scale
-		var tween = create_tween()
-		tween.tween_property(visual_root, "scale", rest_scale * Vector3(1.2, 0.8, 1.2), 0.06)
-		tween.tween_property(visual_root, "scale", rest_scale, 0.1)
+		if _hit_flash_tween != null and _hit_flash_tween.is_running():
+			_hit_flash_tween.kill()
+		else:
+			_hit_flash_rest_scale = visual_root.scale
+		_hit_flash_tween = create_tween()
+		_hit_flash_tween.tween_property(visual_root, "scale", _hit_flash_rest_scale * Vector3(1.2, 0.8, 1.2), 0.06)
+		_hit_flash_tween.tween_property(visual_root, "scale", _hit_flash_rest_scale, 0.1)
 
 func _show_hit_burst(amount: float, is_crit: bool) -> void:
 	if hit_burst_cooldown > 0.0 or HIT_BURST_SCENE == null:
 		return
+	var frame := Engine.get_process_frames()
+	if frame != _hit_burst_frame:
+		_hit_burst_frame = frame
+		_hit_bursts_in_frame = 0
+	if _hit_bursts_in_frame >= HIT_BURSTS_PER_FRAME:
+		return
+	_hit_bursts_in_frame += 1
 	hit_burst_cooldown = 0.12
 	var burst := HIT_BURST_SCENE.instantiate()
 	get_tree().current_scene.add_child(burst)
@@ -200,6 +244,10 @@ func die():
 	if is_dead:
 		return
 	is_dead = true
+	set_physics_process(false)
+	if _hit_flash_tween != null and _hit_flash_tween.is_running():
+		_hit_flash_tween.kill()
+		visual_root.scale = _hit_flash_rest_scale
 	emit_signal("died", self)
 	
 	# Remove from group and disable collisions
@@ -260,11 +308,11 @@ func _place_pickup(new_pickup: PickupGem, offset: Vector3):
 	if existing_pickups.size() >= 120:
 		for existing in existing_pickups:
 			var pickup := existing as PickupGem
-			if not is_instance_valid(pickup) or pickup.is_queued_for_deletion():
+			if not is_instance_valid(pickup) or not pickup.can_merge_reward():
 				continue
-			if str(pickup.get("reward_type")) != str(new_pickup.get("reward_type")):
+			if pickup.reward_type != new_pickup.reward_type:
 				continue
-			if new_pickup.get("reward_type") == "경험치":
+			if new_pickup.reward_type == "경험치":
 				pickup.xp_value += new_pickup.xp_value
 				pickup.gold_reward += new_pickup.gold_reward
 			else:

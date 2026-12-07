@@ -1,6 +1,7 @@
 extends Node
 
 const MONSTER_DATABASE = preload("res://scripts/monster_database.gd")
+const VISUAL_SIZE_FACTOR := 1.30
 @export_range(0.5, 4.0, 0.1) var size_multiplier: float = 1.5
 
 
@@ -57,7 +58,7 @@ func _apply_definition(monster: BaseMonster, definition: Dictionary, overrides: 
 	var visual_scale: Variant = overrides.get("visual_scale", definition.get("visual_scale", Vector3.ONE))
 	var visual := monster.get_node_or_null("VisualRoot") as Node3D
 	if visual and visual_scale is Vector3:
-		visual.scale = visual_scale * size_multiplier
+		visual.scale = visual_scale * (size_multiplier * VISUAL_SIZE_FACTOR)
 	var configured_collision_scale: Variant = overrides.get("collision_scale", definition.get("collision_scale", Vector3.ONE))
 	if configured_collision_scale is Vector3:
 		var collision_scale: Vector3 = configured_collision_scale * size_multiplier

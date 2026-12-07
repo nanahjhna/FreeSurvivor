@@ -67,6 +67,11 @@ FreeSurvivor는 3D 액션 RPG와 뱀서라이크 로그라이트를 결합한 1�
 ## 스테이지 진행과 난이도
 
 - 현재 플레이는 `stage_1` 단일 스테이지를 사용하며 전투 씬은 `stage_grassland.tscn` 하나를 공유합니다. 출격 준비 화면은 `stage_1`로 고정되고, 세부 스테이지를 고르는 스테이지 탭은 표시하지 않습니다.
+- 초원 외곽은 굽은 보급길과 갈림길을 바닥에 표현합니다. Viking World의 룬석, 돌, 상자, 건초, 밧줄, 방패와 낮은 발판을 길 가장자리에 구역별로 배치하고, 외곽에 소수의 헛간·탑·낮은 펜스를 실루엣으로 추가합니다. 벤치·탁자·통나무·표지판·토템은 보급터와 길목에 제한적으로 둡니다. 중앙 전투 공간은 비우고 나무는 배치하지 않습니다.
+- 몬스터, 정예, 보스의 외형 크기는 기존 배율의 1.3배를 사용합니다. 이동 충돌과 몸에 닿는 거리, 공격 사거리는 기존 전투 수치를 사용합니다.
+- `stage_1` 일반 몬스터 풀에는 감염자와 신규 원거리 `창 투척자`가 등장합니다. 창 투척자는 가까운 적과 거리를 벌리고 사거리 안에서 투사체를 던집니다. 투사체 모델은 스켈레톤 투사체를 임시 재사용하되 속도는 9로 낮춥니다(스켈레톤 기본 12). 기본 공격력 6·사거리 9·공격 간격 2.4초·처치 보상 45골드와 3 XP를 사용합니다.
+- 창 투척자는 기존 빠른 좀비 `fast_zombie` 및 `data/monsters/monster02.tres`와 별도인 런타임 ID `spear_thrower`/리소스 ID `monster13`으로 등록합니다. `assets/rig/exported-model.glb`의 `Spear_Throw`를 공격에, `Zombie_Idle`, `Zombie_Walk`, `Zombie_Reaction_Hit`, `Zombie_Death`를 나머지 동작에 리타게팅해 사용합니다. `monster02.glb` 자체에는 `Rest_Pose_RT`만 있습니다.
+- `stage_1`의 보스는 새 런타임 ID `boss01`/리소스 ID `monster14`인 `바이킹 정복자`입니다. `assets/monster/boss01/boss01.glb`는 66본 Mixamo 리그와 `Rest_Pose_RT`만 제공하므로 `assets/rig/exported-model.glb`의 `Fight_Idle`, `Zombie_Walk`, `Action_Idle_To_Fight_Idle`, `Attack_Ground_Pound`, `Two_Handed_Horizontal_Swing`, `Bayonet_Stab`, `Hit_Reaction`, `Death`를 리타게팅합니다. 내려찍기 원형 범위, 정면 부채꼴 휩쓸기, 직선 찌르기의 3개 패턴을 각각 넓은 바닥 예고와 동작 애니메이션으로 구분합니다. 기본 HP 1,300·공격력 34에서 스테이지 배율을 적용하며, 피격 시 공격자 방향 화살표를 화면 가장자리에 잠깐 표시합니다. 기존 `infected_boss`와 이후 스테이지 보스는 변경하지 않습니다.
 - 준비 화면 상단에는 `제1장 · 초원` 챕터 칩만 유지합니다. 과거의 `stage_1`~`stage_10` 탭 UI는 제거했지만, `stage_2`~`stage_10` 데이터와 기존 `stage_1~3` ID·저장된 클리어 상태는 호환을 위해 보존합니다.
 - `stage_1`은 몬스터 풀, 일반 적 체력·공격력·이동속도 배율, 웨이브 생성 간격·규모, 첫 보스 시간, 보스 배율, 첫 클리어 보상을 실제 데이터로 가집니다. 밸런스 수치는 실기기 플레이테스트에서 조정합니다.
 - 준비 화면에는 스테이지 이름, 권장 레벨, 첫 보스 시간이 표시되고 전투 HUD에는 현재 `STAGE 01`이 표시됩니다.

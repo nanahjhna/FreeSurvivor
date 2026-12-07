@@ -22,6 +22,8 @@ func _physics_process(delta: float):
 	super._physics_process(delta)
 	if is_dead or model_animation_player == null:
 		return
+	if _skip_offscreen_locomotion(not active_action_clip.is_empty()):
+		return
 	var moving := Vector2(velocity.x, velocity.z).length_squared() > 0.1
 	_play_model_animation("Walk" if moving else "Idle")
 
@@ -62,6 +64,7 @@ func _setup_model_animations():
 			if clip != null:
 				clip.loop_mode = Animation.LOOP_LINEAR
 	model_animation_player.animation_finished.connect(_on_model_animation_finished)
+	_track_model_visibility(model_animation_player)
 	_play_model_animation("Idle")
 
 
@@ -75,6 +78,7 @@ func _play_model_animation(clip_key: String, action: bool = false):
 		return
 	var clip_name := str(model_clips[clip_key])
 	if action:
+		_resume_model_animation()
 		active_action_clip = clip_name
 		model_animation_player.play(clip_name, 0.12)
 		return
