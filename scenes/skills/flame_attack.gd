@@ -25,6 +25,9 @@ func _ready():
 	var range_multiplier := maxf(1.0, float(get_meta("range_multiplier", 1.0)))
 	var effect_range := maxf(0.1, float(get_meta("effect_range", 3.5)))
 	var length_multiplier := effect_range / 3.5
+	var hitbox := $CollisionShape3D.shape.duplicate() as BoxShape3D
+	hitbox.size *= HITBOX_RANGE_SCALE
+	$CollisionShape3D.shape = hitbox
 	scale = Vector3(0.5 * range_multiplier, 0.5 * range_multiplier, 0.2 * length_multiplier)
 	var tween = create_tween()
 	tween.tween_property(self, "scale", Vector3(2.5 * range_multiplier, 1.2 * range_multiplier, 2.8 * length_multiplier), lifetime * 0.7).set_trans(Tween.TRANS_QUAD)

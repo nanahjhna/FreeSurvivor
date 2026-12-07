@@ -1,24 +1,23 @@
-[gd_resource type="Resource" script_class="SkillData" format=3]
+﻿[gd_resource type="Resource" script_class="SkillData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="1_skill"]
-[ext_resource type="PackedScene" path="res://scenes/skills/flame_attack.tscn" id="2_effect"]
+[ext_resource type="PackedScene" path="res://scenes/skills/defense_aura_effect.tscn" id="2_effect"]
 
 [resource]
 script = ExtResource("1_skill")
 id = "Sword_And_Shield_Casting"
-display_name = "검과 방패 시전"
-description = "검과 방패를 들어 마법 공격력에 비례한 보호막을 얻고 전방에 마법 충격을 발생시킵니다. 보호막은 3초 후 해제됩니다."
-icon = "✨"
-cooldown = 6.5
-damage_ratio = 1.6
-range = 7.5
-cast_type = "flame"
+display_name = "수호의 오오라"
+description = "발밑에 붉은 오오라를 펼쳐 일정 시간 방어력을 높입니다."
+icon = "🛡️"
+cooldown = 12.0
+damage_ratio = 0.0
+range = 1.0
+cast_type = "buff"
 animation_key = "Sword_And_Shield_Casting"
-impact_delay = 0.6
-bonus_type = "magic"
+impact_delay = 0.2
+bonus_type = "area"
 effect_scene = ExtResource("2_effect")
-uses_magic_power = true
-shield_magic_ratio = 1.0
-shield_duration = 3.0
+defense_buff_ratio = 0.5
+defense_buff_duration = 6.0
 implemented = true
 support_status = "animation_skill"

@@ -1,11 +1,15 @@
 extends Area3D
 class_name SkillEffectBase
 
+const HITBOX_RANGE_SCALE: float = 0.5
+
 var damage_source := "other"
 
-func hit_target(body: Node, amount: float, critical: bool) -> void:
+func hit_target(body: Node, amount: float, critical: bool, knockback_direction: Vector3 = Vector3.ZERO, knockback_distance: float = 0.0, knockback_duration: float = 0.0) -> void:
 	if body is BaseMonster:
 		body.take_damage(amount, critical, damage_source)
+		if knockback_distance > 0.0 and knockback_duration > 0.0:
+			body.apply_knockback(knockback_direction, knockback_distance, knockback_duration)
 	elif body.has_method("take_damage"):
 		body.call("take_damage", amount, critical)
 

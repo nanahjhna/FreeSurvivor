@@ -326,7 +326,7 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 	# Keep the explanation visible even on narrow mobile layouts. A Label with
 	# autowrap can otherwise report a zero-height minimum while its parent VBox
 	# is measuring the popup, making the description look like it was omitted.
-	var normalized_body := UiStyle.single_line_text(body).strip_edges()
+	var normalized_body := body.replace("\r\n", "\n").replace("\r", "\n").strip_edges()
 	_detail_body.text = normalized_body if not normalized_body.is_empty() else "설명이 등록되지 않았습니다."
 	_detail_body.visible = true
 	for child in _detail_rows.get_children():
@@ -335,21 +335,17 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 	for entry in details:
 		if not entry is Dictionary:
 			continue
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		row.custom_minimum_size.y = 26.0
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 1)
 		var label := UiStyle.make_label(str(entry.get("label", "")), 16, UiStyle.IVORY)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(label)
 		var value := UiStyle.make_label(str(entry.get("value", "")), 13, UiStyle.GOLD_BRIGHT)
-		# Keep the highlighted value column on one line. The old 112px column
-		# forced formulas and stat summaries to wrap into tall yellow stacks.
-		value.custom_minimum_size.x = 176.0
-		value.size_flags_horizontal = Control.SIZE_SHRINK_END
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		value.autowrap_mode = TextServer.AUTOWRAP_OFF
-		value.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		value.max_lines_visible = 3
+		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.add_child(value)
 		_detail_rows.add_child(row)
 	_detail_rows.visible = not details.is_empty()
@@ -358,7 +354,7 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 		# Size the details area from its rows so the complete calculation stays
 		# on the popup instead of requiring a user scroll on portrait phones.
 		var row_count := _detail_rows.get_child_count()
-		_detail_scroll.custom_minimum_size.y = maxf(48.0, float(row_count * 28)) if _detail_rows.visible else 0.0
+		_detail_scroll.custom_minimum_size.y = maxf(48.0, float(row_count * 42)) if _detail_rows.visible else 0.0
 		_detail_scroll.scroll_vertical = 0
 	_detail_root.visible = true
 	_detail_root.move_to_front()
@@ -368,7 +364,6 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 		return
 	UiStyle.polish_popup_in(_detail_panel, _detail_root.get_child(0) as Control)
 	UiStyle.play_sfx("ui_confirm", -3.0)
-
 func _build_detail_popup() -> void:
 	_detail_root = Control.new()
 	_detail_root.name = "DetailPopup"
@@ -422,8 +417,15 @@ func _build_detail_popup() -> void:
 	_detail_title = UiStyle.make_title("능력치 설명", 22)
 	_detail_title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(26))
 	_detail_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_title.max_lines_visible = 2
+	_detail_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_column.add_child(_detail_title)
 	_detail_subtitle = UiStyle.make_label("", 16, UiStyle.GOLD_BRIGHT)
+	_detail_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_subtitle.max_lines_visible = 2
+	_detail_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_column.add_child(_detail_subtitle)
 	UiStyle.divider(box)
 	var description_heading := UiStyle.make_label("설명", 14, UiStyle.GOLD_BRIGHT)
@@ -595,7 +597,7 @@ func confirm_with_cancel(title: String, body: String, on_confirm: Callable, on_c
 	_confirm_cancel_button.text = "취소"
 	_confirm_accept_button.text = "확인"
 	_confirm_title.text = title
-	_confirm_body.text = UiStyle.single_line_text(body)
+	_confirm_body.text = body.replace("\r\n", "\n").replace("\r", "\n").strip_edges()
 	_confirm_callback = on_confirm
 	_confirm_cancel_callback = on_cancel
 	_fit_feedback_layout()

@@ -35,6 +35,8 @@ extends Resource
 ## Optional temporary shield granted when the skill starts, based on magic power.
 @export var shield_magic_ratio: float = 0.0
 @export_range(0.0, 10.0, 0.1) var shield_duration: float = 0.0
+@export_range(0.0, 10.0, 0.05) var defense_buff_ratio: float = 0.0
+@export_range(0.0, 30.0, 0.1) var defense_buff_duration: float = 0.0
 ## Optional effect timings for a combo skill, measured from cast start.
 @export var effect_sequence_delays: PackedFloat32Array = PackedFloat32Array()
 ## Optional per-effect damage ratios for a combo skill.
@@ -52,6 +54,8 @@ extends Resource
 @export var spread_radians: float = 0.0
 @export var projectile_pierce: int = 1
 @export_range(0.25, 3.0, 0.05) var wave_width_multiplier: float = 1.0
+@export_range(0.0, 20.0, 0.1) var knockback_distance: float = 0.0
+@export_range(0.0, 2.0, 0.01) var knockback_duration: float = 0.0
 ## Minimum nearby enemies required before auto battle considers an area skill.
 @export var auto_min_targets: int = 2
 ## Optional weight used by the auto-battle utility score. Slot defaults are used when zero.
@@ -85,6 +89,8 @@ func to_game_dictionary() -> Dictionary:
 		"dash_duration": dash_duration,
 		"shield_magic_ratio": shield_magic_ratio,
 		"shield_duration": shield_duration,
+		"defense_buff_ratio": defense_buff_ratio,
+		"defense_buff_duration": defense_buff_duration,
 		"effect_sequence_delays": effect_sequence_delays,
 		"effect_sequence_damage_ratios": effect_sequence_damage_ratios,
 		"bonus_type": bonus_type,
@@ -98,6 +104,8 @@ func to_game_dictionary() -> Dictionary:
 		"spread_radians": spread_radians,
 		"projectile_pierce": projectile_pierce,
 		"wave_width_multiplier": wave_width_multiplier,
+		"knockback_distance": knockback_distance,
+		"knockback_duration": knockback_duration,
 		"auto_min_targets": auto_min_targets,
 		"auto_priority": auto_priority,
 		"heal_ratio": heal_ratio,

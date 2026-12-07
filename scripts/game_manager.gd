@@ -25,7 +25,6 @@ var boss_defeated_count: int = 0
 var boss_decision_pending: bool = false
 var boss_reward_multiplier: float = 1.0
 var next_boss_time: float = FIRST_BOSS_TIME
-var starting_draft_picks: int = 0
 var level_card_picks: int = 0
 var growth_return := "select"
 var _growth_overlay: CanvasLayer
@@ -122,7 +121,6 @@ func go_to_title():
 func _prepare_title() -> void:
 	if current_location == Location.BATTLE:
 		GameData.end_survival_run()
-	starting_draft_picks = 0
 	level_card_picks = 0
 	GameData.save_to_disk()
 	_set_playing_location(Location.TITLE)
@@ -205,7 +203,6 @@ func go_to_lobby():
 func _prepare_lobby() -> void:
 	if current_location == Location.BATTLE:
 		GameData.end_survival_run()
-	starting_draft_picks = 0
 	level_card_picks = 0
 	GameData.save_to_disk()
 	_set_playing_location(Location.LOBBY)
@@ -254,7 +251,6 @@ func _prepare_battle(stage_id: String) -> void:
 	GameData.current_selected_stage_id = normalized_stage_id
 	var stage_info: Dictionary = GameData.stages.get(normalized_stage_id, GameData.stages["stage_1"])
 	GameData.begin_survival_run()
-	starting_draft_picks = 10
 	level_card_picks = 0
 	dungeon_gold = 0
 	run_settled = false
@@ -414,5 +410,19 @@ func _is_battle_player_dead() -> bool:
 
 func restart():
 	var scene := get_tree().current_scene
-	if scene != null:
-		SceneTransition.change_scene(scene.scene_file_path, _prepare_battle.bind(GameData.current_selected_stage_id))
+	if scene == null:
+		return
+	if SceneTransition.is_transitioning or not _pending_battle_entry_id.is_empty():
+		return
+	if not GameData.can_enter_dungeon():
+		UiFeedback.show_error("플레이 코인이 부족합니다. 코인 회복을 기다리거나 광고로 충전해 주세요.")
+		return
+	var target_id := GameData.normalize_stage_id(GameData.current_selected_stage_id)
+	var scene_path := scene.scene_file_path
+	var transaction_id := "restart:%s:%d" % [target_id, Time.get_ticks_msec()]
+	if not GameData.begin_battle_entry_transaction(transaction_id):
+		UiFeedback.show_error("입장 코인을 저장하지 못해 다시 시작하지 못했습니다.")
+		return
+	_pending_battle_entry_id = transaction_id
+	_pending_battle_target_path = scene_path
+	SceneTransition.change_scene(scene_path, _prepare_battle.bind(target_id))

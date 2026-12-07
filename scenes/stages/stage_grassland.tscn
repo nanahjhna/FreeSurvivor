@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="7_pause"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_over_screen.tscn" id="8_over"]
 [ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="9_vic"]
+[ext_resource type="PackedScene" path="res://scenes/ui/boss_decision_panel.tscn" id="10_boss_decision"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_stage"]
 sky_top_color = Color(0.35, 0.65, 0.95, 1)
@@ -110,3 +111,5 @@ script = ExtResource("3_skills")
 [node name="GameOverScreen" parent="." unique_id=1314248047 instance=ExtResource("8_over")]
 
 [node name="VictoryScreen" parent="." unique_id=1271140102 instance=ExtResource("9_vic")]
+
+[node name="BossDecisionPanel" parent="." instance=ExtResource("10_boss_decision")]

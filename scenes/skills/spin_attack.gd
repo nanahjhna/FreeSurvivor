@@ -37,7 +37,7 @@ func _ready():
 	var effect_range := maxf(0.1, float(get_meta("effect_range", 4.2)))
 	var size_multiplier := effect_range / 4.2
 	var shape := hitbox.shape.duplicate() as CylinderShape3D
-	shape.radius = effect_range
+	shape.radius = effect_range * HITBOX_RANGE_SCALE
 	hitbox.shape = shape
 	mesh.scale = Vector3(0.2 * size_multiplier, 1.0, 0.2 * size_multiplier)
 	var tween = create_tween()

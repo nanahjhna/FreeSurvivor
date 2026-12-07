@@ -14,8 +14,6 @@ var current_upgrades: Array[Dictionary] = []
 var last_level: int = 1
 var rerolls_left: int = 0
 var reroll_button: Button
-var recommend_button: Button
-var is_start_draft: bool = false
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -49,27 +47,16 @@ func _ready():
 	reroll_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiStyle.apply_button(reroll_button)
 	reroll_button.pressed.connect(_on_reroll_pressed)
-	recommend_button = Button.new()
-	recommend_button.text = "추천 자동선택"
-	recommend_button.custom_minimum_size = Vector2(0, 42)
-	recommend_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	MobileChrome.style_screen_primary_action(recommend_button)
-	recommend_button.pressed.connect(_on_recommend_pressed)
 	var action_row := HBoxContainer.new()
 	action_row.name = "CardActionRow"
 	action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	action_row.add_theme_constant_override("separation", 8)
-	action_row.add_child(recommend_button)
 	action_row.add_child(reroll_button)
 	$CenterContainer/VBoxContainer.add_child(action_row)
 	GameManager.state_changed.connect(_on_game_state_changed)
 	_apply_layout()
 	get_viewport().size_changed.connect(_apply_layout)
-	if GameManager.starting_draft_picks > 0:
-		is_start_draft = true
-		GameManager.enter_level_up()
-
 func _on_game_state_changed(new_state):
 	if new_state == GameManager.GameState.LEVEL_UP:
 		show_upgrades()
@@ -84,11 +71,9 @@ func show_upgrades():
 			if int(skill.unlock_level) == level:
 				learned.append(str(skill.name))
 	last_level = GameData.player_level
-	title_label.text = "증강 선택"
+	title_label.text = "홀수 레벨 증강 선택"
 	subtitle.text = "카드 한 장을 고르세요"
-	if is_start_draft:
-		title_label.text = "시작 카드 · %d / 10" % (11 - GameManager.starting_draft_picks)
-	elif GameManager.level_card_picks > 1:
+	if GameManager.level_card_picks > 1:
 		title_label.text += " · 남은 선택 %d회" % GameManager.level_card_picks
 	if not learned.is_empty():
 		subtitle.text += " · 습득 %s" % " · ".join(learned)
@@ -97,9 +82,8 @@ func show_upgrades():
 	reroll_button.text = "↻  다시 뽑기 · %d회" % rerolls_left
 	current_upgrades = GameData.get_random_upgrades(3)
 	if current_upgrades.is_empty():
-		_finish_exhausted_draft()
+		_finish_without_upgrades()
 		return
-	recommend_button.visible = true
 	_render_cards()
 
 func _render_cards():
@@ -143,30 +127,12 @@ func _on_reroll_pressed():
 	reroll_button.text = "↻  다시 뽑기 · %d회" % rerolls_left
 	current_upgrades = GameData.get_random_upgrades(3)
 	if current_upgrades.is_empty():
-		_finish_exhausted_draft()
+		_finish_without_upgrades()
 		return
 	_render_cards()
 
-func _on_recommend_pressed() -> void:
-	if not visible or GameManager.current_state != GameManager.GameState.LEVEL_UP:
-		return
-	# 한 번 누르면 현재 레벨업에서 남은 선택을 모두 추천 카드로 처리합니다.
-	# 각 적용 뒤 show_upgrades()가 새 카드를 만들기 때문에 매 선택마다
-	# 추천 점수를 다시 계산하며, 시작 카드 10장도 같은 흐름으로 처리됩니다.
-	var safety := 0
-	while visible \
-			and GameManager.current_state == GameManager.GameState.LEVEL_UP \
-			and not current_upgrades.is_empty() \
-			and (GameManager.starting_draft_picks > 0 or GameManager.level_card_picks > 0):
-		_apply_upgrade_at(_top_recommendation_index())
-		safety += 1
-		if safety >= 32:
-			break
-
-func _finish_exhausted_draft() -> void:
-	GameManager.starting_draft_picks = 0
+func _finish_without_upgrades() -> void:
 	GameManager.level_card_picks = 0
-	is_start_draft = false
 	hide()
 	GameManager.exit_level_up.call_deferred()
 
@@ -274,11 +240,8 @@ func _apply_layout():
 	cards_container.columns = 1
 	card_width = floorf(target_width - 16)
 	cards_scroll.custom_minimum_size.x = target_width
-	var action_button_width := maxf(0.0, floorf((target_width - 8.0) * 0.5))
-	if recommend_button != null:
-		recommend_button.custom_minimum_size.x = action_button_width
 	if reroll_button != null:
-		reroll_button.custom_minimum_size.x = action_button_width
+		reroll_button.custom_minimum_size.x = target_width
 	for child in cards_container.get_children():
 		(child as Control).custom_minimum_size.x = card_width
 	_fit_card_heights.call_deferred()
@@ -301,20 +264,18 @@ func _apply_upgrade_at(index: int):
 	if index < 0 or index >= current_upgrades.size():
 		return
 	var selected_upgrade: Dictionary = current_upgrades[index]
+	var selected_name := str(selected_upgrade.get("name", "강화"))
 	var category := SurvivalCardDatabase.get_category(str(selected_upgrade.get("stat", "")))
 	UiFeedback.show_augment_selection_fx(
-		str(selected_upgrade.get("name", "강화")),
+		selected_name,
 		UiStyle.category_tint(category)
 	)
 	GameAudio.play_assigned_feedback()
 	GameData.apply_upgrade(selected_upgrade)
-	if is_start_draft:
-		GameManager.starting_draft_picks = maxi(0, GameManager.starting_draft_picks - 1)
-		if GameManager.starting_draft_picks > 0:
-			show_upgrades()
-			return
-		is_start_draft = false
-	elif GameManager.level_card_picks > 0:
+	var player := get_tree().get_first_node_in_group("player") as PlayerCharacter
+	if player != null:
+		player.show_combat_subtitle("%s 강화!" % selected_name, Color(1.0, 0.82, 0.22))
+	if GameManager.level_card_picks > 0:
 		GameManager.level_card_picks -= 1
 	if GameManager.level_card_picks > 0:
 		show_upgrades()

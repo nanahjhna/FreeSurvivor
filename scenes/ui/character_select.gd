@@ -54,12 +54,13 @@ var preview_player: PlayerCharacter
 var preview_camera: Camera3D
 var preview_visual: Node3D
 var preview_model_label: Label
-# Roster card model framing: keep the full body visible while filling more of the card.
-const CARD_CAMERA_SIZE := 2.15
+# Roster card model framing. A wider orthographic span keeps the full body
+# and draws the character smaller inside the tall selection card.
+const CARD_CAMERA_SIZE := 12.6
 const CARD_CAMERA_TARGET_Y := 1.45
-const PREVIEW_CAMERA_SIZE := 2.5
-const PREVIEW_CAMERA_TARGET_Y := 1.35
-const PREVIEW_DEFAULT_ZOOM := 1.12
+const PREVIEW_CAMERA_SIZE := 3.8
+const PREVIEW_CAMERA_TARGET_Y := 1.5
+const PREVIEW_DEFAULT_ZOOM := 1.0
 var preview_zoom: float = PREVIEW_DEFAULT_ZOOM
 const PREVIEW_ZOOM_MIN := 0.55
 const PREVIEW_ZOOM_MAX := 1.55
@@ -265,7 +266,10 @@ func _show_intro() -> void:
 	detail_combat_summary = UiStyle.make_label("", 14, UiStyle.IVORY)
 	detail_combat_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail_combat_summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_combat_summary.autowrap_mode = TextServer.AUTOWRAP_OFF
+	detail_combat_summary.max_lines_visible = 1
 	detail_combat_summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	detail_combat_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary_card.add_child(detail_combat_summary)
 	var attr_grid := GridContainer.new()
 	attr_grid.columns = 3
@@ -1139,14 +1143,20 @@ func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	detail_level_label = UiStyle.make_label("", 14 if portrait else 17, UiStyle.GOLD_BRIGHT)
 	detail_level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail_name_row.add_child(detail_level_label)
+	detail_name_row.add_theme_constant_override("separation", 6)
 	detail_name = UiStyle.make_title("", 24 if portrait else 31)
-	detail_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_name.custom_minimum_size.x = 64.0 if portrait else 86.0
+	detail_name.size_flags_horizontal = Control.SIZE_FILL
+	detail_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	detail_name.max_lines_visible = 1
 	detail_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	detail_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail_name_row.add_child(detail_name)
 	detail_subtitle = UiStyle.make_label("", 13 if portrait else 16, UiStyle.GOLD_BRIGHT if portrait else UiStyle.MUTED)
 	detail_subtitle.visible = false
-	detail_subtitle.size_flags_horizontal = Control.SIZE_SHRINK_END
+	detail_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_subtitle.autowrap_mode = TextServer.AUTOWRAP_OFF
+	detail_subtitle.max_lines_visible = 1
 	detail_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	detail_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail_name_row.add_child(detail_subtitle)
@@ -1262,6 +1272,9 @@ func _show_stat_info(stat_name: String) -> void:
 func _add_feedback(layout: VBoxContainer, text: String) -> Label:
 	var label := UiStyle.make_label(text, 13, UiStyle.MUTED)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.max_lines_visible = 2
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	layout.add_child(label)
 	return label
 
@@ -1376,13 +1389,17 @@ func _build_character_card(character: CharacterData, icon: String, display_name:
 	stack.add_child(_build_card_model_slot())
 	var name_label := UiStyle.make_label("%s LV.%d  %s" % [icon, level, display_name], 13, MobileChrome.TEXT)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.clip_text = true
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.max_lines_visible = 2
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(name_label)
 	if not subtitle.is_empty():
 		var role_label := UiStyle.make_label(subtitle, 12, MobileChrome.MUTED)
 		role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		role_label.clip_text = true
+		role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		role_label.max_lines_visible = 2
+		role_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		role_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stack.add_child(role_label)
 	return button
@@ -1437,11 +1454,8 @@ func _build_card_model_slot() -> SubViewportContainer:
 	viewport.add_child(floor)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	# The card is intentionally tall on portrait screens. Widen the
-	# orthographic span substantially so the full character reads as a small
-	# roster thumbnail instead of filling and cropping the card.
-	camera.size = clampf(CARD_CAMERA_SIZE * 3.9, 8.0, 8.8)
-	camera.look_at_from_position(Vector3(0.6, 1.7, 4.2), Vector3(0, CARD_CAMERA_TARGET_Y, 0))
+	camera.size = CARD_CAMERA_SIZE
+	camera.look_at_from_position(Vector3(0.0, 1.9, 5.0), Vector3(0, PREVIEW_CAMERA_TARGET_Y, 0))
 	viewport.add_child(camera)
 	camera.make_current()
 	return host
@@ -1471,7 +1485,10 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 	card_player.process_mode = Node.PROCESS_MODE_INHERIT
 	card_player.is_combat_enabled = false
 	viewport.add_child(card_player)
+	card_player.position.y = 0.0
 	card_player.set_character_appearance(character.id)
+	if is_instance_valid(card_player.character_model):
+		card_player.character_model.scale *= character.roster_preview_scale
 	# The first appearance assignment can instantiate a GLB and its animation
 	# tree one frame after the card enters the scene. Keep the viewport updating
 	# while those transforms settle instead of capturing the initial partial pose.
@@ -1482,7 +1499,7 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 		return
 	var visual := card_player.get_node_or_null("VisualRoot") as Node3D
 	if visual != null:
-		visual.rotation.y = deg_to_rad(28.0) if character.id in ["archer", "char01"] else 0.0
+		visual.rotation.y = 0.0
 	var animation_player: AnimationPlayer = card_player.model_animation_player
 	if is_instance_valid(animation_player):
 		var idle_clip := str(card_player.model_clips.get("Idle", ""))
@@ -1607,7 +1624,7 @@ func _update_selected_profile():
 		detail_progress.text = ""
 		detail_progress_block.visible = false
 	else:
-		detail_progress.text = "최고 생존 시간 %s · 최고 서바이벌 레벨 %d · 총 플레이 시간 %s · 마지막 접속 %s" % [
+		detail_progress.text = "최고 생존 시간 %s · 최고 서바이벌 레벨 %d\n총 플레이 시간 %s · 마지막 접속 %s" % [
 			_format_survival_time(float(profile.get("best_survival_time", 0.0))), int(profile.get("best_survival_level", 1)),
 			_format_play_time(int(profile.get("play_time_seconds", 0))), str(profile.get("last_played_at", "아직 접속하지 않음"))]
 	_set_preview_class(class_id, class_data)
@@ -1699,6 +1716,9 @@ func _build_preview(parent: Control):
 	preview_model_label.offset_bottom = 32.0
 	preview_model_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	preview_model_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	preview_model_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	preview_model_label.max_lines_visible = 2
+	preview_model_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	preview_model_label.z_index = 15
 	preview_model_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	preview_frame.add_child(preview_model_label)
@@ -1792,7 +1812,10 @@ func _set_preview_class(class_id: String, character: Dictionary):
 	var fallback := GameData.get_class_template_data(class_id)
 	var color_value: Variant = character.get("color", fallback.get("color", Color(0.25, 0.55, 0.9)))
 	preview_player.set_character_appearance(class_id)
+	var preview_character_data := CharacterRegistry.get_by_id(class_id)
 	if is_instance_valid(preview_player.character_model):
+		if preview_character_data != null:
+			preview_player.character_model.scale *= preview_character_data.detail_preview_scale
 		preview_player.character_model.visible = true
 	if is_instance_valid(preview_visual):
 		preview_visual.visible = true

@@ -1,87 +1,88 @@
 [gd_scene format=3 uid="uid://bfmjpicdawa2o"]
 
-[ext_resource type="Script" path="res://scenes/ui/title_screen.gd" id="1_title"]
+[ext_resource type="Script" uid="uid://b6q3y4rnbkvlh" path="res://scenes/ui/title_screen.gd" id="1_title"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_ui.tscn" id="2_settings"]
 
 [sub_resource type="SystemFont" id="SystemFont_title"]
 font_names = PackedStringArray("Georgia", "Times New Roman", "Noto Serif", "Arial Black", "Verdana", "Noto Sans")
 font_weight = 900
 
-[node name="TitleScreen" type="Control"]
+[node name="TitleScreen" type="Control" unique_id=1173909135]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("1_title")
 
-[node name="Center" type="MarginContainer" parent="."]
-anchors_preset = 15
+[node name="Center" type="MarginContainer" parent="." unique_id=1835034631]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 
-[node name="VBox" type="VBoxContainer" parent="Center"]
+[node name="VBox" type="VBoxContainer" parent="Center" unique_id=16270477]
 layout_mode = 2
 
-[node name="TitleGroup" type="VBoxContainer" parent="Center/VBox"]
+[node name="TitleGroup" type="VBoxContainer" parent="Center/VBox" unique_id=1989140508]
 layout_mode = 2
 theme_override_constants/separation = -18
 
-[node name="MainTitle" type="Label" parent="Center/VBox/TitleGroup"]
+[node name="MainTitle" type="Label" parent="Center/VBox/TitleGroup" unique_id=457565982]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.75, 0.33, 1)
-theme_override_colors/font_outline_color = Color(0.20, 0.073, 0.118, 1)
 theme_override_colors/font_shadow_color = Color(0.12, 0.05, 0.16, 1)
+theme_override_colors/font_outline_color = Color(0.2, 0.073, 0.118, 1)
 theme_override_constants/shadow_offset_y = 8
 theme_override_constants/outline_size = 12
 theme_override_fonts/font = SubResource("SystemFont_title")
 text = "FREE"
 horizontal_alignment = 1
 
-[node name="SecondTitle" type="Label" parent="Center/VBox/TitleGroup"]
+[node name="SecondTitle" type="Label" parent="Center/VBox/TitleGroup" unique_id=357262058]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.81, 0.91, 1, 1)
-theme_override_colors/font_outline_color = Color(0.13, 0.11, 0.26, 1)
 theme_override_colors/font_shadow_color = Color(0.085, 0.052, 0.17, 1)
+theme_override_colors/font_outline_color = Color(0.13, 0.11, 0.26, 1)
 theme_override_constants/shadow_offset_y = 8
 theme_override_constants/outline_size = 11
 theme_override_fonts/font = SubResource("SystemFont_title")
 text = "SURVIVOR"
 horizontal_alignment = 1
 
-[node name="Spacer" type="Control" parent="Center/VBox"]
-layout_mode = 2
+[node name="Spacer" type="Control" parent="Center/VBox" unique_id=1421599708]
 custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
 
-[node name="Buttons" type="VBoxContainer" parent="Center/VBox"]
+[node name="Buttons" type="VBoxContainer" parent="Center/VBox" unique_id=1671075670]
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 9
 
-[node name="StartBtn" type="Button" parent="Center/VBox/Buttons"]
+[node name="StartBtn" type="Button" parent="Center/VBox/Buttons" unique_id=701242090]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 
-[node name="SettingsBtn" type="Button" parent="Center/VBox/Buttons"]
+[node name="SettingsBtn" type="Button" parent="Center/VBox/Buttons" unique_id=721760960]
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 
-[node name="QuitBtn" type="Button" parent="Center/VBox/Buttons"]
+[node name="QuitBtn" type="Button" parent="Center/VBox/Buttons" unique_id=431840733]
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 
-[node name="BottomLeft" type="MarginContainer" parent="."]
-anchors_preset = 2
+[node name="BottomLeft" type="MarginContainer" parent="." unique_id=2085022599]
+layout_mode = 0
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_top = -38.0
 offset_right = 100.0
 mouse_filter = 2
 
-[node name="VersionLabel" type="Label" parent="BottomLeft"]
+[node name="VersionLabel" type="Label" parent="BottomLeft" unique_id=1765664282]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.64, 0.56, 1)
 theme_override_font_sizes/font_size = 18
 
-[node name="SettingsUI" parent="." instance=ExtResource("2_settings")]
+[node name="SettingsUI" parent="." unique_id=1146394435 instance=ExtResource("2_settings")]
 
 [connection signal="pressed" from="Center/VBox/Buttons/StartBtn" to="." method="_on_start_btn_pressed"]
 [connection signal="pressed" from="Center/VBox/Buttons/SettingsBtn" to="." method="_on_settings_btn_pressed"]

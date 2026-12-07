@@ -26,6 +26,8 @@ var card_statuses: Dictionary = {}
 var damage_popup_cooldown: float = 0.0
 var hit_flash_cooldown: float = 0.0
 var hit_burst_cooldown: float = 0.0
+var knockback_velocity := Vector3.ZERO
+var knockback_remaining := 0.0
 
 @onready var visual_root: Node3D = $VisualRoot
 
@@ -94,7 +96,13 @@ func _update_movement(delta: float):
 		else:
 			rotation.y = lerp_angle(rotation.y, target_rot, 8.0 * delta)
 	
-	if dist > attack_range:
+	if knockback_remaining > 0.0:
+		knockback_remaining = maxf(0.0, knockback_remaining - delta)
+		velocity.x = knockback_velocity.x
+		velocity.z = knockback_velocity.z
+		if knockback_remaining <= 0.0:
+			knockback_velocity = Vector3.ZERO
+	elif dist > attack_range:
 		var dir = to_target.normalized()
 		velocity.x = dir.x * move_speed
 		velocity.z = dir.z * move_speed
@@ -114,6 +122,16 @@ func _update_movement(delta: float):
 		velocity.y = 0.0
 	
 	move_and_slide()
+
+func apply_knockback(direction: Vector3, distance: float, duration: float) -> void:
+	if is_dead or distance <= 0.0 or duration <= 0.0:
+		return
+	var flat := direction
+	flat.y = 0.0
+	if flat.length_squared() <= 0.0001:
+		return
+	knockback_velocity = flat.normalized() * (distance / duration)
+	knockback_remaining = duration
 
 func perform_attack():
 	can_attack = false
@@ -200,8 +218,9 @@ func die():
 	if death_sfx and death_sfx.has_method("play_3d"):
 		death_sfx.play_3d("boss_defeat" if is_boss else "enemy_death", global_position, -4.0)
 	var boss_reward_multiplier := float(get_meta("boss_reward_multiplier", 1.0)) if is_boss else 1.0
+	var elite_reward_multiplier := float(get_meta("elite_reward_multiplier", 1.0))
 	var gold_drop := int(monster_definition.get("gold", 25))
-	GameManager.add_dungeon_gold(int(round(gold_drop * (1.0 + GameData.get_survival_bonus("gold")) * boss_reward_multiplier)))
+	GameManager.add_dungeon_gold(int(round(gold_drop * (1.0 + GameData.get_survival_bonus("gold")) * boss_reward_multiplier * elite_reward_multiplier)))
 	GameData.record_monster_kill(monster_id)
 	var player := get_tree().get_first_node_in_group("player")
 	if player and player.has_method("on_monster_killed"):
@@ -229,6 +248,7 @@ func _spawn_xp_gem():
 		var boss_bonus := 1.0 + GameData.get_survival_bonus("boss_xp") if is_boss else 1.0
 		if is_boss:
 			boss_bonus *= float(get_meta("boss_reward_multiplier", 1.0))
+		boss_bonus *= float(get_meta("elite_reward_multiplier", 1.0))
 		gem.xp_value = int(round(xp_value * 8 * boss_bonus))
 		gem.gold_reward = 0
 		gem.lifetime_seconds = 45.0

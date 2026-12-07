@@ -135,7 +135,9 @@ func _can_start_touch(viewport_position: Vector2) -> bool:
 func _gameplay_input_enabled() -> bool:
 	if _input_suppressed or get_tree().paused:
 		return false
-	return not use_combat_layout or GameManager.current_state == GameManager.GameState.PLAYING
+	# A movement control is valid only during active combat. This guard also
+	# protects any future scene that instantiates the D-pad outside hud.gd.
+	return GameManager.current_state == GameManager.GameState.PLAYING
 
 func _touch_is_over_exclusion(viewport_position: Vector2) -> bool:
 	for control in _touch_exclusion_controls:

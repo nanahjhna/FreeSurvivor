@@ -756,17 +756,110 @@ static func attention_button(diameter: float = 30.0) -> Button:
 	bind_press_feedback(button)
 	return button
 
-## Adds a persistent, low-noise call-to-action state to an existing button.
-## A red `!` badge is attached to the button so it remains visible on narrow
-## mobile layouts without changing the surrounding layout.
+	## Adds a persistent call-to-action state with a ring, pointer, and compact badge.
+	## The original button styles, colors, tooltip, and modulate are restored on exit.
 static func set_attention(button: Button, active: bool, marker_text: String = "!", tooltip: String = "") -> void:
 	if button == null:
 		return
 	var badge := button.get_node_or_null("AttentionBadge") as PanelContainer
+	var ring := button.get_node_or_null("AttentionRing") as Panel
+	var pointer := button.get_node_or_null("AttentionPointer") as PanelContainer
 	var legacy_arrow := button.get_node_or_null("AttentionArrow") as Label
 	if active:
+		if not button.has_meta("_attention_base_styles"):
+			var base_styles: Dictionary = {}
+			for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+				base_styles[state] = button.get_theme_stylebox(state, "Button")
+			button.set_meta("_attention_base_styles", base_styles)
+			button.set_meta("_attention_base_colors", {
+				"font_color": button.get_theme_color("font_color", "Button"),
+				"font_hover_color": button.get_theme_color("font_hover_color", "Button"),
+				"font_pressed_color": button.get_theme_color("font_pressed_color", "Button"),
+				"font_focus_color": button.get_theme_color("font_focus_color", "Button"),
+				"font_disabled_color": button.get_theme_color("font_disabled_color", "Button"),
+			})
+			button.set_meta("_attention_base_tooltip", button.tooltip_text)
+			button.set_meta("_attention_base_modulate", button.modulate)
+		if not tooltip.is_empty():
+			button.tooltip_text = tooltip
+		button.modulate = Color.WHITE
+		# Promote the target to a bright CTA instead of tinting the whole button red.
+		var normal := frame(Color("#e3a13a"), Color("#ffe29a"), 11, 2)
+		var hover := frame(Color("#f1b653"), Color("#fff0bd"), 11, 2)
+		var pressed := frame(Color("#c98225"), Color("#ffd477"), 11, 2)
+		var focus := frame(Color("#e3a13a"), Color("#fff4c7"), 11, 2)
+		var disabled := frame(Color("#8b672f"), Color("#b99b62"), 11, 2)
+		for style in [normal, hover, pressed, focus, disabled]:
+			style.shadow_color = Color(1.0, 0.58, 0.12, 0.26)
+			style.shadow_size = 7
+			style.shadow_offset = Vector2(0, 2)
+		button.add_theme_stylebox_override("normal", normal)
+		button.add_theme_stylebox_override("hover", hover)
+		button.add_theme_stylebox_override("pressed", pressed)
+		button.add_theme_stylebox_override("focus", focus)
+		button.add_theme_stylebox_override("disabled", disabled)
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			button.add_theme_color_override(state, IVORY)
+		button.add_theme_color_override("font_disabled_color", Color("#f5e5c0"))
 		if legacy_arrow != null:
 			legacy_arrow.hide()
+		# A soft ring pulses around the button; the button itself stays readable.
+		if ring == null:
+			ring = Panel.new()
+			ring.name = "AttentionRing"
+			ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			ring.offset_left = -8.0
+			ring.offset_top = -7.0
+			ring.offset_right = 8.0
+			ring.offset_bottom = 7.0
+			ring.z_index = -1
+			ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var ring_style := frame(Color(1.0, 0.68, 0.18, 0.05), Color(1.0, 0.73, 0.25, 0.86), 14, 2)
+			ring_style.shadow_color = Color(1.0, 0.55, 0.08, 0.34)
+			ring_style.shadow_size = 10
+			ring_style.shadow_offset = Vector2(0, 2)
+			ring.add_theme_stylebox_override("panel", ring_style)
+			button.add_child(ring)
+			ring.pivot_offset = button.size * 0.5
+		var old_ring_tween := button.get_meta("_attention_ring_tween", null) as Tween
+		if old_ring_tween != null and old_ring_tween.is_valid():
+			old_ring_tween.kill()
+		var ring_tween := ring.create_tween().set_loops()
+		ring_tween.tween_property(ring, "scale", Vector2(1.15, 1.15), 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		ring_tween.parallel().tween_property(ring, "modulate:a", 0.18, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		ring_tween.tween_property(ring, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		ring_tween.parallel().tween_property(ring, "modulate:a", 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		button.set_meta("_attention_ring_tween", ring_tween)
+		# A small capsule pointer makes the tap target explicit.
+		if pointer == null:
+			pointer = PanelContainer.new()
+			pointer.name = "AttentionPointer"
+			pointer.custom_minimum_size = Vector2(38, 24)
+			pointer.set_anchors_preset(Control.PRESET_CENTER_TOP)
+			pointer.offset_left = -19.0
+			pointer.offset_top = -31.0
+			pointer.offset_right = 19.0
+			pointer.offset_bottom = -7.0
+			pointer.z_index = 4
+			pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var pointer_style := frame(Color("#3b2b16"), Color("#ffd477"), 999, 1)
+			pointer_style.shadow_color = Color(1.0, 0.55, 0.08, 0.30)
+			pointer_style.shadow_size = 5
+			pointer.add_theme_stylebox_override("panel", pointer_style)
+			var pointer_label := make_label("▼", 15, IVORY)
+			pointer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pointer_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			pointer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pointer.add_child(pointer_label)
+			button.add_child(pointer)
+		var old_pointer_tween := button.get_meta("_attention_pointer_tween", null) as Tween
+		if old_pointer_tween != null and old_pointer_tween.is_valid():
+			old_pointer_tween.kill()
+		var pointer_tween := pointer.create_tween().set_loops()
+		pointer_tween.tween_property(pointer, "position:y", pointer.position.y + 4.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		pointer_tween.tween_property(pointer, "position:y", pointer.position.y, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		button.set_meta("_attention_pointer_tween", pointer_tween)
+		# Keep the exclamation as a compact secondary status marker.
 		if badge == null:
 			badge = attention_badge(30.0)
 			badge.name = "AttentionBadge"
@@ -776,47 +869,55 @@ static func set_attention(button: Button, active: bool, marker_text: String = "!
 			badge.offset_right = -8.0
 			badge.offset_bottom = 15.0
 			button.add_child(badge)
-		# The marker argument is kept for call-site compatibility; attention is
-		# intentionally standardized to an exclamation mark across every screen.
+		var badge_style := frame(EVENT, EVENT.lightened(0.18), 99, 1)
+		badge_style.content_margin_left = 0
+		badge_style.content_margin_top = 0
+		badge_style.content_margin_right = 0
+		badge_style.content_margin_bottom = 0
+		badge.add_theme_stylebox_override("panel", badge_style)
 		var badge_label := badge.get_child(0) as Label
 		if badge_label != null:
 			badge_label.text = "!"
+			badge_label.add_theme_color_override("font_color", Color.WHITE)
 		badge.show()
-		if not button.has_meta("_attention_base_colors"):
-			button.set_meta("_attention_base_colors", {
-				"font_color": button.get_theme_color("font_color", "Button"),
-				"font_hover_color": button.get_theme_color("font_hover_color", "Button"),
-				"font_pressed_color": button.get_theme_color("font_pressed_color", "Button"),
-				"font_focus_color": button.get_theme_color("font_focus_color", "Button"),
-			})
-		var base_colors: Dictionary = button.get_meta("_attention_base_colors", {})
-		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			button.add_theme_color_override(state, DANGER_EDGE)
-		button.add_theme_color_override("font_disabled_color", DANGER_EDGE.darkened(0.25))
-		if not tooltip.is_empty():
-			button.tooltip_text = tooltip
-		var previous_tween := button.get_meta("_attention_tween", null) as Tween
-		if previous_tween != null and previous_tween.is_valid():
-			previous_tween.kill()
-		var tween := button.create_tween().set_loops()
-		tween.tween_property(button, "modulate", Color(1.0, 0.68, 0.68), 0.55)
-		tween.tween_property(button, "modulate", Color.WHITE, 0.55)
-		button.set_meta("_attention_tween", tween)
+		var old_badge_tween := button.get_meta("_attention_badge_tween", null) as Tween
+		if old_badge_tween != null and old_badge_tween.is_valid():
+			old_badge_tween.kill()
+		var badge_tween := badge.create_tween().set_loops()
+		badge_tween.tween_property(badge, "scale", Vector2(1.06, 1.06), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		badge_tween.tween_property(badge, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		button.set_meta("_attention_badge_tween", badge_tween)
 		return
+	for tween_key in ["_attention_ring_tween", "_attention_pointer_tween", "_attention_badge_tween"]:
+		var tween := button.get_meta(tween_key, null) as Tween
+		if tween != null and tween.is_valid():
+			tween.kill()
+	if ring != null:
+		button.remove_child(ring)
+		ring.queue_free()
+	if pointer != null:
+		button.remove_child(pointer)
+		pointer.queue_free()
 	if badge != null:
+		badge.scale = Vector2.ONE
 		badge.hide()
 	if legacy_arrow != null:
 		legacy_arrow.hide()
-	var tween := button.get_meta("_attention_tween", null) as Tween
-	if tween != null and tween.is_valid():
-		tween.kill()
-	button.modulate = Color.WHITE
-	var base_colors: Dictionary = button.get_meta("_attention_base_colors", {})
-	if not base_colors.is_empty():
-		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			button.add_theme_color_override(state, base_colors.get(state, IVORY))
-		button.add_theme_color_override("font_disabled_color", MUTED)
-
+	button.modulate = button.get_meta("_attention_base_modulate", Color.WHITE)
+	if button.has_meta("_attention_base_styles"):
+		var base_styles: Dictionary = button.get_meta("_attention_base_styles", {})
+		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var original_style = base_styles.get(state, null)
+			if original_style is StyleBox:
+				button.add_theme_stylebox_override(state, original_style)
+			else:
+				button.remove_theme_stylebox_override(state)
+		var base_colors: Dictionary = button.get_meta("_attention_base_colors", {})
+		if not base_colors.is_empty():
+			for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+				button.add_theme_color_override(state, base_colors.get(state, IVORY))
+		if button.has_meta("_attention_base_tooltip"):
+			button.tooltip_text = str(button.get_meta("_attention_base_tooltip", ""))
 static func make_panel(bg: Color = INK) -> PanelContainer:
 	var panel := PanelContainer.new()
 	if bg in [INK, INK_SOFT, ASPHALT, WOOD]:

@@ -134,9 +134,20 @@ theme_override_font_sizes/font_size = 17
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="EXPBar" type="ProgressBar" parent="TopLeft/Bars"]
+[node name="ExpRow" type="HBoxContainer" parent="TopLeft/Bars"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ExpLabel" type="Label" parent="TopLeft/Bars/ExpRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Exp"
+vertical_alignment = 1
+
+[node name="EXPBar" type="ProgressBar" parent="TopLeft/Bars/ExpRow"]
 custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_styles/background = SubResource("StyleBoxFlat_exp_bg")
 theme_override_styles/fill = SubResource("StyleBoxFlat_exp_fill")
 value = 0.0

@@ -67,6 +67,7 @@ const ULTIMATE_CHARGE_PER_KILL := 10.0
 ## 0 means R has no nearby-enemy requirement; a full gauge is the only gate.
 const ULTIMATE_AUTO_MIN_TARGETS := 0
 const ENEMY_SCAN_INTERVAL := 0.10
+const BASE_SKILL_RANGE_MULTIPLIER := 1.30
 ## Damage augments also make the impact volume read larger in combat.
 const DAMAGE_TO_RANGE_SCALE := 0.60
 var _enemy_scan_timer := 0.0
@@ -248,9 +249,9 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 				impact["resolved_damage"] = float(definition["resolved_damage"]) * ratios[index] / base_ratio
 			impacts.append(impact)
 
-	var directional := str(meta.get("cast_type", "")) in ["wave", "volley", "flame"]
+	var directional := str(meta.get("cast_type", "")) in ["wave", "volley", "flame", "burst", "projectile"]
 	var reach := float(definition["effect_range"])
-	if directional and not is_instance_valid(target) and impact_times[0] > 0.0:
+	if directional and not is_instance_valid(target):
 		target = _nearest_enemy(reach)
 	var direction := _get_cast_direction(target)
 	var dash_distance := maxf(0.0, float(meta.get("dash_distance", 0.0)))
@@ -263,6 +264,10 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	if shield_ratio > 0.0 and shield_duration > 0.0 and player.has_method("grant_skill_shield"):
 		var magic_power := _get_skill_attack_power(definition)
 		player.grant_skill_shield(magic_power * shield_ratio, shield_duration)
+	var defense_buff_ratio := maxf(0.0, float(meta.get("defense_buff_ratio", 0.0)))
+	var defense_buff_duration := maxf(0.0, float(meta.get("defense_buff_duration", 0.0)))
+	if defense_buff_ratio > 0.0 and defense_buff_duration > 0.0 and player.has_method("grant_defense_buff"):
+		player.grant_defense_buff(defense_buff_ratio, defense_buff_duration)
 	var facing := direction if directional else Vector3.ZERO
 	var aim := {
 		"target": weakref(target) if is_instance_valid(target) else null,
@@ -307,13 +312,14 @@ func _get_skill_total_multiplier(_skill_id: String, definition: Dictionary) -> f
 
 
 func _get_skill_range_multiplier(definition: Dictionary) -> float:
-	# Attack range remains its own direct bonus. Damage augments additionally
-	# expand the effective impact/travel range so stronger cards feel stronger.
+	# All active skills get the requested base range increase. Existing run
+	# bonuses still multiply on top of it.
 	var cast_type := str(definition.get("cast_type", ""))
 	var is_area := cast_type in ["spin", "burst", "flame"] or str(definition.get("bonus_type", "")) == "area"
 	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if is_area else 0.0
 	var damage_range_bonus := _get_skill_damage_bonus(definition) * DAMAGE_TO_RANGE_SCALE
-	return clampf((1.0 + attack_range_bonus) * (1.0 + damage_range_bonus), 1.0, 2.5)
+	var bonus_multiplier := clampf((1.0 + attack_range_bonus) * (1.0 + damage_range_bonus), 1.0, 2.5)
+	return BASE_SKILL_RANGE_MULTIPLIER * bonus_multiplier
 
 
 func _get_skill_damage_bonus(definition: Dictionary) -> float:
@@ -878,6 +884,16 @@ func _nearest_enemy(max_range: float = INF) -> Node3D:
 			var distance := player.global_position.distance_squared_to(enemy.global_position)
 			if distance < best_distance:
 				nearest = enemy
+				best_distance = distance
+	if nearest == null:
+		# A manual cast can happen before the periodic snapshot sees a newly
+		# spawned enemy, so perform one live lookup before falling back to facing.
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(enemy) or _is_enemy_dead(enemy) or not enemy is Node3D:
+				continue
+			var distance := player.global_position.distance_squared_to(enemy.global_position)
+			if distance < best_distance:
+				nearest = enemy as Node3D
 				best_distance = distance
 	return nearest
 

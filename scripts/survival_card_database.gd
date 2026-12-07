@@ -1,7 +1,7 @@
 class_name SurvivalCardDatabase
 extends RefCounted
 
-# Survival-only run upgrades used by the starting draft and level-up choices.
+# Survival-only run upgrades offered on odd-numbered combat level-ups.
 # Fields: original number, name, rarity, short effect, bonus key, value.
 const CARD_ROWS: Array = [
 	["001", "전투 본능", "일반", "모든 피해 +8%", "damage", 0.08],
@@ -88,9 +88,10 @@ const CARD_ROWS: Array = [
 
 const RARITY_WEIGHTS := {"일반": 55, "희귀": 30, "영웅": 12, "전설": 3}
 const MAX_PICKS := {"일반": 5, "희귀": 3, "영웅": 2, "전설": 1}
-# Kept in CARD_ROWS for save/replay compatibility, but excluded from new
-# active-skill run offers because their handlers only listen to basic attacks.
-const INACTIVE_ACTIVE_COMBAT_CARD_IDS := {"006": true, "016": true, "028": true, "061": true, "065": true}
+# Kept in CARD_ROWS for save/replay compatibility, but excluded from new offers.
+# The legacy entries have no active-skill handler; 093, 098, and 100 are
+# card-system augments removed from new selections.
+const INACTIVE_ACTIVE_COMBAT_CARD_IDS := {"006": true, "016": true, "028": true, "061": true, "065": true, "093": true, "098": true, "100": true}
 
 static func all_ids() -> Array[String]:
 	var result: Array[String] = []

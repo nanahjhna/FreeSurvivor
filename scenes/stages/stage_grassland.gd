@@ -18,10 +18,7 @@ func _ready():
 	process_physics_priority = 100
 	GameManager.current_location = GameManager.Location.BATTLE
 	GameAudio.play_game_start_feedback()
-	# LevelUpPanel opens the ten-pick starting draft from its _ready().
-	# Do not overwrite its LEVEL_UP state while that draft is active.
-	if GameManager.starting_draft_picks <= 0:
-		GameManager.current_state = GameManager.GameState.PLAYING
+	GameManager.current_state = GameManager.GameState.PLAYING
 	var player = find_child("Player", true, false)
 	if player:
 		player.is_combat_enabled = true

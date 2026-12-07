@@ -12,6 +12,8 @@ extends Resource
 @export var unlocked: bool = true
 @export var model_scene: PackedScene
 @export var model_scale: Vector3 = Vector3.ONE
+@export var roster_preview_scale: Vector3 = Vector3.ONE
+@export var detail_preview_scale: Vector3 = Vector3.ONE
 @export_storage var animation_profile: String = ""
 ## Semantic action name -> ordered clip-name candidates from this model's AnimationPlayer.
 ## Example: {"AttackAlt": ["Bow_Release_RT", "Attack"]}
@@ -110,6 +112,8 @@ func to_legacy_dictionary() -> Dictionary:
 		"unlocked": unlocked,
 		"model_scene": model_scene.resource_path if model_scene != null else "",
 		"model_scale": model_scale,
+		"roster_preview_scale": roster_preview_scale,
+		"detail_preview_scale": detail_preview_scale,
 		"animation_profile": animation_profile,
 		"animation_aliases": animation_aliases.duplicate(true),
 		"base_attributes": get_base_attributes(),

@@ -15,6 +15,11 @@ var title_footer_margin: MarginContainer
 var title_footer_shade: TextureRect
 var title_action_row: VBoxContainer
 
+var daily_login_root: Control
+var daily_login_panel: PanelContainer
+var daily_login_claim_button: Button
+var daily_login_status_label: Label
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -75,6 +80,7 @@ func _ready() -> void:
 	$BottomLeft.show()
 	UiStyle.polish_screen_in(self)
 	_layout()
+	call_deferred("_maybe_show_daily_login_reward")
 
 
 func _build_title_actions() -> void:
@@ -185,9 +191,14 @@ func _layout() -> void:
 	$BottomLeft.offset_left = 16 + safe.x
 	$BottomLeft.offset_top = safe.y + 8
 	$BottomLeft.offset_bottom = safe.y + 36
+	_layout_daily_login_popup(viewport_size, safe, banner_inset)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if settings_ui.visible:
+		return
+	if is_instance_valid(daily_login_root) and daily_login_root.visible:
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel"):
 		_on_settings_btn_pressed()
@@ -207,3 +218,153 @@ func _on_settings_btn_pressed() -> void:
 
 func _on_other_apps_btn_pressed() -> void:
 	OS.shell_open(OTHER_APPS_URL)
+
+
+func _maybe_show_daily_login_reward() -> void:
+	if not is_instance_valid(GameData):
+		return
+	var info: Dictionary = GameData.get_daily_login_reward_info()
+	if not bool(info.get("claimable", false)):
+		return
+	_build_daily_login_popup(info)
+	_layout()
+
+
+func _build_daily_login_popup(info: Dictionary) -> void:
+	if is_instance_valid(daily_login_root):
+		return
+
+	daily_login_root = Control.new()
+	daily_login_root.name = "DailyLoginReward"
+	daily_login_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	daily_login_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(daily_login_root)
+	move_child(daily_login_root, get_child_count() - 1)
+
+	var dim := ColorRect.new()
+	dim.name = "Dim"
+	dim.color = Color(UiStyle.ASPHALT, 0.58)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	daily_login_root.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.name = "Center"
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	daily_login_root.add_child(center)
+
+	daily_login_panel = UiStyle.make_panel(UiStyle.INK)
+	daily_login_panel.custom_minimum_size = Vector2(320, 0)
+	center.add_child(daily_login_panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	daily_login_panel.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 14)
+	margin.add_child(vbox)
+
+	var title := UiStyle.make_label("일일 접속 보상", 24, UiStyle.GOLD_BRIGHT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+
+	var subtitle := UiStyle.make_label("오늘의 접속 보상을 받아보세요.", 13, UiStyle.IVORY)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(subtitle)
+
+	var rewards := HBoxContainer.new()
+	rewards.alignment = BoxContainer.ALIGNMENT_CENTER
+	rewards.add_theme_constant_override("separation", 18)
+	vbox.add_child(rewards)
+
+	var diamond_reward := _make_reward_chip("💎", "다이아", int(info.get("diamonds", GameData.DAILY_LOGIN_REWARD_DIAMONDS)))
+	rewards.add_child(diamond_reward)
+	var coin_reward := _make_reward_chip("🪙", "플레이 코인", int(info.get("play_coins", GameData.DAILY_LOGIN_REWARD_PLAY_COINS)))
+	rewards.add_child(coin_reward)
+
+	daily_login_status_label = UiStyle.make_label("KST 기준 1일 1회 수령 가능", 11, UiStyle.MUTED)
+	daily_login_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	daily_login_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(daily_login_status_label)
+
+	daily_login_claim_button = UiStyle.make_button("받기", Vector2(0, 52), true)
+	MobileChrome.style_screen_primary_action(daily_login_claim_button)
+	daily_login_claim_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17))
+	daily_login_claim_button.pressed.connect(_on_daily_login_claim_pressed)
+	vbox.add_child(daily_login_claim_button)
+
+
+func _make_reward_chip(icon: String, label_text: String, amount: int) -> PanelContainer:
+	var chip := UiStyle.make_panel(UiStyle.INK_SOFT)
+	chip.custom_minimum_size = Vector2(128, 0)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	chip.add_child(margin)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	margin.add_child(vbox)
+	var icon_label := UiStyle.make_label(icon, 28, UiStyle.IVORY)
+	icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(icon_label)
+	var amount_label := UiStyle.make_label("+%d" % amount, 22, UiStyle.GOLD_BRIGHT)
+	amount_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(amount_label)
+	var name_label := UiStyle.make_label(label_text, 12, UiStyle.MUTED)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(name_label)
+	return chip
+
+
+func _layout_daily_login_popup(viewport_size: Vector2, safe: Vector4, banner_inset: float) -> void:
+	if not is_instance_valid(daily_login_panel):
+		return
+	var max_width := minf(420.0, viewport_size.x - safe.x - safe.z - 32.0)
+	daily_login_panel.custom_minimum_size.x = maxf(280.0, max_width)
+
+
+func _on_daily_login_claim_pressed() -> void:
+	if not is_instance_valid(GameData):
+		return
+	daily_login_claim_button.disabled = true
+	var result: Dictionary = GameData.claim_daily_login_reward()
+	if bool(result.get("success", false)):
+		var diamonds := int(result.get("diamonds_granted", 0))
+		var coins := int(result.get("play_coins_granted", 0))
+		daily_login_status_label.text = "수령 완료! 다이아 +%d, 플레이 코인 +%d" % [diamonds, coins]
+		daily_login_status_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+		daily_login_claim_button.text = "확인"
+		daily_login_claim_button.disabled = false
+		if daily_login_claim_button.pressed.is_connected(_on_daily_login_claim_pressed):
+			daily_login_claim_button.pressed.disconnect(_on_daily_login_claim_pressed)
+		daily_login_claim_button.pressed.connect(_close_daily_login_popup)
+	else:
+		var reason := str(result.get("reason", ""))
+		if reason == "already_claimed":
+			daily_login_status_label.text = "오늘 보상은 이미 수령했습니다."
+		else:
+			daily_login_status_label.text = "보상 수령에 실패했습니다. 다시 시도해 주세요."
+			daily_login_claim_button.disabled = false
+			return
+		daily_login_claim_button.text = "닫기"
+		daily_login_claim_button.disabled = false
+		if daily_login_claim_button.pressed.is_connected(_on_daily_login_claim_pressed):
+			daily_login_claim_button.pressed.disconnect(_on_daily_login_claim_pressed)
+		daily_login_claim_button.pressed.connect(_close_daily_login_popup)
+
+
+func _close_daily_login_popup() -> void:
+	if is_instance_valid(daily_login_root):
+		daily_login_root.queue_free()
+	daily_login_root = null
+	daily_login_panel = null
+	daily_login_claim_button = null
+	daily_login_status_label = null

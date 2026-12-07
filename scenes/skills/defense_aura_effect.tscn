@@ -1,0 +1,10 @@
+﻿[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/skills/defense_aura_effect.gd" id="1_aura"]
+
+[node name="DefenseAuraEffect" type="Area3D"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("1_aura")

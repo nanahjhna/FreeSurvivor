@@ -29,6 +29,7 @@ var rewarded_ad_count_label: Label
 var rewarded_ad_status_label: Label
 var rewarded_coin_button: Button
 var rewarded_diamond_button: Button
+var growth_button: Button
 var _wallet_refresh_elapsed := 0.0
 var standalone_mode := false
 var _awaiting_rewarded_ad := false
@@ -44,6 +45,7 @@ func _ready() -> void:
 		_build_legacy_layout()
 	GameData.play_coin_wallet_changed.connect(_refresh_play_coin_panel)
 	GameData.play_coin_wallet_changed.connect(_refresh_wallet)
+	GameData.data_updated.connect(_refresh_growth_attention)
 	GameData.currency_changed.connect(_on_currency_changed)
 	RewardedAdService.state_changed.connect(_on_rewarded_ad_state_changed)
 	RewardedAdService.reward_completed.connect(_on_rewarded_ad_completed)
@@ -222,7 +224,7 @@ func _build_standalone_layout() -> void:
 	record = _briefing_row(report, "최고 기록")
 
 	var footer := MobileChrome.add_footer(column)
-	var growth_button := MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
+	growth_button = MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
 	growth_button.pressed.connect(_on_growth_pressed)
 	footer.add_child(growth_button)
 	start_button = MobileChrome.screen_primary_button("던전 입장", Vector2(0, 52))
@@ -319,6 +321,7 @@ func open(stage_id: String = "") -> void:
 	show()
 	_refresh_wallet()
 	_refresh_play_coin_panel()
+	_refresh_growth_attention()
 	_select_stage(current_stage_id)
 	if standalone_mode and chrome_root != null:
 		UiStyle.polish_screen_in(chrome_root)
@@ -350,6 +353,18 @@ func _refresh_wallet() -> void:
 func _on_currency_changed(_gold: int, _gems: int) -> void:
 	_refresh_wallet()
 
+
+func _refresh_growth_attention() -> void:
+	if growth_button == null:
+		return
+	var leader_id := GameData.get_leader_id()
+	var has_growth_target := not leader_id.is_empty() and GameData.characters.has(leader_id)
+	var ad_info := GameData.get_character_experience_ad_info()
+	var ads_remaining := int(ad_info.get("ads_remaining", 0))
+	var should_attention := has_growth_target and ads_remaining > 0
+	var tooltip := "영웅 경험치 광고 가능 횟수 %d회 남음 · 눌러서 강화" % ads_remaining
+	UiStyle.set_attention(growth_button, should_attention, "!", tooltip)
+
 func _build_play_coin_controls(parent: Control, mobile_style: bool) -> void:
 	var panel := PanelContainer.new()
 	panel.name = "PlayCoinWallet"
@@ -375,16 +390,16 @@ func _build_play_coin_controls(parent: Control, mobile_style: bool) -> void:
 	ad_actions.add_theme_constant_override("separation", 6)
 	content.add_child(ad_actions)
 	if mobile_style:
-		rewarded_coin_button = MobileChrome.screen_secondary_button("광고 +1 🪙", Vector2(0, 40))
+		rewarded_coin_button = MobileChrome.screen_secondary_button("광고 +3 🪙", Vector2(0, 40))
 		rewarded_diamond_button = MobileChrome.screen_secondary_button("광고 +5 💎", Vector2(0, 40))
 	else:
-		rewarded_coin_button = UiStyle.make_button("광고 +1 🪙", Vector2(0, 40))
+		rewarded_coin_button = UiStyle.make_button("광고 +3 🪙", Vector2(0, 40))
 		rewarded_diamond_button = UiStyle.make_button("광고 +5 💎", Vector2(0, 40))
 		rewarded_coin_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
 		rewarded_diamond_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
 	rewarded_coin_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rewarded_diamond_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rewarded_coin_button.tooltip_text = "보상 광고를 완료하면 플레이 코인 1개를 받습니다."
+	rewarded_coin_button.tooltip_text = "보상 광고를 완료하면 플레이 코인 3개를 받습니다."
 	rewarded_diamond_button.tooltip_text = "보상 광고를 완료하면 다이아 5개를 받습니다."
 	rewarded_coin_button.pressed.connect(_on_rewarded_coin_pressed)
 	rewarded_diamond_button.pressed.connect(_on_rewarded_diamonds_pressed)
@@ -457,7 +472,7 @@ func _refresh_play_coin_panel() -> void:
 					else "광고 준비 중..."
 				)
 			else:
-				start_button.text = "광고 보고 코인 +1 충전"
+				start_button.text = "광고 보고 코인 +3 충전"
 		else:
 			start_button.text = "던전 입장 · 1 🪙"
 		UiStyle.set_attention(
@@ -497,7 +512,7 @@ func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
 		_refresh_play_coin_panel()
 		return
 	if reward_type == "play_coin":
-		UiFeedback.show_reward("광고 보상 획득!", ["플레이 코인 +1"])
+		UiFeedback.show_reward("광고 보상 획득!", ["플레이 코인 +3"])
 	else:
 		UiFeedback.show_reward("광고 보상 획득!", ["다이아 +5"])
 	_refresh_wallet()

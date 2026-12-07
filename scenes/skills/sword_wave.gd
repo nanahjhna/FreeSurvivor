@@ -11,6 +11,8 @@ var _hit_bodies: Array[RID] = []
 var _hit_query := PhysicsShapeQueryParameters3D.new()
 var _visual_style := ""
 var _hit_flashes_remaining := 0
+var _knockback_distance := 0.0
+var _knockback_duration := 0.0
 @onready var _hit_shape: BoxShape3D = ($CollisionShape3D.shape as BoxShape3D).duplicate() as BoxShape3D
 
 func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multiplier: float, definition: Dictionary) -> void:
@@ -20,11 +22,13 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 	global_position = caster.global_position + Vector3.UP * 0.8
 	look_at(global_position + direction, Vector3.UP)
 	damage = float(get_meta("resolved_damage", damage * damage_multiplier))
-	_remaining_range = maxf(0.1, float(get_meta("effect_range", speed * 1.2)))
+	_remaining_range = maxf(0.1, float(get_meta("effect_range", speed * 1.2))) * HITBOX_RANGE_SCALE
 	var range_multiplier := maxf(1.0, float(get_meta("range_multiplier", 1.0)))
 	var width_multiplier := float(definition.get("wave_width_multiplier", 1.0))
+	_knockback_distance = maxf(0.0, float(definition.get("knockback_distance", 0.0)))
+	_knockback_duration = maxf(0.0, float(definition.get("knockback_duration", 0.0)))
 	var visual_scale := Vector3(width_multiplier, 1.0, 1.0) * range_multiplier
-	_hit_size = _hit_shape.size * visual_scale
+	_hit_size = _hit_shape.size * visual_scale * HITBOX_RANGE_SCALE
 	_hit_query.shape = _hit_shape
 	_hit_query.collision_mask = collision_mask
 	_visual_style = str(definition.get("effect_visual", "legacy"))
@@ -55,7 +59,7 @@ func _physics_process(delta: float):
 		var body_rid: RID = result["rid"]
 		if is_instance_valid(body) and body.is_in_group("enemies") and not _hit_bodies.has(body_rid):
 			_hit_bodies.append(body_rid)
-			hit_target(body, damage, true)
+			hit_target(body, damage, true, direction, _knockback_distance, _knockback_duration)
 			if _hit_flashes_remaining > 0 and is_instance_valid(body) and body is Node3D:
 				VFX.spark(get_parent_node_3d(), body.global_position + Vector3.UP * 0.85, _visual_style)
 				_hit_flashes_remaining -= 1

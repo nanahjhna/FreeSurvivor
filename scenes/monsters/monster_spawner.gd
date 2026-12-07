@@ -10,6 +10,8 @@ var spawn_timer: float = 0.0
 var spawn_interval: float = 2.0
 var player: Node3D = null
 var boss_spawned: bool = false
+var next_elite_time: float = 45.0
+var elite_spawn_count: int = 0
 
 func _process(delta: float):
 	if GameManager.current_state != GameManager.GameState.PLAYING:
@@ -24,6 +26,10 @@ func _process(delta: float):
 	if current_time >= GameManager.next_boss_time and not boss_spawned:
 		boss_spawned = true
 		_spawn_boss()
+	if current_time >= next_elite_time:
+		_spawn_elite()
+		next_elite_time += 45.0
+		elite_spawn_count += 1
 	
 	# Each selectable sub-stage owns its own pressure curve. This keeps the
 	# first stage approachable while later stages become denser without
@@ -97,6 +103,32 @@ func _spawn_boss():
 	boss.set_meta("boss_reward_multiplier", GameManager.boss_reward_multiplier)
 	boss.died.connect(_on_boss_died)
 
+
+func _spawn_elite() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var stage := _stage_config()
+	var configured_pool: Array = stage.get("monster_pool", monster_pool)
+	var pool: Array = configured_pool if not configured_pool.is_empty() else monster_pool
+	if pool.is_empty():
+		return
+	var monster_id := str(pool[randi_range(0, pool.size() - 1)])
+	var spawn_pos := _get_safe_spawn_position(max_spawn_dist + 2.0)
+	var elite := MonsterManager.spawn_monster(monster_id, get_tree().current_scene, spawn_pos)
+	if elite == null:
+		return
+	var cycle_scale := 1.0 + float(elite_spawn_count) * 0.12
+	elite.max_hp *= 2.4 * cycle_scale
+	elite.current_hp = elite.max_hp
+	elite.attack_damage *= 1.35 * cycle_scale
+	elite.move_speed *= 1.12
+	elite.set_meta("elite_variant", "berserk")
+	elite.set_meta("elite_display_name", "Elite Berserk")
+	elite.set_meta("elite_reward_multiplier", 2.5)
+	var visual := elite.get_node_or_null("VisualRoot") as Node3D
+	if visual:
+		visual.scale *= 1.22
+	UiFeedback.show_info("Elite Berserk spawned! Rewards increased.")
 func _on_boss_died(_boss: BaseMonster):
 	boss_spawned = false
 

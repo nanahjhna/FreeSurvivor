@@ -359,15 +359,6 @@ func _apply_camera_settings():
 	camera.call("snap_to_target")
 	_camera_settings_changed = true
 
-func _open_hud_editor():
-	var hud := get_tree().current_scene.find_child("HUD", true, false)
-	if hud and hud.has_method("begin_hud_edit"):
-		close()
-		hud.begin_hud_edit()
-	else:
-		UiFeedback.show_info("전투 중 일시정지 메뉴에서 HUD 편집을 열어주세요.")
-
-
 func _set_advanced_open(_is_open: bool):
 	if _advanced_box == null:
 		return

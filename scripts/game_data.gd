@@ -15,21 +15,23 @@ const SAVE_FILE_PATH = "user://freesurvivor_save.json"
 const SAVE_TEMP_PATH = "user://freesurvivor_save.tmp"
 const SAVE_BACKUP_PATH = "user://freesurvivor_save.backup.json"
 const SAVE_BACKUP_TEMP_PATH = "user://freesurvivor_save.backup.tmp"
-const SAVE_SCHEMA_VERSION = 6
+const SAVE_SCHEMA_VERSION = 7
 const MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 4
 const SKILL_LOADOUT_VERSION = 2
 const DEFAULT_CAMERA_SHOULDER_ELEVATION_DEGREES := 28.0
 const DEFAULT_CAMERA_SHOULDER_AZIMUTH_DEGREES := 0.0
 const DEFAULT_CAMERA_SHOULDER_DISTANCE := 4.6
 const FIGHTER_ID := "char01"
-const PLAY_COIN_CAP := 12
+const PLAY_COIN_CAP := 5
 const PLAY_COIN_REGEN_SECONDS := 1800
-const REWARDED_AD_COIN_REWARD := 1
+const REWARDED_AD_COIN_REWARD := 3
 const REWARDED_AD_GEM_REWARD := 5
 const SKILL_SLOT_AD_GEM_REWARD := 100
 const CHARACTER_EXPERIENCE_AD_DAILY_LIMIT := 10
 const CHARACTER_SKILL_SLOT_PRICE := 150
 const CURRENCY_MIGRATION_VERSION := 1
+const DAILY_LOGIN_REWARD_PLAY_COINS := 1
+const DAILY_LOGIN_REWARD_DIAMONDS := 20
 const KST_UTC_OFFSET_SECONDS := 9 * 60 * 60
 const CHARACTER_SKILL_DATABASE = preload("res://scripts/character_skill_database.gd")
 const CHARACTER_NAME_MAX_LENGTH = 20
@@ -83,6 +85,8 @@ var rewarded_ad_day_key: String = ""
 var rewarded_ad_views_today: int = 0
 var character_ad_day_key: String = ""
 var character_ad_views_today: int = 0
+var daily_login_last_claim_day: String = ""
+var daily_login_last_claim_at: int = 0
 var currency_migration_version: int = CURRENCY_MIGRATION_VERSION
 var pending_battle_entry_id: String = ""
 var skill_coins: int = 0
@@ -1525,7 +1529,7 @@ func _advance_play_coin_wallet(now_unix: int) -> bool:
 	var reserved_coin_rewards := 0
 	for reward_type in _pending_rewarded_ad_requests.values():
 		if str(reward_type) == "play_coin":
-			reserved_coin_rewards += 1
+			reserved_coin_rewards += REWARDED_AD_COIN_REWARD
 	var effective_cap := maxi(0, PLAY_COIN_CAP - reserved_coin_rewards)
 	if play_coins >= effective_cap or now_unix <= play_coin_last_regen_at:
 		return changed
@@ -1583,6 +1587,74 @@ func get_character_experience_ad_info(now_unix: int = -1) -> Dictionary:
 		"ads_used": character_ad_views_today,
 		"ads_limit": CHARACTER_EXPERIENCE_AD_DAILY_LIMIT,
 		"ads_remaining": maxi(0, CHARACTER_EXPERIENCE_AD_DAILY_LIMIT - character_ad_views_today)
+	}
+
+func get_daily_login_reward_info(now_unix: int = -1) -> Dictionary:
+	var timestamp := _now_unix() if now_unix < 0 else now_unix
+	_save_refreshed_account_economy(timestamp)
+	var today_key := _get_kst_day_key(timestamp)
+	var claimed_today := daily_login_last_claim_day == today_key
+	return {
+		"claimable": not claimed_today,
+		"claimed_today": claimed_today,
+		"day_key": today_key,
+		"last_claim_day": daily_login_last_claim_day,
+		"play_coins": DAILY_LOGIN_REWARD_PLAY_COINS,
+		"diamonds": DAILY_LOGIN_REWARD_DIAMONDS
+	}
+
+func can_claim_daily_login_reward(now_unix: int = -1) -> bool:
+	return bool(get_daily_login_reward_info(now_unix).get("claimable", false))
+
+func claim_daily_login_reward(now_unix: int = -1) -> Dictionary:
+	var timestamp := _now_unix() if now_unix < 0 else now_unix
+	_save_refreshed_account_economy(timestamp)
+	var today_key := _get_kst_day_key(timestamp)
+	if daily_login_last_claim_day == today_key:
+		return {
+			"success": false,
+			"reason": "already_claimed",
+			"play_coins_granted": 0,
+			"diamonds_granted": 0
+		}
+
+	var previous_coins := play_coins
+	var previous_last_regen := play_coin_last_regen_at
+	var previous_gems := player_gems
+	var previous_claim_day := daily_login_last_claim_day
+	var previous_claim_at := daily_login_last_claim_at
+
+	var coins_granted := mini(DAILY_LOGIN_REWARD_PLAY_COINS, maxi(0, PLAY_COIN_CAP - play_coins))
+	play_coins = mini(PLAY_COIN_CAP, play_coins + DAILY_LOGIN_REWARD_PLAY_COINS)
+	player_gems += DAILY_LOGIN_REWARD_DIAMONDS
+	daily_login_last_claim_day = today_key
+	daily_login_last_claim_at = timestamp
+
+	play_coin_wallet_changed.emit()
+	currency_changed.emit(player_gold, player_gems)
+	data_updated.emit()
+	if not save_to_disk():
+		play_coins = previous_coins
+		play_coin_last_regen_at = previous_last_regen
+		player_gems = previous_gems
+		daily_login_last_claim_day = previous_claim_day
+		daily_login_last_claim_at = previous_claim_at
+		play_coin_wallet_changed.emit()
+		currency_changed.emit(player_gold, player_gems)
+		data_updated.emit()
+		return {
+			"success": false,
+			"reason": "save_failed",
+			"play_coins_granted": 0,
+			"diamonds_granted": 0
+		}
+
+	return {
+		"success": true,
+		"reason": "",
+		"play_coins_granted": coins_granted,
+		"diamonds_granted": DAILY_LOGIN_REWARD_DIAMONDS,
+		"day_key": today_key
 	}
 
 func can_enter_dungeon() -> bool:
@@ -1647,7 +1719,7 @@ func grant_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
 	_pending_rewarded_ad_requests.erase(request_id)
 	_pending_rewarded_ad_contexts.erase(request_id)
 	if reward_type == "play_coin":
-		play_coins += REWARDED_AD_COIN_REWARD
+		play_coins = mini(PLAY_COIN_CAP, play_coins + REWARDED_AD_COIN_REWARD)
 	elif reward_type == "diamonds":
 		player_gems += REWARDED_AD_GEM_REWARD
 	elif reward_type == "skill_slot_diamonds":
@@ -2206,7 +2278,9 @@ func save_to_disk() -> bool:
 		"character_ad_day_key": character_ad_day_key,
 		"character_ad_views_today": character_ad_views_today,
 		"currency_migration_version": currency_migration_version,
-		"pending_battle_entry_id": pending_battle_entry_id
+		"pending_battle_entry_id": pending_battle_entry_id,
+		"daily_login_last_claim_day": daily_login_last_claim_day,
+		"daily_login_last_claim_at": daily_login_last_claim_at
 	}
 	save_dict["saved_at"] = Time.get_datetime_string_from_system(false, true)
 	var error := _write_save(JSON.stringify(save_dict))
@@ -2259,6 +2333,8 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 		character_ad_views_today = int(saved_economy.get("character_ad_views_today", 0))
 		currency_migration_version = int(saved_economy.get("currency_migration_version", 0))
 		pending_battle_entry_id = str(saved_economy.get("pending_battle_entry_id", ""))
+		daily_login_last_claim_day = str(saved_economy.get("daily_login_last_claim_day", ""))
+		daily_login_last_claim_at = int(saved_economy.get("daily_login_last_claim_at", 0))
 	elif schema_version < SAVE_SCHEMA_VERSION:
 		play_coins = PLAY_COIN_CAP
 		play_coin_last_regen_at = now_unix
@@ -2268,6 +2344,8 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 		character_ad_views_today = 0
 		currency_migration_version = 0
 		pending_battle_entry_id = ""
+		daily_login_last_claim_day = ""
+		daily_login_last_claim_at = 0
 	else:
 		push_error("Save is missing account economy data; initializing the wallet without a migration grant.")
 		play_coins = 0
@@ -2278,6 +2356,8 @@ func _load_account_economy(save_data: Dictionary, schema_version: int) -> bool:
 		character_ad_views_today = 0
 		currency_migration_version = 0
 		pending_battle_entry_id = ""
+		daily_login_last_claim_day = ""
+		daily_login_last_claim_at = 0
 		changed = true
 
 	if currency_migration_version < CURRENCY_MIGRATION_VERSION:
@@ -2457,6 +2537,8 @@ func reset_save() -> bool:
 	character_ad_views_today = 0
 	currency_migration_version = CURRENCY_MIGRATION_VERSION
 	pending_battle_entry_id = ""
+	daily_login_last_claim_day = ""
+	daily_login_last_claim_at = 0
 	_pending_rewarded_ad_requests.clear()
 	_pending_rewarded_ad_contexts.clear()
 	_processed_rewarded_ad_requests.clear()

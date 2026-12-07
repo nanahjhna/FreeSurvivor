@@ -43,6 +43,8 @@ var survival_shield: float = 0.0
 var survival_shield_timer: float = 0.0
 var skill_shield: float = 0.0
 var skill_shield_timer: float = 0.0
+var defense_buff_ratio_active: float = 0.0
+var defense_buff_timer: float = 0.0
 var last_stand_used: bool = false
 var revive_used: bool = false
 
@@ -162,6 +164,7 @@ func _physics_process(delta: float):
 	_update_hp_regeneration(delta)
 	_update_survival_shield(delta)
 	_update_skill_shield(delta)
+	_update_defense_buff(delta)
 	
 	# 전투 피해는 액티브 스킬을 통해서만 발생합니다. 기존 기본공격 자동 경로는 비활성화합니다.
 
@@ -400,6 +403,8 @@ func set_character_appearance(character_id: String):
 		# Match the player silhouette to the enlarged standard monsters while
 		# keeping movement and combat collision sizes unchanged.
 		character_model.scale *= Vector3.ONE * character_visual_scale
+		if character_data != null:
+			character_model.scale *= character_data.model_scale
 		character_model.visible = not first_person_mode
 		_setup_model_animations()
 		if is_combat_enabled or preview_only:
@@ -748,7 +753,11 @@ func gain_xp(amount: int):
 		level += 1
 		xp_to_next_level = int(xp_to_next_level * 1.2) + 2
 		gained_level = true
-		if level % 5 == 0:
+		if level % 2 == 0:
+			var restored_hp := heal(max_hp * 0.2, false)
+			var subtitle_text := "Lv.%d · HP +%d 회복" % [level, roundi(restored_hp)] if restored_hp > 0.0 else "Lv.%d · HP 가득 참" % level
+			show_combat_subtitle(subtitle_text, Color(0.25, 1.0, 0.42))
+		else:
 			new_card_picks += 1
 	GameData.player_level = level
 	GameData.player_current_xp = current_xp
@@ -763,13 +772,44 @@ func gain_xp(amount: int):
 	
 	emit_signal("exp_changed", current_xp, xp_to_next_level)
 
-func heal(amount: float):
+func heal(amount: float, show_popup: bool = true) -> float:
 	if is_dead:
-		return
+		return 0.0
+	var previous_hp := current_hp
 	current_hp = min(current_hp + amount, max_hp)
+	var restored_hp := current_hp - previous_hp
 	GameData.player_current_hp = current_hp
 	emit_signal("hp_changed", current_hp, max_hp)
-	_show_damage_popup(amount, false, true)
+	if show_popup and restored_hp > 0.0:
+		_show_damage_popup(restored_hp, false, true)
+	return restored_hp
+
+func show_combat_subtitle(text: String, color: Color = Color(1.0, 0.82, 0.22)) -> void:
+	if text.is_empty() or not is_inside_tree():
+		return
+	var label := Label3D.new()
+	label.name = "CombatSubtitle"
+	label.process_mode = Node.PROCESS_MODE_ALWAYS
+	label.text = text
+	label.font_size = 44
+	label.pixel_size = 0.008
+	label.outline_size = 12
+	label.outline_modulate = Color(0.06, 0.07, 0.10, 1.0)
+	label.modulate = color
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	get_tree().current_scene.add_child(label)
+	label.global_position = global_position + Vector3(0.0, 2.5, 0.0)
+	label.scale = Vector3.ONE * 0.78
+	var tween := label.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "global_position", label.global_position + Vector3(0.0, 0.75, 0.0), 1.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate:a", 0.0, 0.45).set_delay(0.9)
+	tween.set_parallel(false)
+	tween.tween_callback(label.queue_free)
 
 func refresh_persistent_stats():
 	var char_id := GameData.get_leader_id()
@@ -826,6 +866,17 @@ func grant_skill_shield(amount: float, duration: float) -> void:
 	skill_shield_timer = maxf(skill_shield_timer, maxf(0.0, duration))
 	emit_signal("shield_changed", get_total_shield(), maxf(skill_shield_timer, survival_shield_timer))
 
+func grant_defense_buff(buff_ratio: float, duration: float) -> void:
+	defense_buff_ratio_active = maxf(defense_buff_ratio_active, maxf(0.0, buff_ratio))
+	defense_buff_timer = maxf(defense_buff_timer, maxf(0.0, duration))
+
+func _update_defense_buff(delta: float) -> void:
+	if defense_buff_timer <= 0.0:
+		return
+	defense_buff_timer = maxf(0.0, defense_buff_timer - delta)
+	if defense_buff_timer <= 0.0:
+		defense_buff_ratio_active = 0.0
+
 func get_total_shield() -> float:
 	return maxf(0.0, skill_shield + survival_shield)
 
@@ -857,7 +908,8 @@ func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = fals
 		reduction += GameData.get_survival_bonus("magic_reduction")
 	if current_hp <= max_hp * 0.3:
 		reduction += GameData.get_survival_bonus("low_hp_reduction")
-	var reduced_damage := amount * 100.0 / (100.0 + maxf(0.0, defense)) * (1.0 - clampf(reduction, -0.5, 0.75))
+	var effective_defense := maxf(0.0, defense) * (1.0 + defense_buff_ratio_active)
+	var reduced_damage := amount * 100.0 / (100.0 + effective_defense) * (1.0 - clampf(reduction, -0.5, 0.75))
 	if reduced_damage > 0.0:
 		_time_since_last_damage = 0.0
 	var absorbed := minf(skill_shield, reduced_damage)

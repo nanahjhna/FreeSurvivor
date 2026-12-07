@@ -593,14 +593,8 @@ func _build_mobile_dpad():
 	if dpad and is_instance_valid(dpad):
 		dpad.queue_free()
 		dpad = null
-	if not GameActions.is_mobile():
-		return
-	dpad = VIRTUAL_DPAD.instantiate()
-	# Village movement uses the floating virtual stick across the safe screen;
-	# combat keeps its left-side joystick layout in hud.gd.
-	dpad.set("use_combat_layout", false)
-	add_child(dpad)
-	_update_mobile_dpad_touch_exclusions()
+	# The virtual D-pad belongs to the combat HUD only. Village and all
+	# non-combat screens must not create or display the movement control.
 
 func _update_mobile_dpad_touch_exclusions() -> void:
 	if not is_instance_valid(dpad) or not dpad.has_method("set_touch_exclusion_controls"):

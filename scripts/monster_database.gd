@@ -6,7 +6,8 @@ const MONSTERS: Dictionary = {
 	"infected": {
 		"name": "감염자", "scene": "res://scenes/monsters/monster01/monster01.tscn",
 		"hp": 35.0, "speed": 3.2, "damage": 7.0, "range": 1.6, "interval": 1.0, "xp": 1,
-		"gold": 25, "is_boss": false, "fall_on_death": false
+		"gold": 25, "is_boss": false, "fall_on_death": false,
+		"visual_scale": Vector3(0.82, 0.82, 0.82), "collision_scale": Vector3(0.82, 0.82, 0.82)
 	},
 	"infected_boss": {
 		"name": "거대 감염자", "scene": "res://scenes/monsters/monster01/monster01.tscn",
@@ -17,7 +18,8 @@ const MONSTERS: Dictionary = {
 	"zombie": {
 		"name": "좀비", "scene": "res://scenes/monsters/zombie/zombie.tscn",
 		"hp": 35.0, "speed": 3.2, "damage": 7.0, "range": 1.4, "interval": 1.0, "xp": 1,
-		"gold": 35, "is_boss": false
+		"gold": 35, "is_boss": false,
+		"visual_scale": Vector3(0.45, 0.45, 0.45), "collision_scale": Vector3(0.45, 0.45, 0.45)
 	},
 	"mutant": {
 		"name": "뮤턴트", "scene": "res://scenes/monsters/mutant/mutant.tscn",

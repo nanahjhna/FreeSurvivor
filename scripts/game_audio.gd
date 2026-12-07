@@ -32,6 +32,10 @@ func play_game_start_feedback() -> void:
 	_play_one_shot(GAME_START_SOUND, -4.0)
 
 
+func play_boss_defeat_feedback() -> void:
+	_play_one_shot(ASSIGNED_FEEDBACK_SOUND, -1.0)
+
+
 func play_game_over_feedback() -> void:
 	_play_one_shot(GAME_OVER_SOUND, -3.0)
 
