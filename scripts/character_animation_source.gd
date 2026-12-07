@@ -42,7 +42,7 @@ static func apply_source_clip(model: Node3D, player: AnimationPlayer, source_pat
 	player.advance(0.0)
 	return true
 
-static func apply_source_clips(model: Node3D, player: AnimationPlayer, source_path: String, source_clips: Dictionary, target_library_name: StringName = &"shared_source", loop_clips: Array = [&"Idle", &"Walk"], initial_clip: StringName = &"") -> bool:
+static func apply_source_clips(model: Node3D, player: AnimationPlayer, source_path: String, source_clips: Dictionary, target_library_name: StringName = &"shared_source", loop_clips: Array = [&"Idle", &"Walk"], initial_clip: StringName = &"", target_rest_clip: StringName = &"") -> bool:
 	if model == null or player == null or source_path.is_empty() or source_clips.is_empty():
 		return false
 	var rigs := model.find_children("*", "Skeleton3D", true, false)
@@ -53,7 +53,7 @@ static func apply_source_clips(model: Node3D, player: AnimationPlayer, source_pa
 	if _find_bone(target, "mixamorigHips") < 0:
 		return false
 	var target_path := root.get_path_to(target)
-	var cache_key := "%s|%s|%s|%s|%s" % [model.scene_file_path, source_path, str(source_clips), target_path, target_library_name]
+	var cache_key := "%s|%s|%s|%s|%s|%s" % [model.scene_file_path, source_path, str(source_clips), target_path, target_library_name, target_rest_clip]
 	var library := _libraries.get(cache_key) as AnimationLibrary
 	if library == null:
 		# Retain the packed source while reading both the clips and the rest pose.
@@ -62,10 +62,20 @@ static func apply_source_clips(model: Node3D, player: AnimationPlayer, source_pa
 		if source == null:
 			push_warning("애니메이션 원본을 불러올 수 없습니다: " + source_path)
 			return false
-		var reference := _get_idle_reference_pose(source_path, source, packed)
+		var reference := _get_idle_reference_pose(source_path, source, packed, true)
 		if reference.is_empty():
 			push_warning("애니메이션 원본의 Rest_Pose를 찾을 수 없습니다: " + source_path)
 			return false
+		# Imported monster armatures can be rotated and scaled relative to the
+		# model root. Compare rest axes and height in the same model space.
+		var rig_to_model := _rig_to_model_transform(target, model)
+		var target_reference := {}
+		if not target_rest_clip.is_empty():
+			# Some imports store a posed bind skeleton alongside a neutral rest clip.
+			if not player.has_animation(target_rest_clip):
+				push_warning("대상 리그의 기준 자세를 찾을 수 없습니다: " + str(target_rest_clip))
+				return false
+			target_reference = _read_reference_pose(target, player.get_animation(target_rest_clip), rig_to_model)
 		library = AnimationLibrary.new()
 		for alias_value in source_clips:
 			var alias := StringName(str(alias_value))
@@ -73,7 +83,7 @@ static func apply_source_clips(model: Node3D, player: AnimationPlayer, source_pa
 			if not source.has_animation(source_clip):
 				push_warning("애니메이션을 찾을 수 없습니다: " + str(source_clip))
 				continue
-			var clip := _retarget_idle(source.get_animation(source_clip), target, target_path, reference)
+			var clip := _retarget_idle(source.get_animation(source_clip), target, target_path, reference, rig_to_model, target_reference)
 			if clip.get_track_count() == 0:
 				push_warning("대상 몬스터 리그와 일치하는 애니메이션 트랙이 없습니다: " + str(source_clip))
 				continue
@@ -98,9 +108,10 @@ static func apply_source_clips(model: Node3D, player: AnimationPlayer, source_pa
 		player.advance(0.0)
 	return true
 
-static func _get_idle_reference_pose(path: String, library: AnimationLibrary, packed: PackedScene = null) -> Dictionary:
-	if _idle_reference_poses.has(path):
-		return _idle_reference_poses[path]
+static func _get_idle_reference_pose(path: String, library: AnimationLibrary, packed: PackedScene = null, model_space: bool = false) -> Dictionary:
+	var cache_key := path + "|model_space" if model_space else path
+	if _idle_reference_poses.has(cache_key):
+		return _idle_reference_poses[cache_key]
 	if not library.has_animation(&"Rest_Pose"):
 		return {}
 	if packed == null:
@@ -112,32 +123,47 @@ static func _get_idle_reference_pose(path: String, library: AnimationLibrary, pa
 	var reference := {}
 	if not rigs.is_empty():
 		var rig := rigs[0] as Skeleton3D
-		var rest := library.get_animation(&"Rest_Pose")
-		rig.reset_bone_poses()
-		for track in rest.get_track_count():
-			var node_path := rest.track_get_path(track)
-			if node_path.get_subname_count() != 1 or rest.track_get_key_count(track) == 0:
-				continue
-			var bone := rig.find_bone(node_path.get_subname(0))
-			if bone < 0:
-				continue
-			match rest.track_get_type(track):
-				Animation.TYPE_ROTATION_3D:
-					rig.set_bone_pose_rotation(bone, rest.track_get_key_value(track, 0))
-				Animation.TYPE_POSITION_3D:
-					rig.set_bone_pose_position(bone, rest.track_get_key_value(track, 0))
-		rig.force_update_all_bone_transforms()
-		for bone in rig.get_bone_count():
-			var parent := rig.get_bone_parent(bone)
-			var parent_pose := rig.get_bone_global_pose(parent) if parent >= 0 else Transform3D.IDENTITY
-			reference[rig.get_bone_name(bone)] = {
-				"global_pose": rig.get_bone_global_pose(bone),
-				"parent_pose": parent_pose,
-				"position": rig.get_bone_pose_position(bone),
-			}
+		var rig_to_model := _rig_to_model_transform(rig, model) if model_space else Transform3D.IDENTITY
+		reference = _read_reference_pose(rig, library.get_animation(&"Rest_Pose"), rig_to_model)
 	model.free()
-	_idle_reference_poses[path] = reference
+	_idle_reference_poses[cache_key] = reference
 	return reference
+
+static func _read_reference_pose(rig: Skeleton3D, rest: Animation, rig_to_model: Transform3D) -> Dictionary:
+	rig.reset_bone_poses()
+	for track in rest.get_track_count():
+		var node_path := rest.track_get_path(track)
+		if node_path.get_subname_count() != 1 or rest.track_get_key_count(track) == 0:
+			continue
+		var bone := rig.find_bone(node_path.get_subname(0))
+		if bone < 0:
+			continue
+		match rest.track_get_type(track):
+			Animation.TYPE_ROTATION_3D:
+				rig.set_bone_pose_rotation(bone, rest.track_get_key_value(track, 0))
+			Animation.TYPE_POSITION_3D:
+				rig.set_bone_pose_position(bone, rest.track_get_key_value(track, 0))
+	rig.force_update_all_bone_transforms()
+	var reference := {}
+	for bone in rig.get_bone_count():
+		var parent := rig.get_bone_parent(bone)
+		var parent_pose := rig.get_bone_global_pose(parent) if parent >= 0 else Transform3D.IDENTITY
+		reference[rig.get_bone_name(bone)] = {
+			"global_pose": rig_to_model * rig.get_bone_global_pose(bone),
+			"parent_pose": rig_to_model * parent_pose,
+			"position": rig.get_bone_pose_position(bone),
+		}
+	rig.reset_bone_poses()
+	return reference
+
+static func _rig_to_model_transform(rig: Skeleton3D, model: Node) -> Transform3D:
+	var result := Transform3D.IDENTITY
+	var node: Node = rig
+	while node != model:
+		if node is Node3D:
+			result = node.transform * result
+		node = node.get_parent()
+	return result
 
 static func _editable_copy(animation: Animation) -> Animation:
 	# copy_track reconstructs original keys in an editable destination track.
@@ -153,7 +179,7 @@ static func _editable_copy(animation: Animation) -> Animation:
 		copy.set_marker_color(marker, animation.get_marker_color(marker))
 	return copy
 
-static func _retarget_idle(animation: Animation, target: Skeleton3D, target_path: NodePath, reference: Dictionary) -> Animation:
+static func _retarget_idle(animation: Animation, target: Skeleton3D, target_path: NodePath, reference: Dictionary, rig_to_model: Transform3D = Transform3D.IDENTITY, target_reference: Dictionary = {}) -> Animation:
 	var clip := _editable_copy(animation)
 	var hips := _find_bone(target, "mixamorigHips")
 	for track in range(clip.get_track_count() - 1, -1, -1):
@@ -169,14 +195,21 @@ static func _retarget_idle(animation: Animation, target: Skeleton3D, target_path
 		var source: Dictionary = reference[source_name]
 		var source_pose: Transform3D = source.global_pose
 		var source_parent: Transform3D = source.parent_pose
-		var target_pose := target.get_bone_global_rest(bone)
+		var target_pose := rig_to_model * target.get_bone_global_rest(bone)
 		var parent := target.get_bone_parent(bone)
-		var target_parent := target.get_bone_global_rest(parent) if parent >= 0 else Transform3D.IDENTITY
+		var target_parent := rig_to_model * (target.get_bone_global_rest(parent) if parent >= 0 else Transform3D.IDENTITY)
+		var target_position := target.get_bone_rest(bone).origin
+		var target_name := target.get_bone_name(bone)
+		if target_reference.has(target_name):
+			var target_rest: Dictionary = target_reference[target_name]
+			target_pose = target_rest.global_pose
+			target_parent = target_rest.parent_pose
+			target_position = target_rest.position
 		match clip.track_get_type(track):
 			Animation.TYPE_ROTATION_3D:
 				# Convert the animation's parent and bone axes separately.
-				var parent_axes := (target_parent.basis.inverse() * source_parent.basis).get_rotation_quaternion()
-				var bone_axes := (source_pose.basis.inverse() * target_pose.basis).get_rotation_quaternion()
+				var parent_axes := (target_parent.basis.inverse() * source_parent.basis).orthonormalized().get_rotation_quaternion()
+				var bone_axes := (source_pose.basis.inverse() * target_pose.basis).orthonormalized().get_rotation_quaternion()
 				for key in clip.track_get_key_count(track):
 					var rotation: Quaternion = clip.track_get_key_value(track, key)
 					clip.track_set_key_value(track, key, (parent_axes * rotation * bone_axes).normalized())
@@ -185,7 +218,6 @@ static func _retarget_idle(animation: Animation, target: Skeleton3D, target_path
 					clip.remove_track(track)
 					continue
 				var source_position: Vector3 = source.position
-				var target_position := target.get_bone_rest(bone).origin
 				var height_ratio := target_pose.origin.y / maxf(0.001, source_pose.origin.y)
 				var vertical_axis := target_parent.basis.inverse() * Vector3.UP
 				for key in clip.track_get_key_count(track):
@@ -195,7 +227,7 @@ static func _retarget_idle(animation: Animation, target: Skeleton3D, target_path
 			_:
 				clip.remove_track(track)
 				continue
-		clip.track_set_path(track, NodePath(str(target_path) + ":" + str(target.get_bone_name(bone))))
+		clip.track_set_path(track, NodePath(str(target_path) + ":" + str(target_name)))
 	return clip
 
 static func get_source_library(source_path: String) -> AnimationLibrary:

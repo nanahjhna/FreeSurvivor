@@ -302,8 +302,26 @@ func _spawn_xp_gem():
 		gem.gold_reward = 0
 		gem.lifetime_seconds = 45.0
 		_place_pickup(gem, Vector3(0.0, 0.5, 0.0))
+		if is_boss:
+			_spawn_recovery_pickup()
+
+func _spawn_recovery_pickup() -> void:
+	var pickup := XP_GEM_SCENE.instantiate() as PickupGem
+	if pickup == null:
+		return
+	pickup.reward_type = "회복"
+	pickup.recovery_item = ["Heart", "Potion", "FirstAid", "Meat"][randi_range(0, 3)]
+	pickup.recovery_ratio = 0.30
+	pickup.lifetime_seconds = 60.0
+	_place_pickup(pickup, Vector3(0.9, 0.5, 0.0))
 
 func _place_pickup(new_pickup: PickupGem, offset: Vector3):
+	# Recovery items are individual heal charges and must never be merged into
+	# an existing pickup when the XP crowd cap is reached.
+	if new_pickup.reward_type == "회복":
+		get_tree().current_scene.add_child(new_pickup)
+		new_pickup.global_position = global_position + offset
+		return
 	var existing_pickups := get_tree().get_nodes_in_group("xp_gems")
 	if existing_pickups.size() >= 120:
 		for existing in existing_pickups:

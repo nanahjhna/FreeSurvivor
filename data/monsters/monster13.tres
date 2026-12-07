@@ -22,6 +22,7 @@ loot = {
 }
 visual_scale = Vector3(0.65, 0.65, 0.65)
 collision_scale = Vector3(0.75, 0.75, 0.75)
+fall_on_death = false
 icon = "🗡️"
 grade = "일반"
 description = "일정 거리를 유지하며 창을 던지는 원거리 몬스터입니다. 현재 투사체 모델은 스켈레톤 투사체를 임시 재사용합니다."

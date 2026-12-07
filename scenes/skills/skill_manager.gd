@@ -67,7 +67,7 @@ const ULTIMATE_CHARGE_PER_KILL := 10.0
 ## 0 means R has no nearby-enemy requirement; a full gauge is the only gate.
 const ULTIMATE_AUTO_MIN_TARGETS := 0
 const ENEMY_SCAN_INTERVAL := 0.10
-const BASE_SKILL_RANGE_MULTIPLIER := 1.30
+const BASE_SKILL_RANGE_MULTIPLIER := 1.15
 ## Damage augments also make the impact volume read larger in combat.
 const DAMAGE_TO_RANGE_SCALE := 0.60
 var _enemy_scan_timer := 0.0

@@ -3,7 +3,16 @@ extends CanvasLayer
 signal closed()
 
 const STAGE_TAB_NAMES := {
-	"stage_1": "초원"
+	"stage_1": "초원 1",
+	"stage_2": "초원 2",
+	"stage_3": "초원 3",
+	"stage_4": "초원 4",
+	"stage_5": "초원 5",
+	"stage_6": "초원 6",
+	"stage_7": "초원 7",
+	"stage_8": "초원 8",
+	"stage_9": "초원 9",
+	"stage_10": "초원 10"
 }
 const CHAPTER_TAB_NAME := "제1장 · 초원"
 
@@ -23,6 +32,7 @@ var legacy_frame: PanelContainer
 var wallet_label: Label
 var chrome_root: Control
 var chrome_wallet: HBoxContainer
+var stage_buttons: Dictionary = {}
 var play_coin_label: Label
 var play_coin_timer_label: Label
 var rewarded_ad_count_label: Label
@@ -96,6 +106,7 @@ func _build_legacy_layout() -> void:
 	chapter_tab.disabled = true
 	chapter_tab.focus_mode = Control.FOCUS_NONE
 	selector.add_child(chapter_tab)
+	_build_stage_selector(selector, false)
 
 	var hero := Control.new()
 	hero_container = hero
@@ -173,6 +184,7 @@ func _build_standalone_layout() -> void:
 	chapter_tab.disabled = true
 	chapter_tab.focus_mode = Control.FOCUS_NONE
 	tabs_column.add_child(chapter_tab)
+	_build_stage_selector(tabs_column, true)
 
 	var art_frame := PanelContainer.new()
 	art_frame.add_theme_stylebox_override("panel", MobileChrome.surface())
@@ -313,6 +325,46 @@ func _build_stage_preview(parent: Control) -> void:
 	viewport.add_child(camera)
 	camera.look_at(Vector3(0.0, 0.0, -18.0), Vector3.UP)
 	camera.make_current()
+
+
+func _build_stage_selector(parent: Control, mobile_style: bool) -> void:
+	var grid := GridContainer.new()
+	grid.name = "StageSelector"
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 5)
+	grid.add_theme_constant_override("v_separation", 5)
+	parent.add_child(grid)
+	for stage_number in range(1, 11):
+		var stage_id := "stage_%d" % stage_number
+		var button: Button
+		if mobile_style:
+			button = MobileChrome.filter_chip("%02d" % stage_number, false)
+		else:
+			button = UiStyle.make_button("%02d" % stage_number, Vector2(0, 38))
+		button.name = "StageButton_%02d" % stage_number
+		button.toggle_mode = true
+		button.set_meta("mobile_style", mobile_style)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.tooltip_text = str(GameData.stages.get(stage_id, {}).get("name", stage_id))
+		button.pressed.connect(_select_stage.bind(stage_id))
+		grid.add_child(button)
+		stage_buttons[stage_id] = button
+
+
+func _refresh_stage_buttons() -> void:
+	for stage_id in stage_buttons:
+		var button := stage_buttons[stage_id] as Button
+		if button == null:
+			continue
+		var unlocked := GameData.is_stage_unlocked(stage_id)
+		button.button_pressed = stage_id == current_stage_id
+		if bool(button.get_meta("mobile_style", false)):
+			MobileChrome.apply_chip(button, stage_id == current_stage_id)
+		button.modulate = Color.WHITE if unlocked else Color(0.58, 0.58, 0.58, 1.0)
+		button.tooltip_text = (
+			str(GameData.stages.get(stage_id, {}).get("name", stage_id))
+			+ ("" if unlocked else " · " + GameData.get_stage_lock_reason(stage_id))
+		)
 
 
 func open(stage_id: String = "") -> void:
@@ -572,6 +624,7 @@ func _select_stage(stage_id: String) -> void:
 		]
 		start_button.disabled = false
 		GameData.current_selected_stage_id = stage_id
+	_refresh_stage_buttons()
 	_refresh_play_coin_panel()
 
 

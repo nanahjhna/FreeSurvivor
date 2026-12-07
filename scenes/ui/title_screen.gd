@@ -1,6 +1,43 @@
 extends Control
 
-const TITLE_BACKGROUND_PATH := "res://assets/ui/title_screen_background_generated.png"
+const TITLE_BACKGROUND_PATH := "res://assets/ui/title_screen_background_generated.gif"
+const TITLE_BACKGROUND_FRAME_PATTERN := "res://assets/ui/title_screen_background_frames/frame_%02d.png"
+const TITLE_BACKGROUND_FRAME_COUNT := 30
+const TITLE_BACKGROUND_FRAME_DURATION := 0.1
+const TITLE_BACKGROUND_INITIAL_LAST_FRAME := 27
+const TITLE_BACKGROUND_LOOP_START_FRAME := 28
+const TITLE_BACKGROUND_FRAME_TEXTURES := [
+ preload("res://assets/ui/title_screen_background_frames/frame_00.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_01.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_02.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_03.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_04.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_05.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_06.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_07.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_08.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_09.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_10.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_11.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_12.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_13.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_14.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_15.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_16.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_17.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_18.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_19.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_20.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_21.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_22.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_23.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_24.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_25.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_26.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_27.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_28.png"),
+ preload("res://assets/ui/title_screen_background_frames/frame_29.png"),
+]
 const TITLE_MOTION_SHADER := preload("res://scenes/ui/title_background_motion.gdshader")
 const OTHER_APPS_URL := "https://play.google.com/store/apps/developer?id=H+H"
 
@@ -12,6 +49,9 @@ const OTHER_APPS_URL := "https://play.google.com/store/apps/developer?id=H+H"
 
 var title_action_root: Control
 var title_background_art: TextureRect
+var _title_background_frames: Array[Texture2D] = []
+var _title_background_frame_index: int = 0
+var _title_background_frame_time: float = 0.0
 var _title_motion_time: float = 0.0
 var title_footer: VBoxContainer
 var title_footer_margin: MarginContainer
@@ -61,12 +101,9 @@ func _ready() -> void:
 		, CONNECT_ONE_SHOT)
 	title_background_art = TextureRect.new()
 	title_background_art.name = "TitleBackgroundArt"
-	var title_background_texture := load(TITLE_BACKGROUND_PATH) as Texture2D
-	if title_background_texture == null:
-		# Keep the title screen usable if an export has not reimported the new
-		# generated texture yet.
-		title_background_texture = load("res://assets/ui/title_citadel_v2.png") as Texture2D
-	title_background_art.texture = title_background_texture
+	_title_background_frames = _load_title_background_frames()
+	if not _title_background_frames.is_empty():
+		title_background_art.texture = _title_background_frames[0]
 	var motion_material := ShaderMaterial.new()
 	motion_material.shader = TITLE_MOTION_SHADER
 	title_background_art.material = motion_material
@@ -89,9 +126,47 @@ func _ready() -> void:
 	call_deferred("_maybe_show_daily_login_reward")
 
 
+func _load_title_background_frames() -> Array[Texture2D]:
+	# Keep the source GIF in the project. Godot does not import GIF files as
+	# runtime textures here, so preload and play its extracted frames directly.
+	var frames: Array[Texture2D] = []
+	for frame in TITLE_BACKGROUND_FRAME_TEXTURES:
+		if frame is Texture2D:
+			frames.append(frame)
+	if not frames.is_empty():
+		return frames
+	push_warning("타이틀 GIF 프레임을 불러오지 못했습니다: %s" % TITLE_BACKGROUND_FRAME_PATTERN)
+	return frames
+
+
+func _advance_title_background_frame() -> void:
+	if _title_background_frames.size() <= 1:
+		return
+	var last_frame := _title_background_frames.size() - 1
+	var initial_last := mini(TITLE_BACKGROUND_INITIAL_LAST_FRAME, last_frame)
+	var loop_start := mini(TITLE_BACKGROUND_LOOP_START_FRAME, last_frame)
+	if _title_background_frame_index < initial_last:
+		_title_background_frame_index += 1
+	elif _title_background_frame_index < last_frame:
+		_title_background_frame_index += 1
+	else:
+		_title_background_frame_index = loop_start
+	title_background_art.texture = _title_background_frames[_title_background_frame_index]
+
+
+func _update_title_background_frame(delta: float) -> void:
+	if not is_instance_valid(title_background_art) or _title_background_frames.size() <= 1:
+		return
+	_title_background_frame_time += delta
+	while _title_background_frame_time >= TITLE_BACKGROUND_FRAME_DURATION:
+		_title_background_frame_time -= TITLE_BACKGROUND_FRAME_DURATION
+		_advance_title_background_frame()
+
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(title_background_art):
 		return
+	_update_title_background_frame(delta)
 	_title_motion_time = fmod(_title_motion_time + delta, 1000.0)
 	var time := _title_motion_time
 	var viewport_size := get_viewport_rect().size

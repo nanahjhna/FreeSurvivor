@@ -13,15 +13,22 @@ var boss_spawned: bool = false
 var next_elite_time: float = 45.0
 var elite_spawn_count: int = 0
 var _spawn_scenes: Dictionary = {}
+const RANGED_MONSTER_IDS := ["spear_thrower"]
 
 
 func prepare_spawn_resources() -> void:
 	var stage := _stage_config()
 	var configured_pool: Array = stage.get("monster_pool", monster_pool)
 	var ids: Array = (configured_pool if not configured_pool.is_empty() else monster_pool).duplicate()
+	for phase in stage.get("monster_pool_phases", []):
+		if phase is Dictionary:
+			ids.append_array(phase.get("pool", []))
 	ids.append(stage.get("boss_id", boss_monster_id))
+	ids = _unique_string_array(ids)
 	for monster_id in ids:
 		var definition := MonsterManager.get_definition(str(monster_id))
+		if not bool(definition.get("asset_backed", false)):
+			continue
 		var path := str(definition.get("scene", ""))
 		if path.is_empty() or _spawn_scenes.has(path):
 			continue
@@ -60,9 +67,8 @@ func _process(delta: float):
 		next_elite_time += 45.0
 		elite_spawn_count += 1
 	
-	# Each selectable sub-stage owns its own pressure curve. This keeps the
-	# first stage approachable while later stages become denser without
-	# changing the shared scene or monster resources.
+	# Each selectable sub-stage owns its own pressure curve. Later phases can
+	# also change monster roles without changing the shared scene.
 	var stage := _stage_config()
 	var interval_start := maxf(0.20, float(stage.get("spawn_interval_start", 0.65)))
 	var interval_min := clampf(float(stage.get("spawn_interval_min", 0.35)), 0.20, interval_start)
@@ -80,8 +86,8 @@ func _spawn_wave(current_time: float):
 	if active_count >= active_limit:
 		return
 	
-	# Number of monsters in this burst.  The single entry stage intentionally
-	# keeps its wave size flat so the opening remains approachable.
+	# Number of monsters in this burst. Stage data controls when the pressure
+	# rises from one target to two and three targets.
 	var burst_size := maxi(1, int(stage.get("burst_size", 2)))
 	if bool(stage.get("burst_growth_enabled", true)):
 		if current_time > 45.0:
@@ -104,6 +110,9 @@ func _spawn_boss():
 	var dist := max_spawn_dist + 3.0
 	var boss_id := str(stage.get("boss_id", boss_monster_id))
 	var boss_definition := MonsterManager.get_definition(boss_id)
+	if not bool(boss_definition.get("asset_backed", false)):
+		boss_id = "infected_boss"
+		boss_definition = MonsterManager.get_definition(boss_id)
 	var boss_name := str(boss_definition.get("name", "보스"))
 	UiFeedback.show_info("보스 등장! %s를 처치하세요!" % boss_name)
 	# Scale from the selected boss definition. The old generic baseline made
@@ -139,11 +148,10 @@ func _spawn_elite() -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	var stage := _stage_config()
-	var configured_pool: Array = stage.get("monster_pool", monster_pool)
-	var pool: Array = configured_pool if not configured_pool.is_empty() else monster_pool
+	var pool := _pool_for_time(stage, GameManager.battle_time)
 	if pool.is_empty():
 		return
-	var monster_id := str(pool[randi_range(0, pool.size() - 1)])
+	var monster_id := _pick_monster_id(pool)
 	var spawn_pos := _get_safe_spawn_position(max_spawn_dist + 2.0)
 	var elite := MonsterManager.spawn_monster(monster_id, get_tree().current_scene, spawn_pos)
 	if elite == null:
@@ -167,9 +175,8 @@ func _spawn_single_monster(current_time: float):
 	var dist = randf_range(min_spawn_dist, max_spawn_dist)
 	var spawn_pos = _get_safe_spawn_position(dist)
 	var stage := _stage_config()
-	var configured_pool: Array = stage.get("monster_pool", monster_pool)
-	var pool: Array = configured_pool if not configured_pool.is_empty() else monster_pool
-	var monster_id := str(pool[randi_range(0, pool.size() - 1)]) if not pool.is_empty() else "infected"
+	var pool := _pool_for_time(stage, current_time)
+	var monster_id := _pick_monster_id(pool)
 	var monster := MonsterManager.spawn_monster(monster_id, get_tree().current_scene, spawn_pos)
 	if monster == null:
 		return
@@ -190,6 +197,57 @@ func _stage_config() -> Dictionary:
 		if stage is Dictionary:
 			return stage
 	return {}
+
+func _pool_for_time(stage: Dictionary, current_time: float) -> Array:
+	var phases: Variant = stage.get("monster_pool_phases", [])
+	if phases is Array:
+		for phase in phases:
+			if not phase is Dictionary:
+				continue
+			var until := float(phase.get("until", -1.0))
+			var phase_pool: Variant = phase.get("pool", [])
+			if phase_pool is Array and not phase_pool.is_empty() and (until < 0.0 or current_time < until):
+				return _asset_backed_pool(phase_pool)
+	var configured_pool: Array = stage.get("monster_pool", monster_pool)
+	return _asset_backed_pool(configured_pool if not configured_pool.is_empty() else monster_pool)
+
+func _asset_backed_pool(values: Array) -> Array:
+	var result: Array = []
+	for value in values:
+		var id := str(value)
+		if bool(MonsterManager.get_definition(id).get("asset_backed", false)) and not result.has(id):
+			result.append(id)
+	return result
+
+func _pick_monster_id(pool: Array) -> String:
+	var available := _asset_backed_pool(pool)
+	if available.is_empty():
+		return "infected"
+
+	var melee_pool: Array = []
+	var ranged_pool: Array = []
+	for value in available:
+		var id := str(value)
+		if RANGED_MONSTER_IDS.has(id):
+			ranged_pool.append(id)
+		else:
+			melee_pool.append(id)
+
+	var stage := _stage_config()
+	var ranged_chance := clampf(float(stage.get("ranged_spawn_chance", 0.20)), 0.0, 1.0)
+	if not ranged_pool.is_empty() and not melee_pool.is_empty():
+		if randf() < ranged_chance:
+			return str(ranged_pool[randi_range(0, ranged_pool.size() - 1)])
+		return str(melee_pool[randi_range(0, melee_pool.size() - 1)])
+	return str(available[randi_range(0, available.size() - 1)])
+
+func _unique_string_array(values: Array) -> Array:
+	var result: Array = []
+	for value in values:
+		var id := str(value)
+		if not id.is_empty() and not result.has(id):
+			result.append(id)
+	return result
 
 func _constrain_spawn_position(world_position: Vector3) -> Vector3:
 	var scene := get_tree().current_scene

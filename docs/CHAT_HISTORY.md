@@ -1,3 +1,7 @@
+## 2026-12-08 — 타이틀 화면 배경 GIF 적용
+- 요청: `assets/ui/title_screen_background_generated.gif`를 타이틀 화면 배경으로 사용.
+- 결정: GIF 원본을 보존하고 0~27프레임은 최초 1회 재생한 뒤 28~29프레임만 무한 반복함. 기존 타이틀 이미지로 조용히 폴백하지 않으며 타이틀 UI·버튼·음영은 유지.
+- 반영: `scenes/ui/title_screen.gd` 및 관련 문서를 갱신.
 
 ## 2026-12-07 — 창 투척 원거리 몬스터 신규 추가
 - 요청: 기존 `monster02`(빠른 좀비)를 덮어쓰지 않고 신규 몬스터로 추가하며, 투사체는 스켈레톤 투사체를 임시 재사용합니다.
@@ -682,3 +686,137 @@
 - 결정: 해당 변경을 되돌리고 이전 `_retarget_clip` 플레이어·미리보기 경로를 복원합니다. 새 부드러움 보정은 계획을 먼저 세운 뒤 별도 검증합니다.
 - 반영: `scripts/character_animation_source.gd`, `scenes/ui/character_portrait.gd`를 이전 경로로 복원했습니다.
 - 계획: ① char01 리그의 실제 root/hips 축과 루트 이동을 수치로 기록 ② 수평 이동 제거·대시 이동·스킬 종료 속도 정지를 각각 분리 ③ Idle/Walk/Run 복귀 블렌드와 보행 위상 재개를 짧은 테스트 씬에서 검증 ④ 실제 Godot 화면에서 스킬별 반복 확인 후 적용합니다.
+
+## 2026-12-07 — boss01 서기 위치 안정화
+- 요청: `boss01.glb` 모델이 서 있는 위치와 발 기준이 불안정해 보입니다.
+- 확인: 원본 `Fight_Idle`은 양발 높이가 비슷하지만 boss01 리그로 리타게팅하면 한쪽 발이 약 0.55m 높게 나타났습니다. `Rest_Pose` 리타게팅은 양발 높이가 거의 일치했습니다.
+- 결정: boss01 대기 동작은 우선 `Rest_Pose`로 사용하고, 자연스러운 `Fight_Idle`은 boss01 전용 리타게팅 검증 후 다시 적용합니다.
+- 반영: `scenes/monsters/boss01/boss01.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`를 갱신했습니다.
+
+## 2026-12-07 — 첫 보스 등장 시간 10초 조정
+- 요청: 첫 보스가 3분 30초가 아니라 전투 시작 후 10초에 등장하도록 변경합니다.
+- 결정: `stage_1`의 `first_boss_time`만 210초에서 10초로 바꾸고, 이후 보스 간격 90초는 유지합니다.
+- 반영: `scripts/game_data.gd`와 관련 설계·구현·변경 문서를 갱신했습니다.
+
+## 2026-12-07 — boss01 이족보행 대기 자세 수정
+- 요청: 첨부 화면처럼 보스가 다른 몬스터처럼 이족보행으로 서지 않고 한쪽 다리를 뻗은 채 상체가 접혀 보입니다.
+- 원인: 공용 `Fight_Idle`을 boss01 리그에 리타게팅할 때 양발 높이가 약 0.55m 갈라졌고, 이전 `Rest_Pose` 리타게팅도 대상 본에 남은 자세와 섞일 수 있었습니다.
+- 결정: 보스 GLB의 원본 `Rest_Pose_RT`를 `boss01_shared/Idle`로 직접 사용하고, 적용 전에 대상 스켈레톤 본 자세를 초기화합니다. char01 리타게팅 경로는 건드리지 않습니다.
+- 반영: `scenes/monsters/boss01/boss01.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 확인 제한: Godot 헤드리스에서 양발 위치가 같은 높이로 계산되는 것은 확인했지만, 화면 렌더러와 Android 실기기에서의 최종 자세는 아직 확인하지 못했습니다.
+
+## 2026-12-07 — boss01·monster02 자세와 동작 매칭
+
+- 요청은 바이킹 정복자와 `monster02.glb` 모델의 서 있는 자세를 수정하고 각자에게 맞는 애니메이션을 연결하는 것입니다.
+- 리그가 모델에 배치된 축과 크기를 리타게팅에 반영했습니다. 보스는 양발로 서서 묵직하게 걷고 패턴별 공격 동작을 재생합니다. 창 투척자는 곧은 대기, 접근, 후퇴, 투척을 각각 재생합니다.
+- 반영 파일은 `scripts/character_animation_source.gd`, `scenes/monsters/boss01/boss01.gd`, `scenes/monsters/spear_thrower.gd`, `data/monsters/monster13.tres`, `scripts/monster_database.gd`입니다. Android 실기기 확인은 보류합니다.
+
+## 2026-12-07 — monster02 보행 중 팔 꺾임 수정
+
+- 사용자 피드백은 `monster02`가 팔을 뒤로 젖힌 채 이동하는 것처럼 보인다는 것입니다.
+- 창 투척자에 한해 GLB의 `Rest_Pose_RT`를 변환 기준으로 사용하고, 수정된 투척 자세에서 오른손이 앞으로 뻗는 0.65초에 투사체가 나오도록 조정했습니다.
+- 반영 파일은 `scripts/character_animation_source.gd`, `scenes/monsters/spear_thrower.gd`입니다. Windows 렌더링에서 대기·보행·투척을 확인했으며 Android 실기기는 미검증입니다.
+## 2026-12-07
+
+- 요청 요약: 전체 전투가 너무 쉬워서 기존 난이도 설계를 기준으로 조금 더 높은 난이도를 적용하고, 보스는 180초 이후에 등장하도록 변경.
+- 결정: 적 HP·공격력·이동속도와 웨이브 밀도를 상향하고, `stage_1`에 시간대별 몬스터 역할을 추가한다. 출격 준비에서 `stage_1`~`stage_10`을 실제 선택하며 레벨/선행 클리어로 잠금 처리한다. 첫 보스 시간은 모든 스테이지에서 180초로 통일한다. 레벨업 회복은 12%, 스킬 기본 사거리 배율은 1.15로 조정한다.
+- 추가 결정: 각 스테이지는 첫 보스 처치 시 클리어 처리하고, 보스 연속 도전은 계속할 수 있게 한다.
+- 반영 파일: `scripts/game_data.gd`, `scenes/monsters/monster_spawner.gd`, `scenes/skills/skill_manager.gd`, `scenes/player/player.gd`, `scenes/ui/battle_prep_ui.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Godot 실제 화면과 Android 기기에서 난이도 체감·FPS는 아직 검증하지 않음.
+
+## 2026-12-07
+
+- 추가 요청: Play Console에서 새 AAB가 기존 사용자 업그레이드를 허용하지 않는다는 오류가 발생했습니다.
+- 원인: `export_presets.cfg`의 작업본 버전 코드가 기존 Git 기준 `36`에서 `28`로 낮아져 있었습니다. Play Store는 파일명보다 `versionCode`를 비교합니다.
+- 반영: Android 출시 버전을 `versionCode=37`, `versionName=3.9`, 출력 경로를 `build/FreeSurvivor-3.9-optimized.aab`로 변경했습니다. Play Console의 모든 트랙 최고 버전 코드가 37 이상이면 그보다 큰 값으로 조정해야 합니다.
+
+- 추가 요청: 현재 실제 에셋으로 만들어지지 않은 몬스터는 생성하지 않고, char01 초기 스탯을 조금 더 상향.
+- 결정: 실제 GLB 에셋이 연결된 감염자·거대 감염자·창 투척자·바이킹 정복자만 스폰한다. 절차형 좀비·뮤턴트·스켈레톤 정의는 저장 호환성을 위해 보존하지만 생성 요청은 거부한다. char01은 HP 165 / ATK 29 / DEF 15 / SPD 7.0, STR 9 / AGI 6 / VIT 9로 올리고 기존 투자 포인트는 유지한다.
+- 반영 파일: `scripts/monster_database.gd`, `scripts/monster_manager.gd`, `scenes/monsters/monster_spawner.gd`, `scripts/game_data.gd`, `data/characters/char01.tres`, 관련 설계·구현·변경 문서.
+
+## 2026-12-07 — 전투 버프 성소 추가
+
+- 요청 요약: 인스테이지에 위험요소 없이 버프 성소 4종을 추가하고, 성소 위에 무슨 효과인지 글로 표시하며, 낮은 스테이지는 많이·높은 스테이지는 적게 무작위 배치합니다.
+- 결정: 공격력 +20%(30초), 이동 속도 +25%(30초), 받는 피해 -20%(30초), 최대 HP 30% 즉시 회복의 4종만 사용합니다. 성소는 플레이어 접촉 시 자동 적용하고 같은 버프는 중첩하지 않고 지속시간을 갱신합니다.
+- 에셋 결정: 현재 초원에 사용 중인 Viking World `RuneStone_1.fbx`를 성소 본체로 재사용하고 새 이미지 에셋은 만들지 않습니다. 버프별 색상 발광 오브와 `Label3D` 효과 문구를 추가합니다.
+- 배치 결정: 스테이지별 수량은 1~10단계에 10, 9, 8, 7, 6, 5, 4, 3, 2, 2개이며 위치와 종류는 매 런 무작위입니다.
+- 반영 파일: `scripts/game_data.gd`, `scenes/stages/stage_grassland.gd`, `scenes/stages/buff_shrine.gd`, `scenes/stages/buff_shrine.tscn`, `scenes/stages/buff_shrine_manager.gd`, `scenes/player/player.gd`, 관련 설계·구현·레지스트리 문서.
+- 보류: Godot 실제 화면·접촉 판정·Android 기기 성능 확인.
+
+## 2026-12-07 — 원거리 몬스터2 출현 빈도 조정
+
+- 요청 요약: 원거리 몬스터2가 너무 많이 출현하므로 빈도를 줄입니다.
+- 결정: `spear_thrower`/`monster02.glb`를 웨이브 풀에서 제거하지 않고, 스테이지별 `ranged_spawn_chance`를 20%로 설정해 근접 몬스터 중심으로 유지합니다. 일반 웨이브와 광폭형 정예 선택에 같은 비율을 적용합니다.
+- 반영 파일: `scenes/monsters/monster_spawner.gd`, `scripts/game_data.gd`, 관련 설계·구현·변경 문서.
+- 보류: Godot 실제 난이도 체감과 Android 실기기 성능 확인.
+
+## 2026-12-07 — AdMob 테스트 ID 전환
+
+- 요청 요약: 현재 운영 광고 ID는 주석 처리하고 개발 중에는 테스트 ID를 사용하며, 출시 시 현재 운영 ID로 복귀합니다.
+- 결정: Google 공식 테스트 앱 ID(`ca-app-pub-3940256099942544~3347511713`), 보상형(`ca-app-pub-3940256099942544/5224354917`), 배너(`ca-app-pub-3940256099942544/6300978111`)를 활성화합니다.
+- 운영 보상형·배너 ID는 `scripts/rewarded_ad_service.gd` 주석 블록에 보존하고, 운영 앱 ID 복원 안내는 `project.godot` `[admob]`에 주석으로 남깁니다.
+- 반영 파일: `project.godot`, `scripts/rewarded_ad_service.gd`, `docs/ANDROID_AAB_BUILD.md`, `docs/GAME_DESIGN.md`, `docs/UI_UX_SPEC.md`, 관련 구현·변경 문서.
+
+## 2026-12-07 — 버프 성소 표기 확대 및 활성 버프 HUD
+
+- 요청 요약: 필드의 버프 성소 글자가 작으므로 크게 표시하고, 버프 적용 중인 상태를 HUD에서 확인할 수 있게 합니다.
+- 결정: 성소 `Label3D`의 글자·픽셀 크기·외곽선을 키우고, 전투 HUD 우측 상단 아래에 지속형 버프의 이름·효과·남은 시간을 표시합니다. 즉시 회복형 성소는 지속 버프 목록에서 제외합니다.
+- 반영 파일: `scenes/stages/buff_shrine.gd`, `scenes/ui/hud.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: 실제 3D 카메라 거리별 성소 라벨 가독성, Android 실기기 화면 검증.
+
+## 2026-12-07 — 버프 성소 추가 확대 및 시간차 생성
+
+- 요청 요약: 버프 성소 글자를 더 크게 하고, 모든 성소가 시작과 동시에 나타나지 않도록 무작위 시간·무작위 위치에서 생성합니다.
+- 결정: 성소 `Label3D`를 한 단계 더 확대합니다. 스테이지별 총 생성 수는 유지하되 첫 성소는 12~30초 사이, 이후 성소는 16~36초의 무작위 간격으로 하나씩 생성합니다.
+- 반영 파일: `scenes/stages/buff_shrine.gd`, `scenes/stages/buff_shrine_manager.gd`, `docs/GAME_DESIGN.md`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Android 실기기에서 생성 타이밍 체감과 카메라 거리별 라벨 크기 검증.
+
+## 2026-12-08 — 전투 HUD 미니맵·보스 카운트다운 재배치
+
+- 요청 요약: 기존 `다음 보스` 카운트다운 영역에 미니맵을 배치하고, 카운트다운 문구는 현재 전투 타이머 바로 아래로 이동합니다.
+- 결정: 기존 미니맵 씬을 재사용해 `BossRow`에 표시하고, 중앙 타이머를 현재 시간과 다음 보스 남은 시간의 2행 구조로 확장합니다. 보스가 실제 출현하면 보스명·HP는 미니맵 위 상태 행에 표시합니다.
+- 반영 파일: `scenes/ui/hud.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: 실제 세로·가로 화면에서 미니맵 크기와 상단 영역 겹침 여부의 시각 검증.
+
+## 2026-12-08 — 처치 수·미니맵 정렬 보정
+
+- 요청 요약: 적을 죽인 표시는 타이머 옆으로 옮기고, 미니맵은 현재 높이를 유지한 채 왼쪽 정렬합니다.
+- 결정: 처치 수를 중앙 타이머 행에 합치고, 미니맵 컨테이너를 `BossRow`의 왼쪽 시작 정렬로 변경합니다.
+- 반영 파일: `scenes/ui/hud.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: 실제 모바일 세로·가로 화면에서 타이머·처치 수 폭과 미니맵 여백 확인.
+## 2026-12-08 — 가로 수동 HUD 시안 보강
+
+- 요청: 가로모드에서 수동조작하기 편한 HUD 시안을 만듭니다.
+- 결정: 이동은 좌하단 D-pad, 스킬은 우하단 2×3 프레임 도크, HP/EXP는 두 조작 영역 사이의 중앙 하단 상태 카드로 분리합니다. 수동 보상 배지는 스킬 도크 위에 표시하고 미니맵은 우측 상단 조작과 겹치지 않게 좌측 정보 아래로 이동합니다.
+- 반영: `scenes/ui/hud.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Godot 렌더링 및 Android 실기기에서 손가락 터치 간격·노치 안전 영역 확인.
+
+## 2026-12-08 — 가로 전용 평타 3연타와 HUD 버튼
+
+- 요청 요약: 가로모드에서만 수동 평타를 사용하고, 3회 입력마다 지정한 세 가지 평타 애니메이션을 순서대로 재생하며 모바일 HUD 시안을 다시 확인합니다.
+- 결정: `basic_attack` 입력을 가로 수동 HUD에만 노출하고, char01의 `Standing_Melee_Combo_Attack_Ver__1` → `__2` → `__3`를 1→2→3→1 순환합니다. 세로 자동 전투·기존 스킬·저장 데이터는 유지합니다.
+- 반영: `scripts/game_actions.gd`, `scenes/player/player.gd`, `scenes/ui/hud.gd`, `data/characters/char01.tres`, 관련 문서와 애니메이션 카탈로그 테스트.
+- 검증: 원본 GLB에서 세 클립을 모두 찾았고 Godot headless 에디터·스테이지 로드 검증을 통과했습니다. Android 실기기 터치 체감과 실제 화면 렌더링은 아직 미확인입니다.
+
+## 2026-12-08 — 가로 원형 평타·스킬 클러스터와 HUD 편집
+
+- 요청 변경: 고정된 Q/W/E/R/D/F 순서 변경은 취소하고, 현재 인게임 스타일의 가상 시안처럼 큰 원형 평타와 주변 원형 스킬 버튼을 적용합니다. 옵션에서 버튼 배치를 자유롭게 조절합니다.
+- 결정: 가로모드 기본 배치는 Q/W/E 상단, R/D/F 좌측·하단, 평타 우측 하단입니다. 일시정지 메뉴의 환경 설정에서 `가로 HUD 버튼 배치 편집`을 열고 일곱 버튼을 드래그한 뒤 저장·기본값·취소를 선택합니다.
+- 반영: `scenes/ui/hud.gd`, `scenes/ui/settings_ui.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Android 실기기에서 드래그 감도·노치 안전 영역·버튼 겹침 체감 검증.
+
+## 2026-12-08 — MadeByJawns 아이템으로 픽업·성소 외형 교체
+
+- 요청: 경험치 픽업은 `Gem`, 회복 아이템은 `Heart`·`Potion`·`FirstAid`·`Meat`, 버프 성소 장식은 `Orb`·`Lightning`·`Star`로 교체.
+- 결정: 기존 XP 픽업 동작은 유지하고 Gem FBX를 bounds 자동 보정으로 표시합니다. 공격 성소는 Lightning, 이동 성소는 Star, 방어·회복 성소는 Orb를 사용합니다.
+- 회복 규칙: 기존 문서에 실제 픽업 드롭 규칙이 없어, 1차 구현은 보스 처치 시 회복 픽업 1개를 무작위 생성하고 최대 HP 30%를 회복하도록 정했습니다. 일반 적은 생성하지 않으며 `potion_magnet_range` 증강만 자석 효과를 받습니다.
+- 반영: `scenes/effects/xp_gem.gd`, `scenes/effects/xp_gem.tscn`, `scenes/monsters/base_monster.gd`, `scenes/stages/buff_shrine.gd`와 게임 설계·구현 현황·오브젝트 레지스트리·변경 내역.
+- 확인 제한: Godot headless 에디터는 새 스크립트·씬을 로드했지만, 전체 스테이지 실행은 기존 `data/characters/char01.tres:94` 파싱 오류로 중단되어 실제 모델 화면·접촉과 Android 기기 성능은 아직 미검증.
+
+## 2026-12-08 — 기본 보유 char01이 캐릭터 선택 화면에서 누락된 문제 수정
+
+- 요청: 기본 보유 캐릭터인 char01이 캐릭터 선택 화면에 표시되지 않음.
+- 원인: `data/characters/char01.tres:94`에서 `PackedStringArray([...])`를 사용해 리소스 파싱이 실패했고, 그 결과 `CharacterRegistry.all()`에 char01이 들어오지 않았습니다.
+- 반영: `basic_attack_animation_keys`를 `PackedStringArray("...", "...")` 형식으로 수정했습니다. 보유 판정·프로필·저장 데이터는 변경하지 않았습니다.
+- 확인: Godot headless editor와 `scenes/ui/character_select.tscn`을 오류 없이 로드했습니다.
+

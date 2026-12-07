@@ -7,6 +7,7 @@ extends CanvasLayer
 @onready var time_label: Label = $TopCenter/TimeLabel
 @onready var stage_label: Label = $TopCenter/StageLabel
 @onready var kill_label: Label = $TopRight/KillContainer/KillLabel
+@onready var minimap_container: Control = $MinimapContainer
 
 # Offscreen warning overlay
 @onready var indicator_overlay: Control = $IndicatorOverlay
@@ -18,6 +19,7 @@ var _skill_manager_signal_connected := false
 var dpad: CanvasLayer = null
 
 var auto_battle_button: Button
+var basic_attack_button: Button
 var top_stack: VBoxContainer
 var top_row: HBoxContainer
 var top_controls: HBoxContainer
@@ -26,19 +28,31 @@ var action_dock: PanelContainer
 var hp_level_row: HBoxContainer
 var _action_scrim: TextureRect
 var battle_title_label: Label
+var next_boss_label: Label
+var boss_status_row: HBoxContainer
+var timer_plate: PanelContainer
 var boss_health: ProgressBar
 var boss_health_value_label: Label
+var minimap_slot: HBoxContainer
 var boss_target: Node3D
 var _boss_scan_timer := 0.0
-var landscape_skill_grid: GridContainer
+var landscape_skill_grid: Control
 var landscape_root: Control
-var landscape_action_cluster: VBoxContainer
+var landscape_action_panel: PanelContainer
+var landscape_action_cluster: Control
+var landscape_mode_badge: PanelContainer
+var landscape_status_panel: PanelContainer
 var landscape_status_cluster: VBoxContainer
 var landscape_exp_row: Control
+var buff_status_panel: PanelContainer
+var buff_status_title: Label
+var buff_status_rows: VBoxContainer
 var _landscape_manual_mode := false
 var _auto_battle_before_landscape := true
 var _indicator_update_timer: float = 0.0
 var _hud_controls: Dictionary = {}
+var _buff_status_controls: Dictionary = {}
+var _buff_status_refresh_timer := 0.0
 
 var _skill_panels: Dictionary = {}
 var _skill_manager_resolve_timer := 0.0
@@ -70,6 +84,12 @@ var _last_ultimate_ready := false
 var _damage_edge_controls: Array[ColorRect] = []
 var _damage_feedback_tween: Tween
 var _damage_feedback_base_alpha: float = 0.0
+var _landscape_layout_positions: Dictionary = {}
+var _landscape_layout_snapshot: Dictionary = {}
+var _layout_edit_mode := false
+var _layout_drag_control: Control = null
+var _layout_drag_key := ""
+var _layout_drag_touch_index := -1
 
 const VIRTUAL_DPAD: PackedScene = preload("res://scenes/ui/virtual_dpad.tscn")
 const HUD_SURFACE := Color("#151a20")
@@ -78,18 +98,25 @@ const HUD_BORDER := Color("#52606b")
 const HUD_ACCENT := Color("#b9f3ff")
 const LAND_DOCK_RIGHT := 20.0
 const LAND_DOCK_BOTTOM := 20.0
-const LAND_SKILL_SIZE := Vector2(88.0, 88.0)
+const LAND_SKILL_SIDE_MIN := 76.0
+const LAND_SKILL_SIDE_MAX := 92.0
 const LAND_SKILL_GAP := 8
 const LAND_TOP_MARGIN := 10.0
 const LAND_STATUS_WIDTH := 520.0
 const LAND_TOP_SIDE_WIDTH := 220.0
+const LAND_BASIC_ATTACK_HEIGHT := 50.0
+const BUFF_STATUS_REFRESH_INTERVAL := 0.10
+const HUD_LAYOUT_CONFIG_PATH := "user://hud_layout.cfg"
+const HUD_LAYOUT_SECTION := "landscape_manual"
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_shield_overlay()
 	_connect_signals()
 	_style_action_panels()
+	_load_landscape_layout()
 	_build_top_stack()
+	_build_buff_status_panel()
 	_build_battle_action_bar()
 	_build_mobile_dpad()
 	_style_native_hud()
@@ -115,6 +142,7 @@ func _ready():
 			GameManager.state_changed.disconnect(_on_game_state_changed)
 	)
 	_update_skill_slot_labels()
+	_update_buff_status()
 	_on_time_updated(GameManager.battle_time)
 	_on_kill_count_changed(GameManager.kill_count)
 	_on_leveled_up(GameData.player_level)
@@ -134,6 +162,9 @@ func _connect_signals():
 		_setup_player(player_node)
 
 func _setup_player(p: Node3D):
+	if player_node != null and player_node.has_signal("basic_attack_step_changed") and player_node.basic_attack_step_changed.is_connected(_on_basic_attack_step_changed):
+		player_node.basic_attack_step_changed.disconnect(_on_basic_attack_step_changed)
+	player_node = p
 	if p.has_signal("hp_changed"):
 		p.hp_changed.connect(_on_hp_changed)
 		_on_hp_changed(float(p.get("current_hp")), float(p.get("max_hp")))
@@ -145,8 +176,11 @@ func _setup_player(p: Node3D):
 		p.exp_changed.connect(_on_exp_changed)
 	if p.has_signal("leveled_up"):
 		p.leveled_up.connect(_on_leveled_up)
+	if p.has_signal("basic_attack_step_changed") and not p.basic_attack_step_changed.is_connected(_on_basic_attack_step_changed):
+		p.basic_attack_step_changed.connect(_on_basic_attack_step_changed)
 	skill_manager = p.get_node_or_null("SkillManager")
 	_resolve_skill_manager()
+	_update_basic_attack_button()
 
 func _build_shield_overlay() -> void:
 	if shield_overlay != null or hp_bar == null:
@@ -219,6 +253,10 @@ func _process(delta: float):
 	if _ultimate_status_timer >= 0.10:
 		_ultimate_status_timer = 0.0
 		_update_ultimate_status()
+	_buff_status_refresh_timer -= delta
+	if _buff_status_refresh_timer <= 0.0:
+		_buff_status_refresh_timer = BUFF_STATUS_REFRESH_INTERVAL
+		_update_buff_status()
 
 func _build_damage_feedback_overlay() -> void:
 	# Four edge strips make incoming damage readable without tinting the whole
@@ -293,11 +331,11 @@ func _update_damage_feedback(curr: float, maximum: float, flash: bool) -> void:
 func _register_hud_controls():
 	_hud_controls.clear()
 	_hud_controls["상단 전투 HUD"] = top_stack
-	_hud_controls["미니맵"] = $MinimapContainer
+	_hud_controls["미니맵"] = minimap_container
 	var screen := get_viewport().get_visible_rect().size
 	if screen.x > screen.y:
-		_hud_controls["가로 스킬 조작"] = landscape_action_cluster
-		_hud_controls["가로 HP/EXP"] = landscape_status_cluster
+		_hud_controls["가로 스킬 조작"] = landscape_action_panel
+		_hud_controls["가로 HP/EXP"] = landscape_status_panel
 	else:
 		_hud_controls["하단 전투 조작"] = action_dock
 	_update_mobile_dpad_touch_exclusions()
@@ -340,6 +378,7 @@ func _sync_landscape_manual_mode() -> void:
 		else:
 			auto_battle_button.tooltip_text = "준비된 액티브 스킬을 자동 시전합니다."
 			_update_auto_battle_label()
+	_update_basic_attack_button()
 
 func _layout_top_stack() -> void:
 	var viewport := get_viewport()
@@ -349,9 +388,24 @@ func _layout_top_stack() -> void:
 	var screen := viewport.get_visible_rect().size
 	if screen.x > screen.y:
 		_layout_top_stack_landscape(screen, safe)
+		_layout_buff_status(screen, safe)
 		return
 	_layout_top_stack_portrait(screen, safe)
+	_layout_buff_status(screen, safe)
 	_update_boss_row()
+
+func _layout_buff_status(screen: Vector2, safe: Vector4) -> void:
+	if not is_instance_valid(buff_status_panel) or not is_instance_valid(top_stack):
+		return
+	var usable_width := maxf(160.0, screen.x - safe.x - safe.z - 28.0)
+	var panel_width := minf(260.0, usable_width)
+	if screen.x > screen.y:
+		panel_width = minf(320.0, usable_width)
+	buff_status_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	buff_status_panel.offset_right = -safe.z - 14.0
+	buff_status_panel.offset_left = buff_status_panel.offset_right - panel_width
+	buff_status_panel.offset_top = top_stack.offset_bottom + 8.0
+	buff_status_panel.offset_bottom = buff_status_panel.offset_top + buff_status_panel.get_combined_minimum_size().y
 
 func _layout_top_stack_portrait(screen: Vector2, safe: Vector4) -> void:
 	top_stack.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -359,15 +413,14 @@ func _layout_top_stack_portrait(screen: Vector2, safe: Vector4) -> void:
 	top_stack.offset_right = -safe.z - 14.0
 	top_stack.offset_top = safe.y + 10.0
 	top_stack.offset_bottom = top_stack.offset_top + top_stack.get_combined_minimum_size().y
-	top_row.custom_minimum_size.y = 48.0
+	top_row.custom_minimum_size.y = 72.0
 	var center_width := maxf(96.0, minf(130.0, (screen.x - safe.x - safe.z - 324.0) * 0.5))
-	var timer_plate := time_label.get_parent() as PanelContainer
 	if timer_plate != null:
-		timer_plate.custom_minimum_size = Vector2(center_width, 48.0)
-	top_controls.custom_minimum_size = Vector2(150.0, 48.0)
+		timer_plate.custom_minimum_size = Vector2(center_width, 72.0)
+	top_controls.custom_minimum_size = Vector2(150.0, 72.0)
 	var stage_side := top_row.get_node_or_null("StageSide") as Control
 	if stage_side:
-		stage_side.custom_minimum_size = Vector2(150.0, 48.0)
+		stage_side.custom_minimum_size = Vector2(150.0, 72.0)
 	boss_health.custom_minimum_size = Vector2(0.0, 20.0)
 	boss_health.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
@@ -377,14 +430,13 @@ func _layout_top_stack_landscape(screen: Vector2, safe: Vector4) -> void:
 	top_stack.offset_right = -safe.z - 16.0
 	top_stack.offset_top = safe.y + LAND_TOP_MARGIN
 	top_stack.offset_bottom = top_stack.offset_top + top_stack.get_combined_minimum_size().y
-	top_row.custom_minimum_size.y = 52.0
-	top_controls.custom_minimum_size = Vector2(LAND_TOP_SIDE_WIDTH, 52.0)
+	top_row.custom_minimum_size.y = 72.0
+	top_controls.custom_minimum_size = Vector2(LAND_TOP_SIDE_WIDTH, 72.0)
 	var stage_side := top_row.get_node_or_null("StageSide") as Control
 	if stage_side:
-		stage_side.custom_minimum_size = Vector2(LAND_TOP_SIDE_WIDTH, 52.0)
-	var timer_plate := time_label.get_parent() as PanelContainer
+		stage_side.custom_minimum_size = Vector2(LAND_TOP_SIDE_WIDTH, 72.0)
 	if timer_plate:
-		timer_plate.custom_minimum_size = Vector2(136.0, 52.0)
+		timer_plate.custom_minimum_size = Vector2(136.0, 72.0)
 	boss_health.custom_minimum_size = Vector2(minf(560.0, (screen.x - safe.x - safe.z) * 0.45), 20.0)
 	boss_health.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
@@ -401,26 +453,34 @@ func _layout_battle_hud() -> void:
 	_update_mobile_dpad_reserved_bottom()
 
 func _layout_battle_hud_portrait(screen: Vector2, safe: Vector4) -> void:
+	_layout_edit_mode = false
 	landscape_root.visible = false
+	if is_instance_valid(landscape_mode_badge):
+		landscape_mode_badge.visible = false
 	var controls := action_dock.get_node_or_null("Controls") as VBoxContainer
 	var skill_list := action_dock.get_node_or_null("Controls/SkillList") as HBoxContainer
 	if not controls or not skill_list:
 		return
 	controls.show()
+	hp_level_row.custom_minimum_size = Vector2(0.0, 24.0)
+	landscape_exp_row.custom_minimum_size = Vector2(0.0, 14.0)
 	action_dock.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	action_dock.offset_left = 0.0
 	action_dock.offset_right = 0.0
 	action_dock.offset_bottom = 0.0
 	_reparent_control(auto_battle_button, controls)
+	_reparent_control(basic_attack_button, controls)
 	_reparent_control(hp_level_row, controls)
 	_reparent_control(landscape_exp_row, controls)
 	_reparent_control(skill_list, controls)
 	for skill_panel in _skill_panels.values():
 		_reparent_control(skill_panel as Control, skill_list)
+	_set_landscape_action_styles(false)
 	controls.move_child(auto_battle_button, 0)
 	controls.move_child(hp_level_row, 1)
 	controls.move_child(landscape_exp_row, 2)
 	controls.move_child(skill_list, 3)
+	basic_attack_button.visible = false
 	var slot_count := maxi(1, _skill_panels.size())
 	var usable_width := screen.x - safe.x - safe.z
 	var dock_width := maxf(0.0, minf(usable_width - 12.0, 720.0))
@@ -431,6 +491,7 @@ func _layout_battle_hud_portrait(screen: Vector2, safe: Vector4) -> void:
 	skill_list.add_theme_constant_override("separation", skill_gap)
 	for skill_panel in _skill_panels.values():
 		(skill_panel as Control).custom_minimum_size = Vector2(slot_width, slot_height)
+	auto_battle_button.visible = true
 	action_dock.offset_left = -dock_width * 0.5
 	action_dock.offset_right = dock_width * 0.5
 	action_dock.offset_bottom = -32.0 - safe.w
@@ -453,36 +514,53 @@ func _layout_battle_hud_landscape(screen: Vector2, safe: Vector4) -> void:
 	if not skill_list:
 		return
 	_reparent_control(auto_battle_button, landscape_action_cluster)
+	_reparent_control(basic_attack_button, landscape_action_cluster)
 	_reparent_control(hp_level_row, landscape_status_cluster)
 	_reparent_control(landscape_exp_row, landscape_status_cluster)
 	for skill_panel in _skill_panels.values():
 		_reparent_control(skill_panel as Control, landscape_skill_grid)
-	landscape_action_cluster.move_child(auto_battle_button, 0)
-	landscape_action_cluster.move_child(landscape_skill_grid, 1)
-	landscape_skill_grid.add_theme_constant_override("h_separation", LAND_SKILL_GAP)
-	landscape_skill_grid.add_theme_constant_override("v_separation", LAND_SKILL_GAP)
+	_set_landscape_action_styles(true)
+	landscape_mode_badge.visible = true
+	auto_battle_button.visible = false
+	basic_attack_button.visible = true
+	var skill_side := clampf(screen.y * 0.13, LAND_SKILL_SIDE_MIN, LAND_SKILL_SIDE_MAX)
+	var primary_side := clampf(screen.y * 0.22, 120.0, 148.0)
 	for skill_panel in _skill_panels.values():
-		(skill_panel as Control).custom_minimum_size = LAND_SKILL_SIZE
+		(skill_panel as Control).custom_minimum_size = Vector2(skill_side, skill_side)
 	auto_battle_button.custom_minimum_size = Vector2(120.0, 44.0)
 	auto_battle_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var grid_size := Vector2(LAND_SKILL_SIZE.x * 3.0 + LAND_SKILL_GAP * 2.0, LAND_SKILL_SIZE.y * 2.0 + LAND_SKILL_GAP)
-	landscape_action_cluster.position = Vector2(screen.x - safe.z - LAND_DOCK_RIGHT - grid_size.x, screen.y - safe.w - LAND_DOCK_BOTTOM - grid_size.y - 54.0)
-	landscape_action_cluster.size = Vector2(grid_size.x, grid_size.y + 54.0)
+	var cluster_size := Vector2(
+		maxf(334.0, skill_side * 3.2),
+		maxf(300.0, primary_side + skill_side * 1.6)
+	)
+	var action_panel_size := cluster_size + Vector2(24.0, 20.0)
+	landscape_action_panel.position = Vector2(screen.x - safe.z - LAND_DOCK_RIGHT - action_panel_size.x, screen.y - safe.w - LAND_DOCK_BOTTOM - action_panel_size.y)
+	landscape_action_panel.size = action_panel_size
+	landscape_action_cluster.custom_minimum_size = cluster_size
+	landscape_action_cluster.size = cluster_size
 	landscape_skill_grid.position = Vector2.ZERO
-	landscape_skill_grid.size = grid_size
-	landscape_status_cluster.custom_minimum_size = Vector2(LAND_STATUS_WIDTH, 44.0)
-	landscape_status_cluster.size = landscape_status_cluster.custom_minimum_size
-	var action_left := landscape_action_cluster.position.x
-	var status_left_bound := safe.x + 260.0
+	landscape_skill_grid.size = cluster_size
+	landscape_skill_grid.custom_minimum_size = cluster_size
+	landscape_mode_badge.custom_minimum_size = Vector2(156.0, 34.0)
+	landscape_mode_badge.size = landscape_mode_badge.custom_minimum_size
+	landscape_mode_badge.position = Vector2(cluster_size.x - landscape_mode_badge.size.x, 0.0)
+	basic_attack_button.custom_minimum_size = Vector2(primary_side, primary_side)
+	basic_attack_button.size = Vector2(primary_side, primary_side)
+	basic_attack_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_apply_landscape_button_positions(cluster_size, skill_side, primary_side)
+	var action_left := landscape_action_panel.position.x
+	var status_left_bound := safe.x + 240.0
 	var status_right_bound := action_left - 16.0
-	var available_status_width := maxf(120.0, status_right_bound - status_left_bound)
+	var available_status_width := maxf(160.0, status_right_bound - status_left_bound)
 	var status_width := minf(LAND_STATUS_WIDTH, available_status_width)
-	landscape_status_cluster.custom_minimum_size.x = status_width
-	landscape_status_cluster.size.x = status_width
-	landscape_status_cluster.position = Vector2((status_left_bound + status_right_bound - status_width) * 0.5, screen.y - safe.w - LAND_DOCK_BOTTOM - 44.0)
-	hp_level_row.custom_minimum_size = Vector2(status_width, 24.0)
+	var status_height := 68.0
+	landscape_status_panel.custom_minimum_size = Vector2(status_width, status_height)
+	landscape_status_panel.size = landscape_status_panel.custom_minimum_size
+	landscape_status_panel.position = Vector2((status_left_bound + status_right_bound - status_width) * 0.5, screen.y - safe.w - LAND_DOCK_BOTTOM - status_height)
+	landscape_status_cluster.custom_minimum_size = Vector2(status_width - 20.0, status_height - 20.0)
+	hp_level_row.custom_minimum_size = Vector2(status_width - 20.0, 24.0)
 	hp_bar.custom_minimum_size.y = 24.0
-	landscape_exp_row.custom_minimum_size = Vector2(status_width, 14.0)
+	landscape_exp_row.custom_minimum_size = Vector2(status_width - 20.0, 14.0)
 	landscape_exp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	landscape_status_cluster.add_theme_constant_override("separation", 6)
 	_layout_minimap()
@@ -498,6 +576,191 @@ func _update_landscape_dpad_layout(screen: Vector2, safe: Vector4) -> void:
 		var reserve := 0.0 if is_landscape else action_dock.get_combined_minimum_size().y + 44.0 + safe.w + 12.0
 		dpad.call("set_reserved_bottom", reserve)
 
+func _default_landscape_layout_positions() -> Dictionary:
+	return {
+		"basic_attack": Vector2(0.78, 0.70),
+		"q": Vector2(0.22, 0.22),
+		"w": Vector2(0.50, 0.22),
+		"e": Vector2(0.78, 0.22),
+		"r": Vector2(0.18, 0.56),
+		"d": Vector2(0.42, 0.56),
+		"f": Vector2(0.30, 0.86)
+	}
+
+func _load_landscape_layout() -> void:
+	_landscape_layout_positions = _default_landscape_layout_positions()
+	var config := ConfigFile.new()
+	if config.load(HUD_LAYOUT_CONFIG_PATH) != OK:
+		return
+	for key in _landscape_layout_positions.keys():
+		var value: Variant = config.get_value(HUD_LAYOUT_SECTION, str(key), _landscape_layout_positions[key])
+		if value is Vector2:
+			_landscape_layout_positions[key] = Vector2(clampf(value.x, 0.0, 1.0), clampf(value.y, 0.0, 1.0))
+
+func _save_landscape_layout() -> void:
+	var config := ConfigFile.new()
+	config.load(HUD_LAYOUT_CONFIG_PATH)
+	for key in _landscape_layout_positions.keys():
+		config.set_value(HUD_LAYOUT_SECTION, str(key), _landscape_layout_positions[key])
+	config.save(HUD_LAYOUT_CONFIG_PATH)
+
+func _apply_landscape_button_positions(cluster_size: Vector2, skill_side: float, primary_side: float) -> void:
+	if not is_instance_valid(landscape_skill_grid):
+		return
+	landscape_skill_grid.size = cluster_size
+	var skill_size := Vector2(skill_side, skill_side)
+	for key in ["q", "w", "e", "r", "d", "f"]:
+		var panel := _skill_panels.get(key) as Control
+		if panel == null:
+			continue
+		panel.custom_minimum_size = skill_size
+		panel.size = skill_size
+		panel.position = _landscape_layout_control_position(str(key), skill_size, cluster_size)
+	basic_attack_button.custom_minimum_size = Vector2(primary_side, primary_side)
+	basic_attack_button.size = Vector2(primary_side, primary_side)
+	basic_attack_button.position = _landscape_layout_control_position("basic_attack", Vector2(primary_side, primary_side), cluster_size)
+
+func _landscape_layout_control_position(key: String, control_size: Vector2, area_size: Vector2) -> Vector2:
+	var default_positions := _default_landscape_layout_positions()
+	var center: Vector2 = _landscape_layout_positions.get(key, default_positions.get(key, Vector2(0.5, 0.5)))
+	var min_center := control_size * 0.5
+	var max_center := Vector2(
+		maxf(min_center.x, area_size.x - min_center.x),
+		maxf(min_center.y, area_size.y - min_center.y)
+	)
+	var clamped_center := Vector2(
+		lerpf(min_center.x, max_center.x, clampf(center.x, 0.0, 1.0) if max_center.x > min_center.x else 0.5),
+		lerpf(min_center.y, max_center.y, clampf(center.y, 0.0, 1.0) if max_center.y > min_center.y else 0.5)
+	)
+	return clamped_center - control_size * 0.5
+
+func _capture_landscape_layout_position(key: String, control: Control) -> void:
+	if not is_instance_valid(control) or not is_instance_valid(landscape_action_cluster):
+		return
+	var area_size := landscape_action_cluster.size
+	if area_size.x <= 1.0 or area_size.y <= 1.0:
+		return
+	var center := control.position + control.size * 0.5
+	_landscape_layout_positions[key] = Vector2(
+		clampf(center.x / area_size.x, 0.0, 1.0),
+		clampf(center.y / area_size.y, 0.0, 1.0)
+	)
+
+func _set_landscape_action_styles(landscape: bool) -> void:
+	if not is_instance_valid(basic_attack_button):
+		return
+	if not landscape:
+		UiStyle.apply_button(basic_attack_button, true)
+		return
+	var basic_normal := _flat_style(HUD_SKILL_SURFACE, HUD_ACCENT, 2, 999)
+	var basic_hover := _flat_style(Color("#2b3540"), UiStyle.GOLD_BRIGHT, 2, 999)
+	var basic_pressed := _flat_style(Color("#394652"), UiStyle.GOLD_BRIGHT, 3, 999)
+	var basic_disabled := _flat_style(Color("#151a20"), Color("#303840"), 1, 999)
+	basic_attack_button.add_theme_stylebox_override("normal", basic_normal)
+	basic_attack_button.add_theme_stylebox_override("hover", basic_hover)
+	basic_attack_button.add_theme_stylebox_override("pressed", basic_pressed)
+	basic_attack_button.add_theme_stylebox_override("disabled", basic_disabled)
+	basic_attack_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
+	for key in ["q", "w", "e", "r", "d", "f"]:
+		var panel := _skill_panels.get(key) as Panel
+		if panel == null:
+			continue
+		var edge := UiStyle.GOLD_BRIGHT if str(key) == "r" else HUD_BORDER
+		panel.add_theme_stylebox_override("panel", _flat_style(HUD_SKILL_SURFACE, edge, 2, 999))
+
+func _bind_layout_edit_controls() -> void:
+	var controls: Dictionary = {"basic_attack": basic_attack_button}
+	for key in ["q", "w", "e", "r", "d", "f"]:
+		controls[key] = _skill_panels.get(key) as Control
+	for key in controls.keys():
+		var control := controls[key] as Control
+		if control == null or control.get_meta("_layout_edit_bound", false):
+			continue
+		var captured_control := control
+		var captured_key := str(key)
+		control.gui_input.connect(func(event: InputEvent):
+			_on_layout_edit_gui_input(captured_control, captured_key, event)
+		)
+		control.set_meta("_layout_edit_bound", true)
+
+func _on_layout_edit_gui_input(control: Control, key: String, event: InputEvent) -> void:
+	if not _layout_edit_mode or not is_instance_valid(control):
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_layout_drag_control = control
+		_layout_drag_key = key
+		_layout_drag_touch_index = -1
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch and event.pressed:
+		_layout_drag_control = control
+		_layout_drag_key = key
+		_layout_drag_touch_index = event.index
+		get_viewport().set_input_as_handled()
+
+func _input(event: InputEvent) -> void:
+	if not _layout_edit_mode or _layout_drag_control == null or not is_instance_valid(_layout_drag_control):
+		return
+	if event is InputEventMouseMotion and _layout_drag_touch_index == -1:
+		_move_layout_drag(event.relative)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and _layout_drag_touch_index == -1:
+		_finish_layout_drag()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and event.index == _layout_drag_touch_index:
+		_move_layout_drag(event.relative)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch and not event.pressed and event.index == _layout_drag_touch_index:
+		_finish_layout_drag()
+		get_viewport().set_input_as_handled()
+
+func _move_layout_drag(delta: Vector2) -> void:
+	if not is_instance_valid(_layout_drag_control) or not is_instance_valid(landscape_action_cluster):
+		return
+	var area_size := landscape_action_cluster.size
+	var next_position := _layout_drag_control.position + delta
+	_layout_drag_control.position = Vector2(
+		clampf(next_position.x, 0.0, maxf(0.0, area_size.x - _layout_drag_control.size.x)),
+		clampf(next_position.y, 0.0, maxf(0.0, area_size.y - _layout_drag_control.size.y))
+	)
+	_capture_landscape_layout_position(_layout_drag_key, _layout_drag_control)
+
+func _finish_layout_drag() -> void:
+	_layout_drag_control = null
+	_layout_drag_key = ""
+	_layout_drag_touch_index = -1
+
+func set_layout_edit_mode(enabled: bool) -> void:
+	if enabled:
+		if _layout_edit_mode:
+			return
+		_landscape_layout_snapshot = _landscape_layout_positions.duplicate(true)
+		_layout_edit_mode = true
+		_bind_layout_edit_controls()
+		_layout_battle_hud()
+		if is_instance_valid(action_dock):
+			action_dock.visible = true
+			action_dock.modulate.a = 1.0
+		basic_attack_button.disabled = false
+	else:
+		_finish_layout_drag()
+		_layout_edit_mode = false
+		_landscape_layout_snapshot.clear()
+		_on_game_state_changed(GameManager.current_state)
+
+func save_layout_edit() -> void:
+	_save_landscape_layout()
+	set_layout_edit_mode(false)
+
+func cancel_layout_edit() -> void:
+	if not _landscape_layout_snapshot.is_empty():
+		_landscape_layout_positions = _landscape_layout_snapshot.duplicate(true)
+		_layout_battle_hud()
+	set_layout_edit_mode(false)
+
+func reset_layout_edit() -> void:
+	_landscape_layout_positions = _default_landscape_layout_positions()
+	_layout_battle_hud()
+
 func _update_mobile_dpad_reserved_bottom() -> void:
 	if dpad == null or not is_instance_valid(dpad) or action_dock == null:
 		return
@@ -512,10 +775,12 @@ func _update_mobile_dpad_reserved_bottom() -> void:
 
 
 func _style_native_hud() -> void:
-	var timer := time_label.get_parent() as PanelContainer
-	if timer != null:
-		timer.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 9))
+	if timer_plate != null:
+		timer_plate.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 9))
 	stage_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15))
+	if next_boss_label:
+		next_boss_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
+		next_boss_label.add_theme_color_override("font_color", UiStyle.MUTED)
 	stage_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	battle_title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
 	boss_health.custom_minimum_size.y = 20
@@ -730,6 +995,15 @@ func _build_battle_action_bar():
 	auto_battle_button.mouse_exited.connect(func(): UiFeedback.hide_tooltip())
 	controls.add_child(auto_battle_button)
 	controls.move_child(auto_battle_button, 0)
+	basic_attack_button = Button.new()
+	basic_attack_button.name = "BasicAttackButton"
+	basic_attack_button.custom_minimum_size = Vector2(150.0, 150.0)
+	basic_attack_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	basic_attack_button.tooltip_text = "가로모드 전용 평타 콤보"
+	UiStyle.apply_button(basic_attack_button, true)
+	basic_attack_button.pressed.connect(_try_basic_attack)
+	basic_attack_button.visible = false
+	controls.add_child(basic_attack_button)
 	hp_level_row = HBoxContainer.new()
 	hp_level_row.name = "HpLevelRow"
 	hp_level_row.custom_minimum_size.y = 24
@@ -775,27 +1049,60 @@ func _build_battle_action_bar():
 	landscape_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	landscape_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	action_dock.add_child(landscape_root)
-	landscape_action_cluster = VBoxContainer.new()
+	landscape_action_panel = PanelContainer.new()
+	landscape_action_panel.name = "LandscapeActionPanel"
+	landscape_action_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	landscape_action_panel.add_theme_stylebox_override("panel", _flat_style(Color("#111820e8"), HUD_BORDER, 1, 12))
+	landscape_root.add_child(landscape_action_panel)
+	var action_margin := MarginContainer.new()
+	action_margin.add_theme_constant_override("margin_left", 12)
+	action_margin.add_theme_constant_override("margin_top", 8)
+	action_margin.add_theme_constant_override("margin_right", 12)
+	action_margin.add_theme_constant_override("margin_bottom", 12)
+	action_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	landscape_action_panel.add_child(action_margin)
+	landscape_action_cluster = Control.new()
 	landscape_action_cluster.name = "LandscapeActionCluster"
-	landscape_action_cluster.add_theme_constant_override("separation", 10)
 	landscape_action_cluster.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	landscape_root.add_child(landscape_action_cluster)
-	landscape_skill_grid = GridContainer.new()
+	action_margin.add_child(landscape_action_cluster)
+	landscape_mode_badge = PanelContainer.new()
+	landscape_mode_badge.name = "LandscapeManualBadge"
+	landscape_mode_badge.custom_minimum_size = Vector2(0.0, 42.0)
+	landscape_mode_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	landscape_mode_badge.add_theme_stylebox_override("panel", _flat_style(Color("#3b2b18e8"), UiStyle.GOLD_BRIGHT, 1, 8))
+	var badge_label := UiStyle.make_label("수동 전투  ·  보상 +25%", 13, UiStyle.GOLD_BRIGHT)
+	badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	landscape_mode_badge.add_child(badge_label)
+	landscape_action_cluster.add_child(landscape_mode_badge)
+	landscape_skill_grid = Control.new()
 	landscape_skill_grid.name = "LandscapeSkillGrid"
-	landscape_skill_grid.columns = 3
-	landscape_skill_grid.add_theme_constant_override("h_separation", LAND_SKILL_GAP)
-	landscape_skill_grid.add_theme_constant_override("v_separation", LAND_SKILL_GAP)
 	landscape_skill_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	landscape_action_cluster.add_child(landscape_skill_grid)
+	landscape_status_panel = PanelContainer.new()
+	landscape_status_panel.name = "LandscapeStatusPanel"
+	landscape_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	landscape_status_panel.add_theme_stylebox_override("panel", _flat_style(Color("#111820e8"), HUD_BORDER, 1, 12))
+	landscape_root.add_child(landscape_status_panel)
+	var status_margin := MarginContainer.new()
+	status_margin.add_theme_constant_override("margin_left", 10)
+	status_margin.add_theme_constant_override("margin_top", 10)
+	status_margin.add_theme_constant_override("margin_right", 10)
+	status_margin.add_theme_constant_override("margin_bottom", 10)
+	status_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	landscape_status_panel.add_child(status_margin)
 	landscape_status_cluster = VBoxContainer.new()
 	landscape_status_cluster.name = "LandscapeStatusCluster"
 	landscape_status_cluster.add_theme_constant_override("separation", 6)
 	landscape_status_cluster.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	landscape_root.add_child(landscape_status_cluster)
+	status_margin.add_child(landscape_status_cluster)
 	landscape_root.hide()
 	_style_hud_buttons()
 	auto_battle_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
+	basic_attack_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15))
 	_update_auto_battle_label()
+	_update_basic_attack_button()
 	_layout_minimap()
 
 func _build_top_stack() -> void:
@@ -818,22 +1125,50 @@ func _build_top_stack() -> void:
 	stage_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stage_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var timer_plate := PanelContainer.new()
+	timer_plate = PanelContainer.new()
 	timer_plate.name = "TimerPlate"
-	timer_plate.custom_minimum_size = Vector2(100.0, 48.0)
+	timer_plate.custom_minimum_size = Vector2(100.0, 72.0)
 	timer_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	timer_plate.add_theme_stylebox_override("panel", _flat_style(HUD_SURFACE, HUD_BORDER, 1, 9))
 	timer_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(timer_plate)
-	_reparent_control(time_label, timer_plate)
-	time_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var timer_content := VBoxContainer.new()
+	timer_content.name = "TimerContent"
+	timer_content.alignment = BoxContainer.ALIGNMENT_CENTER
+	timer_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	timer_plate.add_child(timer_content)
+	var timer_main_row := HBoxContainer.new()
+	timer_main_row.name = "TimerMainRow"
+	timer_main_row.add_theme_constant_override("separation", 6)
+	timer_main_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	timer_main_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	timer_content.add_child(timer_main_row)
+	_reparent_control(time_label, timer_main_row)
+	time_label.custom_minimum_size = Vector2(64.0, 0.0)
+	time_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	time_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	time_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	time_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22))
 	time_label.add_theme_color_override("font_color", HUD_ACCENT)
+	_reparent_control(kill_label, timer_main_row)
+	kill_label.custom_minimum_size = Vector2(46.0, 0.0)
+	kill_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	kill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	kill_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	kill_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
+	kill_label.add_theme_color_override("font_color", UiStyle.MUTED)
+	next_boss_label = UiStyle.make_label("다음 보스  00:30", 12, UiStyle.MUTED)
+	next_boss_label.name = "NextBossLabel"
+	next_boss_label.custom_minimum_size = Vector2(0.0, 18.0)
+	next_boss_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	next_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	next_boss_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	next_boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	timer_content.add_child(next_boss_label)
 	top_controls = HBoxContainer.new()
 	top_controls.name = "TopControls"
-	top_controls.custom_minimum_size = Vector2(150.0, 48.0)
+	top_controls.custom_minimum_size = Vector2(150.0, 72.0)
 	top_controls.add_theme_constant_override("separation", 6)
 	top_controls.alignment = BoxContainer.ALIGNMENT_END
 	top_row.add_child(top_controls)
@@ -859,15 +1194,11 @@ func _build_top_stack() -> void:
 	status_row.name = "BossStatusRow"
 	status_row.add_theme_constant_override("separation", 8)
 	boss_row.add_child(status_row)
+	boss_status_row = status_row
 	battle_title_label = UiStyle.make_label("다음 보스  00:30", 14, UiStyle.IVORY)
 	battle_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	battle_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status_row.add_child(battle_title_label)
-	_reparent_control(kill_label, status_row)
-	kill_label.custom_minimum_size.x = 58.0
-	kill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	kill_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
-	kill_label.add_theme_color_override("font_color", UiStyle.MUTED)
 	boss_health = ProgressBar.new()
 	boss_health.name = "BossHealth"
 	boss_health.custom_minimum_size = Vector2(0.0, 20.0)
@@ -884,8 +1215,131 @@ func _build_top_stack() -> void:
 	boss_health.add_child(boss_health_value_label)
 	boss_row.add_child(boss_health)
 	boss_health.hide()
+	minimap_slot = HBoxContainer.new()
+	minimap_slot.name = "MinimapSlot"
+	minimap_slot.custom_minimum_size = Vector2(0.0, 184.0)
+	minimap_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	minimap_slot.alignment = BoxContainer.ALIGNMENT_BEGIN
+	minimap_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_row.add_child(minimap_slot)
+	_reparent_control(minimap_container, minimap_slot)
+	minimap_container.custom_minimum_size = Vector2(160.0, 184.0)
+	minimap_container.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	minimap_container.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	minimap_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_style_hud_buttons()
 	_update_boss_row()
+
+func _build_buff_status_panel() -> void:
+	buff_status_panel = PanelContainer.new()
+	buff_status_panel.name = "BuffStatusPanel"
+	buff_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buff_status_panel.visible = false
+	buff_status_panel.add_theme_stylebox_override("panel", _flat_style(Color("#121920"), Color("#5f8590"), 1, 9))
+	add_child(buff_status_panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_top", 7)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_bottom", 7)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buff_status_panel.add_child(margin)
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 4)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(content)
+
+	buff_status_title = UiStyle.make_label("활성 버프", 14, HUD_ACCENT)
+	buff_status_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	buff_status_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(buff_status_title)
+
+	buff_status_rows = VBoxContainer.new()
+	buff_status_rows.add_theme_constant_override("separation", 3)
+	buff_status_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(buff_status_rows)
+
+func _make_buff_status_row(buff_id: String, definition: Dictionary) -> Dictionary:
+	var row := HBoxContainer.new()
+	row.name = "Buff_%s" % buff_id
+	row.custom_minimum_size = Vector2(0.0, 32.0)
+	row.add_theme_constant_override("separation", 6)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var color_value: Variant = definition.get("color", HUD_ACCENT)
+	var buff_color: Color = color_value if color_value is Color else HUD_ACCENT
+	var icon := UiStyle.make_label("●", 15, buff_color)
+	icon.custom_minimum_size = Vector2(15.0, 0.0)
+	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 0)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(info)
+	var name_label := UiStyle.make_label(str(definition.get("name", buff_id)), 13, UiStyle.IVORY)
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(name_label)
+	var effect_label := UiStyle.make_label(str(definition.get("effect_text", "버프 적용")), 11, UiStyle.MUTED)
+	effect_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	effect_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(effect_label)
+
+	var timer_label := UiStyle.make_label("", 14, buff_color)
+	timer_label.custom_minimum_size = Vector2(42.0, 0.0)
+	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	timer_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(timer_label)
+	return {"row": row, "timer": timer_label}
+
+func _update_buff_status() -> void:
+	if not is_instance_valid(buff_status_panel) or not is_instance_valid(buff_status_rows):
+		return
+	var active_ids: Array[String] = []
+	for buff_id_value in GameData.shrine_buffs.keys():
+		var buff_id := str(buff_id_value)
+		var entry: Dictionary = GameData.shrine_buffs[buff_id_value]
+		if float(entry.get("remaining", 0.0)) > 0.0:
+			active_ids.append(buff_id)
+	active_ids.sort()
+
+	for existing_id_value in _buff_status_controls.keys():
+		var existing_id := str(existing_id_value)
+		if active_ids.has(existing_id):
+			continue
+		var stale_info: Dictionary = _buff_status_controls[existing_id_value]
+		var stale_row := stale_info.get("row") as Control
+		if is_instance_valid(stale_row):
+			stale_row.queue_free()
+		_buff_status_controls.erase(existing_id_value)
+
+	for buff_id in active_ids:
+		var definition := GameData.get_shrine_buff_definition(buff_id)
+		if definition.is_empty():
+			continue
+		var row_info: Dictionary = _buff_status_controls.get(buff_id, {})
+		if row_info.is_empty():
+			row_info = _make_buff_status_row(buff_id, definition)
+			_buff_status_controls[buff_id] = row_info
+			buff_status_rows.add_child(row_info["row"])
+		var timer_label := row_info.get("timer") as Label
+		var remaining := maxf(0.0, float(GameData.shrine_buffs[buff_id].get("remaining", 0.0)))
+		if timer_label != null:
+			timer_label.text = "%ds" % maxi(1, ceili(remaining))
+
+	var has_active := not active_ids.is_empty()
+	var hide_hud := GameManager.current_state in [GameManager.GameState.LEVEL_UP, GameManager.GameState.BOSS_DECISION, GameManager.GameState.VICTORY, GameManager.GameState.GAME_OVER]
+	buff_status_panel.visible = has_active and not hide_hud
+	if has_active:
+		buff_status_title.text = "활성 버프  %d" % active_ids.size()
+		_layout_buff_status(get_viewport().get_visible_rect().size, UiStyle.safe_insets(get_viewport()))
 
 func _update_boss_row():
 	if (boss_target == null or not is_instance_valid(boss_target) or bool(boss_target.get("is_dead"))) and _boss_scan_timer <= 0.0:
@@ -905,6 +1359,8 @@ func _update_boss_row():
 	if boss_health_value_label != null:
 		boss_health_value_label.visible = active
 	if active:
+		battle_title_label.visible = true
+		next_boss_label.text = "보스 전투 중"
 		var definition := MonsterManager.get_definition(str(boss_target.get("monster_id")))
 		battle_title_label.text = str(definition.get("name", "보스"))
 		var max_hp := maxf(1.0, float(boss_target.get("max_hp")))
@@ -918,9 +1374,13 @@ func _update_boss_row():
 		if boss_health_value_label != null:
 			boss_health_value_label.text = "%d / %d" % [int(round(current_hp)), int(round(max_hp))]
 	elif GameManager.boss_decision_pending:
+		battle_title_label.visible = true
 		battle_title_label.text = "보스 처치"
+		next_boss_label.text = "보스 처치"
 	else:
-		battle_title_label.text = "다음 보스  %s" % UiStyle.format_time(ceilf(remaining))
+		battle_title_label.visible = false
+		battle_title_label.text = ""
+		next_boss_label.text = "다음 보스  %s" % UiStyle.format_time(ceilf(remaining))
 
 func _on_game_state_changed(state: int) -> void:
 	_sync_landscape_manual_mode()
@@ -932,6 +1392,11 @@ func _on_game_state_changed(state: int) -> void:
 	if is_instance_valid(action_dock):
 		action_dock.visible = not hide_hud
 		action_dock.modulate.a = 0.25 if dim_hud else 1.0
+	if is_instance_valid(basic_attack_button):
+		basic_attack_button.disabled = not _layout_edit_mode and (not _landscape_manual_mode or state != GameManager.GameState.PLAYING)
+	if is_instance_valid(buff_status_panel):
+		buff_status_panel.visible = not hide_hud and not GameData.shrine_buffs.is_empty()
+		buff_status_panel.modulate.a = 0.25 if dim_hud else 1.0
 	if is_instance_valid(dpad):
 		dpad.visible = not hide_hud
 		if dpad.has_method("set_input_suppressed"):
@@ -939,15 +1404,29 @@ func _on_game_state_changed(state: int) -> void:
 		for child in dpad.get_children():
 			if child is CanvasItem:
 				child.modulate.a = 0.25 if dim_hud else 1.0
+	_update_buff_status()
 
 func _layout_minimap():
-	var minimap_container := $MinimapContainer as Control
-	minimap_container.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	minimap_container.offset_left = -176.0
-	minimap_container.offset_top = 20.0
-	minimap_container.offset_right = -16.0
-	minimap_container.offset_bottom = 180.0
-	minimap_container.visible = false
+	if not is_instance_valid(minimap_container):
+		return
+	var viewport := get_viewport()
+	var screen := viewport.get_visible_rect().size
+	var safe := UiStyle.safe_insets(viewport)
+	minimap_container.set_anchors_preset(Control.PRESET_TOP_LEFT if screen.x > screen.y else Control.PRESET_TOP_RIGHT)
+	minimap_container.custom_minimum_size = Vector2(160.0, 184.0)
+	if screen.x > screen.y:
+		# Keep the map below the left information rail. The right rail is reserved
+		# for the pause/speed/settings controls and the skill hand.
+		minimap_container.offset_left = safe.x + 16.0
+		minimap_container.offset_top = top_stack.offset_bottom + 12.0
+		minimap_container.offset_right = minimap_container.offset_left + 180.0
+		minimap_container.offset_bottom = minimap_container.offset_top + 180.0
+	else:
+		minimap_container.offset_left = -204.0
+		minimap_container.offset_top = 78.0
+		minimap_container.offset_right = -24.0
+		minimap_container.offset_bottom = 258.0
+	minimap_container.visible = true
 
 func _style_hud_buttons():
 	MobileChrome.style_screen_secondary_action(pause_button)
@@ -1033,6 +1512,8 @@ func _build_mobile_dpad():
 	call_deferred("_update_mobile_dpad_touch_exclusions")
 
 func _cast_skill(key: String):
+	if _layout_edit_mode:
+		return
 	if GameManager.current_state != GameManager.GameState.PLAYING:
 		return
 	_resolve_skill_manager()
@@ -1057,6 +1538,34 @@ func _toggle_auto_battle():
 	_update_auto_battle_label()
 	if auto_battle_button and enabled != was_enabled:
 		_pulse_hud(auto_battle_button, UiStyle.RECOVERY if enabled else UiStyle.MUTED, 0.30)
+
+func _try_basic_attack() -> void:
+	if _layout_edit_mode or not _landscape_manual_mode or GameManager.current_state != GameManager.GameState.PLAYING:
+		return
+	if player_node == null or not is_instance_valid(player_node):
+		player_node = get_tree().get_first_node_in_group("player")
+	if player_node == null or not player_node.has_method("try_manual_attack"):
+		return
+	if bool(player_node.call("try_manual_attack")):
+		_update_basic_attack_button()
+		_pulse_hud(basic_attack_button, UiStyle.GOLD_BRIGHT, 0.22)
+
+func _on_basic_attack_step_changed(_next_step: int) -> void:
+	_update_basic_attack_button()
+
+func _update_basic_attack_button() -> void:
+	if not is_instance_valid(basic_attack_button):
+		return
+	var step := 1
+	var count := 3
+	if player_node != null and is_instance_valid(player_node):
+		if player_node.has_method("get_basic_attack_combo_step"):
+			step = int(player_node.call("get_basic_attack_combo_step"))
+		if player_node.has_method("get_basic_attack_combo_size"):
+			count = int(player_node.call("get_basic_attack_combo_size"))
+	basic_attack_button.text = "⚔\n평타\n%d / %d" % [step, count]
+	basic_attack_button.tooltip_text = "가로모드 전용 평타 콤보 · 다음 동작 %d / %d" % [step, count]
+	basic_attack_button.disabled = not _layout_edit_mode and (not _landscape_manual_mode or GameManager.current_state != GameManager.GameState.PLAYING)
 
 func _update_auto_battle_label():
 	_resolve_skill_manager()
@@ -1091,6 +1600,8 @@ func _on_action_requested(action_id: String):
 	match action_id:
 		"skill_q", "skill_w", "skill_e", "skill_r", "skill_d", "skill_f":
 			_cast_skill(action_id.trim_prefix("skill_"))
+		"basic_attack":
+			_try_basic_attack()
 		"auto_battle":
 			_toggle_auto_battle()
 		"pause":
@@ -1207,7 +1718,7 @@ func _unhandled_input(event: InputEvent):
 	if get_tree().paused:
 		return
 	var action_id := GameActions.get_action_for_event(event)
-	if action_id == "auto_battle" and GameActions.is_battle_action(action_id):
+	if action_id in ["auto_battle", "basic_attack"] and GameActions.is_battle_action(action_id):
 		GameActions.trigger(action_id)
 		get_viewport().set_input_as_handled()
 

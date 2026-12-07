@@ -27,6 +27,12 @@ var _camera_direction_value: Label
 var _camera_distance_value: Label
 var _camera_settings_changed := false
 var _updating_camera_controls := false
+var _hud_layout_button: Button
+var _hud_layout_hint: Label
+var _hud_layout_editor_overlay: Control
+var _hud_layout_editor_hud: Node
+var _pause_shade_was_visible := false
+var _pause_center_was_visible := false
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -50,6 +56,7 @@ func _ready():
 	_style_audio_slider(bgm_slider, "BGM")
 	_style_audio_slider(sfx_slider, "SFX")
 	_build_controls_section()
+	_build_hud_layout_section()
 	_build_camera_section()
 	if portrait:
 		fullscreen_check.visible = false
@@ -114,6 +121,7 @@ func _ready():
 	_advanced_button.disabled = true
 	_advanced_button.text = "조작 설정 (비활성)"
 	_advanced_button.tooltip_text = "현재 버전에서는 조작 설정을 변경할 수 없습니다."
+	_refresh_hud_layout_controls()
 	GameActions.bindings_changed.connect(_refresh_key_list)
 	GameActions.input_mode_changed.connect(_refresh_input_mode)
 
@@ -222,6 +230,124 @@ func _build_controls_section():
 
 	_refresh_input_mode()
 	_refresh_key_list()
+
+func _build_hud_layout_section() -> void:
+	var separator := HSeparator.new()
+	content_box.add_child(separator)
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 8)
+	content_box.add_child(section)
+	section.add_child(UiStyle.make_label("전투 HUD 버튼 배치", 16, UiStyle.IVORY))
+	_hud_layout_hint = UiStyle.make_label("가로 전투에서 버튼을 드래그해 원하는 위치에 놓고 저장합니다.", 12, UiStyle.MUTED)
+	_hud_layout_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	section.add_child(_hud_layout_hint)
+	_hud_layout_button = UiStyle.make_button("가로 HUD 버튼 배치 편집", Vector2(0, 50))
+	_hud_layout_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hud_layout_button.pressed.connect(_open_hud_layout_editor)
+	section.add_child(_hud_layout_button)
+
+func _find_battle_hud() -> Node:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	return scene.find_child("HUD", true, false)
+
+func _refresh_hud_layout_controls() -> void:
+	if not is_instance_valid(_hud_layout_button):
+		return
+	var hud := _find_battle_hud()
+	var viewport_size := get_viewport().get_visible_rect().size
+	var available := hud != null and GameManager.current_location == GameManager.Location.BATTLE and viewport_size.x > viewport_size.y
+	_hud_layout_button.disabled = not available
+	_hud_layout_button.text = "가로 HUD 버튼 배치 편집" if available else "가로 전투에서 사용 가능"
+	_hud_layout_hint.text = "버튼을 드래그해 원하는 위치에 놓고 저장합니다. 기본값으로 되돌릴 수도 있습니다." if available else "가로 전투를 일시정지한 뒤 환경 설정에서 사용할 수 있습니다."
+
+func _open_hud_layout_editor() -> void:
+	var hud := _find_battle_hud()
+	if hud == null or not hud.has_method("set_layout_edit_mode"):
+		UiFeedback.show_info("가로 전투에서만 HUD 버튼 배치를 편집할 수 있습니다.")
+		return
+	_hud_layout_editor_hud = hud
+	_hud_layout_editor_overlay = Control.new()
+	_hud_layout_editor_overlay.name = "HudLayoutEditorOverlay"
+	_hud_layout_editor_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hud_layout_editor_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hud_layout_editor_overlay)
+	var toolbar := PanelContainer.new()
+	toolbar.name = "Toolbar"
+	toolbar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	toolbar.offset_left = 120.0
+	toolbar.offset_right = -120.0
+	toolbar.offset_top = 16.0
+	toolbar.offset_bottom = 112.0
+	toolbar.mouse_filter = Control.MOUSE_FILTER_STOP
+	toolbar.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.RUST, Vector2(2, 2)))
+	_hud_layout_editor_overlay.add_child(toolbar)
+	var margin := UiStyle.make_margin(toolbar, 12)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	margin.add_child(column)
+	var title := UiStyle.make_label("가로 HUD 버튼 배치 편집", 16, UiStyle.IVORY)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title)
+	var hint := UiStyle.make_label("평타·Q/W/E/R/D/F 버튼을 드래그하세요.", 12, UiStyle.MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(hint)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(actions)
+	var save_button := UiStyle.make_button("저장", Vector2(96, 36), true)
+	save_button.pressed.connect(func(): _finish_hud_layout_editor(true))
+	actions.add_child(save_button)
+	var reset_button := UiStyle.make_button("기본값", Vector2(96, 36))
+	reset_button.pressed.connect(func():
+		if is_instance_valid(_hud_layout_editor_hud) and _hud_layout_editor_hud.has_method("reset_layout_edit"):
+			_hud_layout_editor_hud.call("reset_layout_edit")
+	)
+	actions.add_child(reset_button)
+	var cancel_button := UiStyle.make_button("취소", Vector2(96, 36))
+	cancel_button.pressed.connect(func(): _finish_hud_layout_editor(false))
+	actions.add_child(cancel_button)
+	_hide_pause_surface_for_layout_editor()
+	$Backdrop.hide()
+	$CenterContainer.hide()
+	hud.call("set_layout_edit_mode", true)
+
+func _hide_pause_surface_for_layout_editor() -> void:
+	var pause_menu := get_parent()
+	if pause_menu == null:
+		return
+	var shade := pause_menu.get_node_or_null("ColorRect") as Control
+	var center := pause_menu.get_node_or_null("CenterContainer") as Control
+	_pause_shade_was_visible = shade != null and shade.visible
+	_pause_center_was_visible = center != null and center.visible
+	if shade:
+		shade.hide()
+	if center:
+		center.hide()
+
+func _finish_hud_layout_editor(save: bool) -> void:
+	if is_instance_valid(_hud_layout_editor_hud):
+		if save and _hud_layout_editor_hud.has_method("save_layout_edit"):
+			_hud_layout_editor_hud.call("save_layout_edit")
+		elif not save and _hud_layout_editor_hud.has_method("cancel_layout_edit"):
+			_hud_layout_editor_hud.call("cancel_layout_edit")
+	if is_instance_valid(_hud_layout_editor_overlay):
+		_hud_layout_editor_overlay.queue_free()
+	_hud_layout_editor_overlay = null
+	_hud_layout_editor_hud = null
+	$Backdrop.show()
+	$CenterContainer.show()
+	var pause_menu := get_parent()
+	if pause_menu:
+		var shade := pause_menu.get_node_or_null("ColorRect") as Control
+		var center := pause_menu.get_node_or_null("CenterContainer") as Control
+		if shade:
+			shade.visible = _pause_shade_was_visible
+		if center:
+			center.visible = _pause_center_was_visible
+	_refresh_hud_layout_controls()
 
 func _build_camera_section():
 	var separator := HSeparator.new()
@@ -449,6 +575,7 @@ func _end_capture():
 
 func open():
 	visible = true
+	_refresh_hud_layout_controls()
 	_refresh_camera_controls()
 	if _portrait_layout:
 		_set_advanced_open(false)
@@ -459,6 +586,8 @@ func open():
 
 
 func close():
+	if is_instance_valid(_hud_layout_editor_overlay):
+		_finish_hud_layout_editor(false)
 	if _awaiting_action != "":
 		_end_capture()
 	visible = false

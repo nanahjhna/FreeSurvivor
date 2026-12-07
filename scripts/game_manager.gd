@@ -384,6 +384,13 @@ func register_boss_defeat():
 	if _is_battle_player_dead():
 		return
 	boss_defeated_count += 1
+	var stage_id := GameData.normalize_stage_id(GameData.current_selected_stage_id)
+	if GameData.stages.has(stage_id) and not bool(GameData.stages[stage_id].get("cleared", false)):
+		# A stage is cleared by defeating its first boss. The run can still
+		# continue through the existing boss-chain decision afterward.
+		GameData.stages[stage_id]["cleared"] = true
+		GameData.data_updated.emit()
+		GameData.save_to_disk()
 	boss_reward_multiplier = 1.0 + float(boss_defeated_count) * 0.5
 	boss_decision_pending = true
 	current_state = GameState.BOSS_DECISION

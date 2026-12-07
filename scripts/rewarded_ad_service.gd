@@ -6,21 +6,24 @@ signal reward_cancelled(request_id: int)
 signal request_failed(message: String)
 signal banner_inset_changed()
 
-const ANDROID_DIAMONDS_REWARDED_UNIT_ID := "ca-app-pub-1474045642143501/6329675325"
-const ANDROID_PLAY_COIN_REWARDED_UNIT_ID := "ca-app-pub-1474045642143501/5985401255"
-const ANDROID_BANNER_UNIT_ID := "ca-app-pub-1474045642143501/5697838670"
+# Release IDs: restore these values before publishing the production build.
+# const ANDROID_RELEASE_DIAMONDS_REWARDED_UNIT_ID := "ca-app-pub-1474045642143501/6329675325"
+# const ANDROID_RELEASE_PLAY_COIN_REWARDED_UNIT_ID := "ca-app-pub-1474045642143501/5985401255"
+# const ANDROID_RELEASE_BANNER_UNIT_ID := "ca-app-pub-1474045642143501/5697838670"
+
+# Development and test builds intentionally use Google's official test units.
 const ANDROID_TEST_REWARDED_UNIT_ID := "ca-app-pub-3940256099942544/5224354917"
 const ANDROID_TEST_BANNER_UNIT_ID := "ca-app-pub-3940256099942544/6300978111"
 
 const REWARDED_AD_UNIT_IDS := {
-	"diamonds": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
+	"diamonds": ANDROID_TEST_REWARDED_UNIT_ID,
 	# Skill-slot recovery uses the same placement but has a larger in-game
 	# reward, handled by GameData's dedicated reward type.
-	"skill_slot_diamonds": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
-	"play_coin": ANDROID_PLAY_COIN_REWARDED_UNIT_ID,
+	"skill_slot_diamonds": ANDROID_TEST_REWARDED_UNIT_ID,
+	"play_coin": ANDROID_TEST_REWARDED_UNIT_ID,
 	# Reuse the existing rewarded placement until a dedicated permanent-growth
 	# placement is configured in the AdMob console.
-	"character_experience": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
+	"character_experience": ANDROID_TEST_REWARDED_UNIT_ID,
 }
 
 # Keep a clear touch-safe gap above the bottom banner so screen navigation
@@ -155,16 +158,12 @@ func is_pc_editor_mock_enabled() -> bool:
 
 
 func get_rewarded_ad_unit_id(reward_type: String) -> String:
-	if OS.has_feature("debug"):
-		return ANDROID_TEST_REWARDED_UNIT_ID
-	return str(REWARDED_AD_UNIT_IDS.get(reward_type, ""))
+	return str(REWARDED_AD_UNIT_IDS.get(reward_type, ANDROID_TEST_REWARDED_UNIT_ID))
 
 
 func get_banner_ad_unit_id() -> String:
-	# Debug Android builds use Google's official test unit so the banner can be
-	# verified before a production app ID is supplied. Release keeps the
-	# project's production unit ID.
-	return ANDROID_TEST_BANNER_UNIT_ID if OS.has_feature("debug") else ANDROID_BANNER_UNIT_ID
+	# Keep the official test unit active until the release IDs above are restored.
+	return ANDROID_TEST_BANNER_UNIT_ID
 
 
 func get_unavailable_reason() -> String:

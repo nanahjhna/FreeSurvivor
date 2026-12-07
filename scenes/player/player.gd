@@ -7,6 +7,7 @@ signal hp_changed(current_hp, max_hp)
 signal shield_changed(current_shield, duration_remaining)
 signal exp_changed(current_xp, xp_to_next)
 signal leveled_up(new_level)
+signal basic_attack_step_changed(next_step: int)
 signal died()
 
 @export var is_combat_enabled: bool = true
@@ -75,6 +76,7 @@ var active_action_clip := ""
 const DEFAULT_BASIC_ATTACK_ANIMATION_KEYS := ["Attack", "AttackAlt"]
 var _basic_attack_animation_keys := PackedStringArray(DEFAULT_BASIC_ATTACK_ANIMATION_KEYS)
 var _basic_attack_index := 0
+const MANUAL_BASIC_ATTACK_INPUT_COOLDOWN := 0.18
 var _skill_animation_busy := false
 var _skill_animation_sequence := PackedStringArray()
 var _skill_animation_sequence_index: int = -1
@@ -169,6 +171,7 @@ func _physics_process(delta: float):
 	_update_survival_shield(delta)
 	_update_skill_shield(delta)
 	_update_defense_buff(delta)
+	GameData.tick_shrine_buffs(delta)
 	
 	# 전투 피해는 액티브 스킬을 통해서만 발생합니다. 기존 기본공격 자동 경로는 비활성화합니다.
 
@@ -381,6 +384,7 @@ func set_character_appearance(character_id: String):
 	if character_data != null and not character_data.basic_attack_animation_keys.is_empty():
 		_basic_attack_animation_keys = character_data.basic_attack_animation_keys
 	_basic_attack_index = 0
+	basic_attack_step_changed.emit(get_basic_attack_combo_step())
 	_skill_gait_phase = 0.0
 	_ranged_attack_busy = false
 	_gait = "Idle"
@@ -625,8 +629,31 @@ func _handle_auto_attack(delta: float):
 			auto_attack_timer = 0.0
 
 func try_manual_attack() -> bool:
-	# 기본공격은 제거되었으며 모든 공격은 스킬 슬롯으로 사용합니다.
-	return false
+	# 기본공격 입력은 가로 수동 전투 HUD에서만 호출합니다. 세로 전투는
+	# 기존 액티브 스킬·자동 시전 규칙을 그대로 사용합니다.
+	if preview_only or is_dead or not is_combat_enabled:
+		return false
+	if GameManager.current_location != GameManager.Location.BATTLE or GameManager.current_state != GameManager.GameState.PLAYING:
+		return false
+	if manual_attack_cooldown > 0.0 or _skill_animation_busy or _ranged_attack_busy:
+		return false
+	var target := _find_closest_enemy(attack_range * (1.0 + GameData.get_survival_bonus("attack_range")))
+	var direction := get_facing_direction()
+	if is_instance_valid(target):
+		var to_target := (target.global_position - global_position).slide(Vector3.UP)
+		if not to_target.is_zero_approx():
+			direction = to_target.normalized()
+	if not _moving_by_input and not direction.is_zero_approx():
+		_standing_attack_direction = direction
+	_release_basic_attack(direction, target)
+	manual_attack_cooldown = MANUAL_BASIC_ATTACK_INPUT_COOLDOWN
+	return true
+
+func get_basic_attack_combo_step() -> int:
+	return _basic_attack_index + 1
+
+func get_basic_attack_combo_size() -> int:
+	return maxi(1, _basic_attack_animation_keys.size())
 
 func set_auto_attack(enabled: bool):
 	# 저장 데이터와 기존 호출 호환용입니다. 기본공격 자동 시전은 항상 비활성화합니다.
@@ -653,17 +680,23 @@ func _perform_auto_attack(target: Node3D) -> bool:
 	return true
 
 func _release_basic_attack(dir_to_target: Vector3, target: Node3D) -> void:
-	if not is_instance_valid(target) or bool(target.get("is_dead")):
+	if is_dead or _basic_attack_animation_keys.is_empty():
 		return
 	if not _has_ranged_weapon and not _moving_by_input:
 		_standing_attack_direction = Vector3(dir_to_target.x, 0.0, dir_to_target.z)
-	if not _skill_animation_busy:
-		_play_model_animation(_basic_attack_animation_keys[_basic_attack_index], true)
-		_basic_attack_index = (_basic_attack_index + 1) % _basic_attack_animation_keys.size()
+	var animation_key := _basic_attack_animation_keys[_basic_attack_index]
+	if not _play_model_animation(animation_key, true):
+		return
+	_basic_attack_index = (_basic_attack_index + 1) % _basic_attack_animation_keys.size()
+	basic_attack_step_changed.emit(get_basic_attack_combo_step())
 	# Put the slash and damage on the swing's contact frame instead of the
 	# animation's starting frame. This keeps the visual and hit response together.
 	await get_tree().create_timer(0.22).timeout
-	if is_dead or not is_instance_valid(target) or bool(target.get("is_dead")):
+	if is_dead:
+		return
+	if not is_instance_valid(target) or bool(target.get("is_dead")):
+		if not _has_ranged_weapon:
+			_show_slash_effect()
 		return
 	if _has_ranged_weapon:
 		_spawn_ranged_attack_visual(target, dir_to_target)
@@ -758,7 +791,7 @@ func gain_xp(amount: int):
 		xp_to_next_level = int(xp_to_next_level * 1.2) + 2
 		gained_level = true
 		if level % 2 == 0:
-			var restored_hp := heal(max_hp * 0.2, false)
+			var restored_hp := heal(max_hp * 0.12, false)
 			var subtitle_text := "Lv.%d · HP +%d 회복" % [level, roundi(restored_hp)] if restored_hp > 0.0 else "Lv.%d · HP 가득 참" % level
 			show_combat_subtitle(subtitle_text, Color(0.25, 1.0, 0.42))
 		else:
@@ -1054,6 +1087,12 @@ func _setup_model_animations():
 			action_keys.append(str(skill.get("animation_key", "")))
 			for sequence_key in skill.get("animation_sequence", PackedStringArray()):
 				action_keys.append(str(sequence_key))
+	var available_basic_keys := PackedStringArray()
+	for basic_key in _basic_attack_animation_keys:
+		if model_clips.has(basic_key):
+			available_basic_keys.append(basic_key)
+	if not available_basic_keys.is_empty():
+		_basic_attack_animation_keys = available_basic_keys
 	var gait_clips := [model_clips.get("Idle"), model_clips.get("Walk"), model_clips.get("Run")]
 	for clip_key in action_keys:
 		if model_clips.has(clip_key) and model_clips[clip_key] not in gait_clips:

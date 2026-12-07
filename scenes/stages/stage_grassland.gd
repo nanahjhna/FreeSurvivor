@@ -2,11 +2,13 @@ extends Node3D
 
 const BATTLE_CAMERA_FOV: float = 60.0
 const VIKING_SCENERY := preload("res://scenes/stages/viking_stage_scenery.gd")
+const BUFF_SHRINE_MANAGER := preload("res://scenes/stages/buff_shrine_manager.gd")
 # GroundMesh and Ground collision are 128×128, centered at the world origin.
 const PLAYABLE_HALF_SIZE := 64.0
 
 @export var preview_only: bool = false
 var _scenery: Node3D
+var _buff_shrines: Node3D
 
 func _ready():
 	if preview_only:
@@ -96,3 +98,10 @@ func _generate_environment(report_progress: Callable = Callable()) -> void:
 		await report_progress.call(94.0, "길가 장식 배치 중…")
 	scenery.build_conservative_settlement()
 	scenery.build_road_details()
+	if report_progress.is_valid():
+		await report_progress.call(96.0, "버프 성소 배치 중…")
+	var shrine_manager := BUFF_SHRINE_MANAGER.new()
+	shrine_manager.name = "BuffShrines"
+	_buff_shrines = shrine_manager
+	add_child(shrine_manager)
+	shrine_manager.build_for_stage(GameData.current_selected_stage_id)

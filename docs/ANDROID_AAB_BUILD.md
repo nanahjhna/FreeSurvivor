@@ -5,12 +5,12 @@
 ## 기본 출력과 프리셋
 
 - Godot의 `Android` 프리셋을 사용합니다.
-- 출력은 `build/FreeSurvivor-{version-name}-optimized.aab` 형식을 사용합니다. 2026-11-29 현재 프리셋은 `build/FreeSurvivor-2.6-optimized.aab`(version name `2.6`, version code `16`)입니다. 이 파일이 디스크에 있어도 서명·매니페스트·설치 검증 전에는 유효한 출시 번들로 간주하지 않습니다.
+- 출력은 `build/FreeSurvivor-{version-name}-optimized.aab` 형식을 사용합니다. 2026-12-07 현재 프리셋은 `build/FreeSurvivor-3.9-optimized.aab`(version name `3.9`, version code `37`)입니다. 이 파일이 디스크에 있어도 서명·매니페스트·설치 검증 전에는 유효한 출시 번들로 간주하지 않습니다.
 - `gradle_build/export_format=1`로 AAB 형식을 유지합니다.
 - 출시 서명(`package/signed=true`)을 유지합니다. 서명 파일과 비밀값은 문서나 저장소에 기록하지 않습니다.
 - `armeabi-v7a`와 `arm64-v8a`를 기본 포함합니다.
 - x86·x86_64는 별도 요구가 없으면 포함하지 않습니다.
-- AdMob Android 플러그인 v5.1.0을 포함하므로 최소 SDK 24를 유지합니다. 운영 광고 ID를 연결하기 전까지 프로젝트의 Google 테스트 ID만 사용합니다.
+- AdMob Android 플러그인 v5.1.0을 포함하므로 최소 SDK 24를 유지합니다. 현재는 Google 공식 테스트 앱 ID(`ca-app-pub-3940256099942544~3347511713`), 보상형(`ca-app-pub-3940256099942544/5224354917`), 배너(`ca-app-pub-3940256099942544/6300978111`)만 사용합니다. 운영 ID는 `project.godot`와 `scripts/rewarded_ad_service.gd`의 주석 블록에 보존하며 출시 직전에 복원합니다.
 - 세로형 모바일 게임이므로 `project.godot`의 `window/handheld/orientation=1`을 유지합니다. Android 기기에서 가로 회전으로 실행되면 먼저 이 설정과 새로 설치한 APK/AAB의 버전을 확인합니다.
 - `version/name`과 `version/code`는 빌드 전에 확인하고, 직전 AAB보다 반드시 높은 값을 사용합니다. 둘 중 하나라도 직전 값 이하이면 빌드를 진행하지 않습니다.
 - 직전 AAB의 버전명과 버전 코드는 파일명, 빌드 기록 또는 AAB Manifest에서 확인합니다. 확인할 기준이 없으면 먼저 기준 빌드를 정합니다.

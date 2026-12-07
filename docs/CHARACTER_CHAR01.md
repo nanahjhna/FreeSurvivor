@@ -61,7 +61,7 @@
 
 ## 4. 스킬 구성 (Q/W/E/R/D/F)
 
-`char01`은 기본공격 없이 장착한 액티브 스킬로만 공격합니다. 전투 슬롯은 6개이며, 기본 장착도 Q/W/E/R/D/F 6칸을 모두 채웁니다.
+`char01`은 세로모드에서 기본공격 없이 장착한 액티브 스킬로만 공격합니다. 가로모드 수동 전투에서는 별도 평타 버튼을 사용할 수 있으며, 전투 슬롯은 6개이고 기본 장착도 Q/W/E/R/D/F 6칸을 모두 채웁니다.
 
 - `skill_ids = ["Great_Sword_Kick_Attack", "Two_Hand_Sword_Combo", "Great_Sword_Jump_Attack", "Sword_Dash_RM", "Sword_And_Shield_Attack", "Sword_And_Shield_Casting"]`
 - `skill_loadout`: Q `Great_Sword_Kick_Attack`, W `Two_Hand_Sword_Combo`, E `Sword_Dash_RM`, R `Great_Sword_Jump_Attack`, D `Sword_And_Shield_Attack`, F `Sword_And_Shield_Casting`
@@ -117,7 +117,8 @@
 
 - `animation_profile = "swordsman"`
 - `animation_source_path = "res://assets/rig/exported-model.glb"`
-- `basic_attack_animation_keys = PackedStringArray()` → 기본공격 없음.
+- `basic_attack_animation_keys = PackedStringArray(["Standing_Melee_Combo_Attack_Ver__1", "Standing_Melee_Combo_Attack_Ver__2", "Standing_Melee_Combo_Attack_Ver__3"])`
+- 가로모드 평타 입력 1·2·3회가 위 애니메이션을 순서대로 재생하며, 3회 뒤에는 1번으로 순환합니다. 세로모드 자동 전투에서는 이 배열을 사용하지 않습니다.
 
 ### 5.1 게임 동작 키 → 원본 클립 매핑
 
@@ -153,6 +154,9 @@
 | Sword_Regular_A_Rec | `Sword_Regular_A_Rec` |
 | Sword_Regular_B_Rec | `Sword_Regular_B_Rec` |
 | Sword_Regular_C_RM | `Sword_Regular_C_RM` |
+| Standing_Melee_Combo_Attack_Ver__1 | `Standing_Melee_Combo_Attack_Ver__1` |
+| Standing_Melee_Combo_Attack_Ver__2 | `Standing_Melee_Combo_Attack_Ver__2` |
+| Standing_Melee_Combo_Attack_Ver__3 | `Standing_Melee_Combo_Attack_Ver__3` |
 
 ### 5.2 `animation_aliases`
 

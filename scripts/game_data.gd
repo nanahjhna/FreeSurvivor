@@ -37,13 +37,13 @@ const KST_UTC_OFFSET_SECONDS := 9 * 60 * 60
 const CHARACTER_SKILL_DATABASE = preload("res://scripts/character_skill_database.gd")
 const CHARACTER_NAME_MAX_LENGTH = 20
 const DEFAULT_CHARACTER_STATS := {
-	"char01": {"base_hp": 150.0, "base_atk": 26.0, "base_def": 13.0},
+	"char01": {"base_hp": 165.0, "base_atk": 29.0, "base_def": 15.0},
 	"char02": {"base_hp": 120.0, "base_atk": 20.0, "base_def": 10.0}
 }
 # char01 (마리아) 전사형 기본 능력치. 기존 궁수형 분포에서 STR/VIT 중심으로 이동.
-const CHAR01_WARRIOR_STATS_VERSION := 1
-const CHAR01_WARRIOR_BASE := {"STR": 8, "AGI": 5, "VIT": 8, "INT": 2, "DEX": 4, "LUK": 4}
-const CHAR01_WARRIOR_COMBAT := {"base_hp": 150.0, "base_atk": 26.0, "base_def": 13.0, "base_spd": 6.8}
+const CHAR01_WARRIOR_STATS_VERSION := 2
+const CHAR01_WARRIOR_BASE := {"STR": 9, "AGI": 6, "VIT": 9, "INT": 2, "DEX": 4, "LUK": 4}
+const CHAR01_WARRIOR_COMBAT := {"base_hp": 165.0, "base_atk": 29.0, "base_def": 15.0, "base_spd": 7.0}
 const CHAR01_LEGACY_BASE := {"STR": 4, "AGI": 8, "VIT": 4, "INT": 3, "DEX": 9, "LUK": 5}
 const DEFAULT_CHARACTER_NAMES := {"fighter": "무도가", "fighter_2d": "화염권객", "char01": "마리아", "char02": "마법사"}
 const EXPERIENCE_PURCHASE_CONFIG := {
@@ -105,6 +105,7 @@ var survival_bonuses: Dictionary = {}
 var survival_card_counts: Dictionary = {}
 var survival_kills: int = 0
 var battle_damage_by_source: Dictionary = {}
+var shrine_buffs: Dictionary = {}
 
 # --- UI / Tutorial / Meta state ---
 var input_mode: String = "auto" # auto, pc, mobile
@@ -184,10 +185,43 @@ var leader_index: int = 0
 	# Character equipped slots: { char_id: { "weapon": null, "armor": null, "accessory": null, "boots": null } }
 
 # --- Stage Database ---
-# The first grassland stage is the only playable entry for now.  The remaining
-# definitions stay in the data table so old save files and result history remain
-# readable, but all new navigation and battle entry is normalized to this id.
+# stage_1 remains the safe default for new and legacy saves. The remaining
+# entries are selectable once their level and clear requirements are met.
 const SINGLE_STAGE_ID: String = "stage_1"
+const SHRINE_BUFF_DEFINITIONS: Dictionary = {
+	"attack": {
+		"name": "광전의 성소",
+		"effect_text": "공격력 +20% · 30초",
+		"stat": "damage",
+		"value": 0.20,
+		"duration": 30.0,
+		"color": Color(1.0, 0.28, 0.12)
+	},
+	"speed": {
+		"name": "질풍의 성소",
+		"effect_text": "이동 속도 +25% · 30초",
+		"stat": "move_speed",
+		"value": 0.25,
+		"duration": 30.0,
+		"color": Color(0.22, 0.78, 1.0)
+	},
+	"defense": {
+		"name": "수호의 성소",
+		"effect_text": "받는 피해 -20% · 30초",
+		"stat": "damage_reduction",
+		"value": 0.20,
+		"duration": 30.0,
+		"color": Color(0.35, 0.62, 1.0)
+	},
+	"heal": {
+		"name": "회복의 성소",
+		"effect_text": "체력 30% 회복",
+		"type": "heal",
+		"heal_ratio": 0.30,
+		"duration": 0.0,
+		"color": Color(0.25, 1.0, 0.42)
+	}
+}
 var stages: Dictionary = {
 	"stage_1": {
 		"id": "stage_1",
@@ -198,22 +232,30 @@ var stages: Dictionary = {
 		"level_req": 1,
 		"difficulty": "★☆☆☆☆",
 		"desc": "마을 북쪽 성문 밖 초원에 몬스터들이 출몰하기 시작했습니다. 성문 밖으로 나가 침략을 저지하세요.",
-		"monster_types": ["감염자", "창 투척자", "바이킹 정복자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
+		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
+		"monster_pool": ["infected"],
+		"monster_pool_phases": [
+			{"until": 60.0, "pool": ["infected"]},
+			{"until": 120.0, "pool": ["infected", "spear_thrower"]},
+			{"until": 180.0, "pool": ["infected", "spear_thrower"]},
+			{"pool": ["infected", "spear_thrower"]}
+		],
 		"boss_id": "boss01",
-		"enemy_hp_multiplier": 0.72,
-		"enemy_attack_multiplier": 0.65,
-		"enemy_speed_multiplier": 0.90,
-		"spawn_interval_start": 1.30,
-		"spawn_interval_min": 1.05,
-		"spawn_ramp_seconds": 240.0,
+		"enemy_hp_multiplier": 1.05,
+		"enemy_attack_multiplier": 0.95,
+		"enemy_speed_multiplier": 1.00,
+		"spawn_interval_start": 1.05,
+		"spawn_interval_min": 0.58,
+		"spawn_ramp_seconds": 180.0,
 		"burst_size": 1,
-		"burst_growth_enabled": false,
-		"max_active_monsters": 28,
-		"boss_hp_multiplier": 0.72,
-		"boss_attack_multiplier": 0.65,
-		"first_boss_time": 210.0,
+		"burst_growth_enabled": true,
+		"max_active_monsters": 40,
+		"boss_hp_multiplier": 1.15,
+		"boss_attack_multiplier": 1.00,
+		"first_boss_time": 180.0,
 		"boss_interval": 90.0,
+		"buff_shrine_count": 10,
+		"ranged_spawn_chance": 0.20,
 		"rewards": {"xp": 60},
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"preview_scene": "res://scenes/stages/stage_grassland.tscn",
@@ -228,12 +270,14 @@ var stages: Dictionary = {
 		"stage_number": 2,
 		"level_req": 3,
 		"difficulty": "★★☆☆☆",
-		"desc": "같은 초원 외곽에서 더 많은 감염자와 좀비가 몰려옵니다. 기본 스킬 운용을 익히세요.",
-		"monster_types": ["감염자", "좀비", "거대 감염자 (보스)"],
-		"monster_pool": ["infected", "zombie"],
+		"desc": "같은 초원 외곽에서 더 많은 감염자와 창 투척자가 몰려옵니다. 기본 스킬 운용을 익히세요.",
+		"monster_types": ["감염자", "창 투척자", "거대 감염자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "infected_boss",
-		"first_boss_time": 175.0,
+		"first_boss_time": 180.0,
 		"boss_interval": 58.0,
+		"buff_shrine_count": 9,
+		"ranged_spawn_chance": 0.20,
 		"enemy_hp_multiplier": 1.08,
 		"enemy_attack_multiplier": 1.05,
 		"enemy_speed_multiplier": 1.02,
@@ -257,11 +301,13 @@ var stages: Dictionary = {
 		"level_req": 5,
 		"difficulty": "★★★☆☆",
 		"desc": "초원 외곽의 넓은 길을 따라 몬스터 군단이 밀려옵니다. 이동과 광역 스킬이 필요합니다.",
-		"monster_types": ["감염자", "좀비", "스켈레톤", "거대 감염자 (보스)"],
-		"monster_pool": ["infected", "zombie", "skeleton"],
+		"monster_types": ["감염자", "창 투척자", "거대 감염자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "infected_boss",
-		"first_boss_time": 170.0,
+		"first_boss_time": 180.0,
 		"boss_interval": 56.0,
+		"buff_shrine_count": 8,
+		"ranged_spawn_chance": 0.20,
 		"enemy_hp_multiplier": 1.18,
 		"enemy_attack_multiplier": 1.10,
 		"enemy_speed_multiplier": 1.04,
@@ -284,12 +330,14 @@ var stages: Dictionary = {
 		"stage_number": 4,
 		"level_req": 7,
 		"difficulty": "★★★☆☆",
-		"desc": "초원 외곽의 먼 구역에서 빠른 감염자와 해골들이 길을 막습니다.",
-		"monster_types": ["좀비", "스켈레톤", "뮤턴트 군주 (보스)"],
-		"monster_pool": ["zombie", "skeleton"],
-		"boss_id": "mutant_lord",
-		"first_boss_time": 165.0,
+		"desc": "초원 외곽의 먼 구역에서 감염자와 창 투척자가 길을 막습니다.",
+		"monster_types": ["감염자", "창 투척자", "바이킹 정복자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
+		"boss_id": "boss01",
+		"first_boss_time": 180.0,
 		"boss_interval": 54.0,
+		"buff_shrine_count": 7,
+		"ranged_spawn_chance": 0.20,
 		"enemy_hp_multiplier": 1.28,
 		"enemy_attack_multiplier": 1.15,
 		"enemy_speed_multiplier": 1.06,
@@ -312,12 +360,14 @@ var stages: Dictionary = {
 		"stage_number": 5,
 		"level_req": 9,
 		"difficulty": "★★★☆☆",
-		"desc": "초원 외곽의 넓은 공터에 정예 뮤턴트가 합류합니다. 움직임을 멈추지 마세요.",
-		"monster_types": ["빠른 좀비", "뮤턴트", "뮤턴트 군주 (보스)"],
-		"monster_pool": ["zombie", "fast_zombie", "mutant"],
-		"boss_id": "mutant_lord",
-		"first_boss_time": 160.0,
+		"desc": "초원 외곽의 넓은 공터에 광폭형 감염자와 창 투척자가 합류합니다. 움직임을 멈추지 마세요.",
+		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
+		"boss_id": "boss01",
+		"first_boss_time": 180.0,
 		"boss_interval": 52.0,
+		"buff_shrine_count": 6,
+		"ranged_spawn_chance": 0.20,
 		"enemy_hp_multiplier": 1.40,
 		"enemy_attack_multiplier": 1.20,
 		"enemy_speed_multiplier": 1.08,
@@ -340,12 +390,14 @@ var stages: Dictionary = {
 		"stage_number": 6,
 		"level_req": 11,
 		"difficulty": "★★★★☆",
-		"desc": "초원 외곽의 좁은 통로로 해골과 뮤턴트가 동시에 몰려옵니다.",
-		"monster_types": ["스켈레톤", "뮤턴트", "빠른 좀비", "뮤턴트 군주 (보스)"],
-		"monster_pool": ["skeleton", "mutant", "fast_zombie"],
-		"boss_id": "mutant_lord",
-		"first_boss_time": 155.0,
+		"desc": "초원 외곽의 좁은 통로로 감염자와 창 투척자가 동시에 몰려옵니다.",
+		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
+		"boss_id": "boss01",
+		"first_boss_time": 180.0,
 		"boss_interval": 50.0,
+		"buff_shrine_count": 5,
+		"ranged_spawn_chance": 0.20,
 		"enemy_hp_multiplier": 1.55,
 		"enemy_attack_multiplier": 1.28,
 		"enemy_speed_multiplier": 1.10,
@@ -368,12 +420,14 @@ var stages: Dictionary = {
 		"stage_number": 7,
 		"level_req": 13,
 		"difficulty": "★★★★☆",
-		"desc": "초원 외곽의 바위 주변에서 정예 뮤턴트의 공격을 피해야 합니다.",
-		"monster_types": ["뮤턴트", "정예 뮤턴트", "뮤턴트 군주 (보스)"],
-		"monster_pool": ["mutant", "elite"],
-		"boss_id": "mutant_lord",
-		"first_boss_time": 150.0,
+		"desc": "초원 외곽의 바위 주변에서 광폭형 감염자와 창 투척자의 공격을 피해야 합니다.",
+		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
+		"boss_id": "boss01",
+		"first_boss_time": 180.0,
 		"boss_interval": 48.0,
+		"buff_shrine_count": 4,
+		"ranged_spawn_chance": 0.20,
 		"enemy_hp_multiplier": 1.70,
 		"enemy_attack_multiplier": 1.36,
 		"enemy_speed_multiplier": 1.12,
@@ -396,12 +450,14 @@ var stages: Dictionary = {
 		"stage_number": 8,
 		"level_req": 15,
 		"difficulty": "★★★★☆",
-		"desc": "초원 외곽의 고밀도 구역에서 빠른 좀비와 정예 뮤턴트가 접근합니다.",
-		"monster_types": ["빠른 좀비", "정예 뮤턴트", "뮤턴트 군주 (보스)"],
-		"monster_pool": ["fast_zombie", "elite", "mutant"],
-		"boss_id": "mutant_lord",
-		"first_boss_time": 145.0,
+		"desc": "초원 외곽의 고밀도 구역에서 감염자와 창 투척자가 접근합니다.",
+		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
+		"boss_id": "boss01",
+		"first_boss_time": 180.0,
 		"boss_interval": 46.0,
+		"buff_shrine_count": 3,
+		"ranged_spawn_chance": 0.20,
 		"enemy_hp_multiplier": 1.90,
 		"enemy_attack_multiplier": 1.45,
 		"enemy_speed_multiplier": 1.15,
@@ -424,12 +480,14 @@ var stages: Dictionary = {
 		"stage_number": 9,
 		"level_req": 17,
 		"difficulty": "★★★★★",
-		"desc": "초원 외곽 전역에서 강화된 정예들이 쉬지 않고 등장합니다.",
-		"monster_types": ["정예 뮤턴트", "뮤턴트", "뮤턴트 군주 (보스)"],
-		"monster_pool": ["elite", "mutant"],
-		"boss_id": "mutant_lord",
-		"first_boss_time": 140.0,
+		"desc": "초원 외곽 전역에서 강화된 광폭형 감염자와 창 투척자가 쉬지 않고 등장합니다.",
+		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
+		"boss_id": "boss01",
+		"first_boss_time": 180.0,
 		"boss_interval": 44.0,
+		"buff_shrine_count": 2,
+		"ranged_spawn_chance": 0.20,
 		"enemy_hp_multiplier": 2.10,
 		"enemy_attack_multiplier": 1.55,
 		"enemy_speed_multiplier": 1.18,
@@ -452,12 +510,14 @@ var stages: Dictionary = {
 		"stage_number": 10,
 		"level_req": 20,
 		"difficulty": "★★★★★",
-		"desc": "같은 초원 외곽에서 군주와 끝없는 군단을 돌파하는 최종 시험입니다.",
-		"monster_types": ["빠른 좀비", "정예 뮤턴트", "뮤턴트", "뮤턴트 군주 (보스)"],
-		"monster_pool": ["fast_zombie", "elite", "mutant"],
-		"boss_id": "mutant_lord",
-		"first_boss_time": 135.0,
+		"desc": "같은 초원 외곽에서 강화된 광폭형 군단과 바이킹 정복자를 돌파하는 최종 시험입니다.",
+		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
+		"monster_pool": ["infected", "spear_thrower"],
+		"boss_id": "boss01",
+		"first_boss_time": 180.0,
 		"boss_interval": 42.0,
+		"buff_shrine_count": 2,
+		"ranged_spawn_chance": 0.20,
 		"enemy_hp_multiplier": 2.35,
 		"enemy_attack_multiplier": 1.70,
 		"enemy_speed_multiplier": 1.22,
@@ -476,7 +536,48 @@ var stages: Dictionary = {
 var current_selected_stage_id: String = SINGLE_STAGE_ID
 
 func normalize_stage_id(_stage_id: String = "") -> String:
-	return SINGLE_STAGE_ID
+	var candidate := str(_stage_id).strip_edges()
+	if candidate.is_empty():
+		candidate = current_selected_stage_id
+	return candidate if stages.has(candidate) else SINGLE_STAGE_ID
+
+func get_shrine_buff_definition(buff_id: String) -> Dictionary:
+	return (SHRINE_BUFF_DEFINITIONS.get(buff_id, {}) as Dictionary).duplicate(true)
+
+func activate_shrine_buff(buff_id: String, player: Node = null) -> Dictionary:
+	var definition := get_shrine_buff_definition(buff_id)
+	if definition.is_empty():
+		return {"message": "알 수 없는 버프 성소입니다."}
+	var name := str(definition.get("name", "버프 성소"))
+	if str(definition.get("type", "timed")) == "heal":
+		var target := player if player != null else get_tree().get_first_node_in_group("player")
+		var restored := 0.0
+		if target != null and is_instance_valid(target) and target.has_method("heal"):
+			restored = float(target.call("heal", float(target.get("max_hp")) * float(definition.get("heal_ratio", 0.3)), true))
+		if restored > 0.0:
+			return {"message": "%s · HP +%d" % [name, roundi(restored)]}
+		return {"message": "%s · HP가 이미 가득 참" % name}
+
+	shrine_buffs[buff_id] = {
+		"stat": str(definition.get("stat", "")),
+		"value": float(definition.get("value", 0.0)),
+		"remaining": maxf(0.0, float(definition.get("duration", 30.0)))
+	}
+	return {"message": "%s · %s" % [name, str(definition.get("effect_text", "버프 적용"))]}
+
+func tick_shrine_buffs(delta: float) -> void:
+	if shrine_buffs.is_empty():
+		return
+	var expired: Array[String] = []
+	for buff_id in shrine_buffs.keys():
+		var entry: Dictionary = shrine_buffs[buff_id]
+		entry["remaining"] = float(entry.get("remaining", 0.0)) - delta
+		if float(entry.get("remaining", 0.0)) <= 0.0:
+			expired.append(str(buff_id))
+		else:
+			shrine_buffs[buff_id] = entry
+	for buff_id in expired:
+		shrine_buffs.erase(buff_id)
 
 # --- In-Game Roguelite Upgrade Pool ---
 var all_upgrades: Array[Dictionary] = [
@@ -1154,9 +1255,9 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 		active_profile["best_survival_time"] = max(previous_best_time, time_sec)
 		active_profile["best_survival_level"] = max(previous_best_level, player_level)
 	_record_stage_survival(time_sec)
-	# There is one playable stage in the current build.  Keep the completed id
-	# stable instead of advancing to the archived 1-2 ... 1-10 definitions.
-	current_selected_stage_id = SINGLE_STAGE_ID
+	# Keep the completed stage selected so result and retry screens refer to the
+	# same difficulty entry instead of falling back to stage_1.
+	current_selected_stage_id = normalize_stage_id(current_selected_stage_id)
 	last_battle_result = {
 		"won": won,
 		"time": time_sec,
@@ -1240,13 +1341,35 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 	return last_battle_result
 
 func is_stage_unlocked(stage_id: String) -> bool:
-	return (stage_id.is_empty() or stage_id == SINGLE_STAGE_ID) and stages.has(SINGLE_STAGE_ID)
+	var normalized := normalize_stage_id(stage_id)
+	if not stages.has(normalized):
+		return false
+	var stage: Dictionary = stages[normalized]
+	if get_character_total_level() < int(stage.get("level_req", 1)):
+		return false
+	var required_stage := str(stage.get("requires_clear", ""))
+	if not required_stage.is_empty() and not bool(stages.get(required_stage, {}).get("cleared", false)):
+		return false
+	return true
 
-func get_next_stage_id(_stage_id: String) -> String:
+func get_next_stage_id(stage_id: String) -> String:
+	var normalized := normalize_stage_id(stage_id)
+	var current_number := int(stages.get(normalized, {}).get("stage_number", 0))
+	for candidate in stages:
+		if int(stages[candidate].get("stage_number", 0)) == current_number + 1:
+			return str(candidate)
 	return ""
 
-func get_stage_lock_reason(_stage_id: String) -> String:
-	return "현재 단일 스테이지"
+func get_stage_lock_reason(stage_id: String) -> String:
+	var normalized := normalize_stage_id(stage_id)
+	var stage: Dictionary = stages.get(normalized, {})
+	var required_level := int(stage.get("level_req", 1))
+	if get_character_total_level() < required_level:
+		return "캐릭터 Lv.%d 필요" % required_level
+	var required_stage := str(stage.get("requires_clear", ""))
+	if not required_stage.is_empty() and not bool(stages.get(required_stage, {}).get("cleared", false)):
+		return "%s 클리어 필요" % str(stages.get(required_stage, {}).get("name", required_stage))
+	return "입장 가능"
 
 func get_stage_best_survival(stage_id: String) -> float:
 	var profile := get_character_profile(active_character_id)
@@ -1402,6 +1525,7 @@ func begin_survival_run():
 	max_hp_bonus = 0.0
 	survival_bonuses.clear()
 	survival_card_counts.clear()
+	shrine_buffs.clear()
 	survival_kills = 0
 	xp_magnet_range_changed.emit(0.0)
 	for skill_key in skill_meta:
@@ -1438,7 +1562,12 @@ func get_random_upgrades(count: int = 3, run_deck: Array = []) -> Array[Dictiona
 	return SurvivalCardDatabase.draw_offers(offer_count, survival_card_counts, get_survival_bonus("rare_weight"))
 
 func get_survival_bonus(stat: String) -> float:
-	return float(survival_bonuses.get(stat, 0.0))
+	var total := float(survival_bonuses.get(stat, 0.0))
+	for value in shrine_buffs.values():
+		var entry: Dictionary = value
+		if str(entry.get("stat", "")) == stat:
+			total += float(entry.get("value", 0.0))
+	return total
 
 func apply_upgrade(upgrade: Dictionary):
 	var player = get_tree().get_first_node_in_group("player")
@@ -1843,9 +1972,9 @@ func _apply_runtime_state(data: Dictionary):
 		for stage_id in data["stages"]:
 			if stages.has(stage_id):
 				stages[stage_id]["cleared"] = bool(data["stages"][stage_id].get("cleared", false))
-	# Older saves may contain a 1-2 ... 1-10 selection.  Normalize it while
-	# retaining their clear flags and other progress data.
-	current_selected_stage_id = SINGLE_STAGE_ID
+	# Older saves may contain a 1-2 ... 1-10 selection. Keep valid selections
+	# while falling back safely for saves that never stored one.
+	current_selected_stage_id = normalize_stage_id(str(data.get("current_selected_stage_id", SINGLE_STAGE_ID)))
 	if data.has("last_battle_result") and data["last_battle_result"] is Dictionary:
 		last_battle_result = data["last_battle_result"].duplicate(true)
 	last_battle_result.erase("items_earned")

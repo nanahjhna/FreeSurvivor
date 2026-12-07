@@ -40,3 +40,10 @@
 - `MonsterDatabase`: 몬스터 정의와 드롭 정보
 - `MonsterManager`: 몬스터 씬 생성 및 기본값 적용
 - `MonsterSpawner`: 출현 시점, 수량, 위치와 ID 선택
+
+## 버프 성소 추가
+
+- `scripts/game_data.gd`의 `SHRINE_BUFF_DEFINITIONS`에 성소 ID, 이름, 효과, 수치, 지속시간과 색상을 등록합니다.
+- `scenes/stages/buff_shrine_manager.gd`가 선택한 스테이지의 `buff_shrine_count`만큼 성소를 무작위 위치에 배치합니다.
+- 성소 시각은 `scenes/stages/buff_shrine.gd`가 MadeByJawns 아이템 `Lightning`·`Star`·`Orb`와 색상 발광 오브젝트를 조합해 만듭니다. 성소 위에는 효과 설명이 `Label3D`로 표시됩니다.
+- 성소 효과는 `GameData.activate_shrine_buff()`에서 런타임 전투 상태에만 적용하며, `shrine_buffs`는 전투 종료 시 초기화되어 저장 데이터에 기록하지 않습니다.

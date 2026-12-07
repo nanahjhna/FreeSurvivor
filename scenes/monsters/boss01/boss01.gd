@@ -10,15 +10,17 @@ const SWEEP_HALF_ANGLE := 0.9075712
 const THRUST_LENGTH := 8.0
 const THRUST_HALF_WIDTH := 1.1
 const PATTERN_WARNINGS := [0.82, 0.72, 0.78]
+const INTRO_CLIP := &"boss01_shared/Intro"
+const HIT_CLIP := &"boss01_shared/Hit"
 const SOURCE_CLIPS: Dictionary = {
-	&"Idle": &"Fight_Idle",
-	&"Walk": &"Zombie_Walk",
-	&"Intro": &"Action_Idle_To_Fight_Idle",
+	&"Idle": &"Orc_Idle",
+	&"Walk": &"Orc_Walk",
+	&"Intro": &"Standing_Taunt_Chest_Thump",
 	&"Attack": &"Attack_Ground_Pound",
 	&"Sweep": &"Two_Handed_Horizontal_Swing",
-	&"Thrust": &"Bayonet_Stab",
-	&"Hit": &"Hit_Reaction",
-	&"Death": &"Death",
+	&"Thrust": &"Spear_Thrust",
+	&"Hit": &"Hit_Chest",
+	&"Death": &"Death_D",
 }
 
 var model_animation_player: AnimationPlayer
@@ -36,7 +38,7 @@ func _ready() -> void:
 	attack_range = 3.2
 	attack_interval = 2.2
 	xp_value = 80
-	death_visual_duration = 1.35
+	death_visual_duration = 2.4
 	super._ready()
 	_setup_model_animations()
 	# MonsterManager applies the configured visual scale after _ready().
@@ -48,13 +50,21 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if is_dead or model_animation_player == null:
 		return
+	# The walk clip already animates vertical movement through the hips.
+	visual_root.position.y = 0.0
 	if _skip_offscreen_locomotion(not active_action_clip.is_empty()):
 		return
 	var moving := Vector2(velocity.x, velocity.z).length_squared() > 0.1
-	if not moving and visual_root != null:
-		# Ease out the locomotion bob so the combat idle pose stays grounded.
-		visual_root.position.y = lerpf(visual_root.position.y, 0.0, minf(1.0, delta * 12.0))
-	_play_model_animation("Walk" if moving else "Idle")
+	_play_model_animation("Walk" if moving else "Idle", false, 0.72 if moving else 1.0)
+
+
+func _update_movement(delta: float) -> void:
+	if active_action_clip == INTRO_CLIP:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_move_with_gravity(delta)
+		return
+	super._update_movement(delta)
 
 
 func perform_attack() -> void:
@@ -70,7 +80,7 @@ func perform_attack() -> void:
 			_play_model_animation("Attack", true)
 			_spawn_warning("circle", facing)
 		1:
-			_play_model_animation("Sweep", true)
+			_play_model_animation("Sweep", true, 0.8)
 			_spawn_warning("sweep", facing)
 		2:
 			_play_model_animation("Thrust", true)
@@ -136,7 +146,7 @@ func _spawn_warning(pattern: String, facing: Vector3) -> void:
 
 func take_damage(amount: float, is_crit: bool = false, source: String = "other") -> void:
 	super.take_damage(amount, is_crit, source)
-	if not is_dead:
+	if not is_dead and (active_action_clip.is_empty() or active_action_clip == HIT_CLIP):
 		_play_model_animation("Hit", true)
 
 
@@ -162,8 +172,7 @@ func _setup_model_animations() -> void:
 		model_animation_player,
 		ANIMATION_SOURCE_PATH,
 		SOURCE_CLIPS,
-		ANIMATION_LIBRARY_NAME,
-		[&"Idle", &"Walk"]
+		ANIMATION_LIBRARY_NAME
 	):
 		push_warning("boss01 공용 애니메이션을 모델 리그에 적용하지 못했습니다.")
 		return
@@ -176,7 +185,7 @@ func _on_model_animation_finished(animation_name: StringName) -> void:
 		active_action_clip = &""
 
 
-func _play_model_animation(action: String, force: bool = false) -> void:
+func _play_model_animation(action: String, force: bool = false, speed: float = 1.0) -> void:
 	if model_animation_player == null:
 		return
 	var animation_name := StringName(str(ANIMATION_LIBRARY_NAME) + "/" + action)
@@ -185,12 +194,12 @@ func _play_model_animation(action: String, force: bool = false) -> void:
 	if force:
 		_resume_model_animation()
 		active_action_clip = animation_name
-		model_animation_player.play(animation_name, 0.12)
+		model_animation_player.play(animation_name, 0.12, speed)
 		return
 	if not active_action_clip.is_empty() and model_animation_player.is_playing():
 		return
 	if model_animation_player.current_animation != animation_name or not model_animation_player.is_playing():
-		model_animation_player.play(animation_name, 0.16)
+		model_animation_player.play(animation_name, 0.16, speed)
 
 
 func _play_intro() -> void:
@@ -198,7 +207,7 @@ func _play_intro() -> void:
 		return
 	_boss_rest_scale = visual_root.scale
 	visual_root.scale = _boss_rest_scale * 0.82
-	_play_model_animation("Intro", true)
+	_play_model_animation("Intro", true, 1.6)
 	_spawn_boss_burst(false, Vector3.ZERO, 1.25)
 	_shake_player_camera(0.08, 0.14)
 	var tween := create_tween()

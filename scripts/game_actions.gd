@@ -81,6 +81,10 @@ const ACTIONS := {
 		"label": "F 스킬", "icon": "🌟", "key": KEY_F, "input_action": "skill_f",
 		"context": "battle", "rebindable": true, "desc": "6번 스킬 슬롯 F에 장착한 스킬을 사용합니다."
 	},
+	"basic_attack": {
+		"label": "평타", "icon": "⚔️", "key": KEY_SPACE, "input_action": "basic_attack",
+		"context": "battle", "rebindable": true, "desc": "가로모드에서 순서대로 평타 콤보를 사용합니다."
+	},
 	"auto_battle": {
 		"label": "자동 스킬 시전", "icon": "🤖", "key": KEY_T, "input_action": "toggle_auto_battle",
 		"context": "battle", "rebindable": true, "desc": "스킬을 자동으로 사용합니다."

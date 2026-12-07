@@ -36,6 +36,9 @@ animation_source_clips = {
 "Sword_And_Shield_Attack": "Sword_And_Shield_Attack",
 "Sword_And_Shield_Casting": "Sword_And_Shield_Casting",
 "Sword_And_Shield_Power_Up": "Sword_And_Shield_Power_Up",
+"Standing_Melee_Combo_Attack_Ver__1": "Standing_Melee_Combo_Attack_Ver__1",
+"Standing_Melee_Combo_Attack_Ver__2": "Standing_Melee_Combo_Attack_Ver__2",
+"Standing_Melee_Combo_Attack_Ver__3": "Standing_Melee_Combo_Attack_Ver__3",
 "UnarmedIdle": "Standing_Idle",
 "UnarmedWalk": "Unarmed_Walk_Forward",
 "UnarmedRun": "Unarmed_Run_Forward",
@@ -79,23 +82,26 @@ animation_aliases = {
 "Sword_And_Shield_Attack": ["Sword_And_Shield_Attack"],
 "Sword_And_Shield_Casting": ["Sword_And_Shield_Casting"],
 "Sword_And_Shield_Power_Up": ["Sword_And_Shield_Power_Up"],
+"Standing_Melee_Combo_Attack_Ver__1": ["Standing_Melee_Combo_Attack_Ver__1"],
+"Standing_Melee_Combo_Attack_Ver__2": ["Standing_Melee_Combo_Attack_Ver__2"],
+"Standing_Melee_Combo_Attack_Ver__3": ["Standing_Melee_Combo_Attack_Ver__3"],
 "UnarmedIdle": ["UnarmedIdle"],
 "UnarmedRun": ["UnarmedRun"],
 "UnarmedWalk": ["UnarmedWalk"],
 "Victory": ["Victory"],
 "Walk": ["Walk"]
 }
-basic_attack_animation_keys = PackedStringArray()
-base_str = 8
-base_agi = 5
-base_vit = 8
+basic_attack_animation_keys = PackedStringArray("Standing_Melee_Combo_Attack_Ver__1", "Standing_Melee_Combo_Attack_Ver__2", "Standing_Melee_Combo_Attack_Ver__3")
+base_str = 9
+base_agi = 6
+base_vit = 9
 base_int = 2
 base_dex = 4
 base_luk = 4
-base_hp = 150.0
-base_atk = 26.0
-base_def = 13.0
-base_spd = 6.8
+base_hp = 165.0
+base_atk = 29.0
+base_def = 15.0
+base_spd = 7.0
 skill_ids = Array[String](["Great_Sword_Kick_Attack", "Two_Hand_Sword_Combo", "Great_Sword_Jump_Attack", "Sword_Dash_RM", "Great_Sword_Slide_Attack", "Sword_And_Shield_Casting"])
 skill_loadout = {
 "q": "Great_Sword_Kick_Attack",

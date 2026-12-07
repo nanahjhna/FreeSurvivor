@@ -23,6 +23,9 @@ func spawn_monster(
 	if definition.is_empty():
 		push_warning("등록되지 않은 몬스터 ID입니다: %s" % monster_id)
 		return null
+	if not bool(definition.get("asset_backed", false)):
+		push_warning("현재 에셋이 없는 몬스터는 생성하지 않습니다: %s" % monster_id)
+		return null
 	var scene_path := str(definition.get("scene", ""))
 	if scene_path.is_empty() or not ResourceLoader.exists(scene_path):
 		push_warning("몬스터 씬이 등록되지 않았습니다: %s" % monster_id)

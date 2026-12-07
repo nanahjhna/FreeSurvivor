@@ -6,16 +6,22 @@ const ANIMATION_SOURCE_PATH: String = "res://assets/rig/exported-model.glb"
 const ANIMATION_LIBRARY_NAME: StringName = &"spear_thrower_source"
 const MIN_KEEP_DISTANCE: float = 4.2
 const PROJECTILE_SPEED: float = 9.0
+const THROW_CLIP := &"spear_thrower_source/Attack"
+const THROW_RELEASE_TIME := 0.65
 const SOURCE_CLIPS: Dictionary = {
-	&"Idle": &"Zombie_Idle",
-	&"Walk": &"Zombie_Walk",
+	&"Idle": &"Neutral_Idle",
+	&"Walk": &"Unarmed_Walk_Forward",
+	&"Retreat": &"Unarmed_Walk_Back",
 	&"Attack": &"Spear_Throw",
-	&"Hit": &"Zombie_Reaction_Hit",
-	&"Death": &"Zombie_Death",
+	&"Hit": &"Hit_Chest",
+	&"Death": &"Death_B",
 }
 
 var model_animation_player: AnimationPlayer
 var active_action_clip: StringName = &""
+var _throw_pending := false
+var _throw_rig: Skeleton3D
+var _throw_hand := -1
 
 
 func _ready() -> void:
@@ -26,7 +32,7 @@ func _ready() -> void:
 	attack_range = 9.0
 	attack_interval = 2.4
 	xp_value = 3
-	death_visual_duration = 1.2
+	death_visual_duration = 2.2
 	super._ready()
 	_setup_model_animations()
 
@@ -35,10 +41,17 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if is_dead or model_animation_player == null:
 		return
+	if _throw_pending and model_animation_player.current_animation == THROW_CLIP \
+			and model_animation_player.current_animation_position >= THROW_RELEASE_TIME:
+		_release_throw()
 	if _skip_offscreen_locomotion(not active_action_clip.is_empty()):
 		return
-	var moving := Vector2(velocity.x, velocity.z).length_squared() > 0.1
-	_play_model_animation("Walk" if moving else "Idle")
+	var horizontal_velocity := Vector3(velocity.x, 0.0, velocity.z)
+	if horizontal_velocity.length_squared() <= 0.1:
+		_play_model_animation("Idle")
+	else:
+		var retreating := is_instance_valid(target) and horizontal_velocity.dot(target.global_position - global_position) < 0.0
+		_play_model_animation("Retreat" if retreating else "Walk")
 
 
 func _update_movement(delta: float) -> void:
@@ -62,6 +75,9 @@ func _update_movement(delta: float) -> void:
 		velocity.z = knockback_velocity.z
 		if knockback_remaining <= 0.0:
 			knockback_velocity = Vector3.ZERO
+	elif active_action_clip == THROW_CLIP:
+		velocity.x = 0.0
+		velocity.z = 0.0
 	elif distance > attack_range:
 		velocity.x = direction.x * move_speed
 		velocity.z = direction.z * move_speed
@@ -82,32 +98,43 @@ func perform_attack() -> void:
 	attack_cooldown_timer = attack_interval
 	if target == null or not is_instance_valid(target):
 		return
+	if model_animation_player != null and model_animation_player.has_animation(THROW_CLIP):
+		_throw_pending = true
+		_play_model_animation("Attack", true)
+	else:
+		_release_throw()
 
-	var projectile := PROJECTILE_SCENE.instantiate() as Area3D
-	if projectile == null:
+
+func _release_throw() -> void:
+	_throw_pending = false
+	if is_dead or target == null or not is_instance_valid(target):
 		return
 	var scene := get_tree().current_scene
 	if scene == null:
-		projectile.free()
+		return
+	var projectile := PROJECTILE_SCENE.instantiate() as Area3D
+	if projectile == null:
 		return
 	projectile.set("speed", PROJECTILE_SPEED)
 	scene.add_child(projectile)
 	projectile.global_position = global_position + Vector3(0.0, 1.2, 0.0)
+	if _throw_hand >= 0:
+		projectile.global_position = _throw_rig.to_global(_throw_rig.get_bone_global_pose(_throw_hand).origin)
 	var aim_position := target.global_position + Vector3(0.0, 0.8, 0.0)
 	var fire_direction := (aim_position - projectile.global_position).normalized()
 	projectile.call("setup", fire_direction, attack_damage)
-	_play_model_animation("Attack", true)
 
 
 func take_damage(amount: float, is_crit: bool = false, source: String = "other") -> void:
 	super.take_damage(amount, is_crit, source)
-	if not is_dead:
+	if not is_dead and active_action_clip != THROW_CLIP:
 		_play_model_animation("Hit", true)
 
 
 func die() -> void:
 	if is_dead:
 		return
+	_throw_pending = false
 	super.die()
 	_play_model_animation("Death", true)
 
@@ -125,15 +152,22 @@ func _setup_model_animations() -> void:
 		model_animation_player,
 		ANIMATION_SOURCE_PATH,
 		SOURCE_CLIPS,
-		ANIMATION_LIBRARY_NAME
+		ANIMATION_LIBRARY_NAME,
+		[&"Idle", &"Walk", &"Retreat"],
+		&"Idle",
+		&"Rest_Pose_RT"
 	):
 		push_warning("창 투척자 애니메이션을 몬스터 리그에 적용하지 못했습니다.")
 		return
+	_throw_rig = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	_throw_hand = _throw_rig.find_bone(&"mixamorigRightHand")
 	model_animation_player.animation_finished.connect(_on_model_animation_finished)
 	_track_model_visibility(model_animation_player)
 
 
 func _on_model_animation_finished(animation_name: StringName) -> void:
+	if animation_name == THROW_CLIP and _throw_pending:
+		_release_throw()
 	if animation_name == active_action_clip:
 		active_action_clip = &""
 

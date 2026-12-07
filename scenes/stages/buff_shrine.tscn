@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/stages/buff_shrine.gd" id="1_shrine"]
+
+[node name="BuffShrine" type="Area3D"]
+collision_layer = 16
+collision_mask = 1
+script = ExtResource("1_shrine")
