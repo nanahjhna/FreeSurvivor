@@ -15,6 +15,8 @@ var _touch_bounds: Rect2 = Rect2()
 const TOUCH_UI_PADDING := 6.0
 var reserved_bottom := 108.0
 var use_combat_layout := false
+var _landscape_layout := false
+var _landscape_center := Vector2.ZERO
 var _rest_position := Vector2.ZERO
 var _touch_exclusion_controls: Array[Control] = []
 var _input_suppressed := false
@@ -64,7 +66,7 @@ func _build() -> void:
 func _relayout() -> void:
 	var visible_rect: Rect2 = get_viewport().get_visible_rect()
 	var viewport_size: Vector2 = visible_rect.size
-	var side: float = clampf(viewport_size.x * 0.31, 170.0, 220.0)
+	var side: float = 160.0 if _landscape_layout else clampf(viewport_size.x * 0.31, 170.0, 220.0)
 	var safe := UiStyle.safe_insets(get_viewport())
 	var left_margin: float = maxf(16.0, viewport_size.x * 0.035)
 	var bottom_margin: float = clampf(viewport_size.y * 0.12, 100.0, 175.0)
@@ -74,19 +76,30 @@ func _relayout() -> void:
 		visible_rect.position + Vector2(safe.x, safe.y),
 		viewport_size - Vector2(safe.x + safe.z, safe.y + safe.w)
 	)
-	_rest_position = Vector2(
-		visible_rect.position.x + safe.x + left_margin,
-		maxf(visible_rect.position.y + safe.y + 16.0, visible_rect.end.y - safe.w - bottom_margin - side)
-	)
+	if _landscape_layout:
+		_rest_position = visible_rect.position + _landscape_center - Vector2.ONE * side * 0.5
+	else:
+		_rest_position = Vector2(
+			visible_rect.position.x + safe.x + left_margin,
+			maxf(visible_rect.position.y + safe.y + 16.0, visible_rect.end.y - safe.w - bottom_margin - side)
+		)
 	_base.size = Vector2.ONE * side
 	_stick_radius = side * 0.32
-	var knob_side: float = side * 0.36
+	var knob_side: float = 64.0 if _landscape_layout else side * 0.36
 	_knob.size = Vector2.ONE * knob_side
 	_reset_visual()
 
 
 func set_reserved_bottom(value: float) -> void:
 	reserved_bottom = maxf(0.0, value)
+	if is_inside_tree():
+		_relayout()
+
+func set_landscape_layout(enabled: bool, center: Vector2 = Vector2.ZERO) -> void:
+	_landscape_layout = enabled
+	if center != Vector2.ZERO:
+		_landscape_center = center
+	_floating_mode = GameActions.is_mobile() and not _landscape_layout
 	if is_inside_tree():
 		_relayout()
 
@@ -125,6 +138,10 @@ func _can_start_touch(viewport_position: Vector2) -> bool:
 	if _touch_is_over_exclusion(viewport_position):
 		return false
 	if not _floating_mode:
+		if _landscape_layout:
+			var screen := get_viewport().get_visible_rect().size
+			if viewport_position.x >= screen.x * 0.45 or viewport_position.y < screen.y * 0.45:
+				return false
 		return _base_contains(viewport_position)
 	if not use_combat_layout:
 		# In the village the whole safe screen is a movement surface. The stick

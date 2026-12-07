@@ -40,7 +40,7 @@ FreeSurvivor는 3D 액션 RPG와 뱀서라이크 로그라이트를 결합한 1�
 - 전투 중 짝수 레벨에 도달하면 최대 HP의 20%를 회복합니다. 현재 HP를 넘겨 회복하지 않으며, 실제 회복량 또는 HP가 가득 찬 상태를 캐릭터 머리 위에 표시합니다.
 - 모든 공격 스킬의 기본 사거리·범위를 기존 대비 30% 늘립니다. 전방형 파동·폭발·투사체·화염 효과는 발동 시 가장 가까운 적을 향하며, 타격 시점에도 대상 위치를 다시 확인합니다.
 - 전투 스킬 슬롯은 Q/W/E/R/D/F 6개로 고정합니다. 5·6번(D/F)도 항상 표시하며, 기본 장착이 없으면 빈 슬롯으로 시작하고 캐릭터 리소스에 지정하면 채워집니다. 패시브 스킬은 캐릭터당 하나를 자동 적용합니다. 기존 저장의 A/S 슬롯 값은 전투 슬롯으로 사용하지 않습니다.
-- 기본공격 자동 시전과 수동 기본공격 입력은 사용하지 않습니다. 자동 전투도 준비된 액티브 스킬만 시전합니다.
+- 기본공격 자동 시전과 수동 기본공격 입력은 사용하지 않습니다. 세로 전투에서는 준비된 액티브 스킬의 자동 시전을 선택할 수 있고, 가로 전투는 수동 이동·스킬 입력으로 고정합니다. 가로 수동 전투 중 적 처치 골드와 생성 경험치 보상은 각각 25% 증가합니다.
 - 마리아(`char01`)의 기본 장착은 Q `Great_Sword_Kick_Attack` 대검 킥, W `Two_Hand_Sword_Combo` 양손 검 콤보, E `Sword_Dash_RM` 검 대시, R `Great_Sword_Jump_Attack` 대검 도약 참격, D `Sword_And_Shield_Attack` 검과 방패 공격, F `Sword_And_Shield_Casting` 검과 방패 시전입니다. Q/W/E/D/F는 기본 스킬이고 R은 게이지 충전 필살 스킬입니다.
 - W 스킬은 원본에 `Two_Hand_Sword_Combo` 클립이 없어 새 ID와 `animation_key`를 `Two_Hand_Sword_Combo`로 두고, 매핑 값에 실제 클립 `Sword_Regular_Combo`를 연결합니다. `Great_Sword_Kick`는 기존 `Great_Sword_Slash` 리소스의 legacy ID와 겹쳐 새 Q 스킬 ID는 `Great_Sword_Kick_Attack`를 사용합니다. 실제 재생 클립 키는 `Great_Sword_Kick`입니다. E `검 대시`는 단일 `Sword_Dash_RM` 동작을 사용하고, 기존 A→B→C 연속 검격은 더 이상 char01 기본 장착이 아닙니다.
 - D 검과 방패 공격은 방패를 앞에 둔 광역 검기입니다. F 검과 방패 시전은 원본 애니메이션에 `Sword_And_Shield_Casting`이 없어 W와 같은 규칙으로 `animation_key`는 스킬 ID `Sword_And_Shield_Casting`을 사용하고, 실제 클립 `Sword_And_Shield_Power_Up`로 시전 동작을 표시합니다. 마법 공격력을 사용합니다.

@@ -24,6 +24,12 @@ var run_settled: bool = false
 var boss_defeated_count: int = 0
 var boss_decision_pending: bool = false
 var boss_reward_multiplier: float = 1.0
+var manual_landscape_reward_active := false
+const MANUAL_LANDSCAPE_REWARD_MULTIPLIER := 1.25
+const DISPLAY_CONFIG_PATH := "user://display_settings.cfg"
+const BATTLE_SCREEN_PORTRAIT := "portrait"
+const BATTLE_SCREEN_LANDSCAPE := "landscape"
+var battle_screen_mode := BATTLE_SCREEN_PORTRAIT
 var next_boss_time: float = FIRST_BOSS_TIME
 var level_card_picks: int = 0
 var growth_return := "select"
@@ -39,6 +45,8 @@ var skill_loadout: SkillLoadoutManager = SkillLoadoutManager.new()
 var tutorial: TutorialGuideManager = TutorialGuideManager.new()
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_load_battle_screen_mode()
+	_apply_battle_screen_mode()
 	if not SceneTransition.transition_completed.is_connected(_on_scene_transition_completed):
 		SceneTransition.transition_completed.connect(_on_scene_transition_completed)
 	for manager in [skill_loadout, tutorial]:
@@ -46,9 +54,38 @@ func _ready():
 	if GameData.ensure_fixed_character_profiles():
 		GameData.save_to_disk()
 
+func _load_battle_screen_mode() -> void:
+	var config := ConfigFile.new()
+	if config.load(DISPLAY_CONFIG_PATH) != OK:
+		return
+	var stored_mode := str(config.get_value("display", "battle_screen_mode", BATTLE_SCREEN_PORTRAIT))
+	if stored_mode in [BATTLE_SCREEN_PORTRAIT, BATTLE_SCREEN_LANDSCAPE]:
+		battle_screen_mode = stored_mode
+
+func set_battle_screen_mode(mode: String) -> void:
+	if mode not in [BATTLE_SCREEN_PORTRAIT, BATTLE_SCREEN_LANDSCAPE] or mode == battle_screen_mode:
+		return
+	battle_screen_mode = mode
+	var config := ConfigFile.new()
+	config.set_value("display", "battle_screen_mode", battle_screen_mode)
+	config.save(DISPLAY_CONFIG_PATH)
+	_apply_battle_screen_mode()
+
+func toggle_battle_screen_mode() -> void:
+	set_battle_screen_mode(BATTLE_SCREEN_LANDSCAPE if battle_screen_mode == BATTLE_SCREEN_PORTRAIT else BATTLE_SCREEN_PORTRAIT)
+
+func _apply_battle_screen_mode() -> void:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_ORIENTATION):
+		return
+	var orientation := DisplayServer.SCREEN_LANDSCAPE if battle_screen_mode == BATTLE_SCREEN_LANDSCAPE else DisplayServer.SCREEN_PORTRAIT
+	DisplayServer.screen_set_orientation(orientation)
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_handle_back_request()
+
+func request_back_navigation() -> void:
+	_handle_back_request()
 
 func _handle_back_request() -> void:
 	if SceneTransition.is_transitioning:
@@ -257,6 +294,7 @@ func _prepare_battle(stage_id: String) -> void:
 	boss_defeated_count = 0
 	boss_decision_pending = false
 	boss_reward_multiplier = 1.0
+	manual_landscape_reward_active = false
 	next_boss_time = float(stage_info.get("first_boss_time", FIRST_BOSS_TIME))
 	battle_time = 0.0
 	_last_time_signal_second = 0
@@ -268,6 +306,9 @@ func _prepare_battle(stage_id: String) -> void:
 func add_kill():
 	kill_count += 1
 	kill_count_changed.emit(kill_count)
+
+func get_manual_landscape_reward_multiplier() -> float:
+	return MANUAL_LANDSCAPE_REWARD_MULTIPLIER if manual_landscape_reward_active else 1.0
 
 func toggle_pause():
 	if current_location != Location.BATTLE or SceneTransition.is_transitioning:

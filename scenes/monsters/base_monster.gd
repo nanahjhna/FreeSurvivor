@@ -220,7 +220,8 @@ func die():
 	var boss_reward_multiplier := float(get_meta("boss_reward_multiplier", 1.0)) if is_boss else 1.0
 	var elite_reward_multiplier := float(get_meta("elite_reward_multiplier", 1.0))
 	var gold_drop := int(monster_definition.get("gold", 25))
-	GameManager.add_dungeon_gold(int(round(gold_drop * (1.0 + GameData.get_survival_bonus("gold")) * boss_reward_multiplier * elite_reward_multiplier)))
+	var manual_reward_multiplier := GameManager.get_manual_landscape_reward_multiplier()
+	GameManager.add_dungeon_gold(int(round(gold_drop * (1.0 + GameData.get_survival_bonus("gold")) * boss_reward_multiplier * elite_reward_multiplier * manual_reward_multiplier)))
 	GameData.record_monster_kill(monster_id)
 	var player := get_tree().get_first_node_in_group("player")
 	if player and player.has_method("on_monster_killed"):
@@ -249,7 +250,7 @@ func _spawn_xp_gem():
 		if is_boss:
 			boss_bonus *= float(get_meta("boss_reward_multiplier", 1.0))
 		boss_bonus *= float(get_meta("elite_reward_multiplier", 1.0))
-		gem.xp_value = int(round(xp_value * 8 * boss_bonus))
+		gem.xp_value = int(round(xp_value * 8 * boss_bonus * GameManager.get_manual_landscape_reward_multiplier()))
 		gem.gold_reward = 0
 		gem.lifetime_seconds = 45.0
 		_place_pickup(gem, Vector3(0.0, 0.5, 0.0))

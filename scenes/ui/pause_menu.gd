@@ -7,6 +7,7 @@ extends CanvasLayer
 @onready var lobby_button: Button = $CenterContainer/VBoxContainer/LobbyButton
 var pause_content: VBoxContainer
 var pause_panel: PanelContainer
+var orientation_button: Button
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -14,6 +15,7 @@ func _ready():
 	GameManager.state_changed.connect(_on_state_changed)
 	_style_buttons()
 	_build_pause_panel()
+	_build_orientation_button()
 
 func _style_buttons():
 	for button in [resume_button, restart_button, settings_button, lobby_button]:
@@ -60,11 +62,29 @@ func _build_pause_panel() -> void:
 	get_viewport().size_changed.connect(fit)
 	fit.call()
 
-func _input(event: InputEvent):
-	if settings_ui and settings_ui.visible:
+func _build_orientation_button() -> void:
+	orientation_button = UiStyle.make_button("", Vector2(220.0, 56.0))
+	orientation_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	orientation_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
+	orientation_button.pressed.connect(_on_orientation_button_pressed)
+	pause_content.add_child(orientation_button)
+	pause_content.move_child(orientation_button, restart_button.get_index() + 1)
+	_update_orientation_button()
+
+func _update_orientation_button() -> void:
+	if orientation_button == null:
 		return
+	var landscape := GameManager.battle_screen_mode == GameManager.BATTLE_SCREEN_LANDSCAPE
+	orientation_button.text = "가로모드 (수동전투)" if not landscape else "세로모드 (자동전투)"
+
+func _on_orientation_button_pressed() -> void:
+	GameManager.toggle_battle_screen_mode()
+	_update_orientation_button()
+
+func _input(event: InputEvent):
 	if event.is_action_pressed("pause") and not GameActions.is_capturing():
-		GameManager.toggle_pause()
+		GameManager.request_back_navigation()
+		get_viewport().set_input_as_handled()
 
 func _on_state_changed(new_state):
 	if new_state == GameManager.GameState.PAUSED:
