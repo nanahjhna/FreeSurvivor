@@ -937,3 +937,105 @@
 - 반영 파일: `scripts/game_manager.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
 - 보류: Android 실기기에서 클리어 후 결과·캐릭터 선택·출격 준비 전환의 실제 화면 검증.
 
+## 2026-12-08 — Viking 환경 텍스처 임포트 최적화
+
+- 요청 요약은 Viking 환경 `Textures` 폴더의 큰 텍스처가 Android 빌드·메모리에 주는 부담을 줄이는 것입니다.
+- 결정: 원본 PNG/TGA를 재생성하거나 삭제하지 않고, Godot 임포트 설정 376개에 최대 1024px 상한을 적용합니다. 1024px 이하 텍스처는 유지합니다.
+- 반영 파일: `assets/map/Viking World - Stylized Environment/Textures/**/*.png.import`, `*.tga.import`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 확인: Godot 재임포트, 초원 스테이지 헤드리스 실행, 모바일 HUD 회귀 테스트 통과. 실제 AAB 용량과 Android 실기기 메모리는 미측정입니다.
+
+## 2026-12-08 — 가로모드 증강 카드 팝업 수정
+
+- 요청 요약: 가로모드 전투 중 레벨업 증강 카드가 갑자기 세로 화면으로 전환되어 조작할 수 없는 문제를 수정합니다.
+- 결정: 가로모드 선택값을 전투 `PLAYING` 상태에만 적용하지 않고 전투 씬 전체(증강 카드·일시정지·보스 결정·게임오버·승리)에 유지합니다. 비전투 화면은 세로 고정합니다.
+- 반영 파일: `scripts/game_manager.gd`, `scenes/ui/level_up_panel.gd`, `scenes/ui/pause_menu.gd`, `scenes/ui/settings_ui.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Android 실기기에서 방향 전환, 노치 안전 영역, 가로 증강 카드의 실제 터치 체감 검증.
+
+## 2026-12-08 — Android 가로모드 평타 무동작 및 액션 HUD 배경 수정
+
+- 요청 요약: Android 가로 전투에서 평타 버튼을 눌러도 캐릭터 애니메이션이 보이지 않고, 버튼 뒤의 큰 배경 패널이 전투 화면을 가리는 문제를 확인·수정합니다. UI/HUD 배치와 가로 입력도 함께 점검합니다.
+- 원인: char01 모델 GLB에 공유 애니메이션을 적용할 `AnimationPlayer` 생성 경로가 없어 `model_clips`가 비어 있었고, 가로 액션 컨테이너가 큰 불투명 패널을 그렸습니다.
+- 결정: 모델에 AnimationPlayer가 없으면 런타임에 생성해 공유 애니메이션 소스를 연결합니다. 캐릭터 리소스 디렉터리 열거가 불가능한 런타임은 GameData 캐릭터 ID 기반 직접 로드로 보완합니다. 액션 컨테이너는 투명하게 유지하고 개별 버튼만 표시합니다.
+- 반영 파일: `scenes/player/player.gd`, `scripts/registries/character_registry.gd`, `scenes/ui/hud.gd`, `tests/basic_attack_landscape_test.gd`, `tests/basic_attack_landscape_test.tscn`, 관련 `docs/` 문서.
+- 확인: Godot headless 에디터 로드, 가로 평타 애니메이션·콤보·패널 스타일 테스트, 모바일 가로 터치/HUD 배치 테스트, 가로 증강 카드 배치 테스트를 통과했습니다. 보류: Android 새 빌드에서 실제 캐릭터 동작·렌더링·노치 안전 영역 체감 확인.
+
+## 2026-12-08 — 몬스터 처치 보상 축소
+
+- 요청: 몬스터 경험치와 골드가 너무 많아 광고 시청을 유도할 수 있도록 처치 보상을 줄임.
+- 결정: 몬스터 처치 시 생성되는 경험치 보석과 직접 지급 골드를 기존의 25%로 낮추고, 최소 1 XP·1골드는 보장한다. 스테이지 결과 정산·클리어 보상·보상형 광고 보상·기존 저장 골드는 유지한다.
+- 반영 파일: `scenes/monsters/base_monster.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+
+## 2026-12-08 — 영웅 레벨 EXP 곡선 완화
+
+- 요청: 영웅 레벨이 너무 빨리 올라가므로 레벨업에 필요한 경험치 양을 현재의 3배로 조정.
+- 결정: 영구 영웅 레벨의 기본 요구 EXP를 100에서 300으로 올리고 성장률 1.2배는 유지한다. 기존 저장은 현재 EXP와 다음 요구 EXP를 함께 3배 보정해 진행률을 보존한다. 전투 중 임시 레벨은 변경하지 않는다.
+- 반영 파일: `scripts/game_data.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+
+## 2026-12-08 — 영웅 EXP 상한을 레벨별 50%로 변경
+
+- 추가 요청: 고정 300 EXP가 아니라 해당 영웅 레벨의 다음 요구 EXP 50%를 전투 1회 지급 최대치로 사용.
+- 결정: 전투 결과 EXP 상한을 `get_character_xp_to_next() × 0.5`로 계산하고, 영웅 레벨은 무한 진행하도록 유지.
+- 반영 파일: `scripts/game_data.gd`, 관련 설계·구현·변경 문서.
+
+## 2026-12-08 — 영웅 EXP 지급 상한·성장량 하향
+
+- 요청: 영웅 레벨은 무한으로 유지하되 한 번에 올라가는 영구 EXP에 최대 제한을 걸고, 레벨업 능력치 상승량을 낮춤.
+- 결정: 전투 결과 영웅 EXP는 한 전투당 최대 300으로 제한하고, 기존 저장 능력치는 보존한다. 이후 레벨업 성장 묶음은 5포인트 안팎으로 낮춘다. 광고·골드 구매 EXP는 별도 보상 경로로 유지한다.
+- 반영 파일: `scripts/game_data.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+
+## 2026-12-08 — char02 캐릭터 등록
+
+- 요청 요약: 사용자가 추가한 `assets/char/char02/char02.glb`를 게임 캐릭터로 등록.
+- 결정: `data/characters/char02.tres`를 새로 만들고 모델·마법사 기본 능력치·Q/W/E/R/D/F 스킬·공유 리그 애니메이션 매핑을 한 리소스에서 관리한다. 본체 GLB가 `Rest_Pose`만 제공하므로 `assets/rig/exported-model.glb`에서 마법 동작을 리타게팅한다.
+- 무기 에셋이 확인되지 않아 지팡이는 임의로 생성하거나 장착하지 않고 맨손 시전으로 둔다. 기존 저장의 char02 ID와 진행 데이터는 변경하지 않는다.
+- 반영 파일: `data/characters/char02.tres`, `scripts/game_data.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 확인/보류: Godot headless 에디터 로드는 통과했다. Android 실기기에서 실제 자세·손 동작·크기 체감은 아직 확인하지 않았다.
+
+## 2026-12-08 — char02 킥·펀치 스킬 구성 변경
+
+- 요청 요약: char02에 `Flying Kick`, `Hurricane` 발차기, `Inside Crescent` 등 킥·펀치 애니메이션을 연결해 스킬을 구성.
+- 결정: Q 날아차기, W 허리케인 발차기, E 인사이드 크레센트, R 플라잉 니 펀치, D 펀치 콤보, F 펀치 엘보 연계를 사용한다. 평타는 펀치 잽·펀치 크로스·서서 근접 발차기를 순환한다.
+- 기존 char02 스킬 저장 ID는 legacy_id로 보존하고, 성장 방향은 무도가형 STR/VIT/AGI/DEX로 맞춘다.
+- 반영 파일: `data/characters/char02.tres`, `scripts/game_data.gd`, `tests/char02_character_registry_test.gd`, 관련 `docs/` 문서.
+- 보류: 실제 Android 화면에서 각 동작의 타격 프레임과 이펙트 위치를 확인하는 작업.
+
+## 2026-12-08 — 상세 화면 char02 애니메이션 재생 보정
+
+- 요청 요약: 영웅 상세와 캐릭터 상세 보기에서 char02 애니메이션이 재생되지 않으므로 설정과 재생 경로를 확인.
+- 결정: `preview_only` 액터는 전투 물리는 실행하지 않되, 미리보기 액터와 `AnimationPlayer`를 활성 처리하고 `Idle`을 명시적으로 반복 재생한다. 스킬 미리보기 뒤에도 Idle로 복귀한다.
+- 반영 파일: `scenes/player/player.gd`, `scenes/ui/character_portrait.gd`, `scenes/ui/character_select.gd`, `tests/preview_animation_test.gd`, `tests/preview_animation_test.tscn`, 관련 `docs/` 문서.
+- char02 설정: `animation_source_path`는 `res://assets/rig/exported-model.glb`; Q/W/E/R/D/F는 `FlyingKick`/`HurricaneKick`/`InsideCrescent`/`FlyingKneePunch`/`PunchCombo`/`PunchElbow` alias를 사용하며 실제 원본은 `Flying_Kick`/`Hurricane_Kick`/`Inside_Crescent_Kick`/`Flying_Knee_Punch_Combo`/`Punch_Combo`/`Punch_To_Elbow_Combo`이다.
+- 보류: Android 실기기에서 프레임 속도와 실제 렌더링 품질 확인.
+
+## 2026-12-08 — 영웅 상세 스킬 카드 입력 보정
+
+- 요청 요약: char02 영웅 상세 화면에서 스킬을 눌러도 애니메이션이 재생되지 않음.
+- 원인: 모션 연결은 작은 `▶` 버튼에만 있었고 잠금 해제된 스킬 카드 본문에는 재생 동작이 없었습니다.
+- 결정: 잠금 해제 스킬은 카드 본문과 `▶` 버튼 모두 모션을 재생하고, 잠금된 D/F 카드는 본문 구매·`▶` 미리보기 규칙을 유지합니다.
+- 반영 파일: `scenes/ui/character_select.gd`, `tests/preview_animation_test.gd`, 관련 `docs/` 문서.
+- 확인: char02 `FlyingKick` 카드 본문 및 `▶` 입력 회귀 테스트 통과.
+
+## 2026-12-08 — char02 Idle이 보이지 않는 문제 보정
+
+- 요청 요약: 이전 수정 후에도 char02 영웅 상세에서 스킬과 Idle이 재생되지 않음.
+- 원인 확인: 캐릭터 목록 카드가 Idle 캡처 직후 `pause()` 및 `PROCESS_MODE_DISABLED`로 정지했고, 상세 화면도 Idle 복귀를 직접 보장하지 않았습니다.
+- 결정: 목록 카드의 정지 처리를 제거하고, 상세 미리보기는 스킬 재생 중이 아닐 때 `ensure_preview_idle()`로 Idle을 계속 재생합니다.
+- 반영 파일: `scenes/ui/character_select.gd`, `scenes/ui/character_portrait.gd`, `tests/preview_animation_test.gd`, 관련 `docs/` 문서.
+- 확인: 실제 `_show_intro()` 진입·char02 Idle·카드 본문/▶ 스킬 재생 회귀 테스트 통과.
+
+## 2026-12-08 — 교체한 char02 모델 모션 적용
+
+- 새 모델에 대기·이동·킥과 펀치·피격·사망 모션을 연결하고 영웅 선택, 상세, 전투에서 공유하도록 요청했습니다.
+- `char02.tres`에 본 이름 매핑을 두고 공유 로더에서 기준 자세에 맞춰 변환합니다. Android 실기기 육안 확인은 남아 있습니다.
+
+## 2026-12-08 — char02 스킬 사운드 연결
+
+- 사용자가 제공한 Q–F MP3를 스킬별로 연결하고 상세 미리보기와 전투의 사운드 시작 시점을 `char02.tres`에서 관리합니다.
+- D는 첫 타격부터 연타 녹음을 재생하고 R은 타격 전 기합으로 둡니다. 실기기에서 음량과 녹음 내부 타격 간격을 확인하는 작업이 남아 있습니다.
+
+## 2026-12-08 — char02 연타 이펙트 적용
+
+- 승인된 시안의 발끝·주먹·팔꿈치 궤적과 연타 타이밍을 영웅 상세 및 전투에 적용했습니다.
+- 연타 섬광은 `char02.tres`에서 관리하고 실제 피해 발동 역시 해당 동작의 타격 시점에 맞춥니다.
+- 반영 경로는 `scenes/skills/martial_skill_visual.gd`, 스킬 효과 씬의 공통 스크립트, 영웅 상세 미리보기, char02 스킬 리소스입니다. 기기에서 화면과 음량 확인이 남아 있습니다.
+

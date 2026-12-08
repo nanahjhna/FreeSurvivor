@@ -43,6 +43,7 @@ static func ground(host: Node3D, world_point: Vector3, radius: float) -> void:
 	var color: Color = COLORS["sword_impact"]
 	if not _ribbon_meshes.has("ring"):
 		_ribbon_meshes["ring"] = _ring_mesh()
+	if not _ribbon_meshes.has("fractures"):
 		_ribbon_meshes["fractures"] = _fracture_mesh()
 	var cracks := effect._renderer(_ribbon_meshes["fractures"], color)
 	cracks.scale = Vector3(radius * 1.12, 1.0, radius * 1.12)
@@ -72,6 +73,20 @@ static func spark(host: Node3D, world_point: Vector3, style: String, strength: f
 	effect._particles(13, tint.lightened(0.2), Vector3.UP, 6.2 * strength, 2.2, 0.34, 0.050)
 	if not OS.has_feature("android"):
 		effect._particles(7, tint.lightened(0.45), Vector3(0.0, 0.8, -0.2), 7.4 * strength, 1.4, 0.28, 0.034)
+
+static func colored_spark(host: Node3D, world_point: Vector3, color: Color, strength: float, particles: int) -> void:
+	var effect := _mount(host, host.to_local(world_point), 0.23)
+	effect.scale = Vector3.ONE * strength
+	effect._renderer(_cached_spark_mesh(), color).rotation.y = 0.45
+	effect._particles(particles, color, Vector3.UP, 4.0 * strength, 2.2, 0.21)
+
+static func colored_ring(host: Node3D, world_point: Vector3, color: Color) -> void:
+	var effect := _mount(host, host.to_local(world_point), 0.32)
+	if not _ribbon_meshes.has("ring"):
+		_ribbon_meshes["ring"] = _ring_mesh()
+	var ring := effect._renderer(_ribbon_meshes["ring"], color)
+	ring.scale = Vector3(0.35, 1.0, 0.35)
+	effect.create_tween().tween_property(ring, "scale", Vector3(1.65, 1.0, 1.65), 0.30).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
 static func _mount(host: Node3D, offset: Vector3, duration: float) -> SwordSkillVisual:

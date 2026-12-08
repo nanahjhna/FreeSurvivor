@@ -44,7 +44,9 @@ func _ready() -> void:
 
 	actor = PLAYER_SCENE.instantiate() as PlayerCharacter
 	actor.preview_only = true
-	actor.process_mode = Node.PROCESS_MODE_DISABLED
+	# Preview actors do not run combat physics, but the node itself must stay
+	# active so model swaps and AnimationPlayer updates work in detail screens.
+	actor.process_mode = Node.PROCESS_MODE_ALWAYS
 	actor.is_combat_enabled = false
 	portrait_view.add_child(actor)
 	portrait_camera = Camera3D.new()
@@ -72,10 +74,11 @@ func _apply_framing() -> void:
 
 
 func show_character(class_id: String) -> void:
-	if actor == null or active_class == class_id:
+	if actor == null:
 		return
-	active_class = class_id
-	actor.set_character_appearance(class_id)
+	if active_class != class_id:
+		active_class = class_id
+		actor.set_character_appearance(class_id)
 	set_portrait_active(portrait_active)
 	var visual := actor.get_node("VisualRoot") as Node3D
 	visual.rotation.y = deg_to_rad(18)
@@ -85,9 +88,13 @@ func set_portrait_active(enabled: bool) -> void:
 	portrait_active = enabled
 	if portrait_view:
 		portrait_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if enabled else SubViewport.UPDATE_DISABLED
-	if actor and is_instance_valid(actor.model_animation_player):
-		actor.model_animation_player.process_mode = Node.PROCESS_MODE_ALWAYS if enabled else Node.PROCESS_MODE_DISABLED
-		actor.model_animation_player.active = enabled
+	if actor:
+		actor.process_mode = Node.PROCESS_MODE_ALWAYS if enabled else Node.PROCESS_MODE_DISABLED
+		if enabled:
+			actor.ensure_preview_idle()
+		elif is_instance_valid(actor.model_animation_player):
+			actor.model_animation_player.process_mode = Node.PROCESS_MODE_DISABLED
+			actor.model_animation_player.active = false
 
 
 func preview_clip(source: AnimationLibrary, clip_name: StringName) -> bool:
@@ -124,6 +131,10 @@ func _play_skill_sound(skill_id: String, slot_key: String) -> void:
 	if character == null:
 		return
 	var skill := SkillRegistry.get_by_id(skill_id)
+	for owned_skill in character.skills:
+		if owned_skill != null and skill_id in [owned_skill.id, owned_skill.legacy_id]:
+			skill = owned_skill
+			break
 	var slot := slot_key.to_lower()
 	if slot.is_empty() and skill != null:
 		slot = skill.slot_key.to_lower()
@@ -133,7 +144,7 @@ func _play_skill_sound(skill_id: String, slot_key: String) -> void:
 	var stream := _get_skill_sound_stream(sound_path)
 	if stream == null:
 		return
-	var delay := CHARACTER_SKILL_AUDIO.get_skill_delay(slot, skill)
+	var delay := CHARACTER_SKILL_AUDIO.get_skill_delay(slot, skill, 1.0, character)
 	if delay <= 0.0:
 		_play_skill_stream(token, stream)
 		return
@@ -181,6 +192,4 @@ func clear_clip_preview() -> void:
 	player.stop()
 	if player.has_animation_library(&"shop_preview"):
 		player.remove_animation_library(&"shop_preview")
-	var idle := StringName(actor.model_clips.get("Idle", &""))
-	if player.has_animation(idle):
-		player.play(idle)
+	actor.ensure_preview_idle()

@@ -38,17 +38,18 @@ const KST_UTC_OFFSET_SECONDS := 9 * 60 * 60
 const CHARACTER_SKILL_DATABASE = preload("res://scripts/character_skill_database.gd")
 const CHARACTER_NAME_MAX_LENGTH = 20
 const DEFAULT_CHARACTER_STATS := {
-	"char01": {"base_hp": 165.0, "base_atk": 29.0, "base_def": 15.0},
-	"char02": {"base_hp": 120.0, "base_atk": 20.0, "base_def": 10.0}
+	"char01": {"base_hp": 165.0, "base_atk": 29.0, "base_def": 15.0}
 }
 # char01 (마리아) 전사형 기본 능력치. 기존 궁수형 분포에서 STR/VIT 중심으로 이동.
 const CHAR01_WARRIOR_STATS_VERSION := 2
 const CHAR01_WARRIOR_BASE := {"STR": 9, "AGI": 6, "VIT": 9, "INT": 2, "DEX": 4, "LUK": 4}
 const CHAR01_WARRIOR_COMBAT := {"base_hp": 165.0, "base_atk": 29.0, "base_def": 15.0, "base_spd": 7.0}
 const CHAR01_LEGACY_BASE := {"STR": 4, "AGI": 8, "VIT": 4, "INT": 3, "DEX": 9, "LUK": 5}
-const DEFAULT_CHARACTER_NAMES := {"fighter": "무도가", "fighter_2d": "화염권객", "char01": "마리아", "char02": "마법사"}
+const DEFAULT_CHARACTER_NAMES := {"fighter": "무도가", "fighter_2d": "화염권객", "char01": "마리아", "char02": "무도가"}
+const CHARACTER_XP_CURVE_VERSION := 2
+const HERO_BATTLE_XP_CAP_RATIO := 0.5
 const EXPERIENCE_PURCHASE_CONFIG := {
-	"base_xp_to_next": 100,
+	"base_xp_to_next": 300,
 	"xp_growth_rate": 1.2
 }
 const HERO_LEVEL_PURCHASE_BASE_GOLD := 800
@@ -157,19 +158,9 @@ var skill_levels: Dictionary = {
 var skill_loadout: Dictionary = CHARACTER_SKILL_DATABASE.get_starting_loadout(FIGHTER_ID)
 var skill_meta: Dictionary = CHARACTER_SKILL_DATABASE.get_skill_set(FIGHTER_ID)
 
-# Runtime definitions may include reserved character templates. Playable lists
-# must enumerate CharacterRegistry so planned characters are not exposed early.
-# char02 is reserved for a future addition.
+# Runtime definitions may include legacy templates. Playable lists enumerate
+# CharacterRegistry so each playable character is backed by a CharacterData resource.
 var characters: Dictionary = {
-	"char02": {
-		"id": "char02", "name": "마법사", "title": "원소 술사", "role": "마법사",
-		"grade": "R", "icon": "⚔️", "color": Color(0.3, 0.52, 0.72), "unlocked": true,
-		"model_scene": "res://assets/char/char02/char02.glb", "model_scale": Vector3.ONE, "animation_profile": "char02",
-		"base_attributes": {"STR": 7, "AGI": 8, "VIT": 5, "INT": 3, "DEX": 6, "LUK": 4},
-		"base_hp": 112.0, "base_atk": 21.0, "base_def": 8.0, "base_spd": 7.2,
-		"signature_skill": "원소 폭발", "weapon_name": "지팡이", "combat_style": "원소 마법과 광역 공격",
-		"appearance": "char02", "desc": "원소 마법을 사용하는 마법사."
-		},
 		"char01": {
 			"id": "char01", "name": "마리아", "title": "황야의 마리아", "role": "근접 전투가",
 			"grade": "R", "icon": "⚔️", "color": Color(0.35, 0.66, 0.39), "unlocked": true,
@@ -685,6 +676,7 @@ var _save_in_progress := false
 var _primary_save_valid := false
 var _economy_migration_pending := false
 var _char01_stats_migration_pending := false
+var _character_xp_curve_migration_pending := false
 var _processed_rewarded_ad_requests: Dictionary = {}
 var _pending_rewarded_ad_requests: Dictionary = {}
 var _pending_rewarded_ad_contexts: Dictionary = {}
@@ -711,7 +703,7 @@ func _ready():
 		_migrate_char01_warrior_stats()
 	_migrate_skill_loadout(skill_loadout)
 	recalculate_party_stats()
-	if loaded_existing_save and (_economy_migration_pending or _char01_stats_migration_pending):
+	if loaded_existing_save and (_economy_migration_pending or _char01_stats_migration_pending or _character_xp_curve_migration_pending):
 		call_deferred("save_to_disk")
 
 func _process(delta: float):
@@ -809,6 +801,7 @@ func _migrate_character_progress() -> void:
 			character["character_xp"] = clampi(int(character.get("character_xp", 0)), 0, maxi(0, int(character.get("character_xp_to_next", base_xp)) - 1))
 			character["character_xp_to_next"] = maxi(1, int(character.get("character_xp_to_next", base_xp)))
 			character["growth_level"] = maxi(0, int(character.get("level", 1)) - 1)
+			_apply_character_xp_curve_migration(character)
 			continue
 		# Keep existing stat growth and purchases intact. Older saves used either
 		# `level` or `growth_level`, so use the greatest known progression value.
@@ -824,6 +817,39 @@ func _migrate_character_progress() -> void:
 		character["character_xp"] = 0
 		character["character_xp_to_next"] = base_xp
 		character["character_progress_v1"] = true
+		character["character_xp_curve_version"] = CHARACTER_XP_CURVE_VERSION
+	for profile_id in character_profiles:
+		var profile_value: Variant = character_profiles[profile_id]
+		if not profile_value is Dictionary:
+			continue
+		var profile: Dictionary = profile_value
+		var state_value: Variant = profile.get("state", {})
+		if not state_value is Dictionary:
+			continue
+		var state: Dictionary = state_value
+		var state_characters_value: Variant = state.get("characters", {})
+		if not state_characters_value is Dictionary:
+			continue
+		var state_characters: Dictionary = state_characters_value
+		for state_char_id in state_characters:
+			var character_value: Variant = state_characters[state_char_id]
+			if character_value is Dictionary:
+				_apply_character_xp_curve_migration(character_value)
+
+func _apply_character_xp_curve_migration(character: Dictionary) -> void:
+	if int(character.get("character_xp_curve_version", 0)) >= CHARACTER_XP_CURVE_VERSION:
+		return
+	var base_xp := maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next))
+	if (not not (character.get("character_progress_v1", false))):
+		var old_xp_to_next := maxi(1, int(character.get("character_xp_to_next", base_xp / 3)))
+		var old_xp := maxi(0, int(character.get("character_xp", 0)))
+		character["character_xp_to_next"] = old_xp_to_next * 3
+		character["character_xp"] = clampi(old_xp * 3, 0, character["character_xp_to_next"] - 1)
+	else:
+		character["character_xp"] = 0
+		character["character_xp_to_next"] = base_xp
+	character["character_xp_curve_version"] = CHARACTER_XP_CURVE_VERSION
+	_character_xp_curve_migration_pending = true
 
 # -------------------------------------------------------------
 # ACTIVE CHARACTER STATS
@@ -858,12 +884,14 @@ func get_character_growth_profile(char_id: String) -> Dictionary:
 	var character: Dictionary = characters.get(char_id, {})
 	var role := str(character.get("role", ""))
 	var attack_style := str(character.get("attack_style", ""))
-	if char_id == "char02" or role in ["마법사", "mage"]:
-		return {"INT": 3, "VIT": 2, "DEX": 1, "AGI": 1}
+	if char_id == "char02" or role in ["무도가", "fighter"]:
+		return {"STR": 2, "VIT": 1, "AGI": 1, "DEX": 1}
+	if role in ["마법사", "mage"]:
+		return {"INT": 2, "VIT": 1, "DEX": 1, "AGI": 1}
 	if attack_style == "ranged" or char_id in ["archer", "ranger"]:
-		return {"DEX": 3, "AGI": 2, "VIT": 1, "LUK": 1}
+		return {"DEX": 2, "AGI": 1, "VIT": 1, "LUK": 1}
 	# Melee classes scale primarily with strength and vitality.
-	return {"STR": 3, "VIT": 2, "AGI": 1, "DEX": 1}
+	return {"STR": 2, "VIT": 1, "AGI": 1, "DEX": 1}
 
 func get_character_growth_stats(char_id: String) -> Array[String]:
 	var stats: Array[String] = []
@@ -959,8 +987,12 @@ func purchase_character_experience(char_id: String = "") -> bool:
 ## Result-screen progression is based only on the player's contribution during
 ## the run.  Keep this separate from the gold formula so first-clear rewards,
 ## item rewards, and gold bonuses never inflate hero experience.
-func get_battle_contribution_experience(kills: int, time_sec: float) -> int:
-	return maxi(0, maxi(0, kills) * 12 + int(maxf(0.0, time_sec) * 3.0))
+func get_battle_contribution_experience(kills: int, time_sec: float, char_id: String = "") -> int:
+	var contribution := maxi(0, maxi(0, kills) * 12 + int(maxf(0.0, time_sec) * 3.0))
+	var target_id := char_id if not char_id.is_empty() else get_leader_id()
+	var level_requirement := get_character_xp_to_next(target_id)
+	var max_award := maxi(1, ceili(float(level_requirement) * HERO_BATTLE_XP_CAP_RATIO))
+	return mini(max_award, contribution)
 
 func _character_progress_snapshot(char_id: String) -> Dictionary:
 	return {
@@ -1249,7 +1281,7 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 
 	var base_gold = int(round((kills * 12 + int(time_sec * 3.0)) * (1.0 + get_survival_bonus("gold"))))
 	var hero_id := get_leader_id()
-	var hero_progress := grant_character_experience(hero_id, get_battle_contribution_experience(kills, time_sec))
+	var hero_progress := grant_character_experience(hero_id, get_battle_contribution_experience(kills, time_sec, hero_id))
 	var hero_stats_after := _snapshot_hero_stats(hero_id)
 	var hero_skills_after := get_profile_skill_loadout(hero_id).duplicate(true)
 	if won:
@@ -1331,7 +1363,7 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 	_record_stage_survival(time_sec)
 	var stage: Dictionary = stages.get(current_selected_stage_id, {})
 	var hero_id := get_leader_id()
-	var hero_progress := grant_character_experience(hero_id, get_battle_contribution_experience(kills, time_sec))
+	var hero_progress := grant_character_experience(hero_id, get_battle_contribution_experience(kills, time_sec, hero_id))
 	var hero_stats_after := _snapshot_hero_stats(hero_id)
 	var hero_skills_after := get_profile_skill_loadout(hero_id).duplicate(true)
 	player_gold += paid_gold

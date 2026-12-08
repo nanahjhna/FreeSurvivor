@@ -75,11 +75,11 @@ func toggle_battle_screen_mode() -> void:
 func _apply_battle_screen_mode() -> void:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_ORIENTATION):
 		return
-	# The landscape choice belongs to the playable battle view only. Menus,
-	# pause/results overlays, and all non-battle screens remain portrait even
-	# when the player has selected landscape for the next manual battle.
-	var battle_playing := current_location == Location.BATTLE and current_state == GameState.PLAYING
-	var orientation := DisplayServer.SCREEN_LANDSCAPE if battle_playing and battle_screen_mode == BATTLE_SCREEN_LANDSCAPE else DisplayServer.SCREEN_PORTRAIT
+	# The selected orientation belongs to the whole battle scene, including
+	# paused, level-up, boss-decision, and result overlays. Non-battle screens
+	# remain portrait so the saved battle preference does not rotate menus.
+	var battle_scene_active := current_location == Location.BATTLE
+	var orientation := DisplayServer.SCREEN_LANDSCAPE if battle_scene_active and battle_screen_mode == BATTLE_SCREEN_LANDSCAPE else DisplayServer.SCREEN_PORTRAIT
 	DisplayServer.screen_set_orientation(orientation)
 
 func _force_portrait_orientation() -> void:
@@ -244,6 +244,7 @@ func _on_growth_overlay_closed(overlay: CanvasLayer) -> void:
 	_growth_opener = null
 	if is_instance_valid(overlay):
 		overlay.queue_free()
+	_apply_battle_screen_mode()
 
 
 func _set_playing_location(location: Location) -> void:

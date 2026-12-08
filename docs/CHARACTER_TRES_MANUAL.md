@@ -6,6 +6,7 @@
 - 경로: `data/characters/<id>.tres`
 - 형식: Godot `Resource` (`script_class="CharacterData"`)
 - 런타임 로드: `CharacterRegistry` + `PlayerManager`
+- exported PCK에서 디렉터리 열거가 제한될 수 있으므로 `data/characters/character_manifest.tres`에 등록 리소스를 함께 넣습니다. 새 캐릭터 `.tres`를 추가할 때 manifest 배열도 갱신합니다.
 
 ## 2. 필수 상위 필드
 - `id`: 캐릭터 고유 ID (예: `char01`)

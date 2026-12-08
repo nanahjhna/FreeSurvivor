@@ -119,6 +119,7 @@ skill_sounds = {
 "r": "res://assets/audio/char01/r_freesound_community-medium-explosion-40472.mp3",
 "w": "res://assets/audio/char01/w_u_xg7ssi08yr-cartoon-punch-404407.mp3"
 }
+skill_voice_layer_slot = "f"
 signature_skill = "삼연 검격"
 weapon_name = "강철 검"
 weapon_scene = ExtResource("4_sword")

@@ -135,12 +135,29 @@ func _ready():
 func _fit_panel() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var safe := UiStyle.safe_insets(get_viewport())
+	_portrait_layout = viewport_size.y >= viewport_size.x
 	var center := $CenterContainer as CenterContainer
 	UiStyle.center_modal(center, Vector2(20, 20))
 	panel.custom_minimum_size = Vector2(
 		minf(660, viewport_size.x - safe.x - safe.z - 40),
 		minf(760, viewport_size.y - safe.y - safe.w - 40)
 	)
+	var margin := get_node_or_null("CenterContainer/Panel/Margin") as MarginContainer
+	if margin:
+		margin.add_theme_constant_override("margin_left", 16 if _portrait_layout else 32)
+		margin.add_theme_constant_override("margin_right", 16 if _portrait_layout else 32)
+		margin.add_theme_constant_override("margin_top", 18 if _portrait_layout else 28)
+		margin.add_theme_constant_override("margin_bottom", 18 if _portrait_layout else 28)
+	if fullscreen_check:
+		fullscreen_check.visible = not _portrait_layout
+	if key_guide:
+		key_guide.visible = not _portrait_layout
+		key_guide.text = "이동과 스킬은 게임 화면의 터치 버튼을 사용합니다." if _portrait_layout else "• 이동: 방향키 (PC)\n• 스킬: Q, W, E, R\n• 아이템: 1, 2, 3\n• 메뉴: C, P, I, K, J, B, O, M\n• 상호작용: E / 일시정지: ESC"
+	if _advanced_hint:
+		_advanced_hint.visible = _portrait_layout
+	var confirm_btn := get_node_or_null("CenterContainer/Panel/Margin/VBox/BottomRow/ConfirmBtn") as Button
+	if confirm_btn:
+		confirm_btn.custom_minimum_size.y = 56 if _portrait_layout else 46
 
 func _style_audio_slider(slider: HSlider, bus: String, connect_change: bool = true) -> void:
 	var row := slider.get_parent() as HBoxContainer

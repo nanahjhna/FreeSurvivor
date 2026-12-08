@@ -421,6 +421,27 @@ func set_character_appearance(character_id: String):
 			_attach_character_weapon(character_id)
 		_setup_gait(character_data, float(definition.get("base_spd", base_move_speed)))
 
+
+func ensure_preview_idle() -> bool:
+	## Keep UI portraits and hero-detail previews alive without enabling combat.
+	## The preview actor intentionally skips _physics_process, so AnimationPlayer
+	## must be resumed explicitly whenever a model or action preview is replaced.
+	if not preview_only or not is_instance_valid(model_animation_player):
+		return false
+	var idle_clip := str(model_clips.get("Idle", ""))
+	if idle_clip.is_empty() or not model_animation_player.has_animation(idle_clip):
+		return false
+	var animation := model_animation_player.get_animation(idle_clip)
+	if animation != null:
+		animation.loop_mode = Animation.LOOP_LINEAR
+	model_animation_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	model_animation_player.active = true
+	model_animation_player.speed_scale = 1.0
+	if str(model_animation_player.current_animation) != idle_clip or not model_animation_player.is_playing():
+		model_animation_player.play(idle_clip, 0.12)
+	model_animation_player.advance(0.0)
+	return true
+
 func _setup_gait(data: CharacterData, class_speed: float) -> void:
 	_walk_reference_speed = maxf(0.1, class_speed * 0.42)
 	_run_reference_speed = maxf(0.1, class_speed)
@@ -1038,7 +1059,18 @@ func _setup_model_animations():
 		return
 	var players := character_model.find_children("*", "AnimationPlayer", true, false)
 	if players.is_empty():
-		return
+		var character_data := CharacterRegistry.get_by_id(current_appearance)
+		if character_data == null or character_data.animation_source_path.is_empty():
+			return
+		# The playable GLB contains the skeleton, while its motion library is
+		# retargeted from the shared source GLB. Create the missing target player
+		# so the external library can be applied to models that ship without an
+		# embedded AnimationPlayer.
+		var generated_player := AnimationPlayer.new()
+		generated_player.name = "CharacterAnimationPlayer"
+		generated_player.root_node = NodePath("..")
+		character_model.add_child(generated_player)
+		players.append(generated_player)
 	model_animation_player = players[0] as AnimationPlayer
 	if model_animation_player == null:
 		return

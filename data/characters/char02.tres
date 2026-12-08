@@ -1,0 +1,320 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/character_data.gd" id="1_character"]
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="2_skill"]
+[ext_resource type="PackedScene" path="res://assets/char/char02/char02.glb" id="3_model"]
+[ext_resource type="PackedScene" path="res://scenes/skills/sword_wave.tscn" id="4_wave"]
+[ext_resource type="PackedScene" path="res://scenes/skills/flame_attack.tscn" id="5_flame"]
+[ext_resource type="PackedScene" path="res://scenes/skills/explosion.tscn" id="6_explosion"]
+[ext_resource type="PackedScene" path="res://scenes/skills/spin_attack.tscn" id="7_spin"]
+
+[sub_resource type="Resource" id="SkillData_char02_q"]
+script = ExtResource("2_skill")
+id = "char02_flying_kick"
+legacy_id = "char02_fireball"
+champion_id = "char02"
+champion_name = "무도가"
+slot_key = "q"
+reference_name = "날아차기"
+reference_description = "앞으로 뛰어들며 강하게 차서 전방의 적을 밀어냅니다."
+icon = "🦵"
+display_name = "날아차기"
+description = "앞으로 뛰어들며 강하게 차서 전방의 적을 밀어냅니다."
+cooldown = 3.2
+damage_ratio = 1.8
+cooldown_step = 0.12
+damage_step = 0.22
+range = 9.0
+unlock_level = 1
+cast_type = "wave"
+animation_key = "FlyingKick"
+motion_vfx = "flying_kick"
+motion_vfx_times = PackedFloat32Array(0.46)
+impact_delay = 0.46
+bonus_type = "physical"
+effect_scene = ExtResource("4_wave")
+effect_color = Color(1, 0.72, 0.2, 1)
+implemented = true
+support_status = "implemented"
+
+[sub_resource type="Resource" id="SkillData_char02_w"]
+script = ExtResource("2_skill")
+id = "char02_hurricane_kick"
+legacy_id = "char02_ember_storm"
+champion_id = "char02"
+champion_name = "무도가"
+slot_key = "w"
+reference_name = "허리케인 발차기"
+reference_description = "몸을 회전시켜 주변의 적을 연속으로 걷어찹니다."
+icon = "🌀"
+display_name = "허리케인 발차기"
+description = "몸을 회전시켜 주변의 적을 연속으로 걷어찹니다."
+cooldown = 7.0
+damage_ratio = 2.1
+cooldown_step = 0.18
+damage_step = 0.28
+range = 6.0
+unlock_level = 1
+cast_type = "spin"
+animation_key = "HurricaneKick"
+motion_vfx = "hurricane"
+motion_vfx_times = PackedFloat32Array(0.12, 0.58, 1.04, 1.5)
+impact_delay = 0.58
+bonus_type = "physical"
+effect_scene = ExtResource("7_spin")
+effect_color = Color(0.31, 1, 0.8, 1)
+auto_min_targets = 2
+implemented = true
+support_status = "implemented"
+
+[sub_resource type="Resource" id="SkillData_char02_e"]
+script = ExtResource("2_skill")
+id = "char02_inside_crescent"
+legacy_id = "char02_arcane_burst"
+champion_id = "char02"
+champion_name = "무도가"
+slot_key = "e"
+reference_name = "인사이드 크레센트"
+reference_description = "안쪽으로 크게 휘어지는 발차기로 전방을 쓸어냅니다."
+icon = "🌙"
+display_name = "인사이드 크레센트"
+description = "안쪽으로 크게 휘어지는 발차기로 전방을 쓸어냅니다."
+cooldown = 8.5
+damage_ratio = 2.5
+cooldown_step = 0.22
+damage_step = 0.32
+range = 8.0
+unlock_level = 1
+cast_type = "wave"
+animation_key = "InsideCrescent"
+motion_vfx = "crescent"
+motion_vfx_times = PackedFloat32Array(1.37)
+impact_delay = 1.37
+bonus_type = "physical"
+effect_scene = ExtResource("5_flame")
+effect_color = Color(0.38, 1, 0.7, 1)
+implemented = true
+support_status = "implemented"
+
+[sub_resource type="Resource" id="SkillData_char02_r"]
+script = ExtResource("2_skill")
+id = "char02_flying_knee_punch"
+legacy_id = "char02_meteor"
+champion_id = "char02"
+champion_name = "무도가"
+slot_key = "r"
+reference_name = "플라잉 니 펀치"
+reference_description = "날아들며 무릎과 주먹을 연속으로 꽂는 필살기입니다."
+icon = "💥"
+display_name = "플라잉 니 펀치"
+description = "날아들며 무릎과 주먹을 연속으로 꽂는 필살기입니다."
+cooldown = 26.0
+damage_ratio = 4.2
+cooldown_step = 0.5
+damage_step = 0.55
+range = 9.0
+unlock_level = 8
+cast_type = "burst"
+animation_key = "FlyingKneePunch"
+motion_vfx = "knee_punch"
+motion_vfx_times = PackedFloat32Array(0.6, 0.8, 1.43)
+impact_delay = 0.8
+bonus_type = "physical"
+effect_scene = ExtResource("6_explosion")
+effect_color = Color(1, 0.3, 0.12, 1)
+auto_min_targets = 2
+auto_priority = 1.2
+implemented = true
+support_status = "implemented"
+
+[sub_resource type="Resource" id="SkillData_char02_d"]
+script = ExtResource("2_skill")
+id = "char02_punch_combo"
+legacy_id = "char02_mana_recovery"
+champion_id = "char02"
+champion_name = "무도가"
+slot_key = "d"
+reference_name = "펀치 콤보"
+reference_description = "짧고 빠른 펀치를 연속으로 몰아칩니다."
+icon = "👊"
+display_name = "펀치 콤보"
+description = "짧고 빠른 펀치를 연속으로 몰아칩니다."
+cooldown = 8.0
+damage_ratio = 2.2
+cooldown_step = 0.18
+damage_step = 0.28
+range = 7.0
+unlock_level = 1
+cast_type = "wave"
+animation_key = "PunchCombo"
+motion_vfx = "punch_combo"
+motion_vfx_times = PackedFloat32Array(0.6, 0.83, 1.07, 1.33)
+impact_delay = 0.6
+bonus_type = "physical"
+effect_scene = ExtResource("4_wave")
+effect_color = Color(1, 0.86, 0.32, 1)
+implemented = true
+support_status = "implemented"
+
+[sub_resource type="Resource" id="SkillData_char02_f"]
+script = ExtResource("2_skill")
+id = "char02_punch_elbow_combo"
+legacy_id = "char02_prismatic_wave"
+champion_id = "char02"
+champion_name = "무도가"
+slot_key = "f"
+reference_name = "펀치 엘보 연계"
+reference_description = "주먹에서 팔꿈치로 이어지는 근거리 연속기입니다."
+icon = "🥊"
+display_name = "펀치 엘보 연계"
+description = "주먹에서 팔꿈치로 이어지는 근거리 연속기입니다."
+cooldown = 12.0
+damage_ratio = 3.0
+cooldown_step = 0.3
+damage_step = 0.35
+range = 7.0
+unlock_level = 1
+cast_type = "wave"
+animation_key = "PunchElbow"
+motion_vfx = "punch_elbow"
+motion_vfx_times = PackedFloat32Array(0.57, 1.9, 2.1, 2.3, 2.5, 2.87, 3.5, 3.9, 4.33)
+impact_delay = 0.57
+bonus_type = "physical"
+effect_scene = ExtResource("4_wave")
+effect_color = Color(1, 0.62, 0.24, 1)
+implemented = true
+support_status = "implemented"
+
+[resource]
+script = ExtResource("1_character")
+id = "char02"
+legacy_id = "mage"
+display_name = "무도가"
+title = "폭풍의 무도가"
+role = "무도가"
+grade = "R"
+icon = "🥋"
+color = Color(0.3, 0.52, 0.72, 1)
+unlocked = true
+model_scene = ExtResource("3_model")
+model_scale = Vector3(1, 1, 1)
+roster_preview_scale = Vector3(0.5, 0.5, 0.5)
+detail_preview_scale = Vector3(1.15, 1.15, 1.15)
+animation_profile = "martial_artist"
+animation_aliases = {
+"Attack": ["PunchCombo"],
+"AttackAlt": ["PunchElbow"],
+"AttackBase": ["PunchCross"],
+"Death": ["Death"],
+"FlyingKick": ["FlyingKick"],
+"HurricaneKick": ["HurricaneKick"],
+"Hit": ["Hit"],
+"InsideCrescent": ["InsideCrescent"],
+"Idle": ["Idle"],
+"FlyingKneePunch": ["FlyingKneePunch"],
+"PunchCombo": ["PunchCombo"],
+"PunchElbow": ["PunchElbow"],
+"PunchJab": ["PunchJab"],
+"PunchCross": ["PunchCross"],
+"StandingMeleeKick": ["StandingMeleeKick"],
+"Run": ["Run"],
+"Walk": ["Walk"]
+}
+animation_source_path = "res://assets/rig/exported-model.glb"
+animation_bone_map = {
+"mixamorigHips": "pelvis",
+"mixamorigSpine": "spine_01",
+"mixamorigSpine1": "spine_02",
+"mixamorigSpine2": "spine_03",
+"mixamorigNeck": "neck_01",
+"mixamorigHead": "head",
+"mixamorigLeftShoulder": "clavicle_l",
+"mixamorigLeftArm": "upperarm_l",
+"mixamorigLeftForeArm": "lowerarm_l",
+"mixamorigLeftHand": "hand_l",
+"mixamorigLeftUpLeg": "thigh_l",
+"mixamorigLeftLeg": "calf_l",
+"mixamorigLeftFoot": "foot_l",
+"mixamorigLeftToeBase": "ball_l",
+"mixamorigLeftHandThumb1": "thumb_01_l",
+"mixamorigLeftHandThumb2": "thumb_02_l",
+"mixamorigLeftHandThumb3": "thumb_03_l",
+"mixamorigLeftHandIndex1": "index_01_l",
+"mixamorigLeftHandIndex2": "index_02_l",
+"mixamorigLeftHandIndex3": "index_03_l",
+"mixamorigLeftHandMiddle1": "middle_01_l",
+"mixamorigLeftHandMiddle2": "middle_02_l",
+"mixamorigLeftHandMiddle3": "middle_03_l",
+"mixamorigLeftHandRing1": "ring_01_l",
+"mixamorigLeftHandRing2": "ring_02_l",
+"mixamorigLeftHandRing3": "ring_03_l",
+"mixamorigLeftHandPinky1": "pinky_01_l",
+"mixamorigLeftHandPinky2": "pinky_02_l",
+"mixamorigLeftHandPinky3": "pinky_03_l",
+"mixamorigRightShoulder": "clavicle_r",
+"mixamorigRightArm": "upperarm_r",
+"mixamorigRightForeArm": "lowerarm_r",
+"mixamorigRightHand": "hand_r",
+"mixamorigRightUpLeg": "thigh_r",
+"mixamorigRightLeg": "calf_r",
+"mixamorigRightFoot": "foot_r",
+"mixamorigRightToeBase": "ball_r",
+"mixamorigRightHandThumb1": "thumb_01_r",
+"mixamorigRightHandThumb2": "thumb_02_r",
+"mixamorigRightHandThumb3": "thumb_03_r",
+"mixamorigRightHandIndex1": "index_01_r",
+"mixamorigRightHandIndex2": "index_02_r",
+"mixamorigRightHandIndex3": "index_03_r",
+"mixamorigRightHandMiddle1": "middle_01_r",
+"mixamorigRightHandMiddle2": "middle_02_r",
+"mixamorigRightHandMiddle3": "middle_03_r",
+"mixamorigRightHandRing1": "ring_01_r",
+"mixamorigRightHandRing2": "ring_02_r",
+"mixamorigRightHandRing3": "ring_03_r",
+"mixamorigRightHandPinky1": "pinky_01_r",
+"mixamorigRightHandPinky2": "pinky_02_r",
+"mixamorigRightHandPinky3": "pinky_03_r"
+}
+animation_source_clips = {
+"Idle": "Standing_Idle",
+"Walk": "Standing_Walk_Forward",
+"Run": "Standing_Run_Forward",
+"FlyingKick": "Flying_Kick",
+"HurricaneKick": "Hurricane_Kick",
+"InsideCrescent": "Inside_Crescent_Kick",
+"FlyingKneePunch": "Flying_Knee_Punch_Combo",
+"PunchCombo": "Punch_Combo",
+"PunchElbow": "Punch_To_Elbow_Combo",
+"PunchJab": "Punch_Jab",
+"PunchCross": "Punch_Cross",
+"StandingMeleeKick": "Standing_Melee_Kick",
+"Hit": "Hit_Chest",
+"Death": "Death_D"
+}
+basic_attack_animation_keys = PackedStringArray("PunchJab", "PunchCross", "StandingMeleeKick")
+base_str = 7
+base_agi = 8
+base_vit = 5
+base_int = 3
+base_dex = 6
+base_luk = 4
+base_hp = 112.0
+base_atk = 21.0
+base_def = 8.0
+base_spd = 7.2
+skills = Array[SkillData]([SubResource("SkillData_char02_q"), SubResource("SkillData_char02_w"), SubResource("SkillData_char02_e"), SubResource("SkillData_char02_r"), SubResource("SkillData_char02_d"), SubResource("SkillData_char02_f")])
+skill_sounds = {
+"q": "res://assets/audio/char02/q_floraphonic-punch-6-166699.mp3",
+"w": "res://assets/audio/char02/w_u_xg7ssi08yr-kick-362036.mp3",
+"e": "res://assets/audio/char02/e_u_68csiaifb5-bulletimpact2-442718.mp3",
+"r": "res://assets/audio/char02/r_phatphrogstudio-female-fighter-voice-heavy-attack-grunt-544351.mp3",
+"d": "res://assets/audio/char02/d_freesound_community-punches1-90814.mp3",
+"f": "res://assets/audio/char02/f_freesound_community-punching-bag-38481.mp3"
+}
+skill_sound_delays = {"q": 0.46, "w": 0.12, "e": 1.37, "r": 0.38, "d": 0.60, "f": 0.57}
+signature_skill = "허리케인 발차기"
+weapon_name = "없음"
+attack_style = "melee"
+combat_style = "킥과 펀치 연격"
+description = "공유 무도가 동작을 리타게팅해 킥과 펀치로 싸우는 무도가입니다."
+appearance = "char02"

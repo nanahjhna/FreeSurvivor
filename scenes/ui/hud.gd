@@ -1171,7 +1171,12 @@ func _build_battle_action_bar():
 	landscape_action_panel = PanelContainer.new()
 	landscape_action_panel.name = "LandscapeActionPanel"
 	landscape_action_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	landscape_action_panel.add_theme_stylebox_override("panel", _flat_style(Color("#111820e8"), HUD_BORDER, 1, 12))
+	# The controls are already individually surfaced. A filled container here
+	# creates the large dark rectangle seen behind the action buttons on Android
+	# landscape, which makes the playfield harder to read and competes with the
+	# buttons themselves. Keep the container for sizing/layout, but make its
+	# surface fully transparent.
+	landscape_action_panel.add_theme_stylebox_override("panel", _flat_style(Color(0.0, 0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0, 0.0), 0, 12))
 	landscape_root.add_child(landscape_action_panel)
 	var action_margin := MarginContainer.new()
 	action_margin.add_theme_constant_override("margin_left", 12)

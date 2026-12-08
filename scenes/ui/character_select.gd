@@ -66,6 +66,7 @@ const PREVIEW_ZOOM_MIN := 0.55
 const PREVIEW_ZOOM_MAX := 1.55
 const PREVIEW_ZOOM_STEP := 0.12
 const CHARACTER_SKILL_AUDIO := preload("res://scripts/character_skill_audio.gd")
+const MARTIAL_VFX := preload("res://scenes/skills/martial_skill_visual.gd")
 var _dragging := false
 var _last_drag_position := Vector2.ZERO
 var _preview_rotation := 0.0
@@ -462,18 +463,24 @@ func _fill_skill_row(row: GridContainer) -> void:
 		damage_row.add_child(damage)
 		if skill != null:
 			var preview_button := Button.new()
-			preview_button.name = "SkillPreviewButton"
+			preview_button.name = "PreviewButton"
 			preview_button.text = "▶"
 			preview_button.custom_minimum_size = Vector2(28, 22)
 			preview_button.tooltip_text = "%s 스킬 미리보기%s" % [skill_name, " (잠금 상태에서도 확인 가능)" if locked else ""]
 			preview_button.accessibility_name = "%s 스킬 미리보기" % skill_name
 			UiStyle.skin_button(preview_button, UiStyle.TEXT_SURFACE_DARK if locked else UiStyle.INK_SOFT, UiStyle.STEEL, UiStyle.GOLD_BRIGHT)
 			preview_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
+			preview_button.mouse_filter = Control.MOUSE_FILTER_STOP
 			preview_button.pressed.connect(_play_skill_preview.bind(skill, preview_skill_id, slot))
 			damage_row.add_child(preview_button)
 		if skill != null:
 			if locked:
 				button.pressed.connect(_buy_locked_skill_slot.bind(slot, preview_skill_id))
+			else:
+				# The entire unlocked card is a convenient mobile hit target. The
+				# small ▶ button remains available for a clearly labelled action,
+				# while locked cards keep their existing purchase behavior.
+				button.pressed.connect(_play_skill_preview.bind(skill, preview_skill_id, slot))
 			var info_button := Button.new()
 			info_button.name = "InfoButton"
 			info_button.text = "?"
@@ -833,7 +840,6 @@ func _connect_preview_animation_finished() -> void:
 func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: String = "") -> void:
 	if skill == null:
 		return
-	_play_preview_skill_sound(slot, skill)
 	var skill_name := skill.display_name if not skill.display_name.is_empty() else skill.reference_name
 	if preview_player == null or not is_instance_valid(preview_player.model_animation_player):
 		if feedback_label:
@@ -861,17 +867,23 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: 
 		return
 	preview_skill_clips = sequence
 	preview_skill_index = 0
+	preview_player.ensure_preview_idle()
 	_set_preview_skill_card(loadout_skill_id)
 	if preview_model_label != null:
 		preview_model_label.text = "%s · 모션 미리보기" % skill_name
 		preview_model_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	_play_preview_skill_clip()
+	MARTIAL_VFX.start(preview_player, preview_player.character_model, player,
+		skill.motion_vfx, skill.motion_vfx_times, skill.effect_color)
+	_play_preview_skill_sound(slot, skill)
 
 
 func _play_preview_skill_sound(slot: String, skill: SkillData) -> void:
 	if slot.is_empty():
 		return
 	_preview_skill_sound_token += 1
+	if is_instance_valid(_preview_skill_audio):
+		_preview_skill_audio.stop()
 	var token := _preview_skill_sound_token
 	var character := CharacterRegistry.get_by_id(_selected_class_id())
 	if character == null or character.skill_sounds.is_empty():
@@ -882,16 +894,12 @@ func _play_preview_skill_sound(slot: String, skill: SkillData) -> void:
 	var stream := _get_preview_skill_sound_stream(sound_path)
 	if stream == null:
 		return
-	var delay := _get_preview_skill_sound_delay(slot, skill)
+	var delay := CHARACTER_SKILL_AUDIO.get_skill_delay(slot, skill, 1.0, character)
 	if delay <= 0.0:
 		_play_preview_skill_stream(token, stream)
 		return
 	get_tree().create_timer(delay, false).timeout.connect(
 		_play_preview_skill_stream.bind(token, stream))
-
-
-func _get_preview_skill_sound_delay(slot: String, skill: SkillData) -> float:
-	return CHARACTER_SKILL_AUDIO.get_skill_delay(slot, skill)
 
 
 func _play_preview_skill_stream(token: int, stream: AudioStream) -> void:
@@ -980,9 +988,7 @@ func _on_preview_animation_finished(animation_name: StringName) -> void:
 	preview_active_clip = &""
 	_set_preview_skill_card("")
 	_reset_preview_model_label()
-	var idle_clip := str(preview_player.model_clips.get("Idle", ""))
-	if not idle_clip.is_empty() and preview_player.model_animation_player.has_animation(idle_clip):
-		preview_player.model_animation_player.play(StringName(idle_clip), 0.18)
+	preview_player.ensure_preview_idle()
 
 
 func _clear_screen():
@@ -1488,9 +1494,9 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 		return
 	card_player.name = "CardPlayer"
 	card_player.preview_only = true
-	# Let the imported skeleton/AnimationPlayer process during the initial
-	# settle frames; it is disabled again after the idle pose is captured.
-	card_player.process_mode = Node.PROCESS_MODE_INHERIT
+	# Roster cards are live previews too. Keep the actor and its AnimationPlayer
+	# active after the model settles so the Idle clip is visibly animated.
+	card_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	card_player.is_combat_enabled = false
 	viewport.add_child(card_player)
 	card_player.position.y = 0.0
@@ -1510,16 +1516,8 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 		visual.rotation.y = 0.0
 	var animation_player: AnimationPlayer = card_player.model_animation_player
 	if is_instance_valid(animation_player):
-		var idle_clip := str(card_player.model_clips.get("Idle", ""))
-		if idle_clip.is_empty() and animation_player.has_animation("Idle"):
-			idle_clip = "Idle"
-		if animation_player.has_animation(idle_clip):
-			animation_player.play(StringName(idle_clip))
-			animation_player.seek(0.0, true)
-		animation_player.pause()
-	card_player.process_mode = Node.PROCESS_MODE_DISABLED
-	await get_tree().process_frame
-	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		card_player.ensure_preview_idle()
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
 func _setup_card_model_deferred(card_button: Button, character: CharacterData) -> void:
@@ -1798,7 +1796,7 @@ func _build_preview(parent: Control):
 	if preview_player == null:
 		return
 	preview_player.preview_only = true
-	preview_player.process_mode = Node.PROCESS_MODE_INHERIT
+	preview_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	preview_player.is_combat_enabled = false
 	preview_viewport.add_child(preview_player)
 	preview_visual = preview_player.get_node("VisualRoot")
@@ -1828,7 +1826,7 @@ func _set_preview_class(class_id: String, character: Dictionary):
 	if is_instance_valid(preview_visual):
 		preview_visual.visible = true
 	if is_instance_valid(preview_player.model_animation_player):
-		preview_player.model_animation_player.process_mode = Node.PROCESS_MODE_ALWAYS
+		preview_player.ensure_preview_idle()
 	_connect_preview_animation_finished()
 	if class_id == "fighter_2d":
 		_update_preview_color(color_value if color_value is Color else Color(0.25, 0.55, 0.9))
@@ -1902,6 +1900,8 @@ func _process(delta: float):
 	_idle_time += delta
 	preview_visual.rotation.y = _preview_rotation + sin(_idle_time * 0.7) * 0.08
 	preview_visual.position.y = sin(_idle_time * 2.0) * 0.025
+	if is_instance_valid(preview_player) and preview_skill_clips.is_empty():
+		preview_player.ensure_preview_idle()
 
 
 func _adjust_preview_zoom(multiplier: float):

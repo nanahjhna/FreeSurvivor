@@ -179,16 +179,16 @@ static func _editable_copy(animation: Animation) -> Animation:
 		copy.set_marker_color(marker, animation.get_marker_color(marker))
 	return copy
 
-static func _retarget_idle(animation: Animation, target: Skeleton3D, target_path: NodePath, reference: Dictionary, rig_to_model: Transform3D = Transform3D.IDENTITY, target_reference: Dictionary = {}) -> Animation:
+static func _retarget_idle(animation: Animation, target: Skeleton3D, target_path: NodePath, reference: Dictionary, rig_to_model: Transform3D = Transform3D.IDENTITY, target_reference: Dictionary = {}, bone_map: Dictionary = {}) -> Animation:
 	var clip := _editable_copy(animation)
-	var hips := _find_bone(target, "mixamorigHips")
+	var hips := _find_bone(target, str(bone_map.get("mixamorighips", "mixamorigHips")))
 	for track in range(clip.get_track_count() - 1, -1, -1):
 		var path := clip.track_get_path(track)
 		if path.get_subname_count() != 1:
 			clip.remove_track(track)
 			continue
 		var source_name := path.get_subname(0)
-		var bone := _find_bone(target, str(source_name))
+		var bone := _find_bone(target, str(bone_map.get(_normalize_bone_name(str(source_name)), source_name)))
 		if bone < 0 or not reference.has(source_name):
 			clip.remove_track(track)
 			continue
@@ -283,7 +283,7 @@ static func apply_to(model: Node3D, player: AnimationPlayer, data: CharacterData
 	if root == null:
 		return
 	var target_path := root.get_path_to(target)
-	var cache_key := "%s|%s|%s|%s" % [data.model_scene.resource_path, data.animation_source_path, target_path, data.animation_source_clips]
+	var cache_key := "%s|%s|%s|%s|%s" % [data.model_scene.resource_path, data.animation_source_path, target_path, data.animation_source_clips, data.animation_bone_map]
 	if not _libraries.has(cache_key):
 		var built := _build_library(player, target, target_path, data)
 		if built == null:
@@ -301,14 +301,63 @@ static func _build_library(player: AnimationPlayer, target: Skeleton3D, target_p
 	var target_rest := _rest_hip(player, target)
 	var source_rest := _source_rest_hip(data.animation_source_path, source, target_rest)
 	var library := AnimationLibrary.new()
+	var reference := {}
+	var rig_to_model := Transform3D.IDENTITY
+	var target_reference := {}
+	var bone_map := {}
+	if not data.animation_bone_map.is_empty():
+		for source_bone in data.animation_bone_map:
+			bone_map[_normalize_bone_name(str(source_bone))] = data.animation_bone_map[source_bone]
+		reference = _get_idle_reference_pose(data.animation_source_path, source, null, true)
+		if reference.is_empty():
+			push_warning("Missing source rest pose: " + data.animation_source_path)
+			return null
+		rig_to_model = _rig_to_model_transform(target, player.get_node(player.root_node))
+		if player.has_animation(&"Rest_Pose"):
+			target_reference = _read_reference_pose(target, player.get_animation(&"Rest_Pose"), rig_to_model)
+		_align_arm_reference(reference, target_reference)
 	for alias in data.animation_source_clips:
 		var source_name := str(data.animation_source_clips[alias])
 		if not source.has_animation(source_name):
 			push_warning("애니메이션을 찾을 수 없습니다: " + source_name)
 			continue
-		var copy := _retarget_clip(source.get_animation(source_name), target, target_path, source_rest, target_rest)
+		var original := source.get_animation(source_name)
+		var copy := _retarget_clip(original, target, target_path, source_rest, target_rest) if bone_map.is_empty() else _retarget_idle(original, target, target_path, reference, rig_to_model, target_reference, bone_map)
+		if copy.get_track_count() == 0:
+			push_warning("No matching bone tracks: " + source_name)
+			continue
 		library.add_animation(str(alias), copy)
 	return library
+
+
+static func _align_arm_reference(source: Dictionary, target: Dictionary) -> void:
+	# Match the source shoulder and elbow directions while retaining the target
+	# rig's bone roll. Otherwise the target's bent rest arms add another bend
+	# to every animation, even when the source elbow is straight.
+	for side in ["Left", "Right"]:
+		var suffix := "_l" if side == "Left" else "_r"
+		var source_names: Array[String] = ["Shoulder", "Arm", "ForeArm", "Hand", "HandMiddle1"]
+		var target_names: Array[String] = ["clavicle", "upperarm", "lowerarm", "hand", "middle_01"]
+		for index in range(target_names.size() - 1):
+			var source_name := "mixamorig" + str(side) + source_names[index]
+			var source_child := "mixamorig" + str(side) + source_names[index + 1]
+			var target_name := target_names[index] + suffix
+			var target_child := target_names[index + 1] + suffix
+			if not (source.has(source_name) and source.has(source_child) and target.has(target_name) and target.has(target_child)):
+				continue
+			var pose: Transform3D = target[target_name].global_pose
+			var from: Vector3 = target[target_child].global_pose.origin - pose.origin
+			var to: Vector3 = source[source_child].global_pose.origin - source[source_name].global_pose.origin
+			if from.is_zero_approx() or to.is_zero_approx():
+				continue
+			pose.basis = Basis(Quaternion(from.normalized(), to.normalized())) * pose.basis
+			target[target_name].global_pose = pose
+			target[target_child].parent_pose = pose
+			if target_name == "hand" + suffix:
+				for finger in ["thumb", "index", "ring", "pinky"]:
+					var finger_base := str(finger) + "_01" + suffix
+					if target.has(finger_base):
+						target[finger_base].parent_pose = pose
 
 static func _source_rest_hip(path: String, source: AnimationLibrary, fallback: Vector3) -> Vector3:
 	if source.has_animation(&"Rest_Pose"):

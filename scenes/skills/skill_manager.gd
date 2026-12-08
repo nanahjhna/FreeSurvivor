@@ -77,6 +77,7 @@ var _skill_sound_streams: Dictionary = {}
 var _missing_skill_sounds: Dictionary = {}
 ## These slots sound better at the moment of impact. W/F use the cast start.
 const CHARACTER_SKILL_AUDIO := preload("res://scripts/character_skill_audio.gd")
+const MARTIAL_VFX := preload("res://scenes/skills/martial_skill_visual.gd")
 
 func _ready():
 	player = get_parent() as Node3D
@@ -291,6 +292,9 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	var on_impact := _release_skill_impact.bind(ability_id, impacts, aim, damage_multiplier, directional)
 	if player.play_skill_animation(skill_key, ability_id, impact_times, on_impact, playback_rate, facing):
 		aim["update_facing"] = directional
+		MARTIAL_VFX.start(player, player.character_model, player.model_animation_player,
+			str(meta.get("motion_vfx", "")), meta.get("motion_vfx_times", PackedFloat32Array()),
+			Color.from_string(str(meta.get("visual_color", "")), Color.WHITE))
 		return
 	# Allow data-only skills or missing model clips to keep their registered effects.
 	for index in impact_times.size():
@@ -419,16 +423,16 @@ func _play_character_skill_sound(skill_key: String, meta: Dictionary, playback_r
 		var stream := _get_skill_sound_stream(sound_path)
 		if stream != null:
 			streams.append(stream)
-	var normalized_slot := skill_key.to_lower()
-	if normalized_slot in ["q", "w", "e", "r", "d"]:
-		var f_sound_path := CHARACTER_SKILL_AUDIO.get_sound_path(character, "f")
-		if not f_sound_path.is_empty() and f_sound_path != sound_path:
-			var f_stream := _get_skill_sound_stream(f_sound_path)
-			if f_stream != null:
-				streams.append(f_stream)
+	var voice_slot := character.skill_voice_layer_slot
+	if not voice_slot.is_empty() and voice_slot != skill_key.to_lower():
+		var voice_path := CHARACTER_SKILL_AUDIO.get_sound_path(character, voice_slot)
+		if not voice_path.is_empty() and voice_path != sound_path:
+			var voice_stream := _get_skill_sound_stream(voice_path)
+			if voice_stream != null:
+				streams.append(voice_stream)
 	if streams.is_empty():
 		return
-	var delay := _get_skill_sound_delay(skill_key, meta, playback_rate)
+	var delay := CHARACTER_SKILL_AUDIO.get_meta_delay(skill_key, meta, playback_rate, character)
 	if delay <= 0.0:
 		_spawn_skill_sounds(streams)
 		return
@@ -446,9 +450,6 @@ func _get_active_character_data() -> CharacterData:
 	if character_id.is_empty():
 		return null
 	return CharacterRegistry.get_by_id(character_id)
-
-func _get_skill_sound_delay(skill_key: String, meta: Dictionary, playback_rate: float) -> float:
-	return CHARACTER_SKILL_AUDIO.get_meta_delay(skill_key, meta, playback_rate)
 
 func _spawn_skill_sound(stream: AudioStream) -> void:
 	if stream == null or not is_inside_tree():

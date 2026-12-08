@@ -46,6 +46,9 @@ extends Resource
 @export var effect_color: Color = Color.WHITE
 ## Presentation preset for the registered effect scene.
 @export_enum("legacy", "sword_cut", "sword_sweep", "sword_impact", "sword_combo") var effect_visual: String = "legacy"
+## Limb-mounted presentation and cue times in seconds on the source clip.
+@export var motion_vfx: String = ""
+@export var motion_vfx_times: PackedFloat32Array = []
 ## Optional BinbunVFX Vol.2 scene used by the retro-magic effect adapter.
 @export var retro_vfx_scene: String = ""
 @export var uses_magic_power: bool = false
@@ -97,6 +100,8 @@ func to_game_dictionary() -> Dictionary:
 		"effect_scene": effect_scene.resource_path if effect_scene != null else "",
 		"visual_color": effect_color.to_html(false),
 		"effect_visual": effect_visual,
+		"motion_vfx": motion_vfx,
+		"motion_vfx_times": motion_vfx_times,
 		"retro_vfx_scene": retro_vfx_scene,
 		"uses_magic_power": uses_magic_power,
 		"cast_pattern": cast_pattern,

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="CharacterManifest" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/character_manifest.gd" id="1_manifest"]
+[ext_resource type="Resource" path="res://data/characters/char01.tres" id="2_char01"]
+[ext_resource type="Resource" path="res://data/characters/char02.tres" id="3_char02"]
+
+[resource]
+script = ExtResource("1_manifest")
+characters = Array[CharacterData]([ExtResource("2_char01"), ExtResource("3_char02")])

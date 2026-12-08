@@ -24,6 +24,8 @@ extends Resource
 @export_file("*.glb", "*.gltf") var animation_source_path: String = ""
 ## Runtime animation name -> clip name in animation_source_path.
 @export var animation_source_clips: Dictionary = {}
+## Source bone name to target bone name for models using a different rig.
+@export var animation_bone_map: Dictionary = {}
 ## Reference ground speeds for the imported walk and run clips at the model's original scale.
 ## A value of zero uses the class's base movement speed to estimate the cadence.
 @export var walk_animation_speed: float = 0.0
@@ -49,6 +51,10 @@ extends Resource
 ## Combat slot -> sound file path played when this character casts that slot.
 ## Example: {"q": "res://assets/audio/char01/q_example.mp3"}
 @export var skill_sounds: Dictionary = {}
+## Slot -> sound start time on the unscaled animation timeline.
+@export var skill_sound_delays: Dictionary = {}
+## Optional voice slot layered over the other attack sounds in combat.
+@export var skill_voice_layer_slot: String = ""
 @export var signature_skill: String = ""
 @export var weapon_name: String = ""
 @export_enum("melee", "ranged") var attack_style: String = "melee"

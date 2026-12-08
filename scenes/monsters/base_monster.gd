@@ -20,6 +20,10 @@ const HIT_BURSTS_PER_FRAME := 6
 const ANDROID_HIT_BURSTS_PER_FRAME := 3
 ## Damage numbers are feedback only; cap their creation during dense area hits.
 const DAMAGE_NUMBERS_PER_FRAME := 10
+## Keep ordinary combat drops modest so permanent growth does not outpace the
+## rewarded-ad economy. Stage-clear and ad rewards use separate paths.
+const MONSTER_XP_REWARD_MULTIPLIER := 0.25
+const MONSTER_GOLD_REWARD_MULTIPLIER := 0.25
 
 static var _hit_burst_frame := -1
 static var _hit_bursts_in_frame := 0
@@ -280,7 +284,7 @@ func die():
 		death_sfx.play_3d("boss_defeat" if is_boss else "enemy_death", global_position, -4.0)
 	var boss_reward_multiplier := float(get_meta("boss_reward_multiplier", 1.0)) if is_boss else 1.0
 	var elite_reward_multiplier := float(get_meta("elite_reward_multiplier", 1.0))
-	var gold_drop := int(monster_definition.get("gold", 25))
+	var gold_drop := maxi(1, roundi(float(monster_definition.get("gold", 25)) * MONSTER_GOLD_REWARD_MULTIPLIER))
 	var manual_reward_multiplier := GameManager.get_manual_landscape_reward_multiplier()
 	GameManager.add_dungeon_gold(int(round(gold_drop * (1.0 + GameData.get_survival_bonus("gold")) * boss_reward_multiplier * elite_reward_multiplier * manual_reward_multiplier)))
 	GameData.record_monster_kill(monster_id)
@@ -310,7 +314,7 @@ func _spawn_xp_gem():
 		if is_boss:
 			boss_bonus *= float(get_meta("boss_reward_multiplier", 1.0))
 		boss_bonus *= float(get_meta("elite_reward_multiplier", 1.0))
-		var amount := roundi(xp_value * 8 * boss_bonus * GameManager.get_manual_landscape_reward_multiplier())
+		var amount := maxi(1, roundi(xp_value * 8 * MONSTER_XP_REWARD_MULTIPLIER * boss_bonus * GameManager.get_manual_landscape_reward_multiplier()))
 		var offset := Vector3(0.0, 0.5, 0.0)
 		var stage := get_tree().current_scene
 		var pickup_field := stage.get_node_or_null("XpPickupField") as XpPickupField

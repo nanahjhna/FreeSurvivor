@@ -231,17 +231,30 @@ func _card_label(parent: Control, caption: String, font_size: int, color: Color)
 func _apply_layout():
 	var viewport_size := get_viewport().get_visible_rect().size
 	var safe := UiStyle.safe_insets(get_viewport())
+	var landscape := viewport_size.x > viewport_size.y
 	var center := $CenterContainer as CenterContainer
 	center.offset_left = safe.x + 18
 	center.offset_right = -safe.z - 18
 	center.offset_top = safe.y + 18
 	center.offset_bottom = -safe.w - 18
-	var target_width := minf(650, viewport_size.x - safe.x - safe.z - 32)
-	cards_container.columns = 1
-	card_width = floorf(target_width - 16)
+	var available_width := maxf(1.0, viewport_size.x - safe.x - safe.z - (48.0 if landscape else 32.0))
+	var target_width := minf(1240.0 if landscape else 650.0, available_width)
+	var card_gap := 10.0
+	var columns := 1
+	if landscape and current_upgrades.size() >= 2:
+		# Keep cards readable on narrow landscape phones. Three cards fit on
+		# normal landscape tablets/phones; two columns are used when the
+		# available width cannot give each card at least 220 logical pixels.
+		if target_width >= 3.0 * 220.0 + 2.0 * card_gap and current_upgrades.size() >= 3:
+			columns = 3
+		elif target_width >= 2.0 * 220.0 + card_gap:
+			columns = 2
+	cards_container.columns = columns
+	card_width = floorf((target_width - float(columns - 1) * card_gap) / float(columns))
 	cards_scroll.custom_minimum_size.x = target_width
 	if reroll_button != null:
-		reroll_button.custom_minimum_size.x = target_width
+		reroll_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if landscape else Control.SIZE_EXPAND_FILL
+		reroll_button.custom_minimum_size.x = minf(target_width, 360.0) if landscape else target_width
 	for child in cards_container.get_children():
 		(child as Control).custom_minimum_size.x = card_width
 	_fit_card_heights.call_deferred()
