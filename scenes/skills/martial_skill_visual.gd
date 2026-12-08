@@ -3,6 +3,7 @@ extends MeshInstance3D
 ## Samples the posed rig at the animation clock. Cue times only drive visuals.
 
 const IMPACT_VISUAL := preload("res://scenes/skills/sword_skill_visual.gd")
+const GLOW_SHADER := preload("res://scenes/skills/martial_glow.gdshader")
 const LIMBS := {
 	"flying_kick": [&"foot_r"],
 	"hurricane": [&"foot_l", &"foot_l", &"foot_l", &"foot_l"],
@@ -14,8 +15,8 @@ const LIMBS := {
 }
 const TIP_BONES := {&"foot_l": &"ball_l", &"foot_r": &"ball_r",
 	&"hand_l": &"middle_01_l", &"hand_r": &"middle_01_r"}
-const TRAIL_LENGTH := 0.17
-const MAX_SAMPLES := 14
+const TRAIL_LENGTH := 0.21
+const MAX_SAMPLES := 15
 
 var _caster: Node3D
 var _animation: AnimationPlayer
@@ -70,12 +71,9 @@ func _ready() -> void:
 	process_priority = 5
 	mesh = _trail
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.vertex_color_use_as_albedo = true
+	var material := ShaderMaterial.new()
+	material.shader = GLOW_SHADER
+	material.set_shader_parameter("tint", _color)
 	material_override = material
 	# The surface is rebuilt in world coordinates. Use a modest local margin
 	# so that the most recent trail segment does not pop at the camera edge.
@@ -126,15 +124,15 @@ func _limb_point(cue: int) -> Vector3:
 
 
 func _flash_cue(cue: int) -> void:
-	var heavy := (_style == "knee_punch" and cue == _times.size() - 1) or (_style == "punch_elbow" and cue == 6)
-	var strength := 0.89 if heavy else (0.64 if _style == "flying_kick" else 0.40)
-	var color := Color("#ff8553") if heavy else _color
+	var heavy := (_style in ["knee_punch", "punch_combo"] and cue == _times.size() - 1) or (_style == "punch_elbow" and cue == 6)
+	var strength := 1.34 if heavy else (0.98 if _style in ["flying_kick", "crescent"] else 0.66)
+	var color := Color("#ff9b58") if heavy and _style != "punch_combo" else _color
 	var host := _caster.get_parent() as Node3D
 	if host == null:
 		host = _caster
 	var point := _limb_point(cue)
-	IMPACT_VISUAL.colored_spark(host, point, color, strength, 6 if heavy else 3)
-	if _style == "knee_punch" and heavy:
+	IMPACT_VISUAL.colored_spark(host, point, color, strength, 9 if heavy else 5)
+	if heavy and _style == "knee_punch":
 		point.y = _caster.global_position.y + 0.045
 		IMPACT_VISUAL.colored_ring(host, point, color)
 
@@ -157,16 +155,17 @@ func _draw_trail(time: float) -> void:
 		return
 	var camera := get_viewport().get_camera_3d()
 	var toward_camera := camera.global_basis.z if camera != null else Vector3.UP
-	var width := 0.14 if _style in ["punch_combo", "punch_elbow", "knee_punch"] else 0.23
+	var width := 0.23 if _style in ["punch_combo", "punch_elbow", "knee_punch"] else 0.38
 	_trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for index in _points.size():
 		var tangent := _points[mini(index + 1, _points.size() - 1)] - _points[maxi(0, index - 1)]
 		var edge := tangent.cross(toward_camera).normalized()
 		var life := clampf(1.0 - (time - _sample_times[index]) / TRAIL_LENGTH, 0.0, 1.0)
-		var tint := _color.lerp(Color.WHITE, life * 0.7)
-		tint.a = life * 0.87
+		var tint := Color(1.0, 1.0, 1.0, life)
+		_trail.surface_set_uv(Vector2(0.0, 0.0))
 		_trail.surface_set_color(tint)
 		_trail.surface_add_vertex(_points[index] - edge * width * life)
+		_trail.surface_set_uv(Vector2(0.0, 1.0))
 		_trail.surface_set_color(tint)
 		_trail.surface_add_vertex(_points[index] + edge * width * life)
 	_trail.surface_end()

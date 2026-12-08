@@ -13,6 +13,7 @@ var _visual_style := ""
 var _hit_flashes_remaining := 0
 var _knockback_distance := 0.0
 var _knockback_duration := 0.0
+var _footprint_ground_y := 0.0
 @onready var _hit_shape: BoxShape3D = ($CollisionShape3D.shape as BoxShape3D).duplicate() as BoxShape3D
 
 func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multiplier: float, definition: Dictionary) -> void:
@@ -43,6 +44,10 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 	else:
 		apply_definition_visual(definition)
 		$MeshInstance3D.scale = visual_scale
+		if not _motion_style.is_empty():
+			_footprint_ground_y = caster.global_position.y
+			_hit_shape.size = _hit_size
+			project_damage_footprint(_hit_shape, global_transform, _footprint_ground_y)
 
 func _physics_process(delta: float):
 	if _remaining_range <= 0.0:
@@ -54,6 +59,7 @@ func _physics_process(delta: float):
 	var movement := direction * travel
 	_hit_shape.size = _hit_size + Vector3(0.0, 0.0, travel)
 	_hit_query.transform = Transform3D(global_basis, global_position + movement * 0.5)
+	project_damage_footprint(_hit_shape, _hit_query.transform, _footprint_ground_y)
 	for result in get_world_3d().direct_space_state.intersect_shape(_hit_query, 64):
 		var body := result["collider"] as Node
 		var body_rid: RID = result["rid"]

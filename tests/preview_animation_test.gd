@@ -182,6 +182,96 @@ func _run() -> void:
 			_check(not (hitbox.get_node("MeshInstance3D") as MeshInstance3D).visible, "legacy skill effect still visible")
 			hitbox.free()
 	actual_select.queue_free()
+	if char02 != null:
+		_check_combat_footprints(char02)
+		await _check_char02_manual_ultimate()
 
 	print("PREVIEW_ANIMATION_TEST_OK" if _failures.is_empty() else "PREVIEW_ANIMATION_TEST_FAILED: %s" % _failures)
 	get_tree().quit(0 if _failures.is_empty() else 1)
+
+
+func _check_combat_footprints(character: CharacterData) -> void:
+	var world := Node3D.new()
+	add_child(world)
+	var caster := Node3D.new()
+	caster.position = Vector3(3.0, 0.7, -2.0)
+	world.add_child(caster)
+	for skill in character.skills:
+		var effect := skill.effect_scene.instantiate() as SkillEffectBase
+		effect.set_meta("effect_range", skill.range)
+		effect.set_meta("range_multiplier", 1.2)
+		world.add_child(effect)
+		effect.cast(caster, null, Vector3.RIGHT, 1.0, skill.to_game_dictionary())
+		var footprint := effect.get_node_or_null("DamageFootprint") as MeshInstance3D
+		var guide := effect.get_node_or_null("DamageFootprintGuide") as MeshInstance3D
+		var label := "char02 %s footprint" % skill.slot_key
+		_check(footprint != null and footprint.visible, label + " did not mount")
+		if footprint == null:
+			effect.queue_free()
+			continue
+		var is_round := skill.slot_key in ["w", "r"]
+		var material := footprint.material_override as ShaderMaterial
+		_check(bool(material.get_shader_parameter("round_footprint")) == is_round, label + " shape mismatch")
+		_check(guide == null, label + " still has a geometric guide")
+		_check(is_equal_approx(footprint.global_position.y, caster.global_position.y + 0.055), label + " off ground")
+		if skill.slot_key in ["q", "d", "f"]:
+			var start := footprint.global_position
+			effect.call("_physics_process", 1.0 / 60.0)
+			var query: PhysicsShapeQueryParameters3D = effect.get("_hit_query")
+			_check(footprint.global_position.x > start.x, label + " did not advance")
+			_check(is_equal_approx(footprint.global_position.x, query.transform.origin.x), label + " did not follow swept query")
+			_check(is_equal_approx(footprint.global_basis.z.length(), (query.shape as BoxShape3D).size.z), label + " did not match swept length")
+		else:
+			var collider := effect.get_node("CollisionShape3D") as CollisionShape3D
+			_check(footprint.global_position.slide(Vector3.UP).is_equal_approx(collider.global_position.slide(Vector3.UP)), label + " collider center mismatch")
+			if is_round:
+				var radius := float(collider.shape.get("radius"))
+				_check(is_equal_approx(footprint.global_basis.x.length(), radius * 2.0 * collider.global_basis.x.length()), label + " collider radius mismatch")
+			else:
+				_check(is_equal_approx(footprint.global_basis.z.length(), (collider.shape as BoxShape3D).size.z * collider.global_basis.z.length()), label + " collider box mismatch")
+		effect.queue_free()
+	world.queue_free()
+
+
+func _check_char02_manual_ultimate() -> void:
+	GameData.party_slots.assign(["char02"])
+	GameData.call("_set_character_skill_set", "char02")
+	GameData.player_level = 1
+	GameManager.current_location = GameManager.Location.BATTLE
+	GameManager.current_state = GameManager.GameState.PLAYING
+	var actor := preload("res://scenes/player/player.tscn").instantiate() as PlayerCharacter
+	add_child(actor)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 10.0
+	add_child(camera)
+	camera.look_at_from_position(Vector3(4, 7, 6), Vector3.ZERO)
+	camera.make_current()
+	var manager := preload("res://scenes/skills/skill_manager.gd").new()
+	actor.add_child(manager)
+	manager.auto_battle_enabled = false
+	var skill_id := GameData.get_equipped_skill("r")
+	_check(GameData.is_survival_skill_unlocked(skill_id), "char02 ultimate unavailable at combat Lv.1")
+	manager.ultimate_charge = 99.0
+	_check(not manager.try_cast("r"), "char02 ultimate cast before full gauge")
+	manager.ultimate_charge = manager.get_ultimate_charge_max()
+	_check(manager.get_ultimate_status().get("ready", false), "char02 manual ultimate HUD unavailable")
+	_check(not manager.get_ultimate_status().get("auto_cast_ready", true), "auto ultimate ready while auto battle is off")
+	manager.press_skill("r")
+	_check(is_zero_approx(manager.ultimate_charge), "char02 manual R did not consume gauge")
+	_check(manager.get_cooldown("r") > 0.0, "char02 manual R did not start cooldown")
+	_check(actor.model_animation_player.current_animation == "FlyingKneePunch", "char02 manual R did not start its clip")
+	_check(actor.get_node_or_null("MartialSkillVisual") != null, "char02 manual R did not start martial VFX")
+	var found_impact := false
+	for _index in range(100):
+		await get_tree().physics_frame
+		for effect in get_children():
+			if effect is SkillEffectBase and effect.damage_source == skill_id:
+				found_impact = effect.get_node_or_null("DamageFootprint") != null
+				break
+		if found_impact:
+			break
+	_check(found_impact, "char02 manual R did not release its damage effect and footprint")
+	await _wait_frames(3)
+	camera.queue_free()
+	actor.queue_free()

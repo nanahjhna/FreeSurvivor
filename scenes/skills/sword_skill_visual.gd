@@ -4,6 +4,7 @@ extends Node3D
 
 const RIBBON_SHADER := preload("res://scenes/skills/sword_ribbon.gdshader")
 const SPARK_SHADER := preload("res://scenes/skills/sword_spark.gdshader")
+const MARTIAL_GLOW_SHADER := preload("res://scenes/skills/martial_glow.gdshader")
 const COLORS := {
 	"sword_cut": Color("#39b8ff"),
 	"sword_sweep": Color("#ff991c"),
@@ -13,6 +14,7 @@ const COLORS := {
 const SEGMENTS := 30
 static var _ribbon_meshes: Dictionary = {}
 static var _spark_fade: GradientTexture1D
+static var _martial_halo: QuadMesh
 
 var _duration := 0.4
 var _age := 0.0
@@ -75,10 +77,26 @@ static func spark(host: Node3D, world_point: Vector3, style: String, strength: f
 		effect._particles(7, tint.lightened(0.45), Vector3(0.0, 0.8, -0.2), 7.4 * strength, 1.4, 0.28, 0.034)
 
 static func colored_spark(host: Node3D, world_point: Vector3, color: Color, strength: float, particles: int) -> void:
-	var effect := _mount(host, host.to_local(world_point), 0.23)
+	var effect := _mount(host, host.to_local(world_point), 0.25)
 	effect.scale = Vector3.ONE * strength
 	effect._renderer(_cached_spark_mesh(), color).rotation.y = 0.45
-	effect._particles(particles, color, Vector3.UP, 4.0 * strength, 2.2, 0.21)
+	if _martial_halo == null:
+		_martial_halo = QuadMesh.new()
+		_martial_halo.size = Vector2(1.6, 1.6)
+	var halo := MeshInstance3D.new()
+	halo.mesh = _martial_halo
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := ShaderMaterial.new()
+	material.shader = MARTIAL_GLOW_SHADER
+	material.set_shader_parameter("tint", color)
+	material.set_shader_parameter("radial", true)
+	halo.material_override = material
+	effect._materials.append(material)
+	effect.add_child(halo)
+	var camera := effect.get_viewport().get_camera_3d()
+	if camera != null and not halo.global_position.is_equal_approx(camera.global_position):
+		halo.global_rotation = camera.global_rotation
+	effect._particles(particles, color, Vector3.UP, 5.0 * strength, 2.2, 0.24, 0.048)
 
 static func colored_ring(host: Node3D, world_point: Vector3, color: Color) -> void:
 	var effect := _mount(host, host.to_local(world_point), 0.32)
@@ -86,7 +104,7 @@ static func colored_ring(host: Node3D, world_point: Vector3, color: Color) -> vo
 		_ribbon_meshes["ring"] = _ring_mesh()
 	var ring := effect._renderer(_ribbon_meshes["ring"], color)
 	ring.scale = Vector3(0.35, 1.0, 0.35)
-	effect.create_tween().tween_property(ring, "scale", Vector3(1.65, 1.0, 1.65), 0.30).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	effect.create_tween().tween_property(ring, "scale", Vector3(2.25, 1.0, 2.25), 0.30).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
 static func _mount(host: Node3D, offset: Vector3, duration: float) -> SwordSkillVisual:

@@ -7,6 +7,7 @@ var hit_targets: Array[Node] = []
 var duration: float = 0.45
 var player_ref: Node3D = null
 var _hit_flashes_remaining := 0
+var _footprint_ground_y := 0.0
 
 @onready var mesh: MeshInstance3D = $MeshInstance3D
 @onready var hitbox: CollisionShape3D = $CollisionShape3D
@@ -23,6 +24,8 @@ func cast(caster: Node3D, _target: Node3D, _direction: Vector3, damage_multiplie
 		_hit_flashes_remaining = 3
 	else:
 		apply_definition_visual(definition)
+		_footprint_ground_y = caster.global_position.y
+		project_damage_footprint(hitbox.shape, hitbox.global_transform, _footprint_ground_y)
 
 func setup(player: Node3D, dmg_mult: float):
 	player_ref = player
@@ -47,6 +50,8 @@ func _ready():
 func _physics_process(delta: float):
 	if player_ref and is_instance_valid(player_ref):
 		global_position = player_ref.global_position + Vector3(0, 0.8, 0)
+		_footprint_ground_y = player_ref.global_position.y
+	project_damage_footprint(hitbox.shape, hitbox.global_transform, _footprint_ground_y)
 	if mesh.visible:
 		mesh.rotate_y(22.0 * delta)
 

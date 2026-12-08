@@ -381,7 +381,8 @@ func _fill_skill_row(row: GridContainer) -> void:
 			if locked:
 				tooltip = "%s 슬롯 · 잠금 · 데미지 설명 옆 ▶에서 미리보기, 카드 본문에서 %d 다이아 해금, ?에서 상세 설명을 이용합니다." % [slot.to_upper(), GameData.CHARACTER_SKILL_SLOT_PRICE]
 			if slot == "r":
-				tooltip = "필살 슬롯 · 게이지 100% 및 주변 몬스터 5명 이상 밀집 시 자동 시전 · " + tooltip
+				var cast_hint := "게이지 100%에서 직접 시전 가능" if skill.manual_ultimate else "게이지 100%에서 전투 조건 충족 시 자동 시전"
+				tooltip = "필살 슬롯 · " + cast_hint + " · " + tooltip
 		var card := Control.new()
 		card.name = "SkillCard_%s" % slot.to_upper()
 		card.custom_minimum_size = Vector2(0, 112)

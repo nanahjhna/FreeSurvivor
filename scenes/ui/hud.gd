@@ -1003,9 +1003,7 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 			skill_manager.call("toggle_skill_auto", skill_key)
 		var info_value: Variant = tooltip_builder.call()
 		var info: Dictionary = info_value if info_value is Dictionary else {}
-		if skill_key == "r":
-			info["body"] = str(info.get("body", "")) + " · 자동 전용 (게이지 충전 후 자동 시전)"
-		elif skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(skill_key):
+		if skill_key != "r" and skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(skill_key):
 			info["body"] = str(info.get("body", "")) + " · 자동 사용: " + ("ON" if (not not (skill_manager.call("is_skill_auto_enabled", skill_key))) else "OFF")
 		UiFeedback.show_tooltip(str(info.get("title", "")), str(info.get("body", "")), panel.get_global_rect().position + Vector2(0, panel.size.y + 8))
 	)
@@ -1803,7 +1801,8 @@ func _skill_tooltip(key: String) -> Dictionary:
 		if skill_manager and is_instance_valid(skill_manager):
 			charge = float(skill_manager.call("get_ultimate_charge"))
 			charge_max = float(skill_manager.call("get_ultimate_charge_max"))
-		body += " · 필살 자동 전용 · 게이지 %d%%" % int(100.0 * charge / maxf(0.001, charge_max))
+		var cast_hint := "100%에서 직접 시전 가능" if bool(meta.get("manual_ultimate", false)) else "필살 자동 전용"
+		body += " · %s · 게이지 %d%%" % [cast_hint, int(100.0 * charge / maxf(0.001, charge_max))]
 	elif skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(key):
 		body += " · 자동 사용: %s (길게 눌러 전환)" % ("ON" if (not not (skill_manager.call("is_skill_auto_enabled", key))) else "OFF")
 	var expected_damage := _skill_damage_text(key)
@@ -2038,6 +2037,7 @@ func _update_ultimate_status() -> void:
 	var ready: bool = (not not (status.get("ready", false)))
 	var queued: bool = (not not (status.get("queued", false)))
 	var auto_enabled: bool = (not not (status.get("auto_enabled", true)))
+	var manual_enabled := bool(status.get("manual_enabled", false))
 	var unlocked: bool = (not not (status.get("unlocked", true)))
 	var playing: bool = (not not (status.get("playing", false)))
 	var player_alive: bool = (not not (status.get("player_alive", true)))
@@ -2065,7 +2065,7 @@ func _update_ultimate_status() -> void:
 			label.visible = true
 		elif not unlocked:
 			label.visible = false
-		elif not auto_enabled:
+		elif not auto_enabled and not manual_enabled:
 			label.text = "OFF"
 			label.visible = true
 		elif not playing or not player_alive:

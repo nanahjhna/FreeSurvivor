@@ -4,10 +4,15 @@ extends "res://scenes/skills/skill_effect_base.gd"
 var direction: Vector3 = Vector3.FORWARD
 var hit_targets: Array[Node] = []
 var lifetime: float = 0.65
+var _footprint_ground_y := 0.0
+@onready var _collider: CollisionShape3D = $CollisionShape3D
 
 func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multiplier: float, definition: Dictionary) -> void:
 	apply_definition_visual(definition)
 	setup(caster.global_position, cast_direction, damage_multiplier)
+	if not _motion_style.is_empty():
+		_footprint_ground_y = caster.global_position.y
+		project_damage_footprint(_collider.shape, _collider.global_transform, _footprint_ground_y)
 
 func setup(origin: Vector3, dir: Vector3, dmg_mult: float):
 	global_position = origin + Vector3(0, 0.8, 0)
@@ -29,11 +34,13 @@ func _ready():
 	hitbox.size *= HITBOX_RANGE_SCALE
 	$CollisionShape3D.shape = hitbox
 	scale = Vector3(0.5 * range_multiplier, 0.5 * range_multiplier, 0.2 * length_multiplier)
+	var expanded_scale := Vector3(2.5 * range_multiplier, 1.2 * range_multiplier, 2.8 * length_multiplier)
 	var tween = create_tween()
-	tween.tween_property(self, "scale", Vector3(2.5 * range_multiplier, 1.2 * range_multiplier, 2.8 * length_multiplier), lifetime * 0.7).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(self, "scale", expanded_scale, lifetime * 0.7).set_trans(Tween.TRANS_QUAD)
 	tween.tween_callback(queue_free)
 
 func _physics_process(_delta: float):
+	project_damage_footprint(_collider.shape, _collider.global_transform, _footprint_ground_y)
 	# Damage any enemies in the overlapping bodies
 	for body in get_overlapping_bodies():
 		if body.is_in_group("enemies") and not hit_targets.has(body):

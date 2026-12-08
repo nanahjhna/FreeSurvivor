@@ -137,10 +137,10 @@ func _process(delta: float):
 		_run_auto_battle(delta)
 
 func press_skill(key: String):
-	if key == ULTIMATE_SLOT:
-		return
 	var skill := GameData.get_equipped_skill(key)
 	if not GameData.skill_meta.has(skill):
+		return
+	if key == ULTIMATE_SLOT and not _is_manual_ultimate(GameData.skill_meta[skill]):
 		return
 	if not GameData.is_survival_skill_unlocked(skill):
 		UiFeedback.show_info("서바이벌 Lv.%d에 해금됩니다." % GameData.skill_meta[skill].unlock_level)
@@ -167,12 +167,13 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 		return CastResult.DISABLED
 	if not cooldowns.has(skill_key):
 		return CastResult.FAILED
-	if skill_key == ULTIMATE_SLOT and not is_automatic:
-		return CastResult.DISABLED
 	if is_automatic and (not auto_battle_enabled or not is_skill_auto_enabled(skill_key)):
 		return CastResult.DISABLED
 	var ability_id := GameData.get_equipped_skill(skill_key)
 	if not GameData.is_survival_skill_unlocked(ability_id):
+		return CastResult.DISABLED
+	var meta: Dictionary = GameData.skill_meta.get(ability_id, {})
+	if skill_key == ULTIMATE_SLOT and not is_automatic and not _is_manual_ultimate(meta):
 		return CastResult.DISABLED
 	if player == null or not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group("player")
@@ -185,7 +186,6 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 			UiFeedback.show_info("필살 게이지 %d%% — 가득 차면 사용할 수 있습니다." % int(ultimate_charge))
 		_debug_log("R: GAUGE_NOT_FULL (%d/100)" % int(ultimate_charge))
 		return CastResult.INSUFFICIENT_GAUGE
-	var meta: Dictionary = GameData.skill_meta.get(ability_id, {})
 	if meta.is_empty():
 		return CastResult.FAILED
 	var cast_type := str(meta.get("cast_type", ""))
@@ -714,7 +714,7 @@ func _can_auto_cast_ultimate(meta: Dictionary) -> bool:
 
 
 func _is_ultimate_auto_ready() -> bool:
-	if not is_ultimate_ready():
+	if not auto_battle_enabled or not is_ultimate_ready():
 		return false
 	var meta: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(ULTIMATE_SLOT), {})
 	return not meta.is_empty() and _can_auto_cast_ultimate(meta)
@@ -880,8 +880,14 @@ func get_ultimate_target_count() -> int:
 	return count
 
 
+func _is_manual_ultimate(meta: Dictionary) -> bool:
+	return bool(meta.get("manual_ultimate", false))
+
+
 func is_ultimate_ready() -> bool:
-	if not auto_battle_enabled:
+	var ability_id := GameData.get_equipped_skill(ULTIMATE_SLOT)
+	var meta: Dictionary = GameData.skill_meta.get(ability_id, {})
+	if not auto_battle_enabled and not _is_manual_ultimate(meta):
 		return false
 	if player == null or not is_instance_valid(player) or player.is_dead:
 		return false
@@ -889,7 +895,6 @@ func is_ultimate_ready() -> bool:
 		return false
 	if GameManager.current_state != GameManager.GameState.PLAYING:
 		return false
-	var ability_id := GameData.get_equipped_skill(ULTIMATE_SLOT)
 	if not GameData.is_survival_skill_unlocked(ability_id):
 		return false
 	if cooldowns[ULTIMATE_SLOT] > 0.0:
@@ -906,18 +911,19 @@ func get_ultimate_status() -> Dictionary:
 	var cooldown := float(cooldowns.get(ULTIMATE_SLOT, 0.0))
 	var playing := GameManager.current_location == GameManager.Location.BATTLE and GameManager.current_state == GameManager.GameState.PLAYING
 	var player_alive: bool = player != null and is_instance_valid(player) and not (not not (player.is_dead))
-	var ready: bool = auto_battle_enabled and player_alive and playing and unlocked and cooldown <= 0.0 and ultimate_charge >= ULTIMATE_CHARGE_MAX - 0.001
+	var meta: Dictionary = GameData.skill_meta.get(ability_id, {})
 	return {
 		"charge": ultimate_charge,
 		"charge_max": ULTIMATE_CHARGE_MAX,
 		"charge_ratio": clampf(ultimate_charge / ULTIMATE_CHARGE_MAX, 0.0, 1.0),
 		"target_count": target_count,
 		"required_targets": ULTIMATE_AUTO_MIN_TARGETS,
-		"ready": ready,
+		"ready": is_ultimate_ready(),
 		"auto_cast_ready": _is_ultimate_auto_ready(),
 		"cooldown": cooldown,
 		"queued": _queued_skill_key == ULTIMATE_SLOT,
 		"auto_enabled": auto_battle_enabled,
+		"manual_enabled": _is_manual_ultimate(meta),
 		"unlocked": unlocked,
 		"player_alive": player_alive,
 		"playing": playing,

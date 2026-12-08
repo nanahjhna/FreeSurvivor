@@ -3,17 +3,31 @@ class_name SkillEffectBase
 
 const HITBOX_RANGE_SCALE: float = 0.5
 const IMPACT_VISUAL := preload("res://scenes/skills/sword_skill_visual.gd")
+const DAMAGE_FOOTPRINT := preload("res://scenes/skills/damage_footprint.gd")
 
 var damage_source := "other"
 var _motion_hit_color := Color.WHITE
 var _motion_hit_flashes := 0
+var _motion_style := ""
+var _footprint: DAMAGE_FOOTPRINT
+
+
+func project_damage_footprint(shape: Shape3D, pose: Transform3D, ground_y: float) -> void:
+	if _motion_style.is_empty():
+		return
+	if _footprint == null:
+		_footprint = DAMAGE_FOOTPRINT.new()
+		_footprint.name = "DamageFootprint"
+		_footprint.configure(_motion_style, _motion_hit_color)
+		add_child(_footprint)
+	_footprint.project_shape(shape, pose, ground_y)
 
 func hit_target(body: Node, amount: float, critical: bool, knockback_direction: Vector3 = Vector3.ZERO, knockback_distance: float = 0.0, knockback_duration: float = 0.0) -> void:
 	if _motion_hit_flashes > 0 and body is Node3D:
 		var host := get_parent_node_3d()
 		if host != null:
 			_motion_hit_flashes -= 1
-			IMPACT_VISUAL.colored_spark(host, body.global_position + Vector3.UP * 0.85, _motion_hit_color, 0.68, 4)
+			IMPACT_VISUAL.colored_spark(host, body.global_position + Vector3.UP * 0.85, _motion_hit_color, 0.94, 6)
 	if body is BaseMonster:
 		body.take_damage(amount, critical, damage_source)
 		if knockback_distance > 0.0 and knockback_duration > 0.0:
@@ -35,7 +49,8 @@ func cast(
 
 func apply_definition_visual(definition: Dictionary) -> void:
 	var color_text := str(definition.get("visual_color", ""))
-	if not str(definition.get("motion_vfx", "")).is_empty():
+	_motion_style = str(definition.get("motion_vfx", ""))
+	if not _motion_style.is_empty():
 		var legacy_mesh := get_node_or_null("MeshInstance3D") as MeshInstance3D
 		if legacy_mesh != null:
 			legacy_mesh.hide()

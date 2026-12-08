@@ -19,6 +19,8 @@ extends Resource
 @export var damage_step: float = 0.0
 @export var range: float = 10.0
 @export var unlock_level: int = 1
+## Allows this skill to be triggered by hand when equipped in the R slot.
+@export var manual_ultimate: bool = false
 @export var cast_type: String = "unassigned"
 ## Semantic animation key looked up in CharacterData.animation_aliases.
 @export var animation_key: String = "AttackAlt"
@@ -83,6 +85,7 @@ func to_game_dictionary() -> Dictionary:
 		"cost_base": cost,
 		"range": range,
 		"unlock_level": unlock_level,
+		"manual_ultimate": manual_ultimate,
 		"cast_type": cast_type,
 		"animation_key": animation_key,
 		"animation_duration": animation_duration,
