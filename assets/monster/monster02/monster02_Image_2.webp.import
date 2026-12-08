@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://csn5gwjdxnpk3"
-path="res://.godot/imported/MBJ_ItemPack1-0-1_BlenderScreenshot.png-ab9bb27399b3d6419f7e69b9758f625d.ctex"
+uid="uid://dhsgu14w7wq3r"
+path="res://.godot/imported/monster02_Image_2.webp-af6ad0fc21e83f733f214f2e5be2f8ea.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "ec9a0ae96f5f5c2f895073394758fc73"
 }
 
 [deps]
 
-source_file="res://assets/MadeByJawns_ItchIO_GameItems_v1_0_1/MBJ_ItemPack1-0-1_BlenderScreenshot.png"
-dest_files=["res://.godot/imported/MBJ_ItemPack1-0-1_BlenderScreenshot.png-ab9bb27399b3d6419f7e69b9758f625d.ctex"]
+source_file="res://assets/monster/monster02/monster02_Image_2.webp"
+dest_files=["res://.godot/imported/monster02_Image_2.webp-af6ad0fc21e83f733f214f2e5be2f8ea.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

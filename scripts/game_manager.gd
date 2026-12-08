@@ -177,7 +177,14 @@ func go_to_deploy(stage_id: String = "") -> void:
 		go_to_character_select()
 		return
 	_force_portrait_orientation()
-	var target_id := GameData.normalize_stage_id(stage_id if not stage_id.is_empty() else GameData.current_selected_stage_id)
+	var has_explicit_stage := not stage_id.is_empty()
+	var target_id := GameData.normalize_stage_id(stage_id if has_explicit_stage else GameData.current_selected_stage_id)
+	if not has_explicit_stage:
+		var selected_stage: Dictionary = GameData.stages.get(target_id, {})
+		if bool(selected_stage.get("cleared", false)):
+			var next_stage_id := GameData.get_next_stage_id(target_id)
+			if not next_stage_id.is_empty() and GameData.is_stage_unlocked(next_stage_id):
+				target_id = next_stage_id
 	SceneTransition.change_scene("res://scenes/ui/battle_prep_ui.tscn", _prepare_deploy.bind(target_id))
 
 

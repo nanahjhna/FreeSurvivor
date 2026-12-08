@@ -930,3 +930,10 @@
 - 결정: 빗나감·회피 계산은 유지하고 `MISS`·`PERFECT DODGE` 표시 호출은 제거했습니다. 사용자 지정 팝업은 항상 정상 수명주기를 시작하도록 보완했습니다.
 - 반영 파일: `scenes/player/player.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`.
 
+## 2026-12-08 — 스테이지 클리어 후 다음 스테이지 자동 선택
+
+- 요청 요약은 1스테이지를 끝낸 뒤 출격 준비 화면에 들어오면 2스테이지를 자동 선택하는 흐름입니다.
+- 결정: 명시적인 스테이지 ID 없이 출격 준비에 진입하고 현재 선택 스테이지가 클리어된 경우에만 다음 번호의 입장 가능한 스테이지를 기본 선택합니다. 실패·중도 귀환·재도전·명시적 선택은 기존 스테이지를 유지합니다.
+- 반영 파일: `scripts/game_manager.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Android 실기기에서 클리어 후 결과·캐릭터 선택·출격 준비 전환의 실제 화면 검증.
+

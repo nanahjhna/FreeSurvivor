@@ -2,23 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bp8n6noon0im"
-path="res://.godot/imported/monster02_2.png-cea29bd6b33ef4326cf3a18f96d0cedb.ctex"
+uid="uid://csx1rg1j5v6gc"
+path.s3tc="res://.godot/imported/boss01_Image_0.webp-d84827dc79f4ff3694af93290b59ed68.s3tc.ctex"
+path.etc2="res://.godot/imported/boss01_Image_0.webp-d84827dc79f4ff3694af93290b59ed68.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "2c017142a36dc7834205e2ce58d214ce"
+"md5": "ccd6170dbf62d9584273459795830f9d"
 }
 
 [deps]
 
-source_file="res://assets/monster/monster02/monster02_2.png"
-dest_files=["res://.godot/imported/monster02_2.png-cea29bd6b33ef4326cf3a18f96d0cedb.ctex"]
+source_file="res://assets/monster/boss01/boss01_Image_0.webp"
+dest_files=["res://.godot/imported/boss01_Image_0.webp-d84827dc79f4ff3694af93290b59ed68.s3tc.ctex", "res://.godot/imported/boss01_Image_0.webp-d84827dc79f4ff3694af93290b59ed68.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=1024
-detect_3d/compress_to=1
+process/size_limit=0
+detect_3d/compress_to=0

@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4gubcq1fiq10"
-path.s3tc="res://.godot/imported/monster02_3.png-41d8c566441536554b7ccd9cc3fa306b.s3tc.ctex"
-path.etc2="res://.godot/imported/monster02_3.png-41d8c566441536554b7ccd9cc3fa306b.etc2.ctex"
+uid="uid://oh06glnxe64r"
+path.s3tc="res://.godot/imported/monster01_optimized_Image_0.webp-a8e33dc29174cef7c7ab6c1c72bc3edc.s3tc.ctex"
+path.etc2="res://.godot/imported/monster01_optimized_Image_0.webp-a8e33dc29174cef7c7ab6c1c72bc3edc.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "43a6c615ae9d8b7bb33b7cda54705e57"
+"md5": "b1b6e357039ab3f2c3e233f1176e319b"
 }
 
 [deps]
 
-source_file="res://assets/monster/monster02/monster02_3.png"
-dest_files=["res://.godot/imported/monster02_3.png-41d8c566441536554b7ccd9cc3fa306b.s3tc.ctex", "res://.godot/imported/monster02_3.png-41d8c566441536554b7ccd9cc3fa306b.etc2.ctex"]
+source_file="res://assets/monster/monster01/monster01_optimized_Image_0.webp"
+dest_files=["res://.godot/imported/monster01_optimized_Image_0.webp-a8e33dc29174cef7c7ab6c1c72bc3edc.s3tc.ctex", "res://.godot/imported/monster01_optimized_Image_0.webp-a8e33dc29174cef7c7ab6c1c72bc3edc.etc2.ctex"]
 
 [params]
 
@@ -41,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=1024
+process/size_limit=0
 detect_3d/compress_to=0
