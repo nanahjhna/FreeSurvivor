@@ -10,7 +10,6 @@ const ZOOM_STEP := 10.0
 
 var player: Node3D = null
 var portal: Node3D = null
-var _village_pins: Dictionary = {}
 var _redraw_timer: float = 0.0
 var compact_display := false
 @onready var zoom_label: Label = $ZoomLabel
@@ -40,9 +39,6 @@ func _process(delta: float):
 	var stage := get_tree().current_scene
 	if stage == null:
 		return
-	if _village_pins.is_empty() and stage.has_method("get_village_landmarks"):
-		_village_pins = stage.call("get_village_landmarks")
-
 	if portal == null or not is_instance_valid(portal):
 		portal = stage.find_child("ReturnPortal", true, false)
 		if portal == null:
@@ -81,52 +77,10 @@ func _draw():
 	var p_pos = player.global_position
 	
 	# 2. Render Map Entities
-	if GameManager.current_location == GameManager.Location.LOBBY:
-		_draw_village_elements(center, radius, p_pos)
-	else:
-		_draw_battle_elements(center, radius, p_pos)
+	_draw_battle_elements(center, radius, p_pos)
 	
 	# 3. Draw Player Arrow in Center
 	_draw_player_arrow(center)
-
-func _draw_village_elements(center: Vector2, radius: float, p_pos: Vector3):
-	var scene := get_tree().current_scene
-	if scene and scene.has_method("get_auto_move_path"):
-		var route: PackedVector3Array = scene.call("get_auto_move_path")
-		for index in range(1, route.size()):
-			var first := _world_to_map(route[index - 1], p_pos, center, radius)
-			var last := _world_to_map(route[index], p_pos, center, radius)
-			if _inside_map(first) and _inside_map(last):
-				draw_line(first, last, UiStyle.AMBER, 2.0, true)
-	var colors := {
-		"fountain": Color(0.28, 0.72, 0.78),
-		"shop": Color(0.47, 0.77, 0.93),
-		"inn": Color(0.86, 0.52, 0.49),
-		"quest": Color(1.0, 0.81, 0.43),
-	}
-	for id in colors:
-		if not _village_pins.has(id):
-			continue
-		var pin := _world_to_map(_village_pins[id], p_pos, center, radius)
-		if not _inside_map(pin):
-			continue
-		if id == "fountain":
-			draw_circle(pin, 4.5, colors[id])
-		else:
-			draw_rect(Rect2(pin - Vector2(2.7, 2.7), Vector2(5.4, 5.4)), colors[id])
-	
-	# NPCs (Green/Cyan dots)
-	var npcs = get_tree().get_nodes_in_group("npcs")
-	for npc in npcs:
-		if is_instance_valid(npc):
-			var n_pos = _world_to_map(npc.global_position, p_pos, center, radius)
-			if _inside_map(n_pos):
-				draw_circle(n_pos, 2.8, Color(0.25, 0.9, 0.4, 0.9))
-	
-	if portal and is_instance_valid(portal):
-		var portal_map_pos := _world_to_map_clamped_square(portal.global_position, p_pos, center, radius - 6.0)
-		_draw_diamond(portal_map_pos, 7.0, UiStyle.AMBER)
-		_draw_diamond(portal_map_pos, 4.0, UiStyle.GOLD_BRIGHT)
 
 func _draw_battle_elements(center: Vector2, radius: float, p_pos: Vector3):
 	# Buff shrines use colored diamonds so they remain distinct from XP and enemies.

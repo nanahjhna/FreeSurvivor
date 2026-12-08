@@ -150,6 +150,7 @@ func _build_legacy_layout() -> void:
 	var report := VBoxContainer.new()
 	report.add_theme_constant_override("separation", 6)
 	briefing.add_child(report)
+	report.add_child(MobileChrome.section_label("입장 조건 · 목표 · 보상"))
 	objective = _briefing_row(report, "목표")
 	enemies = _briefing_row(report, "등장 적")
 	rewards = _briefing_row(report, "보상")
@@ -358,7 +359,7 @@ func _refresh_stage_buttons() -> void:
 			continue
 		var unlocked := GameData.is_stage_unlocked(stage_id)
 		button.button_pressed = stage_id == current_stage_id
-		if bool(button.get_meta("mobile_style", false)):
+		if (not not (button.get_meta("mobile_style", false))):
 			MobileChrome.apply_chip(button, stage_id == current_stage_id)
 		button.modulate = Color.WHITE if unlocked else Color(0.58, 0.58, 0.58, 1.0)
 		button.tooltip_text = (
@@ -500,7 +501,7 @@ func _refresh_play_coin_panel() -> void:
 		):
 			rewarded_ad_status_label.text = "광고를 준비하고 있습니다. 누르면 준비 후 자동으로 재생됩니다."
 		else:
-			rewarded_ad_status_label.text = "광고 완료 시 선택한 보상 지급 · 일일 제한 없음"
+			rewarded_ad_status_label.text = "광고 완료 시 선택 보상 지급 · 일일 제한 없음"
 	if start_button != null:
 		var stage_unlocked := GameData.is_stage_unlocked(current_stage_id)
 		start_button.disabled = (

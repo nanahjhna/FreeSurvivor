@@ -1,7 +1,7 @@
 extends Node
 
 ## Centralized one-shot sound effects.
-## Village and dungeon background music are intentionally not loaded here.
+## Background music is intentionally not loaded here.
 
 const SOUND_ROOT := "res://assets/audio/sfx/"
 
@@ -11,6 +11,7 @@ var _throttle_ms: Dictionary = {
 	"hit_light": 55,
 	"hit_heavy": 75,
 	"hit_crit": 110,
+	"enemy_death": 65,
 	"pickup": 45,
 }
 

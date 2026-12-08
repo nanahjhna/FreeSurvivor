@@ -17,9 +17,14 @@ const DAMAGE_NUMBER_SCENE: PackedScene = preload("res://scenes/effects/damage_nu
 const XP_GEM_SCENE: PackedScene = preload("res://scenes/effects/xp_gem.tscn")
 const HIT_BURST_SCENE: PackedScene = preload("res://scenes/effects/hit_burst.tscn")
 const HIT_BURSTS_PER_FRAME := 6
+const ANDROID_HIT_BURSTS_PER_FRAME := 3
+## Damage numbers are feedback only; cap their creation during dense area hits.
+const DAMAGE_NUMBERS_PER_FRAME := 10
 
 static var _hit_burst_frame := -1
 static var _hit_bursts_in_frame := 0
+static var _damage_number_frame := -1
+static var _damage_numbers_in_frame := 0
 
 var current_hp: float
 var target: Node3D = null
@@ -221,7 +226,8 @@ func _show_hit_burst(amount: float, is_crit: bool) -> void:
 	if frame != _hit_burst_frame:
 		_hit_burst_frame = frame
 		_hit_bursts_in_frame = 0
-	if _hit_bursts_in_frame >= HIT_BURSTS_PER_FRAME:
+	var frame_limit := ANDROID_HIT_BURSTS_PER_FRAME if OS.has_feature("android") else HIT_BURSTS_PER_FRAME
+	if _hit_bursts_in_frame >= frame_limit:
 		return
 	_hit_bursts_in_frame += 1
 	hit_burst_cooldown = 0.12
@@ -234,6 +240,13 @@ func _show_hit_burst(amount: float, is_crit: bool) -> void:
 func _show_damage_popup(amount: float, is_crit: bool = false):
 	if damage_popup_cooldown > 0.0:
 		return
+	var frame := Engine.get_process_frames()
+	if frame != _damage_number_frame:
+		_damage_number_frame = frame
+		_damage_numbers_in_frame = 0
+	if _damage_numbers_in_frame >= DAMAGE_NUMBERS_PER_FRAME:
+		return
+	_damage_numbers_in_frame += 1
 	damage_popup_cooldown = 0.10
 	var popup = DAMAGE_NUMBER_SCENE.instantiate()
 	get_tree().current_scene.add_child(popup)
@@ -261,7 +274,7 @@ func die():
 	# Add Kill count to GameManager
 	GameManager.add_kill()
 	var monster_definition := MonsterManager.get_definition(monster_id)
-	var is_boss := bool(monster_definition.get("is_boss", false))
+	var is_boss: bool = (not not (monster_definition.get("is_boss", false)))
 	var death_sfx := get_tree().root.get_node_or_null("SfxManager")
 	if death_sfx and death_sfx.has_method("play_3d"):
 		death_sfx.play_3d("boss_defeat" if is_boss else "enemy_death", global_position, -4.0)
@@ -281,7 +294,7 @@ func die():
 	if visual_root:
 		var tween = create_tween()
 		tween.set_parallel(true)
-		if bool(monster_definition.get("fall_on_death", true)):
+		if (not not (monster_definition.get("fall_on_death", true))):
 			tween.tween_property(visual_root, "rotation:x", PI * 0.5, 0.25)
 		tween.tween_property(visual_root, "scale", Vector3.ZERO, 0.2).set_delay(death_visual_duration - 0.2)
 		tween.set_parallel(false)
@@ -292,16 +305,22 @@ func die():
 func _spawn_xp_gem():
 	if XP_GEM_SCENE:
 		var monster_definition := MonsterManager.get_definition(monster_id)
-		var is_boss := bool(monster_definition.get("is_boss", false))
-		var gem := XP_GEM_SCENE.instantiate() as PickupGem
+		var is_boss: bool = (not not (monster_definition.get("is_boss", false)))
 		var boss_bonus := 1.0 + GameData.get_survival_bonus("boss_xp") if is_boss else 1.0
 		if is_boss:
 			boss_bonus *= float(get_meta("boss_reward_multiplier", 1.0))
 		boss_bonus *= float(get_meta("elite_reward_multiplier", 1.0))
-		gem.xp_value = int(round(xp_value * 8 * boss_bonus * GameManager.get_manual_landscape_reward_multiplier()))
-		gem.gold_reward = 0
-		gem.lifetime_seconds = 45.0
-		_place_pickup(gem, Vector3(0.0, 0.5, 0.0))
+		var amount := roundi(xp_value * 8 * boss_bonus * GameManager.get_manual_landscape_reward_multiplier())
+		var offset := Vector3(0.0, 0.5, 0.0)
+		var stage := get_tree().current_scene
+		var pickup_field := stage.get_node_or_null("XpPickupField") as XpPickupField
+		if pickup_field != null:
+			pickup_field.drop_xp(global_position + offset, amount)
+		else:
+			var gem := XP_GEM_SCENE.instantiate() as PickupGem
+			gem.xp_value = amount
+			gem.lifetime_seconds = XpPickupField.PICKUP_LIFETIME
+			_place_pickup(gem, offset)
 		if is_boss:
 			_spawn_recovery_pickup()
 

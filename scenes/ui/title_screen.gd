@@ -317,7 +317,7 @@ func _maybe_show_daily_login_reward() -> void:
 	if not is_instance_valid(GameData):
 		return
 	var info: Dictionary = GameData.get_daily_login_reward_info()
-	if not bool(info.get("claimable", false)):
+	if not (not not (info.get("claimable", false))):
 		return
 	_build_daily_login_popup(info)
 	_layout()
@@ -429,7 +429,7 @@ func _on_daily_login_claim_pressed() -> void:
 		return
 	daily_login_claim_button.disabled = true
 	var result: Dictionary = GameData.claim_daily_login_reward()
-	if bool(result.get("success", false)):
+	if (not not (result.get("success", false))):
 		var diamonds := int(result.get("diamonds_granted", 0))
 		var coins := int(result.get("play_coins_granted", 0))
 		daily_login_status_label.text = "수령 완료! 다이아 +%d, 플레이 코인 +%d" % [diamonds, coins]

@@ -14,6 +14,7 @@ var _input_mode_option: OptionButton
 var _key_list: VBoxContainer
 var _advanced_box: VBoxContainer
 var _advanced_button: Button
+var _advanced_hint: Label
 var _portrait_layout := false
 var _awaiting_action: String = ""
 var _awaiting_button: Button = null
@@ -117,10 +118,16 @@ func _ready():
 	get_viewport().size_changed.connect(_fit_panel)
 	_fit_panel()
 	_set_advanced_open(false)
-	_advanced_button.visible = portrait
+	_advanced_button.visible = false
 	_advanced_button.disabled = true
-	_advanced_button.text = "조작 설정 (비활성)"
-	_advanced_button.tooltip_text = "현재 버전에서는 조작 설정을 변경할 수 없습니다."
+	_advanced_button.text = "조작 설정"
+	_advanced_button.tooltip_text = "가로 모드 수동 전투에서 지원합니다."
+	_advanced_hint = UiStyle.make_label("조작 설정은 가로 모드 수동 전투에서 지원됩니다.", 13, UiStyle.MUTED)
+	_advanced_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_advanced_hint.visible = portrait
+	content_box.add_child(_advanced_hint)
+	content_box.move_child(_advanced_hint, _advanced_button.get_index())
+	_advanced_button.visible = false
 	_refresh_hud_layout_controls()
 	GameActions.bindings_changed.connect(_refresh_key_list)
 	GameActions.input_mode_changed.connect(_refresh_input_mode)
@@ -402,8 +409,7 @@ func _refresh_camera_controls():
 	var player := _get_camera_player()
 	if _camera_box == null:
 		return
-	# The village uses its own shoulder camera; these controls apply to stages.
-	_camera_box.visible = player != null and GameManager.current_location != GameManager.Location.LOBBY
+	_camera_box.visible = player != null
 	if player == null:
 		return
 	_camera_mode_option.select(1 if GameData.camera_view_mode == "shoulder" else 0)
@@ -455,13 +461,6 @@ func _apply_camera_settings():
 	var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 	if camera == null:
 		return
-	if GameManager.current_location == GameManager.Location.LOBBY:
-		camera.set("quarter_view_enabled", false)
-		camera.set("back_view_enabled", false)
-		camera.set("first_person_enabled", true)
-		camera.set("first_person_fov", 72.0)
-		camera.call("snap_to_target")
-		return
 	var shoulder_view := GameData.camera_view_mode == "shoulder"
 	if shoulder_view:
 		GameData.camera_shoulder_elevation_degrees = _camera_angle_slider.value
@@ -473,7 +472,6 @@ func _apply_camera_settings():
 		GameData.camera_distance = _camera_distance_slider.value
 	camera.set("quarter_view_enabled", not shoulder_view)
 	camera.set("back_view_enabled", shoulder_view)
-	camera.set("first_person_enabled", false)
 	camera.set("quarter_elevation_degrees", GameData.camera_elevation_degrees)
 	camera.set("quarter_azimuth_degrees", GameData.camera_azimuth_degrees)
 	camera.set("quarter_distance", GameData.camera_distance)

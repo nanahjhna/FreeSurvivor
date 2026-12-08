@@ -86,7 +86,7 @@ static func _skill_application_summary(upgrade_data: Dictionary) -> String:
 	return ""
 
 static func _damage_card_applies(stat: String, meta: Dictionary) -> bool:
-	var uses_magic := bool(meta.get("uses_magic_power", false))
+	var uses_magic: bool = (not not (meta.get("uses_magic_power", false)))
 	if stat == "physical_damage":
 		return not uses_magic
 	if stat == "magic_damage":
@@ -99,7 +99,7 @@ static func _damage_card_applies(stat: String, meta: Dictionary) -> bool:
 
 static func _preview_skill_damage(skill_id: String, meta: Dictionary, bonus_stat: String, bonus_value: float) -> float:
 	var stats := GameData.get_character_stat_manager(GameData.get_leader_id())
-	var uses_magic := bool(meta.get("uses_magic_power", false))
+	var uses_magic: bool = (not not (meta.get("uses_magic_power", false)))
 	var power := stats.mag_atk() if uses_magic else stats.phys_atk()
 	power *= GameData.attack_damage_mult
 	var level := int(GameData.skill_levels.get(skill_id, 1))
@@ -139,7 +139,7 @@ static func _preview_skill_range(meta: Dictionary, bonus_stat: String, bonus_val
 	var damage_bonus := GameData.get_survival_bonus("damage")
 	damage_bonus += GameData.get_survival_bonus("damage_reckless")
 	damage_bonus += GameData.get_survival_bonus("skill_damage")
-	var uses_magic := bool(meta.get("uses_magic_power", false))
+	var uses_magic: bool = (not not (meta.get("uses_magic_power", false)))
 	damage_bonus += GameData.get_survival_bonus("magic_damage") if uses_magic else GameData.get_survival_bonus("physical_damage")
 	if str(meta.get("bonus_type", "")) == "fire":
 		damage_bonus += GameData.get_survival_bonus("fire_damage")

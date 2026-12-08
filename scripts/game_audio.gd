@@ -44,14 +44,19 @@ func play_xp_pickup_feedback() -> void:
 	var now := Time.get_ticks_msec()
 	if now - _last_xp_pickup_ms < XP_PICKUP_THROTTLE_MS:
 		return
-	if is_instance_valid(_xp_pickup_player) and _xp_pickup_player.playing:
+	if _xp_pickup_player != null and _xp_pickup_player.playing:
 		return
 	_last_xp_pickup_ms = now
-	_xp_pickup_player = _play_one_shot(XP_PICKUP_SOUND, XP_PICKUP_VOLUME_DB)
-	_xp_pickup_player.finished.connect(_on_xp_pickup_finished.bind(_xp_pickup_player))
+	if _xp_pickup_player == null:
+		_xp_pickup_player = AudioStreamPlayer.new()
+		_xp_pickup_player.stream = XP_PICKUP_SOUND
+		_xp_pickup_player.volume_db = XP_PICKUP_VOLUME_DB
+		_xp_pickup_player.bus = "SFX"
+		add_child(_xp_pickup_player)
+	_xp_pickup_player.play()
 
 
-func _play_one_shot(stream: AudioStream, volume_db: float) -> AudioStreamPlayer:
+func _play_one_shot(stream: AudioStream, volume_db: float) -> void:
 	var player := AudioStreamPlayer.new()
 	player.stream = stream
 	player.volume_db = volume_db
@@ -59,9 +64,3 @@ func _play_one_shot(stream: AudioStream, volume_db: float) -> AudioStreamPlayer:
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
-	return player
-
-
-func _on_xp_pickup_finished(player: AudioStreamPlayer) -> void:
-	if _xp_pickup_player == player:
-		_xp_pickup_player = null

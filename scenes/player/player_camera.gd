@@ -29,13 +29,6 @@ extends Camera3D
 @export_range(4.0, 12.0, 0.1) var max_back_distance: float = 8.0
 @export_range(50.0, 80.0, 1.0) var back_view_fov: float = 60.0
 
-# First-person mode remains available for future scenes. The village and
-# optional combat shoulder view use the close tracking rig.
-@export var first_person_enabled: bool = false
-@export_range(1.2, 2.6, 0.05) var first_person_eye_height: float = 2.15
-@export_range(0.0, 0.8, 0.025) var first_person_forward_offset: float = 0.32
-@export_range(60.0, 90.0, 1.0) var first_person_fov: float = 72.0
-
 @export_flags_3d_physics var camera_collision_mask: int = 32
 @export_range(0.05, 1.0, 0.05) var collision_margin: float = 0.3
 @export_range(0.5, 4.0, 0.1) var zoom_step: float = 1.0
@@ -83,14 +76,7 @@ func _ready() -> void:
 
 func _configure_rig() -> void:
 	_rig_mode = _current_rig_mode()
-	if first_person_enabled:
-		top_level = false
-		_camera_pivot.top_level = true
-		transform = Transform3D.IDENTITY
-		_spring_arm.collision_mask = camera_collision_mask
-		_spring_arm.spring_length = 0.0
-		fov = first_person_fov
-	elif back_view_enabled:
+	if back_view_enabled:
 		top_level = false
 		_camera_pivot.top_level = true
 		transform = Transform3D.IDENTITY
@@ -117,8 +103,6 @@ func _configure_rig() -> void:
 
 
 func _current_rig_mode() -> String:
-	if first_person_enabled:
-		return "first_person"
 	if back_view_enabled:
 		return "back_view"
 	if quarter_view_enabled:
@@ -134,15 +118,7 @@ func snap_to_target() -> void:
 	_smoothed_focus = follow_target.global_position
 	_target_quarter_distance = quarter_distance
 	_target_back_distance = back_distance
-	if first_person_enabled:
-		_camera_yaw = _player_yaw()
-		_back_idle_time = 0.0
-		_camera_pivot.rotation = Vector3(0.0, _camera_yaw, 0.0)
-		_camera_pivot.global_position = _first_person_position(_smoothed_focus)
-		_spring_arm.spring_length = 0.0
-		rotation = Vector3.ZERO
-		fov = first_person_fov
-	elif back_view_enabled:
+	if back_view_enabled:
 		_camera_yaw = _player_yaw() + deg_to_rad(back_yaw_offset_degrees)
 		_back_idle_time = 0.0
 		_apply_back_rotation()
@@ -271,9 +247,6 @@ func get_movement_right() -> Vector3:
 func is_movement_input_locked() -> bool:
 	if not back_view_enabled:
 		return false
-	# Tracking recentering should not interrupt movement in a stage.
-	if GameManager.current_location == GameManager.Location.LOBBY:
-		return false
 	return _orbit_mouse_active or _orbit_touch_id >= 0
 
 
@@ -286,11 +259,6 @@ func _pivot_target_position(focus: Vector3, arm_distance: float) -> Vector3:
 	var elevation: float = deg_to_rad(back_elevation_degrees)
 	var camera_height: float = back_look_height + arm_distance * tan(elevation)
 	return focus + Vector3.UP * camera_height + _player_forward() * back_look_ahead
-
-
-func _first_person_position(focus: Vector3) -> Vector3:
-	var camera_forward := Vector3(sin(_camera_yaw), 0.0, cos(_camera_yaw))
-	return focus + Vector3.UP * first_person_eye_height + camera_forward * first_person_forward_offset
 
 
 func _apply_back_rotation() -> void:
@@ -313,15 +281,6 @@ func _physics_process(delta: float) -> void:
 	var position_weight: float = 1.0 - exp(-follow_smoothness * delta)
 	_smoothed_focus = _smoothed_focus.lerp(follow_target.global_position, position_weight)
 	if _update_view_transition(delta):
-		_apply_shake(delta)
-		return
-	if first_person_enabled:
-		_update_back_yaw(delta, 0.0)
-		_camera_pivot.rotation = Vector3(0.0, _camera_yaw, 0.0)
-		_camera_pivot.global_position = _first_person_position(_smoothed_focus)
-		_spring_arm.spring_length = 0.0
-		rotation = Vector3.ZERO
-		fov = first_person_fov
 		_apply_shake(delta)
 		return
 	if back_view_enabled:
@@ -366,7 +325,7 @@ func _update_back_yaw(delta: float, yaw_offset_degrees: float) -> void:
 		return
 	var has_move_input := false
 	if follow_target.has_method("has_camera_move_input"):
-		has_move_input = bool(follow_target.call("has_camera_move_input"))
+		has_move_input = (not not (follow_target.call("has_camera_move_input")))
 	if has_move_input:
 		_back_idle_time = 0.0
 		_movement_input_locked = _rotate_back_yaw(delta, yaw_offset_degrees)
@@ -411,8 +370,6 @@ func reset_zoom() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if first_person_enabled:
-		return
 	if event is InputEventScreenTouch and back_view_enabled:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:

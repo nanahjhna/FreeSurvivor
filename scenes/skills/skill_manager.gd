@@ -59,13 +59,13 @@ var _ultimate_cast_count: int = 0
 const AUTO_BATTLE_INTERVAL := 0.10
 const MANUAL_INPUT_GRACE_SECONDS := 0.15
 const AUTO_QUEUE_LIFETIME_SECONDS := 1.0
-## R is the charged ultimate slot and auto-casts as soon as the gauge is full.
+## R is the charged ultimate slot. Auto-casting also requires a useful combat condition.
 const ULTIMATE_SLOT := "r"
 const ULTIMATE_CHARGE_MAX := 100.0
 const ULTIMATE_CHARGE_PER_SECOND := 2.0
 const ULTIMATE_CHARGE_PER_KILL := 10.0
-## 0 means R has no nearby-enemy requirement; a full gauge is the only gate.
-const ULTIMATE_AUTO_MIN_TARGETS := 0
+const ULTIMATE_AUTO_MIN_TARGETS := 3
+const ULTIMATE_EMERGENCY_HP_RATIO := 0.35
 const ENEMY_SCAN_INTERVAL := 0.10
 const BASE_SKILL_RANGE_MULTIPLIER := 1.15
 ## Damage augments also make the impact volume read larger in combat.
@@ -193,14 +193,28 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 	if cast_type != "heal" and str(meta.get("effect_scene", "")).is_empty():
 		push_warning("스킬 효과 씬이 등록되지 않았습니다: %s" % ability_id)
 		return CastResult.FAILED
+	if is_automatic:
+		# Automatic casts are checked again after queue delay. Manual casts keep
+		# their existing behavior and intentionally bypass these safety gates.
+		if skill_key == ULTIMATE_SLOT:
+			if not _can_auto_cast_ultimate(meta):
+				_debug_log("R: AUTO_GATE_BLOCKED")
+				return CastResult.INSUFFICIENT_TARGETS
+		elif _is_area_skill(meta):
+			if not _can_auto_cast_area_skill(skill_key, meta):
+				return CastResult.INSUFFICIENT_TARGETS
+		elif cast_type not in ["heal", "buff", "passive"]:
+			var live_target := _get_auto_attack_target(target, _get_skill_effect_range(meta))
+			if live_target == null:
+				return CastResult.OUT_OF_RANGE
+			target = live_target
 	if player.is_skill_animation_busy():
 		var priority := _get_cast_priority(skill_key, meta, is_automatic)
 		if _register_skill_queue(skill_key, is_automatic, priority) >= 0:
 			return CastResult.QUEUED
 		return CastResult.BUSY
 	if skill_key == ULTIMATE_SLOT:
-		# Refresh the informational target count for the HUD. R no longer waits
-		# for a minimum number of enemies; a full gauge is enough to fire.
+		# Refresh the informational target count for the HUD after the final gate.
 		var ultimate_reach := _get_skill_effect_range(meta)
 		var live_targets := _count_live_nearby_enemies(ultimate_reach)
 		_ultimate_target_count_cache = live_targets
@@ -300,7 +314,7 @@ func _get_skill_attack_power(definition: Dictionary) -> float:
 	var stats := player.get("stat_manager") as StatManager
 	if stats == null:
 		return float(player.get("base_attack_damage"))
-	if bool(definition.get("uses_magic_power", false)):
+	if (not not (definition.get("uses_magic_power", false))):
 		return stats.mag_atk()
 	return stats.phys_atk()
 
@@ -326,7 +340,7 @@ func _get_skill_damage_bonus(definition: Dictionary) -> float:
 	var bonus := GameData.get_survival_bonus("damage")
 	bonus += GameData.get_survival_bonus("damage_reckless")
 	bonus += GameData.get_survival_bonus("skill_damage")
-	var uses_magic := bool(definition.get("uses_magic_power", false))
+	var uses_magic: bool = (not not (definition.get("uses_magic_power", false)))
 	bonus += GameData.get_survival_bonus("magic_damage") if uses_magic else GameData.get_survival_bonus("physical_damage")
 	if str(definition.get("bonus_type", "")) == "fire":
 		bonus += GameData.get_survival_bonus("fire_damage")
@@ -504,7 +518,7 @@ func set_skill_auto_enabled(skill_key: String, enabled: bool) -> void:
 func toggle_skill_auto(skill_key: String) -> bool:
 	if not skill_auto_enabled.has(skill_key) or skill_key == ULTIMATE_SLOT:
 		return false
-	var enabled := not bool(skill_auto_enabled[skill_key])
+	var enabled: bool = not (not not (skill_auto_enabled[skill_key]))
 	set_skill_auto_enabled(skill_key, enabled)
 	UiFeedback.show_info("%s 자동 사용 %s" % [skill_key.to_upper(), "ON" if enabled else "OFF"])
 	return enabled
@@ -512,7 +526,7 @@ func toggle_skill_auto(skill_key: String) -> bool:
 func is_skill_auto_enabled(skill_key: String) -> bool:
 	if skill_key == ULTIMATE_SLOT:
 		return true
-	return bool(skill_auto_enabled.get(skill_key, true))
+	return (not not (skill_auto_enabled.get(skill_key, true)))
 
 
 func get_ultimate_charge() -> float:
@@ -539,7 +553,7 @@ func _run_auto_battle(delta: float):
 		return
 	# A queued R must be dropped as soon as its live conditions no longer hold,
 	# even while the current animation is still running.
-	if _queued_skill_is_auto and _queued_skill_key == ULTIMATE_SLOT and not is_ultimate_ready():
+	if _queued_skill_is_auto and _queued_skill_key == ULTIMATE_SLOT and not _is_ultimate_auto_ready():
 		_debug_log("QUEUE_CANCELLED: R (CONDITIONS_LOST)")
 		_clear_skill_queue()
 		return
@@ -595,11 +609,11 @@ func _select_best_auto_candidate() -> Dictionary:
 		elif key == ULTIMATE_SLOT:
 			if ultimate_charge < ULTIMATE_CHARGE_MAX - 0.001:
 				continue
-			# R fires immediately on a full gauge; the nearby count is only
-			# informational for the HUD now.
-			nearby_count = _count_nearby_enemies(reach)
-			_ultimate_target_count_cache = nearby_count
-			_ultimate_target_count_cached_at = Time.get_ticks_msec()
+			if not _can_auto_cast_ultimate(meta):
+				continue
+			# _can_auto_cast_ultimate() already counted the current snapshot.
+			# Reusing it avoids a second full enemy scan for the same candidate.
+			nearby_count = _ultimate_target_count_cache
 			priority = CastPriority.ULTIMATE
 		else:
 			if not has_target:
@@ -607,9 +621,11 @@ func _select_best_auto_candidate() -> Dictionary:
 			if distance > reach:
 				continue
 			if _is_area_skill(meta):
-				nearby_count = _count_nearby_enemies(reach, ULTIMATE_AUTO_MIN_TARGETS)
-				var minimum_targets := maxi(1, int(meta.get("auto_min_targets", 2)))
-				if nearby_count < minimum_targets:
+				nearby_count = _count_live_nearby_enemies(reach)
+				var minimum_targets := _get_auto_area_min_targets(key, meta)
+				var boss_nearby := _has_boss_nearby(reach)
+				var emergency_defense := hp_ratio <= ULTIMATE_EMERGENCY_HP_RATIO and nearby_count >= 1
+				if nearby_count < minimum_targets and not boss_nearby and not emergency_defense:
 					continue
 		var score := _get_auto_skill_score(key, meta, distance, reach, nearby_count)
 		var candidate := {"key": key, "priority": priority, "score": score}
@@ -656,6 +672,105 @@ func _get_auto_skill_score(key: String, meta: Dictionary, distance: float, reach
 func _is_area_skill(meta: Dictionary) -> bool:
 	return str(meta.get("bonus_type", "")) == "area" or str(meta.get("cast_type", "")) in ["spin", "burst", "flame"]
 
+
+func _get_auto_area_min_targets(skill_key: String, meta: Dictionary) -> int:
+	# An explicit skill value wins. Otherwise long cooldown area skills use a
+	# more conservative default so they are not spent on a small pack.
+	if meta.has("auto_min_targets"):
+		return maxi(1, int(meta.get("auto_min_targets", 2)))
+	if get_max_cooldown(skill_key) >= 8.0:
+		return 3
+	return 2
+
+
+func _can_auto_cast_area_skill(skill_key: String, meta: Dictionary) -> bool:
+	if player == null or not is_instance_valid(player) or player.is_dead:
+		return false
+	var reach := _get_skill_effect_range(meta)
+	var nearby_count := _count_live_nearby_enemies(reach)
+	var minimum_targets := _get_auto_area_min_targets(skill_key, meta)
+	if nearby_count >= minimum_targets:
+		return true
+	if _has_boss_nearby(reach):
+		return true
+	var hp_ratio := float(player.current_hp) / maxf(1.0, float(player.max_hp))
+	return hp_ratio <= ULTIMATE_EMERGENCY_HP_RATIO and nearby_count >= 1
+
+
+func _can_auto_cast_ultimate(meta: Dictionary) -> bool:
+	if meta.is_empty() or player == null or not is_instance_valid(player) or player.is_dead:
+		return false
+	var reach := _get_skill_effect_range(meta)
+	var nearby_count := _count_live_nearby_enemies(reach)
+	_ultimate_target_count_cache = nearby_count
+	_ultimate_target_count_cached_at = Time.get_ticks_msec()
+	if _has_boss_nearby(reach):
+		return true
+	if nearby_count >= ULTIMATE_AUTO_MIN_TARGETS:
+		return true
+	var hp_ratio := float(player.current_hp) / maxf(1.0, float(player.max_hp))
+	return hp_ratio <= ULTIMATE_EMERGENCY_HP_RATIO and nearby_count >= 1
+
+
+func _is_ultimate_auto_ready() -> bool:
+	if not is_ultimate_ready():
+		return false
+	var meta: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(ULTIMATE_SLOT), {})
+	return not meta.is_empty() and _can_auto_cast_ultimate(meta)
+
+
+func _get_auto_attack_target(target: Node3D, reach: float) -> Node3D:
+	if player == null or not is_instance_valid(player):
+		return null
+	var max_range := reach * 1.05
+	if is_instance_valid(target) and not _is_enemy_dead(target):
+		if player.global_position.distance_to(target.global_position) <= max_range:
+			return target
+	var nearest := _nearest_enemy(max_range)
+	if is_instance_valid(nearest) and not _is_enemy_dead(nearest):
+		return nearest
+	return null
+
+
+func _is_enemy_boss(enemy: Node) -> bool:
+	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+		return false
+	var direct_boss: Variant = enemy.get("is_boss")
+	if (not not (direct_boss)):
+		return true
+	if enemy.is_in_group("boss") or enemy.is_in_group("bosses"):
+		return true
+	var definition_value: Variant = enemy.get("monster_definition")
+	if definition_value is Dictionary and (not not (definition_value.get("is_boss", false))):
+		return true
+	if definition_value is Resource and (not not ((definition_value as Resource).get("is_boss"))):
+		return true
+	var monster_id: Variant = enemy.get("monster_id")
+	if monster_id == null:
+		return false
+	var monster_definition: Dictionary = MonsterManager.get_definition(str(monster_id))
+	return (not not (monster_definition.get("is_boss", false)))
+
+
+func _has_boss_nearby(radius: float) -> bool:
+	if player == null or not is_instance_valid(player):
+		return false
+	var origin := player.global_position
+	var radius_squared := radius * radius
+	for enemy in _enemy_snapshot:
+		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or not enemy is Node3D:
+			continue
+		if _is_enemy_dead(enemy) or not _is_enemy_boss(enemy):
+			continue
+		var enemy_position := (enemy as Node3D).global_position
+		if absf(enemy_position.y - origin.y) > 2.0:
+			continue
+		var dx := enemy_position.x - origin.x
+		var dz := enemy_position.z - origin.z
+		if dx * dx + dz * dz <= radius_squared:
+			return true
+	return false
+
 func _count_nearby_enemies(radius: float, limit: int = 0) -> int:
 	return _count_enemies_in_radius(_enemy_snapshot, radius, limit)
 
@@ -663,7 +778,9 @@ func _count_nearby_enemies(radius: float, limit: int = 0) -> int:
 func _count_live_nearby_enemies(radius: float, limit: int = 0) -> int:
 	if player == null or not is_instance_valid(player):
 		return 0
-	return _count_enemies_in_radius(get_tree().get_nodes_in_group("enemies"), radius, limit)
+	# The snapshot is refreshed at ENEMY_SCAN_INTERVAL and is also used by
+	# automatic targeting. Keep all automatic checks on the same bounded scan.
+	return _count_enemies_in_radius(_enemy_snapshot, radius, limit)
 
 
 func _is_enemy_dead(enemy: Node) -> bool:
@@ -682,16 +799,11 @@ func _count_enemies_in_radius(enemies: Array, radius: float, limit: int = 0) -> 
 	var count := 0
 	var radius_squared := radius * radius
 	var origin := player.global_position
-	var seen: Dictionary = {}
 	for enemy in enemies:
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
 			continue
 		if _is_enemy_dead(enemy):
 			continue
-		var enemy_id: int = enemy.get_instance_id()
-		if seen.has(enemy_id):
-			continue
-		seen[enemy_id] = true
 		var enemy_position: Vector3 = enemy.global_position
 		# Area impacts are horizontal 360-degree cylinders. Ignore targets that
 		# are vertically separated far beyond the impact volume, then compare
@@ -792,7 +904,7 @@ func get_ultimate_status() -> Dictionary:
 	var target_count := get_ultimate_target_count() if unlocked else 0
 	var cooldown := float(cooldowns.get(ULTIMATE_SLOT, 0.0))
 	var playing := GameManager.current_location == GameManager.Location.BATTLE and GameManager.current_state == GameManager.GameState.PLAYING
-	var player_alive: bool = player != null and is_instance_valid(player) and not bool(player.is_dead)
+	var player_alive: bool = player != null and is_instance_valid(player) and not (not not (player.is_dead))
 	var ready: bool = auto_battle_enabled and player_alive and playing and unlocked and cooldown <= 0.0 and ultimate_charge >= ULTIMATE_CHARGE_MAX - 0.001
 	return {
 		"charge": ultimate_charge,
@@ -801,6 +913,7 @@ func get_ultimate_status() -> Dictionary:
 		"target_count": target_count,
 		"required_targets": ULTIMATE_AUTO_MIN_TARGETS,
 		"ready": ready,
+		"auto_cast_ready": _is_ultimate_auto_ready(),
 		"cooldown": cooldown,
 		"queued": _queued_skill_key == ULTIMATE_SLOT,
 		"auto_enabled": auto_battle_enabled,
@@ -847,6 +960,10 @@ func _on_location_changed(_new_location) -> void:
 
 func _process_queued_skill() -> bool:
 	if _queued_skill_key.is_empty():
+		return false
+	if _queued_skill_is_auto and _queued_skill_key == ULTIMATE_SLOT and not _is_ultimate_auto_ready():
+		_debug_log("QUEUE_CANCELLED: R (CONDITIONS_LOST)")
+		_clear_skill_queue()
 		return false
 	if player.is_skill_animation_busy():
 		return false
@@ -931,7 +1048,7 @@ func _get_survival_skill_multiplier(skill_id: String = "", definition: Dictionar
 	var multiplier := 1.0 + GameData.get_survival_bonus("damage") + GameData.get_survival_bonus("damage_reckless") + GameData.get_survival_bonus("skill_damage")
 	var skill_meta: Dictionary = definition if not definition.is_empty() else GameData.skill_meta.get(skill_id, {})
 	var bonus_type := str(skill_meta.get("bonus_type", ""))
-	if bool(skill_meta.get("uses_magic_power", false)):
+	if (not not (skill_meta.get("uses_magic_power", false))):
 		multiplier += GameData.get_survival_bonus("magic_damage")
 	else:
 		multiplier += GameData.get_survival_bonus("physical_damage")

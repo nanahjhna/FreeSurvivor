@@ -5,11 +5,28 @@ signal transition_completed(target_path: String, succeeded: bool)
 const FADE_OUT_DURATION := 0.18
 const FADE_IN_DURATION := 0.20
 const LOAD_TIMEOUT_MSEC := 45000
+const LOADING_TIPS := [
+	"가로 모드 수동 전투에서는 보상 보너스가 적용됩니다.",
+	"자동 전투 중에도 스킬 자동 사용을 슬롯별로 켜고 끌 수 있어요.",
+	"보스 처치 후에는 귀환과 계속 도전을 상황에 맞게 선택하세요.",
+	"성소 버프를 활용하면 전투를 더 안정적으로 진행할 수 있습니다.",
+	"영웅 강화는 광고 시청 또는 골드 구매로 레벨을 올릴 수 있어요.",
+	"골드 구매 비용은 영웅 레벨이 오를수록 증가합니다.",
+	"HP가 낮을 때는 회복 스킬을 우선 사용하는 것이 안전합니다.",
+	"강한 적이 몰릴 때는 범위 스킬 타이밍이 중요합니다.",
+	"궁극기(R)는 게이지가 가득 차면 사용할 수 있습니다.",
+	"위험할 때는 무리해서 계속 도전하기보다 귀환도 좋은 선택입니다.",
+	"보스를 연속으로 처치하면 다음 보상 배율이 올라갑니다.",
+	"던전 입장에 필요한 플레이 코인은 시간이 지나면 회복됩니다.",
+	"전투 중 미니맵으로 주변 상황을 자주 확인해 보세요."
+]
 
 var color_rect: ColorRect
 var loading_center: CenterContainer
 var loading_label: Label
 var loading_bar: ProgressBar
+var loading_tip_title_label: Label
+var loading_tip_label: Label
 var is_transitioning: bool = false
 var _unfinished_loads: Dictionary = {}
 var _prepared_shared_resources: Dictionary = {}
@@ -33,7 +50,7 @@ func _ready() -> void:
 	add_child(loading_center)
 
 	var loading_box := VBoxContainer.new()
-	loading_box.custom_minimum_size = Vector2(260, 0)
+	loading_box.custom_minimum_size = Vector2(320, 0)
 	loading_box.add_theme_constant_override("separation", 12)
 	loading_center.add_child(loading_box)
 
@@ -45,10 +62,26 @@ func _ready() -> void:
 	loading_box.add_child(loading_label)
 
 	loading_bar = ProgressBar.new()
-	loading_bar.custom_minimum_size = Vector2(260, 12)
+	loading_bar.custom_minimum_size = Vector2(320, 12)
 	loading_bar.show_percentage = false
 	loading_bar.max_value = 100.0
 	loading_box.add_child(loading_bar)
+
+	loading_tip_title_label = Label.new()
+	loading_tip_title_label.text = "TIP"
+	loading_tip_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading_tip_title_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42, 0.95))
+	loading_tip_title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14))
+	loading_box.add_child(loading_tip_title_label)
+
+	loading_tip_label = Label.new()
+	loading_tip_label.text = ""
+	loading_tip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	loading_tip_label.custom_minimum_size = Vector2(320, 0)
+	loading_tip_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.86))
+	loading_tip_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
+	loading_box.add_child(loading_tip_label)
 	set_process(false)
 
 func _input(_event: InputEvent) -> void:
@@ -76,6 +109,7 @@ func change_scene(target_path: String, before_scene_ready: Callable = Callable()
 	color_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	loading_center.visible = true
 	loading_bar.value = 0.0
+	_set_loading_tip(_pick_loading_tip())
 	_set_loading_step(0.0, "화면 불러오는 중…")
 
 	var tree := get_tree()
@@ -167,6 +201,15 @@ func _show_loading_step(progress: float, caption: String) -> void:
 	# process_frame fires before drawing. Give the new caption a rendered frame.
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+func _pick_loading_tip() -> String:
+	if LOADING_TIPS.is_empty():
+		return "잠시만 기다려 주세요."
+	return str(LOADING_TIPS[randi() % LOADING_TIPS.size()])
+
+func _set_loading_tip(text: String) -> void:
+	if loading_tip_label:
+		loading_tip_label.text = text
 
 func _finish_transition() -> void:
 	loading_center.hide()

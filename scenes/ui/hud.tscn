@@ -136,11 +136,12 @@ vertical_alignment = 1
 
 [node name="ExpRow" type="HBoxContainer" parent="TopLeft/Bars"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 8
 
 [node name="ExpLabel" type="Label" parent="TopLeft/Bars/ExpRow"]
+custom_minimum_size = Vector2(48, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 18
 text = "EXP"
 vertical_alignment = 1
 

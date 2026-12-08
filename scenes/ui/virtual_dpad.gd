@@ -14,7 +14,7 @@ var _floating_mode: bool = false
 var _touch_bounds: Rect2 = Rect2()
 const TOUCH_UI_PADDING := 6.0
 var reserved_bottom := 108.0
-var use_combat_layout := false
+var use_combat_layout := true
 var _landscape_layout := false
 var _landscape_center := Vector2.ZERO
 var _rest_position := Vector2.ZERO
@@ -143,10 +143,6 @@ func _can_start_touch(viewport_position: Vector2) -> bool:
 			if viewport_position.x >= screen.x * 0.45 or viewport_position.y < screen.y * 0.45:
 				return false
 		return _base_contains(viewport_position)
-	if not use_combat_layout:
-		# In the village the whole safe screen is a movement surface. The stick
-		# follows the initial touch, so it can also be created on the right side.
-		return _touch_bounds.has_point(viewport_position)
 	return _combat_touch_footprint_is_clear(viewport_position)
 
 func _gameplay_input_enabled() -> bool:

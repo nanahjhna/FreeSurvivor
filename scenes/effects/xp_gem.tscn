@@ -18,6 +18,7 @@ roughness = 0.2
 [node name="XPGem" type="Area3D"]
 collision_layer = 16
 collision_mask = 1
+monitorable = false
 script = ExtResource("1_script")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]

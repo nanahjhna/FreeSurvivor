@@ -1,6 +1,8 @@
 extends Area3D
 class_name PickupGem
 
+signal reward_collected()
+
 const MAGNET_CHECK_INTERVAL := 0.12
 const MAGNET_HEIGHT_OFFSET := Vector3(0.0, 0.55, 0.0)
 const ITEM_MODEL_ROOT := "res://assets/MadeByJawns_ItchIO_GameItems_v1_0_1/fbx/"
@@ -11,6 +13,9 @@ const ITEM_MODEL_PATHS := {
 	"FirstAid": ITEM_MODEL_ROOT + "MadeByJawns_ItchIO_GameItems_v1_0_1_FirstAid.fbx",
 	"Meat": ITEM_MODEL_ROOT + "MadeByJawns_ItchIO_GameItems_v1_0_1_Meat.fbx",
 }
+static var _xp_meshes: Array[Dictionary] = []
+static var _xp_material: StandardMaterial3D
+
 @export var xp_value: int = 1
 @export_enum("경험치", "골드", "회복") var reward_type: String = "경험치"
 @export var reward_value: int = 0
@@ -26,6 +31,8 @@ var bob_offset: float = 0.0
 var _magnet_range_squared := 0.0
 var _magnet_check_remaining := 0.0
 var _collected: bool = false
+var _animated_visual: Node3D
+var _animate_idle := not OS.has_feature("android")
 
 @onready var base_mesh_instance: MeshInstance3D = $MeshInstance3D
 @onready var visual_root: Node3D = $ItemVisual
@@ -66,6 +73,7 @@ func _ready():
 			material.albedo_color = Color(0.9, 0.15, 0.18)
 			material.emission = Color(0.65, 0.04, 0.06)
 			material.emission_enabled = true
+	_animated_visual = visual_root if visual_root.get_child_count() > 0 else base_mesh_instance
 
 
 func _build_pickup_label(text_value: String, color: Color) -> void:
@@ -81,6 +89,9 @@ func _build_pickup_label(text_value: String, color: Color) -> void:
 
 
 func _build_item_visual(item_name: String) -> void:
+	if item_name == "Gem" and not _xp_meshes.is_empty():
+		_add_xp_meshes()
+		return
 	var model_path := str(ITEM_MODEL_PATHS.get(item_name, ""))
 	if model_path.is_empty():
 		return
@@ -88,8 +99,10 @@ func _build_item_visual(item_name: String) -> void:
 	if packed == null:
 		push_warning("Pickup model could not be loaded: " + model_path)
 		return
-	var model := packed.instantiate() as Node3D
+	var instance := packed.instantiate()
+	var model := instance as Node3D
 	if model == null:
+		instance.free()
 		return
 	var bounds := AABB()
 	var has_mesh := false
@@ -107,35 +120,44 @@ func _build_item_visual(item_name: String) -> void:
 		model.free()
 		return
 
-	var target_width := 0.95 if item_name == "Gem" else 1.10
-	var target_height := 1.10 if item_name == "Gem" else 1.25
-	if item_name == "Gem":
-		target_width = 0.58
-		target_height = 0.68
-		_apply_xp_gem_material(meshes)
+	var target_width := 0.58 if item_name == "Gem" else 1.10
+	var target_height := 0.68 if item_name == "Gem" else 1.25
 	var uniform_scale := target_width / maxf(0.001, maxf(bounds.size.x, bounds.size.z))
 	var height_scale := minf(uniform_scale, target_height / maxf(0.001, bounds.size.y))
 	var fit := Vector3(uniform_scale, height_scale, uniform_scale)
 	var foot := bounds.get_center()
 	foot.y = bounds.position.y
-	model.transform = Transform3D(Basis.from_scale(fit), -foot * fit) * model.transform
+	var fit_transform := Transform3D(Basis.from_scale(fit), -foot * fit)
+	if item_name == "Gem":
+		for child in meshes:
+			var mesh := child as MeshInstance3D
+			if mesh != null and mesh.mesh != null:
+				_xp_meshes.append({"mesh": mesh.mesh, "transform": fit_transform * _transform_in_asset(mesh, model)})
+		model.free()
+		_add_xp_meshes()
+		return
+	model.transform = fit_transform * model.transform
 	visual_root.add_child(model)
 	base_mesh_instance.visible = false
 
 
-func _apply_xp_gem_material(meshes: Array) -> void:
-	var sky_blue := StandardMaterial3D.new()
-	sky_blue.albedo_color = Color("#67d9ff")
-	sky_blue.emission_enabled = true
-	sky_blue.emission = Color("#25bff5")
-	sky_blue.emission_energy_multiplier = 1.8
-	sky_blue.metallic = 0.12
-	sky_blue.roughness = 0.18
-	for child in meshes:
-		var mesh := child as MeshInstance3D
-		if mesh == null or mesh.mesh == null:
-			continue
-		mesh.material_override = sky_blue
+func _add_xp_meshes() -> void:
+	if _xp_material == null:
+		_xp_material = StandardMaterial3D.new()
+		_xp_material.albedo_color = Color("#67d9ff")
+		_xp_material.emission_enabled = true
+		_xp_material.emission = Color("#25bff5")
+		_xp_material.emission_energy_multiplier = 1.8
+		_xp_material.metallic = 0.12
+		_xp_material.roughness = 0.18
+	for part in _xp_meshes:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = part["mesh"]
+		mesh.transform = part["transform"]
+		mesh.material_override = _xp_material
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		visual_root.add_child(mesh)
+	base_mesh_instance.hide()
 
 
 func _transform_in_asset(mesh: Node3D, root: Node3D) -> Transform3D:
@@ -154,22 +176,23 @@ func refresh_label():
 
 
 func _physics_process(delta: float):
-	var animated_visual: Node3D = visual_root if visual_root.get_child_count() > 0 else base_mesh_instance
-	animated_visual.rotate_y(3.0 * delta)
-	animated_visual.position.y = sin(Time.get_ticks_msec() * 0.005 + bob_offset) * 0.15
+	if _animate_idle or is_attracted:
+		_animated_visual.rotate_y(3.0 * delta)
+		_animated_visual.position.y = sin(Time.get_ticks_msec() * 0.005 + bob_offset) * 0.15
 	if reward_type == "골드":
 		return
-	var magnet_range_stat := "xp_magnet_range" if reward_type == "경험치" else "potion_magnet_range"
-	var magnet_range := GameData.get_survival_bonus(magnet_range_stat)
-	if magnet_range <= 0.0:
-		_magnet_range_squared = 0.0
-		return
-	_magnet_range_squared = magnet_range * magnet_range
 	if not is_attracted:
 		_magnet_check_remaining -= delta
 		if _magnet_check_remaining > 0.0:
 			return
 		_magnet_check_remaining = MAGNET_CHECK_INTERVAL
+	if reward_type != "경험치":
+		var magnet_range := GameData.get_survival_bonus("potion_magnet_range")
+		_magnet_range_squared = magnet_range * magnet_range if magnet_range > 0.0 else 0.0
+		if _magnet_range_squared <= 0.0:
+			is_attracted = false
+			magnet_speed = 0.0
+			return
 	if player == null or not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group("player") as Node3D
 	if player != null:
@@ -217,7 +240,8 @@ func collect(recipient: Node = null):
 	_collected = true
 	set_physics_process(false)
 	set_deferred("monitoring", false)
-	set_deferred("monitorable", false)
+	remove_from_group("xp_gems")
+	reward_collected.emit()
 	var p := recipient if is_instance_valid(recipient) else get_tree().get_first_node_in_group("player")
 	if p:
 		if reward_type == "경험치" and p.has_method("gain_xp"):
@@ -236,8 +260,7 @@ func collect(recipient: Node = null):
 
 	# Shrink the visible pickup without giving the physics area a zero scale.
 	var tween := create_tween().set_parallel(true)
-	var animated_visual: Node3D = visual_root if visual_root.get_child_count() > 0 else base_mesh_instance
-	tween.tween_property(animated_visual, "scale", Vector3.ZERO, 0.15)
+	tween.tween_property(_animated_visual, "scale", Vector3.ZERO, 0.15)
 	if pickup_label != null:
 		tween.tween_property(pickup_label, "scale", Vector3.ZERO, 0.15)
 	tween.chain().tween_callback(queue_free)

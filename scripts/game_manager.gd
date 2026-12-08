@@ -7,12 +7,10 @@ signal location_changed(new_loc)
 signal boss_defeated(defeated_count: int, next_reward_multiplier: float)
 
 const FIRST_BOSS_TIME := 180.0
-const VILLAGE_SCENE := "res://scenes/stages/village_lobby.tscn"
-const VILLAGE_ANIMATION_SOURCE := "res://assets/rig/exported-model.glb"
 const CHARACTER_MANAGEMENT_SCENE: PackedScene = preload("res://scenes/ui/character_management_ui.tscn")
 
 enum GameState { PLAYING, PAUSED, LEVEL_UP, BOSS_DECISION, GAME_OVER, VICTORY }
-enum Location { TITLE, CHARACTER_SELECT, DEPLOY, GROWTH, LOBBY, BATTLE }
+enum Location { TITLE, CHARACTER_SELECT, DEPLOY, GROWTH, BATTLE }
 
 var current_state: GameState = GameState.PLAYING
 var current_location: Location = Location.TITLE
@@ -127,8 +125,6 @@ func _handle_back_request() -> void:
 			go_to_title()
 		Location.DEPLOY, Location.GROWTH:
 			go_to_character_select()
-		Location.LOBBY:
-			go_to_character_select()
 
 func _confirm_exit_game() -> void:
 	if _exit_confirmation_open:
@@ -230,19 +226,6 @@ func _on_growth_overlay_closed(overlay: CanvasLayer) -> void:
 	if is_instance_valid(overlay):
 		overlay.queue_free()
 
-
-func go_to_lobby():
-	if GameData.active_character_id.is_empty():
-		go_to_character_select()
-		return
-	SceneTransition.change_scene(VILLAGE_SCENE, _prepare_lobby, VILLAGE_ANIMATION_SOURCE)
-
-func _prepare_lobby() -> void:
-	if current_location == Location.BATTLE:
-		GameData.end_survival_run()
-	level_card_picks = 0
-	GameData.save_to_disk()
-	_set_playing_location(Location.LOBBY)
 
 func _set_playing_location(location: Location) -> void:
 	current_location = location
@@ -385,7 +368,7 @@ func register_boss_defeat():
 		return
 	boss_defeated_count += 1
 	var stage_id := GameData.normalize_stage_id(GameData.current_selected_stage_id)
-	if GameData.stages.has(stage_id) and not bool(GameData.stages[stage_id].get("cleared", false)):
+	if GameData.stages.has(stage_id) and not (not not (GameData.stages[stage_id].get("cleared", false))):
 		# A stage is cleared by defeating its first boss. The run can still
 		# continue through the existing boss-chain decision afterward.
 		GameData.stages[stage_id]["cleared"] = true

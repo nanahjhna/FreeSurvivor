@@ -140,7 +140,7 @@ static func get_skill(skill_id: String) -> Dictionary:
 		var registered_definition: Dictionary = GAME_SKILLS[skill_id]
 		return registered_definition.duplicate(true)
 	var reference := _get_catalog_entry(skill_id)
-	if reference.is_empty() or not bool(reference.get("game_ready", false)):
+	if reference.is_empty() or not (not not (reference.get("game_ready", false))):
 		return {}
 	var definition: Dictionary = {
 		"name": str(reference.get("game_name", reference.get("reference_name", "스킬"))),
@@ -166,7 +166,7 @@ static func get_skill(skill_id: String) -> Dictionary:
 static func has_skill(skill_id: String) -> bool:
 	if GAME_SKILLS.has(skill_id):
 		return true
-	return bool(_get_catalog_entry(skill_id).get("game_ready", false))
+	return (not not (_get_catalog_entry(skill_id).get("game_ready", false)))
 
 
 static func get_registered_skill_ids() -> Array[String]:
@@ -174,7 +174,7 @@ static func get_registered_skill_ids() -> Array[String]:
 	for skill_id in GAME_SKILLS.keys():
 		ids.append(str(skill_id))
 	for entry in _get_catalog():
-		if bool(entry.get("game_ready", false)):
+		if (not not (entry.get("game_ready", false))):
 			ids.append(str(entry.get("id", "")))
 	return ids
 
@@ -192,7 +192,7 @@ static func get_champion_skill_ids(champion_id: String, include_passive: bool = 
 	for entry in _get_catalog():
 		if str(entry.get("champion_id", "")).to_lower() != normalized_champion_id:
 			continue
-		if not bool(entry.get("game_ready", false)):
+		if not (not not (entry.get("game_ready", false))):
 			continue
 		if not include_passive and str(entry.get("cast_type", "")) == "passive":
 			continue

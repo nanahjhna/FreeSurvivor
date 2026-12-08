@@ -142,9 +142,9 @@ func _run() -> void:
 	manager.cooldowns["r"] = 0.0
 	var test_enemies: Array[Node3D] = []
 	# R no longer requires a minimum nearby-enemy count; a full gauge fires it.
-	_check(bool(manager.call("is_ultimate_ready")), "R ready on full gauge without nearby enemies")
+	_check((not not (manager.call("is_ultimate_ready"))), "R ready on full gauge without nearby enemies")
 	var ultimate_status: Dictionary = manager.call("get_ultimate_status")
-	_check(bool(ultimate_status.get("ready", false)), "R HUD ready on full gauge without nearby enemies")
+	_check((not not (ultimate_status.get("ready", false))), "R HUD ready on full gauge without nearby enemies")
 
 	var effect_times: Array[int] = []
 	var spawned_effects: Array[Node] = []

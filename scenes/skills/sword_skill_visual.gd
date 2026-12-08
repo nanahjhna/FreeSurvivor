@@ -12,6 +12,7 @@ const COLORS := {
 }
 const SEGMENTS := 30
 static var _ribbon_meshes: Dictionary = {}
+static var _spark_fade: GradientTexture1D
 
 var _duration := 0.4
 var _age := 0.0
@@ -33,7 +34,7 @@ static func wave(host: Node3D, style: String, step: int, dimensions: Vector3, du
 		_ribbon_meshes[key] = _wave_mesh(style, step)
 	effect._renderer(_ribbon_meshes[key], color)
 	effect._particles(34 if final_strike else 17, color, Vector3.BACK + Vector3.UP * 0.35, 7.2 if final_strike else 6.1, 2.8, 0.36 if final_strike else 0.31, 0.050 if final_strike else 0.040)
-	if final_strike:
+	if final_strike and not OS.has_feature("android"):
 		effect._particles(18, color.lightened(0.35), Vector3(0.0, 0.55, -0.35), 8.4, 2.0, 0.42, 0.042)
 
 
@@ -58,7 +59,8 @@ static func ground(host: Node3D, world_point: Vector3, radius: float) -> void:
 	burst.scale = Vector3(2.8, 2.25, 2.8)
 	effect._particles(44, Color("#ffb442"), Vector3.UP, 8.0, 5.8, 0.58, 0.18)
 	effect._particles(22, Color("#cc6d37"), Vector3.UP, 5.6, 3.2, 0.70, 0.17)
-	effect._particles(16, Color("#ffe29a"), Vector3(0.0, 1.0, 0.12), 6.8, 1.9, 0.82, 0.060)
+	if not OS.has_feature("android"):
+		effect._particles(16, Color("#ffe29a"), Vector3(0.0, 1.0, 0.12), 6.8, 1.9, 0.82, 0.060)
 
 
 static func spark(host: Node3D, world_point: Vector3, style: String, strength: float = 1.0) -> void:
@@ -68,7 +70,8 @@ static func spark(host: Node3D, world_point: Vector3, style: String, strength: f
 	var flashes := effect._renderer(_cached_spark_mesh(), tint)
 	flashes.rotation.y = 0.45
 	effect._particles(13, tint.lightened(0.2), Vector3.UP, 6.2 * strength, 2.2, 0.34, 0.050)
-	effect._particles(7, tint.lightened(0.45), Vector3(0.0, 0.8, -0.2), 7.4 * strength, 1.4, 0.28, 0.034)
+	if not OS.has_feature("android"):
+		effect._particles(7, tint.lightened(0.45), Vector3(0.0, 0.8, -0.2), 7.4 * strength, 1.4, 0.28, 0.034)
 
 
 static func _mount(host: Node3D, offset: Vector3, duration: float) -> SwordSkillVisual:
@@ -100,7 +103,7 @@ func _particles(count: int, color: Color, heading: Vector3, speed: float, gravit
 	particles.emitting = false
 	particles.one_shot = true
 	particles.explosiveness = 0.93
-	particles.amount = count
+	particles.amount = maxi(1, ceili(count * 0.5)) if OS.has_feature("android") else count
 	particles.lifetime = lifetime
 	particles.visibility_aabb = AABB(Vector3(-7, -3, -7), Vector3(14, 10, 14))
 	var process := ParticleProcessMaterial.new()
@@ -112,11 +115,12 @@ func _particles(count: int, color: Color, heading: Vector3, speed: float, gravit
 	process.particle_flag_align_y = true
 	process.scale_min = 0.50
 	process.scale_max = 1.45
-	var fade := GradientTexture1D.new()
-	fade.gradient = Gradient.new()
-	fade.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	fade.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 0.83, 0.45, 0.85), Color(1, 0.54, 0.32, 0)])
-	process.color_ramp = fade
+	if _spark_fade == null:
+		_spark_fade = GradientTexture1D.new()
+		_spark_fade.gradient = Gradient.new()
+		_spark_fade.gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+		_spark_fade.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 0.83, 0.45, 0.85), Color(1, 0.54, 0.32, 0)])
+	process.color_ramp = _spark_fade
 	particles.process_material = process
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(thickness * 3.4, 0.42)

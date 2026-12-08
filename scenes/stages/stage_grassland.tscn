@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="9_vic"]
 [ext_resource type="PackedScene" path="res://scenes/ui/boss_decision_panel.tscn" id="10_boss_decision"]
 [ext_resource type="Shader" path="res://scenes/stages/viking_meadow_ground.gdshader" id="11_viking_ground"]
+[ext_resource type="Script" path="res://scenes/stages/xp_pickup_field.gd" id="12_xp_pickups"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_stage"]
 sky_top_color = Color(0.35, 0.65, 0.95, 1)
@@ -101,6 +102,9 @@ material_override = SubResource("StandardMaterial3D_border")
 script = ExtResource("3_skills")
 
 [node name="MonsterSpawner" parent="." unique_id=943737388 instance=ExtResource("4_spawner")]
+
+[node name="XpPickupField" type="Node3D" parent="."]
+script = ExtResource("12_xp_pickups")
 
 [node name="HUD" parent="." unique_id=179035746 instance=ExtResource("5_hud")]
 

@@ -11,6 +11,7 @@ var _interval_value: Label
 var _gold_value: Label
 var _return_button: Button
 var _continue_button: Button
+var _continue_hint: Label
 var _busy := false
 var _intro_tweens: Array[Tween] = []
 
@@ -93,6 +94,10 @@ func _build_ui() -> void:
 	MobileChrome.style_screen_primary_action(_continue_button)
 	_continue_button.pressed.connect(_on_continue_pressed)
 	content.add_child(_continue_button)
+	_continue_hint = UiStyle.make_label("다음 보스 간격과 보상 배율을 확인하세요.", 11, UiStyle.MUTED)
+	_continue_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_continue_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_continue_hint)
 
 func _make_stat(parent: HBoxContainer, caption: String) -> Label:
 	var box := VBoxContainer.new()
@@ -132,6 +137,7 @@ func _show_decision() -> void:
 	_interval_value.text = "%s초" % UiStyle.format_time(interval)
 	_gold_value.text = "🪙 %s" % _format_gold(GameManager.dungeon_gold)
 	_subtitle.text = "연속 처치 %d회 · 다음 보상 ×%.1f" % [streak, multiplier]
+	_continue_hint.text = "다음 보스까지 %s · 보상 배율 ×%.1f" % [UiStyle.format_time(interval), multiplier]
 	_return_button.disabled = false
 	_continue_button.disabled = false
 	visible = true

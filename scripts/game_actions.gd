@@ -10,48 +10,8 @@ signal input_mode_changed()
 const BINDINGS_PATH := "user://keybinds.cfg"
 
 ## rebindable: shown in the settings screen and can be changed by the player.
-## context: lobby / battle / fixed
+## context: battle / fixed
 const ACTIONS := {
-	"character": {
-		"label": "캐릭터", "icon": "👥", "key": KEY_C, "input_action": "menu_character",
-		"context": "lobby", "rebindable": true,
-		"desc": "무도가의 능력치를 확인하고 성장시킵니다."
-	},
-	"skill": {
-		"label": "스킬", "icon": "✨", "key": KEY_K, "input_action": "menu_skill",
-		"context": "lobby", "rebindable": true,
-		"desc": "캐릭터의 전투 스킬을 확인하고 강화합니다."
-	},
-	"quest": {
-		"label": "퀘스트", "icon": "📜", "key": KEY_J, "input_action": "menu_quest",
-		"context": "lobby", "rebindable": true,
-		"desc": "진행 가능한 임무와 보상을 확인합니다."
-	},
-	"shop": {
-		"label": "스킬 상점", "icon": "🪙", "key": KEY_O, "input_action": "menu_shop",
-		"context": "lobby", "rebindable": true,
-		"desc": "영웅 동작을 미리 보고 다이아로 구매합니다."
-	},
-	"map": {
-		"label": "지도", "icon": "🗺️", "key": KEY_M, "input_action": "menu_map",
-		"context": "lobby", "rebindable": true,
-		"desc": "마을의 주요 장소와 현재 위치를 확인합니다."
-	},
-	"settings": {
-		"label": "설정", "icon": "⚙️", "key": KEY_ESCAPE, "input_action": "menu_settings",
-		"context": "lobby", "rebindable": true,
-		"desc": "환경 설정과 단축키를 변경합니다."
-	},
-	"battle_start": {
-		"label": "전투 시작", "icon": "⚔️", "key": KEY_F, "input_action": "battle_start",
-		"context": "lobby", "rebindable": true,
-		"desc": "선택한 스테이지에 입장합니다."
-	},
-	"interact": {
-		"label": "상호작용", "icon": "✋", "key": KEY_E, "input_action": "interact",
-		"context": "lobby", "rebindable": true,
-		"desc": "가까운 건물이나 NPC와 상호작용합니다."
-	},
 	"pause": {
 		"label": "일시정지", "icon": "⏸", "key": KEY_ESCAPE, "input_action": "pause",
 		"context": "battle", "rebindable": true,
@@ -210,9 +170,6 @@ func get_action_for_event(event: InputEvent) -> String:
 
 func is_battle_action(action_id: String) -> bool:
 	return ACTIONS.get(action_id, {}).get("context", "") == "battle"
-
-func is_lobby_action(action_id: String) -> bool:
-	return ACTIONS.get(action_id, {}).get("context", "") == "lobby"
 
 func get_rebindable_actions(context: String = "") -> Array[String]:
 	var result: Array[String] = []

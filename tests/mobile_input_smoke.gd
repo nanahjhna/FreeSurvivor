@@ -95,42 +95,27 @@ func _run() -> void:
 	_check(settings.visible, "title settings tap did not work")
 	await _tap(_find_button(settings, "완료"))
 	_check(not settings.visible, "settings done tap did not work")
-	await _tap(_find_button(title, "게임시작하기"))
+	await _tap(_find_button(title, "게임 시작"))
 	if not await _wait_for_scene("character_select.tscn"):
 		quit(1)
 		return
 	var selection := current_scene
-	var info := _find_button(selection, "STR 상세 능력치")
-	await _tap(info)
-	var feedback := root.get_node("UiFeedback")
-	_check(feedback._detail_root != null and feedback._detail_root.visible, "stat details tap did not work")
-	if feedback._detail_root != null and feedback._detail_root.visible:
-		await _tap(_find_button(feedback._detail_root, "확인"))
-		_check(not feedback._detail_root.visible, "stat details did not close")
-	await _tap(_find_button(selection, selection.new_character_button.text))
-	if _check(selection.find_child("Approved_create", true, false) != null, "new character tap did not open creation"):
-		var create := _find_button(selection, "캐릭터 생성")
-		_check(create != null and create.disabled, "empty character name should disable creation")
-		await _tap(selection.creation_name)
-		_check(selection.creation_name.has_focus(), "name field did not receive touch focus")
-		selection.creation_name.text = "터치 테스트"
-		selection.creation_name.text_changed.emit(selection.creation_name.text)
-		await create_timer(0.10).timeout
-		await _tap(create)
-		_check(data.get_profile_at_slot(1).get("name", "") == "터치 테스트", "valid character was not created by tapping")
-	var profile: Dictionary = data.get_profile_at_slot(0)
-	var slot: Button
-	for button in selection.find_children("*", "Button", true, false):
-		if button.is_visible_in_tree() and button.text.begins_with("⚔  " + str(profile.get("name", ""))):
-			slot = button
-			break
+	var hero_grid := selection.find_child("HeroGrid", true, false) as GridContainer
+	_check(hero_grid != null and hero_grid.get_child_count() > 0, "character roster did not render")
+	var slot: Button = null
+	if hero_grid != null and hero_grid.get_child_count() > 0:
+		slot = hero_grid.get_child(0) as Button
+	_check(slot != null and not slot.disabled, "owned character card is not available")
 	await _tap(slot)
-	if not transition.is_transitioning:
-		await _tap(slot)
-	if not await _wait_for_scene("village_lobby.tscn"):
+	_check(selection.screen_mode == "intro", "character card did not open character details")
+	_check(selection.deploy_button != null and selection.deploy_button.is_visible_in_tree() and not selection.deploy_button.disabled, "deploy button is not available")
+	await _tap(selection.deploy_button)
+	if not await _wait_for_scene("battle_prep_ui.tscn"):
 		quit(1)
 		return
-	await _check_village()
+	var battle_prep := current_scene
+	_check(battle_prep.start_button != null and battle_prep.start_button.is_visible_in_tree(), "battle prep entry button is missing")
+	await _tap(battle_prep.start_button)
 	if not await _wait_for_scene("stage_grassland.tscn"):
 		quit(1)
 		return
@@ -140,7 +125,7 @@ func _run() -> void:
 
 
 func _check_title_entry(title: Node) -> void:
-	var guest := _find_button(title, "게임시작하기")
+	var guest := _find_button(title, "게임 시작")
 	if guest == null:
 		return
 	if "--native-touch" in OS.get_cmdline_user_args():
@@ -173,33 +158,10 @@ func _check_title_resizing(title: Node) -> void:
 		if settings.visible:
 			await _tap(_find_button(settings, "완료"))
 		_check(not settings.visible, "settings did not close after resize to %s" % str(window_size))
-		var guest := _find_button(title, "게임시작하기")
+		var guest := _find_button(title, "게임 시작")
 		if guest != null:
 			_check(root.get_visible_rect().encloses(guest.get_global_rect()), "guest button extends beyond the viewport after resize to %s" % str(window_size))
 		print("TITLE WINDOW / VIEWPORT: ", root.size, " / ", root.get_visible_rect().size)
-
-
-func _check_village() -> void:
-	var village := current_scene
-	var hud := village.get_node("VillageHUD")
-	_check(_find_button(hud, "장비") == null, "village equipment button is still present")
-	_check(not hud.screens.has("inventory"), "village inventory screen is still registered")
-	await _tap(_find_button(hud, "스킬"))
-	_check(hud.active_screen_id == "skill", "village skill tap did not work")
-	if hud.active_screen_id == "skill":
-		var skill_screen: Node = hud.screens.skill
-		await _tap(_find_button(skill_screen, "×"))
-		_check(hud.active_screen_id.is_empty() and not paused, "skill screen close tap did not work")
-	await _tap(hud.auto_move_button)
-	_check(hud.fast_travel_root.visible, "auto travel tap did not work")
-	hud.fast_travel_root.hide()
-	await _tap(hud.objective_button)
-	# Opening the dungeon prep directly through the village's action route
-	# avoids waiting on navigation distance in this input test.
-	if not hud.battle_prep_ui.visible:
-		root.get_node("GameActions").trigger("battle_start")
-	await process_frame
-	await _tap(_find_button(hud.battle_prep_ui, hud.battle_prep_ui.start_button.text))
 
 
 func _check_battle() -> void:

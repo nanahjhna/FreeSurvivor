@@ -38,6 +38,7 @@ var feedback_label: Label
 var portrait: CHARACTER_PORTRAIT
 var stat_rows: Dictionary = {}
 var experience_ad_button: Button
+var experience_gold_button: Button
 var total_level_label: Label
 var character_exp_bar: ProgressBar
 var character_exp_label: Label
@@ -53,6 +54,9 @@ var chrome_bar: ProgressBar
 var chrome_compare_rows: Dictionary = {}
 var chrome_feedback: Label
 var chrome_ad_button: Button
+var chrome_gold_button: Button
+var growth_action_hint: Label
+var chrome_action_hint: Label
 var growth_compare_box: GridContainer
 var growth_skill_box: GridContainer
 var growth_animation_running := false
@@ -107,9 +111,12 @@ func _build_legacy_layout() -> void:
 	close_button.custom_minimum_size = Vector2(52, 48)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.custom_minimum_size.x = 160.0
 	title_label.add_theme_color_override("font_color", UiStyle.MUTED)
 	name_label.get_parent().get_node("GradeBadge").hide()
 	gold_label = UiStyle.make_label("", 17, UiStyle.GOLD_BRIGHT)
+	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	gold_label.size_flags_horizontal = Control.SIZE_SHRINK_END
 	name_label.get_parent().add_child(gold_label)
 
 	_wrap_detail_in_scroll()
@@ -174,9 +181,7 @@ func _build_standalone_layout() -> void:
 	chrome_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(chrome_feedback)
 	var footer := MobileChrome.add_footer(column)
-	chrome_ad_button = MobileChrome.screen_secondary_button("광고 시청 (+50% EXP)", Vector2(0, 52))
-	chrome_ad_button.pressed.connect(_on_experience_ad_pressed)
-	footer.add_child(chrome_ad_button)
+	_build_growth_actions(footer, true)
 
 
 func _fit_screen() -> void:
@@ -193,12 +198,39 @@ func _build_growth_footer() -> void:
 	var outer := $Panel/Margin/VBox as VBoxContainer
 	UiStyle.divider(outer)
 	outer.add_child(growth_footer)
-	experience_ad_button = UiStyle.make_button("광고 시청 (+50% EXP)", Vector2(0, 54), true)
-	experience_ad_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
-	experience_ad_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	experience_ad_button.pressed.connect(_on_experience_ad_pressed)
-	growth_footer.add_child(experience_ad_button)
+	_build_growth_actions(growth_footer, false)
 	growth_footer.add_child(feedback_label)
+
+
+func _build_growth_actions(parent: Control, standalone: bool) -> void:
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(actions)
+	if standalone:
+		chrome_ad_button = MobileChrome.screen_secondary_button("광고 +1 레벨", Vector2(0, 52))
+		chrome_gold_button = MobileChrome.screen_primary_button("골드 +1 레벨", Vector2(0, 52))
+	else:
+		experience_ad_button = UiStyle.make_button("광고 +1 레벨", Vector2(0, 54), true)
+		experience_ad_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
+		experience_gold_button = UiStyle.make_button("골드 +1 레벨", Vector2(0, 54))
+		experience_gold_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
+	var ad_button: Button = chrome_ad_button if standalone else experience_ad_button
+	var gold_button: Button = chrome_gold_button if standalone else experience_gold_button
+	ad_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gold_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ad_button.pressed.connect(_on_experience_ad_pressed)
+	gold_button.pressed.connect(_on_purchase_experience)
+	actions.add_child(ad_button)
+	actions.add_child(gold_button)
+	var hint := UiStyle.make_label("한 번에 영웅 레벨 +1 · 광고/골드 중 선택", 11, UiStyle.MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(hint)
+	if standalone:
+		chrome_action_hint = hint
+	else:
+		growth_action_hint = hint
 
 
 func open(show_growth: bool = false) -> void:
@@ -385,15 +417,15 @@ func _refresh_ui() -> void:
 	growth_footer.visible = growth_enabled
 	var ad_info := GameData.get_character_experience_ad_info()
 	var ad_remaining := int(ad_info.get("ads_remaining", 0))
+	var gold_cost := GameData.get_character_experience_purchase_cost(selected_char_id)
 	experience_ad_button.visible = growth_enabled
 	experience_ad_button.disabled = growth_animation_running or _awaiting_experience_ad or not growth_enabled or ad_remaining <= 0 or RewardedAdService.is_busy()
 	if _awaiting_experience_ad:
 		experience_ad_button.text = "광고 재생 중..." if RewardedAdService.get_state() == "showing" else "광고 준비 중..."
 	elif not RewardedAdService.is_rewarded_ad_ready("character_experience"):
-		experience_ad_button.text = "광고 준비 중 · 누르면 자동 재생"
+		experience_ad_button.text = "광고 준비 중..."
 	else:
-		experience_ad_button.text = "광고 시청 (+%d EXP) · 오늘 %d/%d" % [
-			GameData.get_character_experience_ad_xp(selected_char_id),
+		experience_ad_button.text = "광고 +1 레벨 · %d/%d" % [
 			int(ad_info.get("ads_used", 0)),
 			int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
 		] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
@@ -401,8 +433,19 @@ func _refresh_ui() -> void:
 		experience_ad_button,
 		growth_enabled and not experience_ad_button.disabled,
 		"!",
-		"광고를 보면 현재 레벨 요구 EXP의 50%를 얻습니다."
+		"광고를 보면 영웅 레벨이 1 오릅니다."
 	)
+	if experience_gold_button != null:
+		experience_gold_button.visible = growth_enabled
+		experience_gold_button.disabled = growth_animation_running or _awaiting_experience_ad or not growth_enabled or gold_cost <= 0 or GameData.player_gold < gold_cost
+		experience_gold_button.text = "골드 +1 레벨 · %sG" % String.num_int64(gold_cost)
+		UiStyle.set_attention(
+			experience_gold_button,
+			growth_enabled and not experience_gold_button.disabled,
+			"!",
+			"골드를 사용해 영웅 레벨을 1 올립니다."
+		)
+	_set_growth_action_hint(growth_action_hint, ad_info, gold_cost)
 	_refresh_growth_detail_sections(stats, _projected_stats_for_ad(selected_char_id, stats))
 
 
@@ -416,6 +459,7 @@ func _refresh_chrome_ui() -> void:
 	var ad_info := GameData.get_character_experience_ad_info()
 	var ad_remaining := int(ad_info.get("ads_remaining", 0))
 	var xp_gain := GameData.get_character_experience_ad_xp(selected_char_id) if ad_remaining > 0 else 0
+	var gold_cost := GameData.get_character_experience_purchase_cost(selected_char_id)
 	chrome_level_label.text = "성장 Lv.%d" % total_level
 	chrome_exp_label.text = "%d / %d EXP" % [current_xp, xp_to_next]
 	if not growth_animation_running:
@@ -424,10 +468,9 @@ func _refresh_chrome_ui() -> void:
 	if _awaiting_experience_ad:
 		chrome_ad_button.text = "광고 재생 중..." if RewardedAdService.get_state() == "showing" else "광고 준비 중..."
 	elif not RewardedAdService.is_rewarded_ad_ready("character_experience"):
-		chrome_ad_button.text = "광고 준비 중 · 누르면 자동 재생"
+		chrome_ad_button.text = "광고 준비 중..."
 	else:
-		chrome_ad_button.text = "광고 시청 (+%d EXP) · 오늘 %d/%d" % [
-			GameData.get_character_experience_ad_xp(selected_char_id),
+		chrome_ad_button.text = "광고 +1 레벨 · %d/%d" % [
 			int(ad_info.get("ads_used", 0)),
 			int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
 		] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
@@ -436,8 +479,18 @@ func _refresh_chrome_ui() -> void:
 		chrome_ad_button,
 		not chrome_ad_button.disabled,
 		"!",
-		"광고를 보면 현재 레벨 요구 EXP의 50%를 얻습니다."
+		"광고를 보면 영웅 레벨이 1 오릅니다."
 	)
+	if chrome_gold_button != null:
+		chrome_gold_button.disabled = growth_animation_running or _awaiting_experience_ad or gold_cost <= 0 or GameData.player_gold < gold_cost
+		chrome_gold_button.text = "골드 +1 레벨 · %sG" % String.num_int64(gold_cost)
+		UiStyle.set_attention(
+			chrome_gold_button,
+			not chrome_gold_button.disabled,
+			"!",
+			"골드를 사용해 영웅 레벨을 1 올립니다."
+		)
+	_set_growth_action_hint(chrome_action_hint, ad_info, gold_cost)
 
 	var current_stats := GameData.get_character_stat_manager(selected_char_id)
 	var projected := GameData.get_character_stat_manager(selected_char_id)
@@ -449,8 +502,10 @@ func _refresh_chrome_ui() -> void:
 		next_requirement = maxi(1, ceili(float(next_requirement) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
 		level_ups += 1
 	for _level in range(level_ups):
-		for stat_name in GameData.get_character_growth_stats(selected_char_id):
-			projected.set_stat(stat_name, projected.get_stat(stat_name) + 1)
+		var growth_profile := GameData.get_character_growth_profile(selected_char_id)
+		for stat_name in growth_profile.keys():
+			var gain := maxi(0, int(growth_profile.get(stat_name, 0)))
+			projected.set_stat(stat_name, projected.get_stat(stat_name) + gain)
 	var hp_label: Label = chrome_compare_rows.get("hp")
 	var atk_label: Label = chrome_compare_rows.get("atk")
 	var spd_label: Label = chrome_compare_rows.get("spd")
@@ -465,6 +520,16 @@ func _refresh_chrome_ui() -> void:
 		var projected_spd := projected.base_spd * projected.move_speed_multiplier()
 		spd_label.text = "%.2f → %.2f" % [current_spd, projected_spd]
 	_refresh_growth_detail_sections(current_stats, projected)
+
+
+func _set_growth_action_hint(hint: Label, ad_info: Dictionary, gold_cost: int) -> void:
+	if hint == null:
+		return
+	hint.text = "광고 %d/%d회 사용 · 골드 비용 %sG" % [
+		int(ad_info.get("ads_used", 0)),
+		int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT)),
+		String.num_int64(gold_cost)
+	]
 
 
 func _build_growth_detail_sections(parent: Control) -> void:
@@ -503,8 +568,10 @@ func _projected_stats_for_ad(char_id: String, _current: StatManager) -> StatMana
 		requirement = maxi(1, ceili(float(requirement) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
 		level_ups += 1
 	for _level in range(level_ups):
-		for stat_name in GameData.get_character_growth_stats(char_id):
-			projected.set_stat(stat_name, projected.get_stat(stat_name) + 1)
+		var growth_profile := GameData.get_character_growth_profile(char_id)
+		for stat_name in growth_profile.keys():
+			var gain := maxi(0, int(growth_profile.get(stat_name, 0)))
+			projected.set_stat(stat_name, projected.get_stat(stat_name) + gain)
 	return projected
 
 
@@ -569,14 +636,14 @@ func _growth_skill_compare_text(skill_id: String, meta: Dictionary, current: Sta
 		return "회복 스킬"
 	if cast_type == "passive":
 		return "패시브"
-	var uses_magic := bool(meta.get("uses_magic_power", false))
+	var uses_magic: bool = (not not (meta.get("uses_magic_power", false)))
 	var before := _growth_skill_damage(skill_id, meta, current)
 	var after := _growth_skill_damage(skill_id, meta, projected)
 	return "%s %.0f → %.0f" % ["마법" if uses_magic else "물리", before, after]
 
 
 func _growth_skill_damage(skill_id: String, meta: Dictionary, stats: StatManager) -> float:
-	var uses_magic := bool(meta.get("uses_magic_power", false))
+	var uses_magic: bool = (not not (meta.get("uses_magic_power", false)))
 	var power := stats.mag_atk() if uses_magic else stats.phys_atk()
 	power *= GameData.attack_damage_mult
 	var level := int(GameData.skill_levels.get(skill_id, 1))
@@ -680,49 +747,38 @@ func _popup_stat_text(stat_name: String, value: float) -> String:
 
 func _popup_stat_formula(stats: StatManager, stat_name: String) -> String:
 	match stat_name:
-		"STR": return "기본 공격력 %.1f + (STR %d - 기준 %d) × 2.0" % [stats.base_atk, stats.get_stat("STR"), int(stats.base_stats.STR)]
-		"AGI": return "기본 이동속도 %.2f × [1 + (AGI %d - 기준 %d) × 0.01]" % [stats.base_spd, stats.get_stat("AGI"), int(stats.base_stats.AGI)]
-		"VIT": return "기본 HP %.0f + (VIT %d - 기준 %d) × 8" % [stats.base_hp, stats.get_stat("VIT"), int(stats.base_stats.VIT)]
-		"INT": return "INT %d × 2.5 + 기준 DEX %d × 0.5 + 기준 LUK %d × 0.3" % [stats.get_stat("INT"), int(stats.base_stats.DEX), int(stats.base_stats.LUK)]
-		"DEX": return "1.0 + (DEX %d - 기준 %d) × 0.02" % [stats.get_stat("DEX"), int(stats.base_stats.DEX)]
-		"LUK": return "LUK %d × 1%% (최대 75%%)" % stats.get_stat("LUK")
+		"STR": return "기본 공격력 %.1f + (STR %d - 기준 %d) × %.1f" % [stats.base_atk, stats.get_stat("STR"), int(stats.base_stats.STR), StatManager.STR_ATTACK_PER_POINT]
+		"AGI": return "기본 이동속도 %.2f × [1 + (AGI %d - 기준 %d) × %.2f]" % [stats.base_spd, stats.get_stat("AGI"), int(stats.base_stats.AGI), StatManager.AGI_MOVE_SPEED_PER_POINT]
+		"VIT": return "기본 HP %.0f + (VIT %d - 기준 %d) × %.0f" % [stats.base_hp, stats.get_stat("VIT"), int(stats.base_stats.VIT), StatManager.VIT_HP_PER_POINT]
+		"INT": return "기본 마법 공격력 + (INT %d - 기준 %d) × %.1f" % [stats.get_stat("INT"), int(stats.base_stats.INT), StatManager.INT_MAGIC_ATTACK_PER_POINT]
+		"DEX": return "1.0 + (DEX %d - 기준 %d) × %.2f" % [stats.get_stat("DEX"), int(stats.base_stats.DEX), StatManager.DEX_CAST_SPEED_PER_POINT]
+		"LUK": return "기준 치명타 + (LUK %d - 기준 %d) × %.1f%% (최대 75%%)" % [stats.get_stat("LUK"), int(stats.base_stats.LUK), StatManager.LUK_CRIT_PER_POINT]
 	return ""
 
 func _on_purchase_experience() -> void:
-	if growth_animation_running:
+	if growth_animation_running or _awaiting_experience_ad:
 		return
 	var class_id := selected_char_id
-	var segments: Array[Dictionary] = []
-	var purchase_count := 0
-	growth_animation_running = true
-	while GameData.player_gold > 0:
-		var cost: int = int(GameData.get_character_experience_purchase_cost(class_id))
-		if cost <= 0 or GameData.player_gold < cost:
-			break
-		var before_level := GameData.get_character_total_level(class_id)
-		var before_xp := GameData.get_character_current_xp(class_id)
-		var before_need := GameData.get_character_xp_to_next(class_id)
-		if not GameData.purchase_character_experience(class_id):
-			break
-		purchase_count += 1
-		var remaining: int = int(GameData.get_character_xp_per_purchase())
-		var segment_level := before_level
-		var segment_xp := before_xp
-		var segment_need := before_need
-		while remaining > 0:
-			var applied := mini(remaining, segment_need - segment_xp)
-			segments.append({"level": segment_level, "from": segment_xp, "to": segment_xp + applied, "need": segment_need})
-			remaining -= applied
-			if remaining > 0:
-				segment_level += 1
-				segment_xp = 0
-				segment_need = maxi(1, ceili(float(segment_need) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
-			else:
-				segment_xp += applied
-	if purchase_count == 0:
-		growth_animation_running = false
+	var cost: int = int(GameData.get_character_experience_purchase_cost(class_id))
+	if cost <= 0 or GameData.player_gold < cost:
+		UiFeedback.show_error("골드가 부족합니다.")
 		_refresh_ui()
 		return
+	var before_level := GameData.get_character_total_level(class_id)
+	var before_xp := GameData.get_character_current_xp(class_id)
+	var before_need := GameData.get_character_xp_to_next(class_id)
+	if not GameData.purchase_character_experience(class_id):
+		UiFeedback.show_error("골드 구매에 실패했습니다.")
+		_refresh_ui()
+		return
+	var segments: Array[Dictionary] = [{
+		"level": before_level,
+		"from": before_xp,
+		"to": before_need,
+		"need": before_need
+	}]
+	_set_growth_feedback("골드로 영웅 레벨 +1")
+	growth_animation_running = true
 	_animate_growth_segments(segments)
 
 
@@ -732,7 +788,7 @@ func _on_experience_ad_pressed() -> void:
 	var class_id := selected_char_id
 	var ad_info := GameData.get_character_experience_ad_info()
 	if int(ad_info.get("ads_remaining", 0)) <= 0:
-		UiFeedback.show_error("오늘 영웅 강화 광고 한도(10회)를 모두 사용했습니다.")
+		UiFeedback.show_error("오늘 영웅 강화 광고 한도(%d회)를 모두 사용했습니다." % int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT)))
 		_refresh_ui()
 		return
 	if RewardedAdService.request_rewarded_ad("character_experience", class_id):
@@ -755,8 +811,8 @@ func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
 		return
 	_experience_ad_char_id = ""
 	var result: Dictionary = GameData.last_character_ad_result.duplicate(true)
-	var earned := int(result.get("xp_earned", 0))
-	UiFeedback.show_reward("광고 보상 획득!", ["영웅 강화 EXP +%d" % earned])
+	var levels_gained := maxi(1, int(result.get("level_ups", 0)))
+	UiFeedback.show_reward("광고 보상 획득!", ["영웅 레벨 +%d" % levels_gained])
 	growth_animation_running = true
 	_animate_growth_segments(_growth_segments_from_result(result))
 

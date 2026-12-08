@@ -29,8 +29,6 @@ func _ready():
 		var player_visual := player.get_node_or_null("VisualRoot") as Node3D
 		if player_visual:
 			player_visual.rotation.y = PI
-		if player.has_method("set_first_person_mode"):
-			player.call("set_first_person_mode", false)
 		var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if camera:
 			var shoulder_view := GameData.camera_view_mode == "shoulder"
@@ -44,7 +42,6 @@ func _ready():
 			camera.set("back_yaw_offset_degrees", GameData.camera_shoulder_azimuth_degrees)
 			camera.set("min_back_distance", 4.0)
 			camera.set("max_back_distance", 12.0)
-			camera.set("first_person_enabled", false)
 			camera.fov = BATTLE_CAMERA_FOV
 			camera.call("snap_to_target")
 	if not SceneTransition.is_transitioning:

@@ -326,7 +326,7 @@ func _create_skill_card(key: String, meta: Dictionary, lvl: int) -> PanelContain
 	var name_lbl := UiStyle.make_title(str(meta.get("name", "")), 22 if compact_row else 25)
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(name_lbl)
-	identity.add_child(UiStyle.make_label("임시 Lv.%d" % lvl, 12 if compact_row else 14, UiStyle.MUTED))
+	identity.add_child(UiStyle.make_label("강화 Lv.%d" % lvl, 12 if compact_row else 14, UiStyle.MUTED))
 
 	var metrics := HBoxContainer.new()
 	metrics.add_theme_constant_override("separation", 3)
@@ -380,7 +380,7 @@ func _damage_summary_text(meta: Dictionary, lvl: int) -> String:
 	if str(meta.get("cast_type", "")) == "heal":
 		return "최대 HP의 %.0f%% 회복" % (float(meta.get("heal_ratio", 0.2)) * 100.0)
 	var stats := GameData.get_character_stat_manager(GameData.get_leader_id())
-	var uses_magic := bool(meta.get("uses_magic_power", false))
+	var uses_magic: bool = (not not (meta.get("uses_magic_power", false)))
 	var base_power := stats.mag_atk() if uses_magic else stats.phys_atk()
 	var effective_power := base_power * GameData.attack_damage_mult
 	var current_ratio := float(meta.get("base_dmg_ratio", 0.0)) + float(meta.get("dmg_step", 0.0)) * float(lvl - 1)
@@ -413,7 +413,7 @@ func _preview_skill_bonus_multiplier(meta: Dictionary) -> float:
 	multiplier += GameData.get_survival_bonus("damage")
 	multiplier += GameData.get_survival_bonus("damage_reckless")
 	multiplier += GameData.get_survival_bonus("skill_damage")
-	if bool(meta.get("uses_magic_power", false)):
+	if (not not (meta.get("uses_magic_power", false))):
 		multiplier += GameData.get_survival_bonus("magic_damage")
 	else:
 		multiplier += GameData.get_survival_bonus("physical_damage")

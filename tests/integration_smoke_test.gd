@@ -129,7 +129,7 @@ func _check_survival_run(first_id: String, second_id: String):
 	stage.queue_free()
 	await get_tree().process_frame
 	get_tree().paused = false
-	GameManager.current_location = GameManager.Location.LOBBY
+	GameManager.current_location = GameManager.Location.DEPLOY
 	GameData.end_survival_run()
 	_check(GameData.activate_character_profile(second_id), "테스트 캐릭터 전환 실패")
 	_check(GameData.get_character_profile(second_id).get("best_survival_level", 1) == 1, "다른 캐릭터에게 전투 기록이 전달됨")

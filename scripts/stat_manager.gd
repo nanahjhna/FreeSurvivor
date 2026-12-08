@@ -2,6 +2,12 @@ class_name StatManager
 extends RefCounted
 
 const STAT_KEYS: Array[String] = ["STR", "AGI", "VIT", "INT", "DEX", "LUK"]
+const STR_ATTACK_PER_POINT := 4.0
+const AGI_MOVE_SPEED_PER_POINT := 0.03
+const VIT_HP_PER_POINT := 16.0
+const INT_MAGIC_ATTACK_PER_POINT := 5.0
+const DEX_CAST_SPEED_PER_POINT := 0.05
+const LUK_CRIT_PER_POINT := 2.0
 const LEGACY_STATS: Dictionary = {
 	"warrior": {"STR": 8, "AGI": 4, "VIT": 7, "INT": 2, "DEX": 3, "LUK": 3},
 	"archer": {"STR": 3, "AGI": 7, "VIT": 4, "INT": 3, "DEX": 8, "LUK": 4},
@@ -58,27 +64,33 @@ func set_stat(stat_name: String, value: int):
 
 
 func max_hp() -> float:
-	return base_hp + (get_stat("VIT") - base_stats.VIT) * 8.0
+	return base_hp + (get_stat("VIT") - base_stats.VIT) * VIT_HP_PER_POINT
 
 
 func phys_atk() -> float:
-	return maxf(1.0, base_atk + (get_stat("STR") - base_stats.STR) * 2.0)
+	return maxf(1.0, base_atk + (get_stat("STR") - base_stats.STR) * STR_ATTACK_PER_POINT)
 
 
 func mag_atk() -> float:
-	return maxf(1.0, get_stat("INT") * 2.5 + base_stats.DEX * 0.5 + base_stats.LUK * 0.3)
+	var base_magic_attack: float = base_stats.INT * 2.5 + base_stats.DEX * 0.5 + base_stats.LUK * 0.3
+	return maxf(1.0, base_magic_attack + (get_stat("INT") - base_stats.INT) * INT_MAGIC_ATTACK_PER_POINT)
 
 
 func phys_def() -> float:
-	return maxf(0.0, base_def)
+	return maxf(0.0, base_def + (get_stat("VIT") - base_stats.VIT) * 1.5)
 
 
 func mag_def() -> float:
-	return maxf(0.0, base_stats.VIT + base_stats.INT + base_stats.DEX * 0.5 + base_stats.LUK * 0.5)
+	return maxf(0.0,
+		base_stats.VIT + base_stats.INT + base_stats.DEX * 0.5 + base_stats.LUK * 0.5
+		+ (get_stat("VIT") - base_stats.VIT)
+		+ (get_stat("INT") - base_stats.INT)
+		+ (get_stat("DEX") - base_stats.DEX) * 0.5
+		+ (get_stat("LUK") - base_stats.LUK) * 0.5)
 
 
 func attack_speed() -> float:
-	return maxf(0.25, 1.0 + (get_stat("DEX") - base_stats.DEX) * 0.02)
+	return maxf(0.25, 1.0 + (get_stat("DEX") - base_stats.DEX) * DEX_CAST_SPEED_PER_POINT)
 
 
 ## DEX-derived speed for the active-skill system.
@@ -88,7 +100,7 @@ func cast_speed() -> float:
 
 
 func move_speed_multiplier() -> float:
-	return max(0.5, 1.0 + (get_stat("AGI") - base_stats.AGI) * 0.01)
+	return max(0.5, 1.0 + (get_stat("AGI") - base_stats.AGI) * AGI_MOVE_SPEED_PER_POINT)
 
 
 func hit_rate() -> float:
@@ -96,15 +108,20 @@ func hit_rate() -> float:
 
 
 func evasion() -> float:
-	return clampf(base_stats.AGI * 1.5 + base_stats.LUK * 0.5, 0.0, 75.0)
+	return clampf(
+		base_stats.AGI * 1.5 + base_stats.LUK * 0.5
+		+ (get_stat("AGI") - base_stats.AGI) * 1.5
+		+ (get_stat("LUK") - base_stats.LUK) * 0.75,
+		0.0,
+		75.0)
 
 
 func perfect_dodge() -> float:
-	return clampf(base_stats.LUK * 0.3, 0.0, 15.0)
+	return clampf(base_stats.LUK * 0.3 + (get_stat("LUK") - base_stats.LUK) * 0.5, 0.0, 15.0)
 
 
 func crit_rate() -> float:
-	return clampf(get_stat("LUK") * 1.0, 0.0, 75.0)
+	return clampf(base_stats.LUK * 1.0 + (get_stat("LUK") - base_stats.LUK) * LUK_CRIT_PER_POINT, 0.0, 75.0)
 
 
 func can_upgrade(stat_name: String) -> bool:
@@ -112,12 +129,17 @@ func can_upgrade(stat_name: String) -> bool:
 
 
 func cast_time_reduction() -> float:
-	return clampf(base_stats.INT * 0.02 + base_stats.DEX * 0.05, 0.0, 0.8)
+	return clampf(
+		base_stats.INT * 0.02 + base_stats.DEX * 0.05
+		+ (get_stat("INT") - base_stats.INT) * 0.04
+		+ (get_stat("DEX") - base_stats.DEX) * 0.10,
+		0.0,
+		0.8)
 
 
 func hp_recovery_rate() -> float:
-	return base_stats.VIT * 0.05
+	return base_stats.VIT * 0.05 + (get_stat("VIT") - base_stats.VIT) * 0.15
 
 
 func carry_capacity() -> float:
-	return 50.0 + base_stats.STR * 5.0
+	return 50.0 + base_stats.STR * 5.0 + (get_stat("STR") - base_stats.STR) * 10.0

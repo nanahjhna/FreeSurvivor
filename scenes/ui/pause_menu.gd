@@ -4,10 +4,11 @@ extends CanvasLayer
 @onready var resume_button: Button = $CenterContainer/VBoxContainer/ResumeButton
 @onready var restart_button: Button = $CenterContainer/VBoxContainer/RestartButton
 @onready var settings_button: Button = $CenterContainer/VBoxContainer/SettingsButton
-@onready var lobby_button: Button = $CenterContainer/VBoxContainer/LobbyButton
+@onready var character_button: Button = $CenterContainer/VBoxContainer/CharacterButton
 var pause_content: VBoxContainer
 var pause_panel: PanelContainer
 var orientation_button: Button
+var orientation_hint: Label
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -18,7 +19,7 @@ func _ready():
 	_build_orientation_button()
 
 func _style_buttons():
-	for button in [resume_button, restart_button, settings_button, lobby_button]:
+	for button in [resume_button, restart_button, settings_button, character_button]:
 		UiStyle.apply_button(button, button == resume_button)
 		button.custom_minimum_size.y = 60
 		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
@@ -29,11 +30,11 @@ func _style_buttons():
 	resume_button.text = "전투 계속"
 	restart_button.text = "다시 시작"
 	settings_button.text = "환경 설정"
-	lobby_button.text = "마을 복귀"
+	character_button.text = "영웅 선택"
 	UiStyle.button_icon(resume_button, "play", 27)
 	UiStyle.button_icon(restart_button, "restart", 27)
 	UiStyle.button_icon(settings_button, "settings", 27)
-	UiStyle.button_icon(lobby_button, "home", 27)
+	UiStyle.button_icon(character_button, "home", 27)
 
 func _build_pause_panel() -> void:
 	$ColorRect.color = UiStyle.SCRIM
@@ -69,6 +70,11 @@ func _build_orientation_button() -> void:
 	orientation_button.pressed.connect(_on_orientation_button_pressed)
 	pause_content.add_child(orientation_button)
 	pause_content.move_child(orientation_button, restart_button.get_index() + 1)
+	orientation_hint = UiStyle.make_label("가로모드: 수동 조작 · 보상 +25%\n세로모드: 자동 스킬 시전", 11, UiStyle.MUTED)
+	orientation_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	orientation_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pause_content.add_child(orientation_hint)
+	pause_content.move_child(orientation_hint, orientation_button.get_index() + 1)
 	_update_orientation_button()
 
 func _update_orientation_button() -> void:
@@ -107,7 +113,7 @@ func _on_restart_button_pressed():
 func _on_settings_button_pressed():
 	settings_ui.call("open")
 
-func _on_lobby_button_pressed():
+func _on_character_button_pressed():
 	UiFeedback.confirm(
 		"영웅 선택으로 이동",
 		"전투를 포기하고 영웅 선택 화면으로 이동하시겠습니까?",

@@ -28,7 +28,7 @@ const PLAY_COIN_REGEN_SECONDS := 1800
 const REWARDED_AD_COIN_REWARD := 3
 const REWARDED_AD_GEM_REWARD := 5
 const SKILL_SLOT_AD_GEM_REWARD := 100
-const CHARACTER_EXPERIENCE_AD_DAILY_LIMIT := 10
+const CHARACTER_EXPERIENCE_AD_DAILY_LIMIT := 5
 const CHARACTER_SKILL_SLOT_PRICE := 150
 const CURRENCY_MIGRATION_VERSION := 1
 const DAILY_LOGIN_REWARD_PLAY_COINS := 1
@@ -50,6 +50,8 @@ const EXPERIENCE_PURCHASE_CONFIG := {
 	"base_xp_to_next": 100,
 	"xp_growth_rate": 1.2
 }
+const HERO_LEVEL_PURCHASE_BASE_GOLD := 800
+const HERO_LEVEL_PURCHASE_GOLD_PER_LEVEL := 200
 
 # -------------------------------------------------------------
 # SHOP CATALOG & BESTIARY
@@ -106,6 +108,7 @@ var survival_card_counts: Dictionary = {}
 var survival_kills: int = 0
 var battle_damage_by_source: Dictionary = {}
 var shrine_buffs: Dictionary = {}
+var _shrine_bonus_totals: Dictionary[String, float] = {}
 
 # --- UI / Tutorial / Meta state ---
 var input_mode: String = "auto" # auto, pc, mobile
@@ -563,6 +566,7 @@ func activate_shrine_buff(buff_id: String, player: Node = null) -> Dictionary:
 		"value": float(definition.get("value", 0.0)),
 		"remaining": maxf(0.0, float(definition.get("duration", 30.0)))
 	}
+	_rebuild_shrine_bonus_totals()
 	return {"message": "%s · %s" % [name, str(definition.get("effect_text", "버프 적용"))]}
 
 func tick_shrine_buffs(delta: float) -> void:
@@ -578,6 +582,8 @@ func tick_shrine_buffs(delta: float) -> void:
 			shrine_buffs[buff_id] = entry
 	for buff_id in expired:
 		shrine_buffs.erase(buff_id)
+	if not expired.is_empty():
+		_rebuild_shrine_bonus_totals()
 
 # --- In-Game Roguelite Upgrade Pool ---
 var all_upgrades: Array[Dictionary] = [
@@ -710,7 +716,7 @@ func _process(delta: float):
 		return
 	if not is_instance_valid(GameManager):
 		return
-	if GameManager.current_location not in [GameManager.Location.LOBBY, GameManager.Location.BATTLE]:
+	if GameManager.current_location not in [GameManager.Location.DEPLOY, GameManager.Location.BATTLE]:
 		return
 	_profile_playtime_accumulator += delta
 	if _profile_playtime_accumulator >= 1.0:
@@ -737,11 +743,11 @@ func _migrate_character_attributes():
 		character["stat_points_spent"] = max(0, int(character.get("stat_points_spent", 0)))
 		var skill_slot_unlocks: Dictionary = character.get("skill_slot_unlocks", {})
 		for slot in ["d", "f"]:
-			skill_slot_unlocks[slot] = bool(skill_slot_unlocks.get(slot, false))
+			skill_slot_unlocks[slot] = (not not (skill_slot_unlocks.get(slot, false)))
 		character["skill_slot_unlocks"] = skill_slot_unlocks
 		# Legacy character levels granted raw base stats. Convert each old level
 		# into one unspent permanent attribute point exactly once.
-		if not bool(character.get("growth_migration_v2", false)):
+		if not (not not (character.get("growth_migration_v2", false))):
 			character["stat_points"] += max(0, int(character.get("level", 1)) - 1)
 			character["growth_migration_v2"] = true
 		character["level"] = maxi(1, int(character.get("level", 1)))
@@ -795,7 +801,7 @@ func _migrate_character_progress() -> void:
 	var base_xp := maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next))
 	for char_id in characters:
 		var character: Dictionary = characters[char_id]
-		if bool(character.get("character_progress_v1", false)):
+		if (not not (character.get("character_progress_v1", false))):
 			character["level"] = maxi(1, int(character.get("level", 1)))
 			character["character_xp"] = clampi(int(character.get("character_xp", 0)), 0, maxi(0, int(character.get("character_xp_to_next", base_xp)) - 1))
 			character["character_xp_to_next"] = maxi(1, int(character.get("character_xp_to_next", base_xp)))
@@ -845,16 +851,22 @@ func character_stat_delta(stats: StatManager, class_id: String) -> float:
 func set_party_member(_slot_idx: int, _char_id: String) -> bool:
 	return false
 
-func get_character_growth_stats(char_id: String) -> Array[String]:
+func get_character_growth_profile(char_id: String) -> Dictionary:
 	var character: Dictionary = characters.get(char_id, {})
 	var role := str(character.get("role", ""))
 	var attack_style := str(character.get("attack_style", ""))
 	if char_id == "char02" or role in ["마법사", "mage"]:
-		return ["INT", "DEX", "VIT", "AGI"]
+		return {"INT": 3, "VIT": 2, "DEX": 1, "AGI": 1}
 	if attack_style == "ranged" or char_id in ["archer", "ranger"]:
-		return ["DEX", "AGI", "LUK", "VIT"]
-	# Melee classes scale primarily with strength, agility and vitality.
-	return ["STR", "AGI", "VIT", "DEX"]
+		return {"DEX": 3, "AGI": 2, "VIT": 1, "LUK": 1}
+	# Melee classes scale primarily with strength and vitality.
+	return {"STR": 3, "VIT": 2, "AGI": 1, "DEX": 1}
+
+func get_character_growth_stats(char_id: String) -> Array[String]:
+	var stats: Array[String] = []
+	for stat_name in get_character_growth_profile(char_id).keys():
+		stats.append(str(stat_name))
+	return stats
 
 func is_recommended_growth_stat(char_id: String, stat_name: String) -> bool:
 	return stat_name in get_character_growth_stats(char_id)
@@ -890,8 +902,11 @@ func get_character_xp_to_next(char_id: String = "") -> int:
 	return maxi(1, int(characters[target_id].get("character_xp_to_next", EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next)))
 
 func get_character_experience_ad_xp(char_id: String = "") -> int:
+	# Ad reward is +1 hero level: grant exactly the remaining XP to the next level.
 	var target_id := char_id if not char_id.is_empty() else get_leader_id()
-	return maxi(1, floori(float(get_character_xp_to_next(target_id)) * 0.5))
+	if not characters.has(target_id):
+		return maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next))
+	return maxi(1, get_character_xp_to_next(target_id) - get_character_current_xp(target_id))
 
 ## Permanent character growth purchases use the same progression path as
 ## result/ad XP.  Keeping the amount and price here prevents the growth popup
@@ -903,14 +918,15 @@ func get_character_experience_purchase_cost(char_id: String = "") -> int:
 	var target_id := char_id if not char_id.is_empty() else get_leader_id()
 	if not characters.has(target_id):
 		return 0
-	return 800
+	var total_level := get_character_total_level(target_id)
+	return HERO_LEVEL_PURCHASE_BASE_GOLD + maxi(0, total_level - 1) * HERO_LEVEL_PURCHASE_GOLD_PER_LEVEL
 
 func purchase_character_experience(char_id: String = "") -> bool:
 	var target_id := char_id if not char_id.is_empty() else get_leader_id()
 	if not characters.has(target_id):
 		return false
 	var cost: int = get_character_experience_purchase_cost(target_id)
-	var amount: int = get_character_xp_per_purchase()
+	var amount: int = maxi(1, get_character_xp_to_next(target_id) - get_character_current_xp(target_id))
 	if cost <= 0 or amount <= 0 or player_gold < cost:
 		return false
 	var previous_gold: int = player_gold
@@ -1024,15 +1040,19 @@ func has_permanent_upgrade_available(char_id: String = "") -> bool:
 
 func _apply_character_level_growth(char_id: String, character: Dictionary) -> void:
 	var attributes: Dictionary = character.get("attributes", StatManager.get_default_stats(char_id, character)).duplicate(true)
-	for stat_name in get_character_growth_stats(char_id):
-		attributes[stat_name] = int(attributes.get(stat_name, 1)) + 1
+	var growth_profile := get_character_growth_profile(char_id)
+	var gained_points := 0
+	for stat_name in growth_profile.keys():
+		var gain := maxi(0, int(growth_profile.get(stat_name, 0)))
+		attributes[stat_name] = int(attributes.get(stat_name, 1)) + gain
+		gained_points += gain
 	character["attributes"] = attributes
 	character["stat_points"] = 0
-	character["stat_points_spent"] = int(character.get("stat_points_spent", 0)) + get_character_growth_stats(char_id).size()
+	character["stat_points_spent"] = int(character.get("stat_points_spent", 0)) + gained_points
 
 func has_claimable_quest() -> bool:
 	for quest in quests:
-		if not bool(quest.get("claimed", false)) and int(quest.get("current", 0)) >= int(quest.get("target", 1)):
+		if not (not not (quest.get("claimed", false))) and int(quest.get("current", 0)) >= int(quest.get("target", 1)):
 			return true
 	return false
 
@@ -1102,7 +1122,7 @@ func is_combat_skill_owned(skill_id: String) -> bool:
 	var defaults: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(character_class_id)
 	for slot in ["d", "f"]:
 		if str(defaults.get(slot, "")) == skill_id:
-			return bool(unlocks.get(slot, false))
+			return (not not (unlocks.get(slot, false)))
 	var clip := str(_shop_combat_skills.get(skill_id, ""))
 	return not clip.is_empty() and owns_skill_motion(clip)
 
@@ -1155,7 +1175,7 @@ func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictiona
 		var key := str(slot)
 		var normalized := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
 			character_class_id, key, str(source.get(key, "")))
-		var is_unlocked_character_slot := key in ["d", "f"] and bool(unlocked_slots.get(key, false)) and normalized == str(defaults.get(key, ""))
+		var is_unlocked_character_slot: bool = key in ["d", "f"] and (not not (unlocked_slots.get(key, false))) and normalized == str(defaults.get(key, ""))
 		if (_is_skill_equippable_for_class(character_class_id, normalized, class_skill_set) or is_unlocked_character_slot) and not assigned.has(normalized):
 			result[key] = normalized
 			assigned[normalized] = true
@@ -1167,7 +1187,7 @@ func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictiona
 		# profile explicitly saved a skill for them. A purchased slot also gets
 		# its canonical default back if an older save omitted the loadout key.
 		if key in ["d", "f"]:
-			if bool(unlocked_slots.get(key, false)):
+			if (not not (unlocked_slots.get(key, false))):
 				var unlocked_default := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
 					character_class_id, key, str(defaults.get(key, "")))
 				if not unlocked_default.is_empty() and (_is_skill_equippable_for_class(character_class_id, unlocked_default, class_skill_set) or str(defaults.get(key, "")) == unlocked_default):
@@ -1348,7 +1368,7 @@ func is_stage_unlocked(stage_id: String) -> bool:
 	if get_character_total_level() < int(stage.get("level_req", 1)):
 		return false
 	var required_stage := str(stage.get("requires_clear", ""))
-	if not required_stage.is_empty() and not bool(stages.get(required_stage, {}).get("cleared", false)):
+	if not required_stage.is_empty() and not (not not (stages.get(required_stage, {}).get("cleared", false))):
 		return false
 	return true
 
@@ -1367,7 +1387,7 @@ func get_stage_lock_reason(stage_id: String) -> String:
 	if get_character_total_level() < required_level:
 		return "캐릭터 Lv.%d 필요" % required_level
 	var required_stage := str(stage.get("requires_clear", ""))
-	if not required_stage.is_empty() and not bool(stages.get(required_stage, {}).get("cleared", false)):
+	if not required_stage.is_empty() and not (not not (stages.get(required_stage, {}).get("cleared", false))):
 		return "%s 클리어 필요" % str(stages.get(required_stage, {}).get("name", required_stage))
 	return "입장 가능"
 
@@ -1431,7 +1451,7 @@ func mark_tutorial(flag: String):
 	save_to_disk()
 
 func is_tutorial_done(flag: String) -> bool:
-	return bool(tutorial_flags.get(flag, false))
+	return (not not (tutorial_flags.get(flag, false)))
 
 func get_skill_shop_library() -> AnimationLibrary:
 	var library := CHARACTER_ANIMATION_SOURCE.get_source_library(SKILL_SHOP_SOURCE)
@@ -1526,6 +1546,7 @@ func begin_survival_run():
 	survival_bonuses.clear()
 	survival_card_counts.clear()
 	shrine_buffs.clear()
+	_shrine_bonus_totals.clear()
 	survival_kills = 0
 	xp_magnet_range_changed.emit(0.0)
 	for skill_key in skill_meta:
@@ -1562,12 +1583,14 @@ func get_random_upgrades(count: int = 3, run_deck: Array = []) -> Array[Dictiona
 	return SurvivalCardDatabase.draw_offers(offer_count, survival_card_counts, get_survival_bonus("rare_weight"))
 
 func get_survival_bonus(stat: String) -> float:
-	var total := float(survival_bonuses.get(stat, 0.0))
-	for value in shrine_buffs.values():
-		var entry: Dictionary = value
-		if str(entry.get("stat", "")) == stat:
-			total += float(entry.get("value", 0.0))
-	return total
+	return float(survival_bonuses.get(stat, 0.0)) + _shrine_bonus_totals.get(stat, 0.0)
+
+func _rebuild_shrine_bonus_totals() -> void:
+	_shrine_bonus_totals.clear()
+	for buff_id in shrine_buffs:
+		var entry: Dictionary = shrine_buffs[buff_id]
+		var stat := str(entry.get("stat", ""))
+		_shrine_bonus_totals[stat] = _shrine_bonus_totals.get(stat, 0.0) + float(entry.get("value", 0.0))
 
 func apply_upgrade(upgrade: Dictionary):
 	var player = get_tree().get_first_node_in_group("player")
@@ -1741,7 +1764,7 @@ func get_daily_login_reward_info(now_unix: int = -1) -> Dictionary:
 	}
 
 func can_claim_daily_login_reward(now_unix: int = -1) -> bool:
-	return bool(get_daily_login_reward_info(now_unix).get("claimable", false))
+	return (not not (get_daily_login_reward_info(now_unix).get("claimable", false)))
 
 func claim_daily_login_reward(now_unix: int = -1) -> Dictionary:
 	var timestamp := _now_unix() if now_unix < 0 else now_unix
@@ -1967,11 +1990,11 @@ func _apply_runtime_state(data: Dictionary):
 		var loaded_quests: Array = data["quests"]
 		for i in range(min(quests.size(), loaded_quests.size())):
 			quests[i]["current"] = int(loaded_quests[i].get("current", 0))
-			quests[i]["claimed"] = bool(loaded_quests[i].get("claimed", false))
+			quests[i]["claimed"] = (not not (loaded_quests[i].get("claimed", false)))
 	if data.has("stages") and data["stages"] is Dictionary:
 		for stage_id in data["stages"]:
 			if stages.has(stage_id):
-				stages[stage_id]["cleared"] = bool(data["stages"][stage_id].get("cleared", false))
+				stages[stage_id]["cleared"] = (not not (data["stages"][stage_id].get("cleared", false)))
 	# Older saves may contain a 1-2 ... 1-10 selection. Keep valid selections
 	# while falling back safely for saves that never stored one.
 	current_selected_stage_id = normalize_stage_id(str(data.get("current_selected_stage_id", SINGLE_STAGE_ID)))
@@ -2057,7 +2080,7 @@ func buy_character_skill_slot(profile_id: String, slot: String) -> String:
 	if character_state.is_empty():
 		return "영웅 성장 데이터를 찾을 수 없습니다."
 	var unlocks: Dictionary = character_state.get("skill_slot_unlocks", {})
-	if bool(unlocks.get(key, false)):
+	if (not not (unlocks.get(key, false))):
 		return ""
 	if player_gems < CHARACTER_SKILL_SLOT_PRICE:
 		return "다이아가 부족합니다. (필요: %d 💎)" % CHARACTER_SKILL_SLOT_PRICE
@@ -2164,7 +2187,7 @@ func get_character_name_error(candidate: String, _ignored_character_id: String =
 	return ""
 
 func get_character_class_error(class_id: String) -> String:
-	if not characters.has(class_id) or not bool(characters[class_id].get("unlocked", false)):
+	if not characters.has(class_id) or not (not not (characters[class_id].get("unlocked", false))):
 		return "선택할 수 없는 직업입니다."
 	if not PlayerManager.has_model_definition(class_id):
 		return "캐릭터 모델을 불러올 수 없습니다."
@@ -2213,7 +2236,7 @@ func create_character_profile(slot_index: int, class_id: String, character_name:
 		"created_at": now,
 		"last_played_at": "아직 접속하지 않음",
 		"play_time_seconds": 0,
-		"last_location": "마을",
+		"last_location": "캐릭터 선택",
 		"best_survival_time": 0.0,
 		"best_survival_level": 1,
 		"state": _serialize_runtime_state()
@@ -2270,7 +2293,7 @@ func activate_character_profile(character_id: String) -> bool:
 	active_character_id = character_id
 	last_selected_character_id = character_id
 	profile["last_played_at"] = Time.get_datetime_string_from_system(false, true)
-	profile["last_location"] = "마을"
+	profile["last_location"] = "캐릭터 선택"
 	_profile_playtime_accumulator = 0.0
 	player_current_hp = get_max_player_hp()
 	recalculate_party_stats()
@@ -2388,8 +2411,6 @@ func _commit_active_profile():
 		match int(manager.get("current_location")):
 			GameManager.Location.BATTLE:
 				profile["last_location"] = "전투"
-			GameManager.Location.LOBBY:
-				profile["last_location"] = "마을"
 
 func save_to_disk() -> bool:
 	if _save_in_progress:
@@ -2589,7 +2610,7 @@ func load_from_disk() -> bool:
 			"created_at": legacy_time,
 			"last_played_at": legacy_time,
 			"play_time_seconds": 0,
-			"last_location": "마을",
+			"last_location": "캐릭터 선택",
 			"best_survival_time": 0.0,
 			"best_survival_level": 1,
 			"state": save_data.duplicate(true)
@@ -2607,7 +2628,7 @@ func _migrate_to_fighter(state: Dictionary, old_class: String, saved_name: Strin
 	hero.name = saved_name
 	hero.stat_points = int(old_hero.get("stat_points", 0))
 	hero.stat_points_spent = int(old_hero.get("stat_points_spent", 0))
-	if not bool(old_hero.get("growth_migration_v2", false)):
+	if not (not not (old_hero.get("growth_migration_v2", false))):
 		hero.stat_points += maxi(0, int(old_hero.get("level", 1)) - 1)
 	var old_base: Dictionary = StatManager.LEGACY_STATS.get(old_class, StatManager.FIGHTER_STATS)
 	var invested: Dictionary = old_hero.get("attributes", {})

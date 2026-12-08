@@ -1,6 +1,9 @@
 extends Node3D
 
-@export var max_active_monsters: int = 100
+## Keep the default mobile-safe. Stages can still opt into their own limit.
+const DEFAULT_MAX_ACTIVE_MONSTERS := 56
+
+@export var max_active_monsters: int = DEFAULT_MAX_ACTIVE_MONSTERS
 @export var min_spawn_dist: float = 18.0
 @export var max_spawn_dist: float = 26.0
 @export var monster_pool: Array[String] = ["infected"]
@@ -27,7 +30,7 @@ func prepare_spawn_resources() -> void:
 	ids = _unique_string_array(ids)
 	for monster_id in ids:
 		var definition := MonsterManager.get_definition(str(monster_id))
-		if not bool(definition.get("asset_backed", false)):
+		if not (not not (definition.get("asset_backed", false))):
 			continue
 		var path := str(definition.get("scene", ""))
 		if path.is_empty() or _spawn_scenes.has(path):
@@ -89,7 +92,7 @@ func _spawn_wave(current_time: float):
 	# Number of monsters in this burst. Stage data controls when the pressure
 	# rises from one target to two and three targets.
 	var burst_size := maxi(1, int(stage.get("burst_size", 2)))
-	if bool(stage.get("burst_growth_enabled", true)):
+	if (not not (stage.get("burst_growth_enabled", true))):
 		if current_time > 45.0:
 			burst_size += 1
 		if current_time > 100.0:
@@ -110,7 +113,7 @@ func _spawn_boss():
 	var dist := max_spawn_dist + 3.0
 	var boss_id := str(stage.get("boss_id", boss_monster_id))
 	var boss_definition := MonsterManager.get_definition(boss_id)
-	if not bool(boss_definition.get("asset_backed", false)):
+	if not (not not (boss_definition.get("asset_backed", false))):
 		boss_id = "infected_boss"
 		boss_definition = MonsterManager.get_definition(boss_id)
 	var boss_name := str(boss_definition.get("name", "보스"))
@@ -215,7 +218,7 @@ func _asset_backed_pool(values: Array) -> Array:
 	var result: Array = []
 	for value in values:
 		var id := str(value)
-		if bool(MonsterManager.get_definition(id).get("asset_backed", false)) and not result.has(id):
+		if (not not (MonsterManager.get_definition(id).get("asset_backed", false))) and not result.has(id):
 			result.append(id)
 	return result
 

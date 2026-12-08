@@ -14,7 +14,7 @@ func _run() -> void:
 	var stage_1: Dictionary = GameData.stages["stage_1"]
 	_check(float(stage_1.get("first_boss_time", 0.0)) >= 180.0, "stage_1 보스가 180초 전에 등장함")
 	_check(float(stage_1.get("enemy_hp_multiplier", 0.0)) > 1.0, "stage_1 적 HP 상향이 적용되지 않음")
-	_check(bool(stage_1.get("burst_growth_enabled", false)), "stage_1 웨이브 성장 비활성")
+	_check((not not (stage_1.get("burst_growth_enabled", false))), "stage_1 웨이브 성장 비활성")
 	_check(int(stage_1.get("max_active_monsters", 0)) >= 40, "stage_1 동시 적 수가 기대값보다 낮음")
 	_check(GameData.normalize_stage_id("stage_3") == "stage_3", "stage_3 선택값이 stage_1로 정규화됨")
 	_check(int(GameData.CHAR01_WARRIOR_BASE.get("STR", 0)) == 9, "char01 STR 상향값이 적용되지 않음")
@@ -42,8 +42,8 @@ func _run() -> void:
 				pools.append(phase.get("pool", []))
 		for pool in pools:
 			for monster_id in pool:
-				_check(bool(MonsterManager.get_definition(str(monster_id)).get("asset_backed", false)), "%s에 에셋 없는 몬스터 %s가 포함됨" % [stage_id, monster_id])
-		_check(bool(MonsterManager.get_definition(str(stage.get("boss_id", ""))).get("asset_backed", false)), "%s 보스가 에셋 기반이 아님" % stage_id)
+				_check((not not (MonsterManager.get_definition(str(monster_id)).get("asset_backed", false))), "%s에 에셋 없는 몬스터 %s가 포함됨" % [stage_id, monster_id])
+		_check((not not (MonsterManager.get_definition(str(stage.get("boss_id", ""))).get("asset_backed", false))), "%s 보스가 에셋 기반이 아님" % stage_id)
 	spawner.free()
 
 	if failures.is_empty():

@@ -505,7 +505,7 @@ func _skill_damage_text(skill: SkillData, skill_id: String) -> String:
 		"passive":
 			return "패시브 효과"
 		"damage":
-			var damage_type := "마법" if bool(breakdown.get("uses_magic", false)) else "물리"
+			var damage_type := "마법" if (not not (breakdown.get("uses_magic", false))) else "물리"
 			return "%s 데미지 %d" % [damage_type, roundi(float(breakdown.get("damage", 0.0)))]
 	return "스킬 데이터 없음"
 
@@ -583,12 +583,12 @@ func _stat_effect_format(stat_name: String, value: float) -> String:
 
 func _stat_formula_text(stats: StatManager, stat_name: String) -> String:
 	match stat_name:
-		"STR": return "기본 공격력 %.1f + (STR %d - 기준 %d) × 2.0" % [stats.base_atk, stats.get_stat("STR"), int(stats.base_stats.STR)]
-		"AGI": return "기본 이동속도 %.2f × [1 + (AGI %d - 기준 %d) × 0.01]" % [stats.base_spd, stats.get_stat("AGI"), int(stats.base_stats.AGI)]
-		"VIT": return "기본 HP %.0f + (VIT %d - 기준 %d) × 8" % [stats.base_hp, stats.get_stat("VIT"), int(stats.base_stats.VIT)]
-		"INT": return "INT %d × 2.5 + 기준 DEX %d × 0.5 + 기준 LUK %d × 0.3" % [stats.get_stat("INT"), int(stats.base_stats.DEX), int(stats.base_stats.LUK)]
-		"DEX": return "1.0 + (DEX %d - 기준 %d) × 0.02" % [stats.get_stat("DEX"), int(stats.base_stats.DEX)]
-		"LUK": return "LUK %d × 1%% (최대 75%%)" % stats.get_stat("LUK")
+		"STR": return "기본 공격력 %.1f + (STR %d - 기준 %d) × %.1f" % [stats.base_atk, stats.get_stat("STR"), int(stats.base_stats.STR), StatManager.STR_ATTACK_PER_POINT]
+		"AGI": return "기본 이동속도 %.2f × [1 + (AGI %d - 기준 %d) × %.2f]" % [stats.base_spd, stats.get_stat("AGI"), int(stats.base_stats.AGI), StatManager.AGI_MOVE_SPEED_PER_POINT]
+		"VIT": return "기본 HP %.0f + (VIT %d - 기준 %d) × %.0f" % [stats.base_hp, stats.get_stat("VIT"), int(stats.base_stats.VIT), StatManager.VIT_HP_PER_POINT]
+		"INT": return "기본 마법 공격력 + (INT %d - 기준 %d) × %.1f" % [stats.get_stat("INT"), int(stats.base_stats.INT), StatManager.INT_MAGIC_ATTACK_PER_POINT]
+		"DEX": return "1.0 + (DEX %d - 기준 %d) × %.2f" % [stats.get_stat("DEX"), int(stats.base_stats.DEX), StatManager.DEX_CAST_SPEED_PER_POINT]
+		"LUK": return "기준 치명타 + (LUK %d - 기준 %d) × %.1f%% (최대 75%%)" % [stats.get_stat("LUK"), int(stats.base_stats.LUK), StatManager.LUK_CRIT_PER_POINT]
 	return ""
 
 
@@ -616,7 +616,7 @@ func _show_skill_info(skill: SkillData, skill_id: String, slot: String) -> void:
 	var breakdown := _skill_damage_breakdown(skill, skill_id)
 	match str(breakdown.get("kind", "")):
 		"damage":
-			var attack_type := "마법 공격력" if bool(breakdown.get("uses_magic", false)) else "물리 공격력"
+			var attack_type := "마법 공격력" if (not not (breakdown.get("uses_magic", false))) else "물리 공격력"
 			var power := float(breakdown.get("power", 0.0))
 			var total_ratio := float(breakdown.get("total_ratio", 0.0))
 			var attack_multiplier := float(breakdown.get("attack_damage_mult", 1.0))
@@ -671,7 +671,7 @@ func _fallback_skill_description(skill: SkillData, skill_id: String, skill_type:
 	var breakdown := _skill_damage_breakdown(skill, skill_id)
 	match str(breakdown.get("kind", "")):
 		"damage":
-			var damage_type := "마법" if bool(breakdown.get("uses_magic", false)) else "물리"
+			var damage_type := "마법" if (not not (breakdown.get("uses_magic", false))) else "물리"
 			parts.append("%s 피해 %d" % [damage_type, roundi(float(breakdown.get("damage", 0.0)))])
 		"heal":
 			parts.append("최대 HP의 %.0f%% 회복" % (float(breakdown.get("heal_ratio", 0.0)) * 100.0))
@@ -1145,13 +1145,12 @@ func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	detail_name_row.add_child(detail_level_label)
 	detail_name_row.add_theme_constant_override("separation", 6)
 	detail_name = UiStyle.make_title("", 24 if portrait else 31)
-	detail_name.custom_minimum_size.x = 64.0 if portrait else 86.0
-	detail_name.size_flags_horizontal = Control.SIZE_FILL
+	detail_name.custom_minimum_size.x = 120.0 if portrait else 160.0
+	detail_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	detail_name.max_lines_visible = 1
 	detail_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	detail_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	detail_name_row.add_child(detail_name)
 	detail_subtitle = UiStyle.make_label("", 13 if portrait else 16, UiStyle.GOLD_BRIGHT if portrait else UiStyle.MUTED)
 	detail_subtitle.visible = false
 	detail_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1159,7 +1158,16 @@ func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	detail_subtitle.max_lines_visible = 1
 	detail_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	detail_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	detail_name_row.add_child(detail_subtitle)
+	if portrait:
+		var identity_text := VBoxContainer.new()
+		identity_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		identity_text.add_theme_constant_override("separation", 0)
+		identity_text.add_child(detail_name)
+		identity_text.add_child(detail_subtitle)
+		detail_name_row.add_child(identity_text)
+	else:
+		detail_name_row.add_child(detail_name)
+		detail_name_row.add_child(detail_subtitle)
 	if include_stats:
 		UiStyle.divider(panel)
 		var stats_grid := GridContainer.new()
@@ -1193,7 +1201,7 @@ func _populate_stat_grid(stats: StatManager) -> void:
 		button.name = "Stat_%s" % stat_name
 		button.custom_minimum_size = Vector2(0, 46)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.tooltip_text = "%s Details" % ATTRIBUTE_NAMES.get(stat_name, stat_name)
+		button.tooltip_text = "%s 상세" % ATTRIBUTE_NAMES.get(stat_name, stat_name)
 		UiStyle.skin_button(button, Color("#263039"), Color("#a47b3d"), UiStyle.IVORY)
 		button.pressed.connect(_show_stat_info.bind(stat_name))
 		detail_stats_grid.add_child(button)
@@ -1580,7 +1588,7 @@ func _update_selected_profile():
 		if detail_combat_summary != null:
 			detail_combat_summary.text = ""
 		if preview_model_label != null:
-			preview_model_label.text = "Character"
+			preview_model_label.text = "캐릭터"
 		for detail_stat_grid_child in detail_stats_grid.get_children():
 			detail_stats_grid.remove_child(detail_stat_grid_child)
 			detail_stat_grid_child.queue_free()
@@ -1598,7 +1606,7 @@ func _update_selected_profile():
 	if selected_character_id == GameData.active_character_id and class_id == GameData.get_leader_id():
 		saved_level = GameData.get_character_total_level(class_id)
 	var registered := CharacterRegistry.get_by_id(class_id)
-	var canonical_name := registered.display_name if registered != null and not registered.display_name.is_empty() else str(class_data.get("name", profile.get("name", "Character")))
+	var canonical_name := registered.display_name if registered != null and not registered.display_name.is_empty() else str(class_data.get("name", profile.get("name", "캐릭터")))
 	var icon_text := str(class_data.get("icon", "⚔️"))
 	detail_class_icon.text = icon_text
 	detail_class_icon.visible = not icon_text.is_empty()

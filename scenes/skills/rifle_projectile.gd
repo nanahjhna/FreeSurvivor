@@ -18,7 +18,7 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 	var resolved_damage := float(get_meta("resolved_damage", 0.0))
 	_damage = resolved_damage if resolved_damage > 0.0 else float(caster.get("base_attack_damage")) * damage_multiplier
 	_remaining_hits = maxi(1, int(definition.get("projectile_pierce", 1)))
-	_visual_only = bool(definition.get("visual_only", false))
+	_visual_only = (not not (definition.get("visual_only", false)))
 	apply_definition_visual(definition)
 	var muzzle := caster.find_child("Muzzle", true, false) as Node3D
 	if muzzle != null:

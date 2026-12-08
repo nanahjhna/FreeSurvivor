@@ -11,7 +11,7 @@
 - CharacterSlotManager (`scripts/character_slot_manager.gd`)
 - GameManager에 매니저 등록 (`scripts/game_manager.gd`)
 - 캐릭터 회전 방향 수정 (player/monster)
-- 마을 카메라 줌아웃 (`scenes/stages/village_lobby.gd`)
+- 타이틀 → 캐릭터 선택 → 출격 준비 직접 진입 흐름
 - 레벨업 경험치 곡선 완화 (`scenes/player/player.gd`)
 
 ## 미완성/추가 필요

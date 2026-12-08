@@ -46,7 +46,9 @@ var landscape_status_cluster: VBoxContainer
 var landscape_exp_row: Control
 var buff_status_panel: PanelContainer
 var buff_status_title: Label
+var buff_status_toggle: Button
 var buff_status_rows: VBoxContainer
+var _buff_details_expanded := false
 var _landscape_manual_mode := false
 var _auto_battle_before_landscape := true
 var _indicator_update_timer: float = 0.0
@@ -104,7 +106,7 @@ const LAND_SKILL_SIDE_MIN := 76.0
 const LAND_SKILL_SIDE_MAX := 92.0
 const LAND_SKILL_GAP := 8
 const LAND_TOP_MARGIN := 10.0
-const LAND_STATUS_WIDTH := 520.0
+const LAND_STATUS_WIDTH := 440.0
 const LAND_TOP_SIDE_WIDTH := 220.0
 const LAND_BASIC_ATTACK_HEIGHT := 50.0
 const BUFF_STATUS_REFRESH_INTERVAL := 0.10
@@ -365,7 +367,7 @@ func _sync_landscape_manual_mode() -> void:
 	if wants_manual != _landscape_manual_mode:
 		_resolve_skill_manager()
 		if wants_manual:
-			_auto_battle_before_landscape = bool(skill_manager.get("auto_battle_enabled")) if skill_manager else true
+			_auto_battle_before_landscape = (not not (skill_manager.get("auto_battle_enabled"))) if skill_manager else true
 			if skill_manager and skill_manager.has_method("set_auto_battle"):
 				skill_manager.call("set_auto_battle", false)
 		elif skill_manager and skill_manager.has_method("set_auto_battle"):
@@ -400,10 +402,18 @@ func _layout_top_stack() -> void:
 func _layout_buff_status(screen: Vector2, safe: Vector4) -> void:
 	if not is_instance_valid(buff_status_panel) or not is_instance_valid(top_stack):
 		return
+	var landscape := screen.x > screen.y
 	var usable_width := maxf(160.0, screen.x - safe.x - safe.z - 28.0)
 	var panel_width := minf(260.0, usable_width)
-	if screen.x > screen.y:
-		panel_width = minf(320.0, usable_width)
+	if landscape:
+		panel_width = minf(190.0, usable_width)
+		buff_status_title.visible = false
+		buff_status_toggle.visible = true
+		buff_status_rows.visible = _buff_details_expanded
+	else:
+		buff_status_title.visible = true
+		buff_status_toggle.visible = false
+		buff_status_rows.visible = true
 	buff_status_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	buff_status_panel.offset_right = -safe.z - 14.0
 	buff_status_panel.offset_left = buff_status_panel.offset_right - panel_width
@@ -917,7 +927,7 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 		if skill_key == "r":
 			info["body"] = str(info.get("body", "")) + " · 자동 전용 (게이지 충전 후 자동 시전)"
 		elif skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(skill_key):
-			info["body"] = str(info.get("body", "")) + " · 자동 사용: " + ("ON" if bool(skill_manager.call("is_skill_auto_enabled", skill_key)) else "OFF")
+			info["body"] = str(info.get("body", "")) + " · 자동 사용: " + ("ON" if (not not (skill_manager.call("is_skill_auto_enabled", skill_key))) else "OFF")
 		UiFeedback.show_tooltip(str(info.get("title", "")), str(info.get("body", "")), panel.get_global_rect().position + Vector2(0, panel.size.y + 8))
 	)
 	panel.add_child(hold_timer)
@@ -958,7 +968,7 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 				UiStyle.press_feedback(panel, true)
 				hold_timer.start()
 			elif not event.pressed and event.index == touch.index:
-				var tapped: bool = not event.canceled and not bool(panel.get_meta("long_pressed", false))
+				var tapped: bool = not event.canceled and not (not not (panel.get_meta("long_pressed", false)))
 				tapped = tapped and Rect2(Vector2.ZERO, panel.size).has_point(event.position)
 				cancel_touch.call()
 				if tapped:
@@ -1056,9 +1066,10 @@ func _build_battle_action_bar():
 		var exp_label := exp_row.get_node_or_null("ExpLabel") as Label
 		if exp_label != null:
 			exp_label.text = "EXP"
-			exp_label.custom_minimum_size.x = 34.0
-			exp_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15))
+			exp_label.custom_minimum_size.x = 48.0
+			exp_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 			exp_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+		exp_row.add_theme_constant_override("separation", 8)
 		_reparent_control(exp_row, controls)
 		controls.move_child(exp_row, 2)
 	else:
@@ -1099,7 +1110,7 @@ func _build_battle_action_bar():
 	landscape_mode_badge.custom_minimum_size = Vector2(0.0, 42.0)
 	landscape_mode_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	landscape_mode_badge.add_theme_stylebox_override("panel", _flat_style(Color("#3b2b18e8"), UiStyle.GOLD_BRIGHT, 1, 8))
-	var badge_label := UiStyle.make_label("수동 전투  ·  보상 +25%", 13, UiStyle.GOLD_BRIGHT)
+	var badge_label := UiStyle.make_label("수동 · +25%", 12, UiStyle.GOLD_BRIGHT)
 	badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1262,7 +1273,7 @@ func _build_top_stack() -> void:
 func _build_buff_status_panel() -> void:
 	buff_status_panel = PanelContainer.new()
 	buff_status_panel.name = "BuffStatusPanel"
-	buff_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buff_status_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	buff_status_panel.visible = false
 	buff_status_panel.add_theme_stylebox_override("panel", _flat_style(Color("#121920"), Color("#5f8590"), 1, 9))
 	add_child(buff_status_panel)
@@ -1284,6 +1295,15 @@ func _build_buff_status_panel() -> void:
 	buff_status_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	buff_status_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(buff_status_title)
+	buff_status_toggle = UiStyle.make_button("버프", Vector2(0, 30))
+	buff_status_toggle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
+	buff_status_toggle.tooltip_text = "활성 버프 상세 표시"
+	buff_status_toggle.visible = false
+	buff_status_toggle.pressed.connect(func():
+		_buff_details_expanded = not _buff_details_expanded
+		_layout_buff_status(get_viewport().get_visible_rect().size, UiStyle.safe_insets(get_viewport()))
+	)
+	content.add_child(buff_status_toggle)
 
 	buff_status_rows = VBoxContainer.new()
 	buff_status_rows.add_theme_constant_override("separation", 3)
@@ -1368,22 +1388,23 @@ func _update_buff_status() -> void:
 	buff_status_panel.visible = has_active and not hide_hud
 	if has_active:
 		buff_status_title.text = "활성 버프  %d" % active_ids.size()
+		buff_status_toggle.text = "버프 %d  %s" % [active_ids.size(), "접기" if _buff_details_expanded else "상세"]
 		_layout_buff_status(get_viewport().get_visible_rect().size, UiStyle.safe_insets(get_viewport()))
 
 func _update_boss_row():
-	if (boss_target == null or not is_instance_valid(boss_target) or bool(boss_target.get("is_dead"))) and _boss_scan_timer <= 0.0:
+	if (boss_target == null or not is_instance_valid(boss_target) or (not not (boss_target.get("is_dead")))) and _boss_scan_timer <= 0.0:
 		boss_target = null
 		_boss_scan_timer = 0.6
 		if GameManager.battle_time >= maxf(0.0, GameManager.next_boss_time - 1.0):
 			for enemy in get_tree().get_nodes_in_group("enemies"):
-				if not is_instance_valid(enemy) or bool(enemy.get("is_dead")):
+				if not is_instance_valid(enemy) or (not not (enemy.get("is_dead"))):
 					continue
 				var monster_id := str(enemy.get("monster_id"))
-				if bool(MonsterManager.get_definition(monster_id).get("is_boss", false)):
+				if (not not (MonsterManager.get_definition(monster_id).get("is_boss", false))):
 					boss_target = enemy as Node3D
 					break
 	var remaining := maxf(0.0, GameManager.next_boss_time - GameManager.battle_time)
-	var active := is_instance_valid(boss_target) and not bool(boss_target.get("is_dead"))
+	var active: bool = is_instance_valid(boss_target) and not (not not (boss_target.get("is_dead")))
 	boss_health.visible = active
 	if boss_health_value_label != null:
 		boss_health_value_label.visible = active
@@ -1439,22 +1460,24 @@ func _layout_minimap():
 	if not is_instance_valid(minimap_container):
 		return
 	var viewport := get_viewport()
-	var screen := viewport.get_visible_rect().size
 	var safe := UiStyle.safe_insets(viewport)
-	minimap_container.set_anchors_preset(Control.PRESET_TOP_LEFT if screen.x > screen.y else Control.PRESET_TOP_RIGHT)
 	minimap_container.custom_minimum_size = Vector2(160.0, 184.0)
-	if screen.x > screen.y:
-		# Keep the map below the left information rail. The right rail is reserved
-		# for the pause/speed/settings controls and the skill hand.
+	if is_instance_valid(minimap_slot) and minimap_container.get_parent() == minimap_slot:
+		# MinimapSlot fills the top stack width. Keep its child at the left edge
+		# in both portrait and landscape instead of switching anchors by aspect.
+		minimap_slot.alignment = BoxContainer.ALIGNMENT_BEGIN
+		minimap_container.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		minimap_container.offset_left = 0.0
+		minimap_container.offset_top = 0.0
+		minimap_container.offset_right = 160.0
+		minimap_container.offset_bottom = 184.0
+	else:
+		# Fallback for the pre-stack scene layout: use the top-left safe area.
+		minimap_container.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		minimap_container.offset_left = safe.x + 16.0
-		minimap_container.offset_top = top_stack.offset_bottom + 12.0
+		minimap_container.offset_top = safe.y + 78.0
 		minimap_container.offset_right = minimap_container.offset_left + 180.0
 		minimap_container.offset_bottom = minimap_container.offset_top + 180.0
-	else:
-		minimap_container.offset_left = -204.0
-		minimap_container.offset_top = 78.0
-		minimap_container.offset_right = -24.0
-		minimap_container.offset_bottom = 258.0
 	minimap_container.visible = true
 
 func _style_hud_buttons():
@@ -1560,7 +1583,7 @@ func _toggle_auto_battle():
 	if _landscape_manual_mode:
 		return
 	_resolve_skill_manager()
-	var was_enabled := bool(skill_manager.get("auto_battle_enabled")) if skill_manager else true
+	var was_enabled: bool = (not not (skill_manager.get("auto_battle_enabled"))) if skill_manager else true
 	var enabled: bool = not was_enabled
 	if skill_manager and skill_manager.has_method("set_auto_battle"):
 		skill_manager.call("set_auto_battle", enabled)
@@ -1575,7 +1598,7 @@ func _try_basic_attack() -> void:
 		player_node = get_tree().get_first_node_in_group("player")
 	if player_node == null or not player_node.has_method("try_manual_attack"):
 		return
-	if bool(player_node.call("try_manual_attack")):
+	if (not not (player_node.call("try_manual_attack"))):
 		_update_basic_attack_button()
 		_pulse_hud(basic_attack_button, UiStyle.GOLD_BRIGHT, 0.22)
 
@@ -1598,7 +1621,7 @@ func _update_basic_attack_button() -> void:
 
 func _update_auto_battle_label():
 	_resolve_skill_manager()
-	var enabled := bool(skill_manager.get("auto_battle_enabled")) if skill_manager else true
+	var enabled: bool = (not not (skill_manager.get("auto_battle_enabled"))) if skill_manager else true
 	auto_battle_button.set_pressed_no_signal(enabled)
 	auto_battle_button.text = "자동 ON" if enabled else "자동 OFF"
 	if enabled:
@@ -1666,7 +1689,7 @@ func _skill_tooltip(key: String) -> Dictionary:
 			charge_max = float(skill_manager.call("get_ultimate_charge_max"))
 		body += " · 필살 자동 전용 · 게이지 %d%%" % int(100.0 * charge / maxf(0.001, charge_max))
 	elif skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(key):
-		body += " · 자동 사용: %s (길게 눌러 전환)" % ("ON" if bool(skill_manager.call("is_skill_auto_enabled", key)) else "OFF")
+		body += " · 자동 사용: %s (길게 눌러 전환)" % ("ON" if (not not (skill_manager.call("is_skill_auto_enabled", key))) else "OFF")
 	var expected_damage := _skill_damage_text(key)
 	if not expected_damage.is_empty():
 		body += " · 예상 피해 %s" % expected_damage
@@ -1711,7 +1734,7 @@ func _update_skill_damage_labels() -> void:
 		damage_label.visible = visible
 		if not visible:
 			continue
-		var is_magic := bool(info.get("uses_magic", false))
+		var is_magic: bool = (not not (info.get("uses_magic", false)))
 		damage_label.text = "%s %d" % ["마법" if is_magic else "물리", damage]
 		damage_label.add_theme_color_override("font_color", MAGIC_DAMAGE_COLOR if is_magic else PHYSICAL_DAMAGE_COLOR)
 
@@ -1722,7 +1745,7 @@ func _skill_damage_info(key: String) -> Dictionary:
 	if meta.is_empty() or str(meta.get("cast_type", "")) in ["heal", "passive"]:
 		return {"skill_id": skill_id, "damage": 0, "uses_magic": false, "text": ""}
 	var stats := GameData.get_character_stat_manager(GameData.get_leader_id())
-	var uses_magic := bool(meta.get("uses_magic_power", false))
+	var uses_magic: bool = (not not (meta.get("uses_magic_power", false)))
 	var power := stats.mag_atk() if uses_magic else stats.phys_atk()
 	power *= GameData.attack_damage_mult
 	var level := int(GameData.skill_levels.get(skill_id, 1))
@@ -1794,7 +1817,9 @@ func _on_hp_changed(curr: float, maximum: float):
 	_last_hp_value = curr
 	_hp_maximum_value = maximum
 	hp_bar.max_value = maximum + _shield_value
-	_animate_hud_progress(hp_bar, curr, 0.16)
+	# The world-space head bar listens to the same hp_changed signal. Apply the
+	# HUD value immediately so both bars represent the same HP at the same frame.
+	hp_bar.value = clampf(curr, hp_bar.min_value, hp_bar.max_value)
 	hp_label.text = "%d / %d" % [ceili(curr), ceili(maximum)]
 	_update_shield_overlay()
 	var took_damage := previous >= 0.0 and curr < previous - 0.001
@@ -1892,12 +1917,12 @@ func _update_ultimate_status() -> void:
 		return
 	var charge_ratio := float(status.get("charge_ratio", 0.0))
 	var cooldown := float(status.get("cooldown", 0.0))
-	var ready := bool(status.get("ready", false))
-	var queued := bool(status.get("queued", false))
-	var auto_enabled := bool(status.get("auto_enabled", true))
-	var unlocked := bool(status.get("unlocked", true))
-	var playing := bool(status.get("playing", false))
-	var player_alive := bool(status.get("player_alive", true))
+	var ready: bool = (not not (status.get("ready", false)))
+	var queued: bool = (not not (status.get("queued", false)))
+	var auto_enabled: bool = (not not (status.get("auto_enabled", true)))
+	var unlocked: bool = (not not (status.get("unlocked", true)))
+	var playing: bool = (not not (status.get("playing", false)))
+	var player_alive: bool = (not not (status.get("player_alive", true)))
 	var now := Time.get_ticks_msec()
 	var flashing := now < _ultimate_flash_until
 	if ready and not _last_ultimate_ready:

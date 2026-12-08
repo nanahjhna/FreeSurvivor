@@ -55,7 +55,7 @@ func _render_result(result: Dictionary) -> void:
 		body.remove_child(child)
 		child.queue_free()
 	body.add_child(MobileChrome.heading("전투 결과"))
-	var won := bool(result.get("won", false))
+	var won: bool = (not not (result.get("won", false)))
 	var heading := "생존 실패"
 	if won:
 		heading = "생존 귀환" if result.get("returned", false) else "생존 성공"
@@ -207,7 +207,7 @@ func _add_result_character_details(hero_id: String, result: Dictionary) -> void:
 	for stat_key in StatManager.STAT_KEYS:
 		var stat_name := str(stat_key)
 		stats_before.set_stat(stat_name, int(before_stats.get(stat_name, stats_after.get_stat(stat_name))))
-	body.add_child(MobileChrome.section_label("Base Stats"))
+	body.add_child(MobileChrome.section_label("기본 능력치"))
 	body.add_child(UiStyle.make_label("전투 전  →  전투 후", 11, UiStyle.MUTED))
 	var stat_grid := GridContainer.new()
 	stat_grid.columns = 3
@@ -315,7 +315,7 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 	approved = REFERENCE_SCREEN.new()
 	var screen := approved
 	screen.build(self, "result")
-	if not bool(result.get("won", false)):
+	if not (not not (result.get("won", false))):
 		screen.solid(Rect2(0, 83, 552, 270), UiStyle.TEXT_SURFACE_DARK)
 		var crest := RESULT_CREST.new()
 		crest.successful = false
@@ -323,7 +323,7 @@ func _build_approved_result(result: Dictionary, heading: String) -> void:
 		screen.page.add_child(crest)
 		screen.place(crest, Rect2(83, 106, 386, 214))
 		screen.text(Rect2(79, 183, 394, 78), heading, 45, HORIZONTAL_ALIGNMENT_CENTER)
-	elif bool(result.get("returned", false)):
+	elif (not not (result.get("returned", false))):
 		screen.mask(Rect2(122, 238, 313, 62), Rect2(350, 241, 78, 56))
 		screen.text(Rect2(105, 237, 342, 64), heading, 47, HORIZONTAL_ALIGNMENT_CENTER)
 	screen.field(Rect2(370, 370, 141, 48), func(): return UiStyle.format_time(float(result.get("time", 0))), 35, HORIZONTAL_ALIGNMENT_RIGHT)

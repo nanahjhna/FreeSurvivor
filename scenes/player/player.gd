@@ -71,7 +71,6 @@ var model_animation_player: AnimationPlayer
 var model_clips: Dictionary = {}
 var character_model: Node3D
 var current_appearance := "fighter"
-var first_person_mode: bool = false
 var active_action_clip := ""
 const DEFAULT_BASIC_ATTACK_ANIMATION_KEYS := ["Attack", "AttackAlt"]
 var _basic_attack_animation_keys := PackedStringArray(DEFAULT_BASIC_ATTACK_ANIMATION_KEYS)
@@ -128,12 +127,12 @@ func _ready():
 		return
 	add_to_group("player")
 	set_character_appearance(GameData.get_leader_id())
-	first_person_mode = false
 	if character_model:
 		character_model.visible = true
-		# The battle scene toggles visibility, while the bar itself is created
-		# once so HP updates remain synchronized across scene transitions.
-		_create_head_hp_bar()
+	# Create and connect independently of model loading so the world-space bar
+	# always receives the same hp_changed signal as the HUD bar.
+	_create_head_hp_bar()
+	if not hp_changed.is_connected(_update_head_hp_bar):
 		hp_changed.connect(_update_head_hp_bar)
 	refresh_persistent_stats()
 	collision_layer = 1 # Layer 1: Player
@@ -413,7 +412,7 @@ func set_character_appearance(character_id: String):
 		character_model.scale *= Vector3.ONE * character_visual_scale
 		if character_data != null:
 			character_model.scale *= character_data.model_scale
-		character_model.visible = not first_person_mode
+		character_model.visible = true
 		_setup_model_animations()
 		if is_combat_enabled or preview_only:
 			_attach_character_weapon(character_id)
@@ -547,19 +546,6 @@ func _attach_character_weapon(character_id: String) -> void:
 			break
 
 
-func set_first_person_mode(enabled: bool) -> void:
-	first_person_mode = enabled
-	if character_model:
-		# Keep the registered character model rendered in the village so the
-		# camera can catch the forearms and equipped weapon at the bottom of the
-		# view. Combat explicitly restores the regular third-person presentation.
-		character_model.visible = true
-	_update_head_hp_bar(current_hp, max_hp)
-
-func set_head_hp_bar_visible(enabled: bool) -> void:
-	_head_hp_bar_enabled = enabled
-	_update_head_hp_bar(current_hp, max_hp)
-
 func _create_head_hp_bar() -> void:
 	var bar_root := Node3D.new()
 	bar_root.name = "HeadHPBar"
@@ -601,8 +587,8 @@ func _update_head_hp_bar(current: float, maximum: float) -> void:
 			_head_hp_fill_material.albedo_color = Color(0.95, 0.8, 0.1, 1.0)
 		else:
 			_head_hp_fill_material.albedo_color = Color(0.15, 0.85, 0.25, 1.0)
-	_head_hp_background.visible = _head_hp_bar_enabled and not first_person_mode
-	_head_hp_fill.visible = _head_hp_bar_enabled and ratio > 0.0 and not first_person_mode
+	_head_hp_background.visible = _head_hp_bar_enabled
+	_head_hp_fill.visible = _head_hp_bar_enabled and ratio > 0.0
 
 func set_character_2d_mode(enabled: bool):
 	set_character_appearance("fighter_2d" if enabled else "fighter")
@@ -694,7 +680,7 @@ func _release_basic_attack(dir_to_target: Vector3, target: Node3D) -> void:
 	await get_tree().create_timer(0.22).timeout
 	if is_dead:
 		return
-	if not is_instance_valid(target) or bool(target.get("is_dead")):
+	if not is_instance_valid(target) or (not not (target.get("is_dead"))):
 		if not _has_ranged_weapon:
 			_show_slash_effect()
 		return
@@ -708,7 +694,7 @@ func _release_basic_attack(dir_to_target: Vector3, target: Node3D) -> void:
 	var is_critical := randf() * 100.0 < minf(80.0, stat_manager.crit_rate() + GameData.get_survival_bonus("crit_chance") * 100.0)
 	var dmg = base_attack_damage * GameData.attack_damage_mult * (1.0 + GameData.get_survival_bonus("damage") + GameData.get_survival_bonus("damage_reckless") + GameData.get_survival_bonus("physical_damage"))
 	var monster_target: BaseMonster = target as BaseMonster
-	if monster_target != null and bool(MonsterManager.get_definition(monster_target.monster_id).get("is_boss", false)):
+	if monster_target != null and (not not (MonsterManager.get_definition(monster_target.monster_id).get("is_boss", false))):
 		dmg *= 1.0 + GameData.get_survival_bonus("boss_damage")
 	if current_hp <= max_hp * 0.5:
 		dmg *= 1.0 + GameData.get_survival_bonus("low_hp_damage")
