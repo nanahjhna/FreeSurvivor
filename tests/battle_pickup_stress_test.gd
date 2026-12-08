@@ -128,6 +128,7 @@ func _run_stage_soak() -> void:
 	print("BATTLE_STAGE_SOAK: %.1fs, %d kills, peak enemies %d, peak pickups %d" % [GameManager.battle_time, GameManager.kill_count, peak_enemies, peak_xp])
 	tree.current_scene = self
 	GameManager.current_location = GameManager.Location.TITLE
+	GameManager.location_changed.emit(GameManager.current_location)
 	stage.queue_free()
 	await tree.process_frame
 	_check(tree.get_nodes_in_group("xp_gems").is_empty(), "Stage exit left behind pickup nodes")

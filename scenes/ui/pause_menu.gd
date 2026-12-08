@@ -70,7 +70,7 @@ func _build_orientation_button() -> void:
 	orientation_button.pressed.connect(_on_orientation_button_pressed)
 	pause_content.add_child(orientation_button)
 	pause_content.move_child(orientation_button, restart_button.get_index() + 1)
-	orientation_hint = UiStyle.make_label("가로모드: 수동 조작 · 보상 +25%\n세로모드: 자동 스킬 시전", 11, UiStyle.MUTED)
+	orientation_hint = UiStyle.make_label("전투 진행 화면만 가로 수동 조작\n메뉴·일시정지·결과 화면은 세로 고정", 11, UiStyle.MUTED)
 	orientation_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	orientation_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pause_content.add_child(orientation_hint)

@@ -23,6 +23,7 @@ func _run() -> void:
 	root.add_child(dpad)
 	dpad._floating_mode = true
 	dpad._touch_bounds = Rect2(Vector2.ZERO, Vector2(720.0, 1280.0))
+	dpad._movement_bounds = dpad._touch_bounds
 	dpad._base.size = Vector2.ONE * 170.0
 	dpad._knob.size = Vector2.ONE * 61.2
 	dpad._stick_radius = 54.4
@@ -37,8 +38,9 @@ func _run() -> void:
 
 	_check(dpad._can_start_touch(Vector2(570.0, 700.0)), "clear right-side play area rejected joystick start")
 	_check(not dpad._can_start_touch(Vector2(300.0, 300.0)), "touch on passive HUD panel started a joystick")
-	_check(not dpad._can_start_touch(Vector2(430.0, 300.0)), "joystick footprint overlapping HUD was allowed")
-	_check(not dpad._can_start_touch(Vector2(20.0, 700.0)), "joystick footprint outside the safe bounds was allowed")
+	_check(dpad._can_start_touch(Vector2(430.0, 300.0)), "clear touch beside HUD was rejected")
+	_check(dpad._can_start_touch(Vector2(20.0, 700.0)), "touch inside the safe edge was rejected")
+	_check(not dpad._can_start_touch(Vector2(-1.0, 700.0)), "touch outside the viewport was allowed")
 
 	hud_panel.position = Vector2(500.0, 600.0)
 	_check(not dpad._can_start_touch(Vector2(580.0, 680.0)), "moved HUD panel was not excluded")

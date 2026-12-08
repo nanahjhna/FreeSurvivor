@@ -70,6 +70,7 @@ import/blender/enabled=false
 
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 scaling_3d/scale.android=0.8
 lights_and_shadows/directional_shadow/size.android=1024

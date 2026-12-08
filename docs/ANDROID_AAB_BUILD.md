@@ -12,6 +12,7 @@
 - x86·x86_64는 별도 요구가 없으면 포함하지 않습니다.
 - AdMob Android 플러그인 v5.1.0을 포함하므로 최소 SDK 24를 유지합니다. 현재는 Google 공식 테스트 앱 ID(`ca-app-pub-3940256099942544~3347511713`), 보상형(`ca-app-pub-3940256099942544/5224354917`), 배너(`ca-app-pub-3940256099942544/6300978111`)만 사용합니다. 운영 ID는 `project.godot`와 `scripts/rewarded_ad_service.gd`의 주석 블록에 보존하며 출시 직전에 복원합니다.
 - 세로형 모바일 게임이므로 `project.godot`의 `window/handheld/orientation=1`을 유지합니다. Android 기기에서 가로 회전으로 실행되면 먼저 이 설정과 새로 설치한 APK/AAB의 버전을 확인합니다.
+- 모바일 렌더러 오버라이드는 `rendering/renderer/rendering_method.mobile="gl_compatibility"`로 설정합니다. POCO Android 15에서 보고된 Vulkan 화면 크기 변경 크래시의 우회 설정입니다. 새 AAB의 Manifest에 `org.godotengine.rendering.method`가 `gl_compatibility`로 들어갔는지 확인합니다.
 - `version/name`과 `version/code`는 빌드 전에 확인하고, 직전 AAB보다 반드시 높은 값을 사용합니다. 둘 중 하나라도 직전 값 이하이면 빌드를 진행하지 않습니다.
 - 직전 AAB의 버전명과 버전 코드는 파일명, 빌드 기록 또는 AAB Manifest에서 확인합니다. 확인할 기준이 없으면 먼저 기준 빌드를 정합니다.
 - 대상 SDK가 프리셋에 비어 있으면 Godot/Gradle 기본값을 사용하는 상태로 보고하며, 값을 변경할 때는 변경 이유와 결과를 기록합니다. 최소 SDK는 AdMob 플러그인 호환성을 위해 24로 고정합니다.

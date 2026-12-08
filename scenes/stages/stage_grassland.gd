@@ -16,7 +16,7 @@ func _ready():
 		_generate_environment()
 		return
 	if OS.has_feature("android"):
-		$DirectionalLight3D.directional_shadow_max_distance = 55.0
+		$DirectionalLight3D.shadow_enabled = false
 	process_physics_priority = 100
 	GameManager.current_location = GameManager.Location.BATTLE
 	GameAudio.play_game_start_feedback()

@@ -75,8 +75,16 @@ func toggle_battle_screen_mode() -> void:
 func _apply_battle_screen_mode() -> void:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_ORIENTATION):
 		return
-	var orientation := DisplayServer.SCREEN_LANDSCAPE if battle_screen_mode == BATTLE_SCREEN_LANDSCAPE else DisplayServer.SCREEN_PORTRAIT
+	# The landscape choice belongs to the playable battle view only. Menus,
+	# pause/results overlays, and all non-battle screens remain portrait even
+	# when the player has selected landscape for the next manual battle.
+	var battle_playing := current_location == Location.BATTLE and current_state == GameState.PLAYING
+	var orientation := DisplayServer.SCREEN_LANDSCAPE if battle_playing and battle_screen_mode == BATTLE_SCREEN_LANDSCAPE else DisplayServer.SCREEN_PORTRAIT
 	DisplayServer.screen_set_orientation(orientation)
+
+func _force_portrait_orientation() -> void:
+	if DisplayServer.has_feature(DisplayServer.FEATURE_ORIENTATION):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -149,6 +157,7 @@ func _process(delta: float):
 			time_updated.emit(battle_time)
 
 func go_to_title():
+	_force_portrait_orientation()
 	SceneTransition.change_scene("res://scenes/ui/title_screen.tscn", _prepare_title)
 
 func _prepare_title() -> void:
@@ -159,6 +168,7 @@ func _prepare_title() -> void:
 	_set_playing_location(Location.TITLE)
 
 func go_to_character_select():
+	_force_portrait_orientation()
 	SceneTransition.change_scene("res://scenes/ui/character_select.tscn", _set_playing_location.bind(Location.CHARACTER_SELECT))
 
 
@@ -166,6 +176,7 @@ func go_to_deploy(stage_id: String = "") -> void:
 	if GameData.active_character_id.is_empty():
 		go_to_character_select()
 		return
+	_force_portrait_orientation()
 	var target_id := GameData.normalize_stage_id(stage_id if not stage_id.is_empty() else GameData.current_selected_stage_id)
 	SceneTransition.change_scene("res://scenes/ui/battle_prep_ui.tscn", _prepare_deploy.bind(target_id))
 
@@ -182,6 +193,7 @@ func go_to_growth(return_to: String = "select") -> void:
 		return
 	if SceneTransition.is_transitioning:
 		return
+	_force_portrait_orientation()
 	growth_return = return_to
 	if is_instance_valid(_growth_overlay):
 		return
@@ -230,6 +242,7 @@ func _on_growth_overlay_closed(overlay: CanvasLayer) -> void:
 func _set_playing_location(location: Location) -> void:
 	current_location = location
 	current_state = GameState.PLAYING
+	_apply_battle_screen_mode()
 	state_changed.emit(current_state)
 	location_changed.emit(current_location)
 
@@ -306,6 +319,7 @@ func pause_game():
 		return
 	current_state = GameState.PAUSED
 	get_tree().paused = true
+	_apply_battle_screen_mode()
 	state_changed.emit(current_state)
 
 func resume_game():
@@ -313,6 +327,7 @@ func resume_game():
 		return
 	current_state = GameState.PLAYING
 	get_tree().paused = false
+	_apply_battle_screen_mode()
 	state_changed.emit(current_state)
 
 func enter_level_up():
@@ -320,6 +335,7 @@ func enter_level_up():
 		return
 	current_state = GameState.LEVEL_UP
 	get_tree().paused = true
+	_apply_battle_screen_mode()
 	state_changed.emit(current_state)
 
 func exit_level_up():
@@ -327,6 +343,7 @@ func exit_level_up():
 		return
 	current_state = GameState.PLAYING
 	get_tree().paused = false
+	_apply_battle_screen_mode()
 	state_changed.emit(current_state)
 
 func game_over():
@@ -335,6 +352,7 @@ func game_over():
 	current_state = GameState.GAME_OVER
 	GameAudio.play_game_over_feedback()
 	get_tree().paused = true
+	_apply_battle_screen_mode()
 	settle_dungeon(false)
 	state_changed.emit(current_state)
 
@@ -343,6 +361,7 @@ func victory():
 		return
 	current_state = GameState.VICTORY
 	get_tree().paused = true
+	_apply_battle_screen_mode()
 	# Calculate and record result
 	GameData.record_battle_result(true, battle_time, kill_count)
 	state_changed.emit(current_state)
@@ -378,6 +397,7 @@ func register_boss_defeat():
 	boss_decision_pending = true
 	current_state = GameState.BOSS_DECISION
 	get_tree().paused = true
+	_apply_battle_screen_mode()
 	boss_defeated.emit(boss_defeated_count, boss_reward_multiplier)
 	state_changed.emit(current_state)
 
@@ -389,6 +409,7 @@ func continue_boss_chain():
 	next_boss_time = battle_time + float(stage_info.get("boss_interval", 60.0))
 	current_state = GameState.PLAYING
 	get_tree().paused = false
+	_apply_battle_screen_mode()
 	time_updated.emit(battle_time)
 	state_changed.emit(current_state)
 
@@ -432,6 +453,7 @@ func confirm_return_to_town():
 		return
 	current_state = GameState.VICTORY
 	get_tree().paused = true
+	_apply_battle_screen_mode()
 	settle_dungeon(true)
 	state_changed.emit(current_state)
 

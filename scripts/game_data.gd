@@ -11,6 +11,7 @@ signal skill_shop_updated()
 signal party_updated()
 signal save_status_changed(status: String)
 signal xp_magnet_range_changed(radius: float)
+signal survival_modifiers_changed()
 
 const SAVE_FILE_PATH = "user://freesurvivor_save.json"
 const SAVE_TEMP_PATH = "user://freesurvivor_save.tmp"
@@ -567,6 +568,7 @@ func activate_shrine_buff(buff_id: String, player: Node = null) -> Dictionary:
 		"remaining": maxf(0.0, float(definition.get("duration", 30.0)))
 	}
 	_rebuild_shrine_bonus_totals()
+	survival_modifiers_changed.emit()
 	return {"message": "%s · %s" % [name, str(definition.get("effect_text", "버프 적용"))]}
 
 func tick_shrine_buffs(delta: float) -> void:
@@ -584,6 +586,7 @@ func tick_shrine_buffs(delta: float) -> void:
 		shrine_buffs.erase(buff_id)
 	if not expired.is_empty():
 		_rebuild_shrine_bonus_totals()
+		survival_modifiers_changed.emit()
 
 # --- In-Game Roguelite Upgrade Pool ---
 var all_upgrades: Array[Dictionary] = [
@@ -1554,6 +1557,7 @@ func begin_survival_run():
 		skill_levels[skill_key] = 1
 		skill_cooldowns[skill_key] = float(meta.base_cd)
 	recalculate_party_stats()
+	survival_modifiers_changed.emit()
 
 func _capture_run_hero_snapshot() -> void:
 	var hero_id := get_leader_id()
@@ -1639,6 +1643,7 @@ func apply_upgrade(upgrade: Dictionary):
 			var red = upgrade.get("value", 0.0)
 			if skill_cooldowns.has(skill):
 				skill_cooldowns[skill] = max(0.5, skill_cooldowns[skill] * (1.0 - red))
+	survival_modifiers_changed.emit()
 
 # -------------------------------------------------------------
 # SAVE & LOAD

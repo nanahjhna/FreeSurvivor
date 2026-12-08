@@ -30,6 +30,7 @@ var is_dead: bool = false
 var auto_attack_timer: float = 0.0
 var auto_attack_enabled: bool = false
 var touch_move_vector: Vector2 = Vector2.ZERO
+var _touch_released := false
 var current_move_input: Vector2 = Vector2.ZERO
 var _moving_by_input: bool = false
 var _auto_move_direction := Vector3.ZERO
@@ -175,6 +176,8 @@ func _physics_process(delta: float):
 	# 전투 피해는 액티브 스킬을 통해서만 발생합니다. 기존 기본공격 자동 경로는 비활성화합니다.
 
 func set_touch_move(value: Vector2):
+	if value == Vector2.ZERO and touch_move_vector != Vector2.ZERO:
+		_touch_released = true
 	touch_move_vector = value.limit_length(1.0)
 
 func set_auto_move_direction(direction: Vector3) -> void:
@@ -223,10 +226,8 @@ func _handle_movement(delta: float):
 	var input_vec: Vector2 = touch_move_vector
 	if input_vec == Vector2.ZERO:
 		input_vec = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	# In character-follow view the camera must finish turning before a new
-	# direction is accepted. This prevents the screen-relative left/right axis
-	# from flipping while the camera is still catching up.
-	if camera_node and camera_node.has_method("is_movement_input_locked") and camera_node.is_movement_input_locked():
+	# The touch stick and a second finger orbiting the camera can run together.
+	if touch_move_vector == Vector2.ZERO and camera_node and camera_node.has_method("is_movement_input_locked") and camera_node.is_movement_input_locked():
 		input_vec = Vector2.ZERO
 	current_move_input = input_vec
 	var move_direction := _auto_move_direction
@@ -247,9 +248,10 @@ func _handle_movement(delta: float):
 	else:
 		velocity.y = 0.0
 	
-	# Smooth acceleration and deceleration
 	var target_velocity := move_direction * effective_speed
-	var acceleration_weight: float = 1.0 - exp(-14.0 * delta)
+	var direct_touch := touch_move_vector != Vector2.ZERO or (_touch_released and move_direction == Vector3.ZERO)
+	_touch_released = false
+	var acceleration_weight := 1.0 if direct_touch else 1.0 - exp(-14.0 * delta)
 	velocity.x = lerpf(velocity.x, target_velocity.x, acceleration_weight)
 	velocity.z = lerpf(velocity.z, target_velocity.z, acceleration_weight)
 	move_and_slide()
@@ -275,7 +277,8 @@ func _handle_movement(delta: float):
 		elif _skill_animation_busy and _skill_facing_direction != Vector3.ZERO:
 			visual_root.rotation.y = rotate_toward(visual_root.rotation.y, heading, SKILL_TURN_SPEED * delta)
 		else:
-			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, heading, 1.0 - exp(-9.0 * delta))
+			var turn_speed := 22.0 if touch_move_vector != Vector2.ZERO else 9.0
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, heading, 1.0 - exp(-turn_speed * delta))
 	visual_root.rotation.z = lerpf(visual_root.rotation.z, -input_vec.x * 0.075, 1.0 - exp(-10.0 * delta))
 
 	# Actual post-collision movement, so the gait also slows when walking into walls.
@@ -689,7 +692,6 @@ func _release_basic_attack(dir_to_target: Vector3, target: Node3D) -> void:
 	else:
 		_show_slash_effect()
 	if randf() * 100.0 >= stat_manager.hit_rate():
-		_show_damage_popup(0, false, false, "MISS")
 		return
 	var is_critical := randf() * 100.0 < minf(80.0, stat_manager.crit_rate() + GameData.get_survival_bonus("crit_chance") * 100.0)
 	var dmg = base_attack_damage * GameData.attack_damage_mult * (1.0 + GameData.get_survival_bonus("damage") + GameData.get_survival_bonus("damage_reckless") + GameData.get_survival_bonus("physical_damage"))
@@ -921,10 +923,8 @@ func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = fals
 	if is_dead:
 		return
 	if randf() * 100.0 < stat_manager.perfect_dodge():
-		_show_damage_popup(0, false, false, "PERFECT DODGE")
 		return
 	if randf() * 100.0 < stat_manager.evasion():
-		_show_damage_popup(0, false, false, "MISS")
 		return
 	var reduction := GameData.get_survival_bonus("damage_reduction")
 	if is_magic:
@@ -1001,17 +1001,18 @@ func _show_damage_popup(amount: float, is_crit: bool = false, is_heal: bool = fa
 		var popup = damage_number_scene.instantiate()
 		get_tree().current_scene.add_child(popup)
 		popup.global_position = global_position + Vector3(0, 1.8, 0)
+		# Always start the normal popup lifecycle first. The old custom-text
+		# branch changed the label without calling setup(), so its tween and
+		# queue_free callback were never created and MISS text stayed in the
+		# stage forever.
+		popup.setup(amount, is_crit, is_heal)
+		var lbl := popup.get_node_or_null("Label3D") as Label3D
 		if custom_text != "":
-			var lbl = popup.get_node_or_null("Label3D")
 			if lbl:
 				lbl.text = custom_text
 				lbl.modulate = Color(1.0, 0.8, 0.1)
-			else:
-				popup.setup(amount, is_crit, is_heal)
-				if is_incoming:
-					var incoming_label := popup.get_node_or_null("Label3D") as Label3D
-					if incoming_label:
-						incoming_label.modulate = Color(1.0, 0.08, 0.08)
+		if is_incoming and lbl:
+			lbl.modulate = Color(1.0, 0.08, 0.08)
 
 func die():
 	if is_dead:
