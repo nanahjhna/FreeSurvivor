@@ -140,8 +140,8 @@ theme_override_constants/separation = 4
 
 [node name="ExpLabel" type="Label" parent="TopLeft/Bars/ExpRow"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "Exp"
+theme_override_font_sizes/font_size = 15
+text = "EXP"
 vertical_alignment = 1
 
 [node name="EXPBar" type="ProgressBar" parent="TopLeft/Bars/ExpRow"]

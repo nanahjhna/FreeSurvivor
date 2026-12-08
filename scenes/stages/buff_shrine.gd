@@ -18,6 +18,7 @@ var _model_root: Node3D
 
 
 func _ready() -> void:
+	add_to_group("buff_shrines")
 	collision_layer = 16 # Pickups
 	collision_mask = 1 # Player
 	monitoring = true

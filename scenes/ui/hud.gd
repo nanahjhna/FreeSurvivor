@@ -96,6 +96,8 @@ const HUD_SURFACE := Color("#151a20")
 const HUD_SKILL_SURFACE := Color("#20262d")
 const HUD_BORDER := Color("#52606b")
 const HUD_ACCENT := Color("#b9f3ff")
+const PHYSICAL_DAMAGE_COLOR := Color("#ffc56e")
+const MAGIC_DAMAGE_COLOR := Color("#9dd6ff")
 const LAND_DOCK_RIGHT := 20.0
 const LAND_DOCK_BOTTOM := 20.0
 const LAND_SKILL_SIDE_MIN := 76.0
@@ -249,6 +251,7 @@ func _process(delta: float):
 		_indicator_update_timer = 0.0
 		indicator_overlay.queue_redraw()
 		_update_boss_row()
+		_update_skill_damage_labels()
 	_ultimate_status_timer += delta
 	if _ultimate_status_timer >= 0.10:
 		_ultimate_status_timer = 0.0
@@ -824,11 +827,14 @@ func _style_action_panels():
 				skill_panel.add_theme_stylebox_override("panel", UiStyle.hud_panel(UiStyle.RUST, Vector2.ZERO, 0.93))
 		var icon := skill_panel.find_child("Icon", true, false) as Label
 		if icon:
-			icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			# Reserve a dedicated row below the icon for the damage value. The
+			# previous full-card icon bounds caused the damage text to sit on top
+			# of the skill icon.
+			icon.set_anchors_preset(Control.PRESET_TOP_WIDE)
 			icon.offset_left = 2
-			icon.offset_top = 2
 			icon.offset_right = -2
-			icon.offset_bottom = 0
+			icon.offset_top = 0
+			icon.offset_bottom = 33
 			icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			icon.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(28))
 		var key_label := skill_panel.find_child("KeyLabel", true, false) as Label
@@ -848,6 +854,23 @@ func _style_action_panels():
 			cd_label.offset_bottom = 32
 			cd_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
 			cd_label.add_theme_color_override("font_color", UiStyle.IVORY)
+		var damage_label := skill_panel.get_node_or_null("DamageLabel") as Label
+		if damage_label == null:
+			damage_label = Label.new()
+			damage_label.name = "DamageLabel"
+			skill_panel.add_child(damage_label)
+		damage_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		damage_label.offset_left = 2
+		damage_label.offset_right = -2
+		damage_label.offset_top = 34
+		damage_label.offset_bottom = 52
+		damage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		damage_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		damage_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(10))
+		damage_label.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 0.95))
+		damage_label.add_theme_constant_override("outline_size", 4)
+		damage_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		damage_label.visible = false
 		var cd_overlay := skill_panel.find_child("CDOverlay", true, false) as Control
 		if cd_overlay:
 			cd_overlay.offset_bottom = -23
@@ -1030,6 +1053,12 @@ func _build_battle_action_bar():
 	if exp_row != null:
 		landscape_exp_row = exp_row
 		exp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var exp_label := exp_row.get_node_or_null("ExpLabel") as Label
+		if exp_label != null:
+			exp_label.text = "EXP"
+			exp_label.custom_minimum_size.x = 34.0
+			exp_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15))
+			exp_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 		_reparent_control(exp_row, controls)
 		controls.move_child(exp_row, 2)
 	else:
@@ -1663,13 +1692,35 @@ func _update_skill_slot_labels():
 			else:
 				key_label.text = str(slot).to_upper() if GameActions.is_mobile() else GameActions.get_key_name("skill_" + str(slot))
 		panel.tooltip_text = str(meta.get("name", "빈 스킬 슬롯"))
+	_update_skill_damage_labels()
 	_update_skill_availability()
 
-func _skill_damage_text(key: String) -> String:
+func _update_skill_damage_labels() -> void:
+	if _skill_panels.is_empty():
+		return
+	for slot in _skill_panels:
+		var panel := _skill_panels[slot] as Control
+		if panel == null:
+			continue
+		var damage_label := panel.get_node_or_null("DamageLabel") as Label
+		if damage_label == null:
+			continue
+		var info := _skill_damage_info(str(slot))
+		var damage := int(info.get("damage", 0))
+		var visible := damage > 0 and not str(info.get("skill_id", "")).is_empty()
+		damage_label.visible = visible
+		if not visible:
+			continue
+		var is_magic := bool(info.get("uses_magic", false))
+		damage_label.text = "%s %d" % ["마법" if is_magic else "물리", damage]
+		damage_label.add_theme_color_override("font_color", MAGIC_DAMAGE_COLOR if is_magic else PHYSICAL_DAMAGE_COLOR)
+
+
+func _skill_damage_info(key: String) -> Dictionary:
 	var skill_id := GameData.get_equipped_skill(key)
 	var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
 	if meta.is_empty() or str(meta.get("cast_type", "")) in ["heal", "passive"]:
-		return ""
+		return {"skill_id": skill_id, "damage": 0, "uses_magic": false, "text": ""}
 	var stats := GameData.get_character_stat_manager(GameData.get_leader_id())
 	var uses_magic := bool(meta.get("uses_magic_power", false))
 	var power := stats.mag_atk() if uses_magic else stats.phys_atk()
@@ -1688,8 +1739,24 @@ func _skill_damage_text(key: String) -> String:
 		var sequence_total := 0.0
 		for hit_ratio in sequence:
 			sequence_total += float(hit_ratio) * ratio / base_ratio
-		return "%d" % roundi(power * sequence_total * multiplier)
-	return "%d" % roundi(power * ratio * multiplier)
+		var sequence_damage := roundi(power * sequence_total * multiplier)
+		return {
+			"skill_id": skill_id,
+			"damage": sequence_damage,
+			"uses_magic": uses_magic,
+			"text": "%s %d" % ["마법" if uses_magic else "물리", sequence_damage],
+		}
+	var damage := roundi(power * ratio * multiplier)
+	return {
+		"skill_id": skill_id,
+		"damage": damage,
+		"uses_magic": uses_magic,
+		"text": "%s %d" % ["마법" if uses_magic else "물리", damage],
+	}
+
+
+func _skill_damage_text(key: String) -> String:
+	return str(_skill_damage_info(key).get("text", ""))
 
 func _update_skill_availability():
 	if _skill_panels.is_empty():

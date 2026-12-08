@@ -129,6 +129,19 @@ func _draw_village_elements(center: Vector2, radius: float, p_pos: Vector3):
 		_draw_diamond(portal_map_pos, 4.0, UiStyle.GOLD_BRIGHT)
 
 func _draw_battle_elements(center: Vector2, radius: float, p_pos: Vector3):
+	# Buff shrines use colored diamonds so they remain distinct from XP and enemies.
+	var shrines = get_tree().get_nodes_in_group("buff_shrines")
+	for shrine in shrines:
+		if not is_instance_valid(shrine):
+			continue
+		var shrine_pos := _world_to_map_clamped_square(shrine.global_position, p_pos, center, radius - 7.0)
+		var buff_id := str(shrine.get("buff_id"))
+		var definition := GameData.get_shrine_buff_definition(buff_id)
+		var color_value: Variant = definition.get("color", Color(0.55, 0.8, 1.0, 1.0))
+		var marker_color: Color = color_value if color_value is Color else Color(0.55, 0.8, 1.0, 1.0)
+		_draw_diamond(shrine_pos, 5.0, Color(marker_color.r, marker_color.g, marker_color.b, 0.95))
+		_draw_diamond(shrine_pos, 2.2, Color(1.0, 1.0, 1.0, 0.95))
+
 	# XP Gems (small yellow-green dots)
 	var gems = get_tree().get_nodes_in_group("xp_gems")
 	for gem in gems:

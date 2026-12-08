@@ -109,6 +109,10 @@ func _build_item_visual(item_name: String) -> void:
 
 	var target_width := 0.95 if item_name == "Gem" else 1.10
 	var target_height := 1.10 if item_name == "Gem" else 1.25
+	if item_name == "Gem":
+		target_width = 0.58
+		target_height = 0.68
+		_apply_xp_gem_material(meshes)
 	var uniform_scale := target_width / maxf(0.001, maxf(bounds.size.x, bounds.size.z))
 	var height_scale := minf(uniform_scale, target_height / maxf(0.001, bounds.size.y))
 	var fit := Vector3(uniform_scale, height_scale, uniform_scale)
@@ -117,6 +121,21 @@ func _build_item_visual(item_name: String) -> void:
 	model.transform = Transform3D(Basis.from_scale(fit), -foot * fit) * model.transform
 	visual_root.add_child(model)
 	base_mesh_instance.visible = false
+
+
+func _apply_xp_gem_material(meshes: Array) -> void:
+	var sky_blue := StandardMaterial3D.new()
+	sky_blue.albedo_color = Color("#67d9ff")
+	sky_blue.emission_enabled = true
+	sky_blue.emission = Color("#25bff5")
+	sky_blue.emission_energy_multiplier = 1.8
+	sky_blue.metallic = 0.12
+	sky_blue.roughness = 0.18
+	for child in meshes:
+		var mesh := child as MeshInstance3D
+		if mesh == null or mesh.mesh == null:
+			continue
+		mesh.material_override = sky_blue
 
 
 func _transform_in_asset(mesh: Node3D, root: Node3D) -> Transform3D:

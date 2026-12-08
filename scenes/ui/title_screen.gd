@@ -1,6 +1,5 @@
 extends Control
 
-const TITLE_BACKGROUND_PATH := "res://assets/ui/title_screen_background_generated.gif"
 const TITLE_BACKGROUND_FRAME_PATTERN := "res://assets/ui/title_screen_background_frames/frame_%02d.png"
 const TITLE_BACKGROUND_FRAME_COUNT := 30
 const TITLE_BACKGROUND_FRAME_DURATION := 0.1

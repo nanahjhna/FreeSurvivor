@@ -6,10 +6,10 @@ const PLACEMENT_MARGIN := 10.0
 const MIN_START_DISTANCE := 11.0
 const MIN_SHRINE_SPACING := 8.0
 const MAX_POSITION_ATTEMPTS := 90
-const FIRST_SPAWN_DELAY_MIN := 12.0
-const FIRST_SPAWN_DELAY_MAX := 30.0
-const NEXT_SPAWN_DELAY_MIN := 16.0
-const NEXT_SPAWN_DELAY_MAX := 36.0
+const FIRST_SPAWN_DELAY_MIN := 8.0
+const FIRST_SPAWN_DELAY_MAX := 20.0
+const NEXT_SPAWN_DELAY_MIN := 10.0
+const NEXT_SPAWN_DELAY_MAX := 24.0
 
 var _rng := RandomNumberGenerator.new()
 var _elapsed := 0.0
