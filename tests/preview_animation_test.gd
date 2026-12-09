@@ -92,6 +92,20 @@ func _run() -> void:
 	var char02: CharacterData = CharacterRegistry.get_by_id("char02")
 	var skill_audio := preload("res://scripts/character_skill_audio.gd")
 	if char02 != null:
+		var char02_defaults := CharacterSkillDatabase.get_default_loadout("char02")
+		_check(str(char02_defaults.get("d", "")) == "char02_arcane_burst", "char02 default D is Inside Crescent")
+		_check(str(char02_defaults.get("e", "")) == "char02_mana_recovery", "char02 default E is Punch Combo")
+		var migrated_char02 := GameData.resolve_profile_loadout("char02", {
+			"d": "char02_mana_recovery",
+			"e": "char02_arcane_burst",
+		}, {"d": true})
+		_check(str(migrated_char02.get("d", "")) == "char02_arcane_burst" and str(migrated_char02.get("e", "")) == "char02_mana_recovery",
+			"char02 old D/E default loadout migrates")
+		var migrated_locked_char02 := GameData.resolve_profile_loadout("char02", {
+			"e": "char02_arcane_burst",
+		}, {"d": false})
+		_check(str(migrated_locked_char02.get("d", "")) == "" and str(migrated_locked_char02.get("e", "")) == "char02_mana_recovery",
+			"char02 locked D stays empty after migration")
 		for slot in CharacterSkillDatabase.COMBAT_SLOTS:
 			var path := skill_audio.get_sound_path(char02, slot)
 			_check(not path.is_empty() and load(path) is AudioStreamMP3, "char02 missing audio for " + slot)
@@ -102,6 +116,32 @@ func _run() -> void:
 	await _wait_frames(1)
 	_check(select_player.model_animation_player.current_animation == "FlyingKick", "hero detail FlyingKick did not start")
 	_check(select_player.model_animation_player.is_playing(), "hero detail skill animation is not playing")
+	if flying_kick != null:
+		await get_tree().create_timer(flying_kick.impact_delay + 0.03, false).timeout
+		var preview_effect := _find_preview_effect(select_player)
+		_check(preview_effect != null, "hero detail did not mount the registered effect scene")
+		if preview_effect != null:
+			_check(preview_effect.collision_layer == 0 and preview_effect.collision_mask == 0,
+				"hero detail registered effect is still collidable")
+			_check(not preview_effect.monitoring and not preview_effect.monitorable,
+				"hero detail registered effect is still monitoring")
+		select.call("_clear_preview_skill_effects")
+	if char02 != null:
+		for skill in char02.skills:
+			if skill.slot_key not in ["d", "r"]:
+				continue
+			select.call("_play_skill_preview", skill, skill.id, skill.slot_key)
+			await get_tree().create_timer(skill.impact_delay + 0.08, false).timeout
+			var effect := _find_preview_effect(select_player)
+			_check(effect != null and not effect.monitoring, "char02 %s preview must be visual only" % skill.slot_key)
+			if effect != null:
+				var footprint := effect.get_node_or_null("DamageFootprint") as MeshInstance3D
+				_check(footprint != null and footprint.visible, "char02 %s preview footprint missing" % skill.slot_key)
+				if footprint != null:
+					var material := footprint.material_override as ShaderMaterial
+					_check(float(material.get_shader_parameter("age")) > 0.0,
+						"char02 %s preview footprint did not animate" % skill.slot_key)
+			select.call("_clear_preview_skill_effects")
 	var test_profile_id := "preview-char02"
 	GameData.character_profiles[test_profile_id] = {
 		"id": test_profile_id,
@@ -140,6 +180,14 @@ func _run() -> void:
 			roster_card_player = candidate_player
 			break
 	_check_player(roster_card_player, "char02 roster card preview")
+	var roster_viewport: SubViewport = null
+	if roster_card_player != null:
+		roster_viewport = roster_card_player.get_parent() as SubViewport
+	var roster_camera: Camera3D = roster_viewport.get_camera_3d() if roster_viewport != null else null
+	_check(roster_camera != null and roster_camera.name == "CardCamera", "roster card camera was replaced by the player camera")
+	_check(roster_camera != null and roster_camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "roster card camera is not orthographic")
+	if roster_card_player != null:
+		_check(not roster_card_player.camera_node.current, "roster card player camera is still current")
 	actual_select.selected_character_id = "char02"
 	actual_select.call("_show_intro")
 	await _wait_frames(4)
@@ -190,6 +238,16 @@ func _run() -> void:
 	get_tree().quit(0 if _failures.is_empty() else 1)
 
 
+func _find_preview_effect(player: Node) -> SkillEffectBase:
+	if player == null or not is_instance_valid(player):
+		return null
+	for child in player.get_children():
+		var effect := child as SkillEffectBase
+		if effect != null and effect.get_meta("_preview_skill_effect", false):
+			return effect
+	return null
+
+
 func _check_combat_footprints(character: CharacterData) -> void:
 	var world := Node3D.new()
 	add_child(world)
@@ -214,7 +272,7 @@ func _check_combat_footprints(character: CharacterData) -> void:
 		_check(bool(material.get_shader_parameter("round_footprint")) == is_round, label + " shape mismatch")
 		_check(guide == null, label + " still has a geometric guide")
 		_check(is_equal_approx(footprint.global_position.y, caster.global_position.y + 0.055), label + " off ground")
-		if skill.slot_key in ["q", "d", "f"]:
+		if skill.slot_key in ["q", "e", "f"]:
 			var start := footprint.global_position
 			effect.call("_physics_process", 1.0 / 60.0)
 			var query: PhysicsShapeQueryParameters3D = effect.get("_hit_query")

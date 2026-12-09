@@ -20,6 +20,18 @@ func _run() -> void:
 	var hud := HUD_SCENE.instantiate()
 	_viewport.add_child(hud)
 	await _settle_layout()
+	var camera := player.camera_node
+	if camera != null:
+		camera.back_view_enabled = true
+		camera.quarter_view_enabled = false
+		camera.call("_configure_rig")
+		var camera_touch := InputEventScreenTouch.new()
+		camera_touch.index = 11
+		camera_touch.position = Vector2(620.0, 420.0)
+		camera_touch.pressed = true
+		camera.call("_unhandled_input", camera_touch)
+		_check(int(camera.get("_orbit_touch_id")) == -1, "mobile shoulder view captured a second camera touch")
+		_check(not camera.is_movement_input_locked(), "mobile shoulder view locked movement for camera orbit")
 	var dpad = hud.get("dpad")
 	var first := Vector2(8, 750)
 	_touch(first, 3, true)

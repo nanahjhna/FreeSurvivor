@@ -372,6 +372,7 @@ func open(stage_id: String = "") -> void:
 	current_stage_id = GameData.normalize_stage_id(stage_id)
 	get_tree().paused = true
 	show()
+	GameManager.show_tutorial_hint("battle_prep", "battle_prep")
 	_refresh_wallet()
 	_refresh_play_coin_panel()
 	_refresh_growth_attention()
@@ -612,12 +613,10 @@ func _select_stage(stage_id: String) -> void:
 			int(stage.get("level_req", 1))
 		]
 		enemies.text = ", ".join(stage.get("monster_types", []))
-		var stage_rewards: Dictionary = stage.get("rewards", {})
-		rewards.text = "첫 클리어 골드 %d · EXP %d" % [
-			int(stage_rewards.get("gold", 0)),
-			int(stage_rewards.get("xp", 0))
-		]
-		rewards.text += "\n사망 시 골드 50%"
+		var first_clear_xp := GameData.get_stage_clear_experience(stage_id)
+		var repeat_clear_xp := GameData.get_stage_repeat_clear_experience(stage_id)
+		rewards.text = "첫 클리어 EXP %d · 반복 클리어 EXP %d" % [first_clear_xp, repeat_clear_xp]
+		rewards.text += "\n사망/귀환: 기여 EXP 50% · 클리어 보너스 없음"
 		var best := GameData.get_stage_best_survival(stage_id)
 		record.text = "%s  ·  %s" % [
 			UiStyle.format_time(best) if best > 0.0 else "—",

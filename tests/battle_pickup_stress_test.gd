@@ -105,7 +105,9 @@ func _run_stage_soak() -> void:
 	var last_sample_second := -1
 	var peak_xp := 0
 	var saw_boss := false
-	for frame in 15000:
+	# Headless runs can advance faster than 60 FPS after the director reduces
+	# per-frame work. Keep enough frame budget for the 195-second target.
+	for frame in 60000:
 		if GameManager.battle_time >= SOAK_SECONDS or player.is_dead:
 			break
 		await tree.process_frame

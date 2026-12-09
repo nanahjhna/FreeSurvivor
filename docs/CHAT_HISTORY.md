@@ -1,3 +1,88 @@
+## 2026-12-10 — 원래 운영 광고 코드 복구
+
+- 요청: 테스트 광고 코드로 바뀐 광고 설정을 원래 광고 코드로 되돌림.
+- 결정: 주석으로 보존되어 있던 기존 프로젝트의 보상형·배너 운영 광고 단위를 디버그·운영 빌드 모두에서 사용함.
+- 반영: `scripts/rewarded_ad_service.gd`, `docs/ANDROID_AAB_BUILD.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: 원래 Android 앱 ID는 프로젝트 기록에서 확인되지 않아 임의로 넣지 않음. 서명된 Release 빌드의 실제 광고 노출은 기기 검증이 필요함.
+
+## 2026-12-10 — 스테이지 오브젝트 크기·충돌 설정 구현
+
+- 요청 요약: 스테이지 오브젝트의 크기와 충돌 설정을 전투 동선에 맞게 조정합니다.
+- 결정: FBX bounds 기반 목표 폭/최대 높이 정규화는 유지하고, 큰 외곽 건물·펜스·랜드마크만 환경 충돌을 사용합니다. 작은 장식물·성소·포털은 이동을 막지 않습니다.
+- 반영: `scenes/stages/viking_stage_scenery.gd`, `tests/stage_object_collision_test.gd`, `tests/stage_object_collision_test.tscn`, 게임 설계·구현·변경 기록 문서.
+- 확인: `STAGE_OBJECT_COLLISION_TEST_OK: 10 solid props`, 실제 초원 스테이지 헤드리스 로드 성공. Android 실기기 체감은 미검증입니다.
+
+## 2026-12-10 — Android 네비게이션 홈·최근 앱 동작 구현
+
+- 요청 요약: 앞서 확정한 각 화면별 뒤로가기·홈·최근 앱 설계를 실제 코드에 반영합니다.
+- 결정: Android 앱 백그라운드 진입 시 전투 진행은 자동 일시정지하고, 복귀 후 `전투 계속`을 눌러야 재개합니다. 레벨업·보스 결정·결과 상태는 닫거나 자동 처리하지 않습니다.
+- 반영: `scripts/game_manager.gd`, `tests/android_navigation_test.gd`, `tests/android_navigation_test.tscn`, 관련 UI/구현 문서.
+- 확인: Godot 헤드리스 `ANDROID_NAVIGATION_TEST_OK`. 기존 몬스터 리소스 UID 경고와 ObjectDB 정리 경고는 기존 환경 경고로 남았습니다. Android 실기기 복귀 체감은 미검증입니다.
+- 정정: 결과 화면의 성장 모달은 비독립 오버레이이므로 닫기 후 결과 화면에 남으며, 별도 수정 없이 설계와 일치함을 확인했습니다.
+
+## 2026-12-10 — Android 3버튼 화면별 전체 동작 설계
+
+- 요청 요약: 각 화면에서 Android 네비게이션 바의 뒤로가기·홈·최근 앱 버튼이 어떻게 동작해야 하는지 전체 케이스를 설계합니다.
+- 결정: 뒤로가기는 화면·모달별 목적지로 이동하고, 홈/최근 앱은 화면을 타이틀로 보내지 않고 백그라운드 상태를 보존합니다. 전투 중 백그라운드 진입은 자동 일시정지 후 명시적 재개로 설계합니다.
+- 포함 범위: 타이틀, 영웅 목록/상세, 성장·설정 모달, 출격 준비, 전투·일시정지·레벨업·보스 결정, 결과, 확인/보상/상세 팝업, 최근 앱 강제 종료와 미확정 보상 처리.
+- 구현 상태: 이번 작업은 설계 문서 반영만 진행했습니다. 저장·BGM 정지·조이스틱 해제는 기존 구현을 확인했고, 백그라운드 자동 일시정지·복귀 안내와 결과→성장 복귀 분기는 구현 보완점으로 남겼습니다.
+
+## 2026-12-10 — 타이틀 배경 이전 버전 롤백
+
+- 요청 요약: 직전 적용한 여자 캐릭터 타이틀 배경을 취소하고 이전 버전으로 복구합니다.
+- 결정: 기존 30프레임 타이틀 배경과 프레임 재생 로직을 복구하고 새 정적 배경 파일은 제거합니다.
+- 반영 파일: `scenes/ui/title_screen.gd`, `assets/ui/title_screen_background_female.png` 제거, 관련 구현·변경 기록 문서.
+
+## 2026-12-10 — 여자 캐릭터 타이틀 배경 적용
+
+- 요청 요약: 앱 시작 시 보이는 타이틀 화면 배경을 현재 여자 캐릭터 중심 이미지로 교체합니다. 아이콘이나 로딩 UI가 아닌 첫 화면의 전체 배경입니다.
+- 결정: 여자 영웅·초원·폐허 성문이 있는 세로 배경 시안을 실제 타이틀 화면에 적용하고, 상단 로고·하단 버튼용 여백을 유지합니다.
+- 반영 파일: `assets/ui/title_screen_background_female.png`, `scenes/ui/title_screen.gd`, 관련 구현·변경 문서.
+- 보류: Android 실기기에서 화면 비율별 인물 크롭과 UI 대비 확인.
+
+## 2026-12-09 — 모바일 숄더뷰 단일 조이스틱 최적화
+- 요청: 자동 스킬 시전 게임에서 숄더뷰를 조이스틱 하나로 복잡하지 않게 조작합니다.
+- 결정: 모바일 숄더뷰는 오른쪽 화면 카메라 드래그를 사용하지 않고, 캐릭터 이동·스킬 방향을 카메라가 자동 추적합니다. PC 마우스 회전은 유지합니다.
+- 반영: `scenes/player/player_camera.gd`, `scenes/player/player.gd`, `tests/mobile_combat_controls_test.gd`, `docs/GAME_DESIGN.md`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 확인: 모바일 전투 조작 테스트에서 카메라 터치 미점유와 이동 잠금 해제를 검사합니다. 실제 Android 조작감은 미확인입니다.
+
+## 2026-12-09 — 타이틀 카메라 선택의 프로필 덮어쓰기 수정
+- 문제: 타이틀에서 숄더뷰를 골라도 출격 직전 캐릭터 프로필 활성화가 저장된 쿼터뷰 값을 다시 적용했습니다.
+- 결정: 카메라 선택은 캐릭터별 상태가 아닌 현재 전역 선택으로 취급하고, 프로필 활성화 시 현재 카메라 모드·조절값을 보존합니다. 저장은 기존 출격 흐름을 사용합니다.
+- 반영: `scripts/game_data.gd`, `tests/mobile_input_smoke.gd`, `docs/IMPLEMENTATION_STATUS.md`.
+- 보류: 실제 Android 기기에서 두 시점이 눈에 띄게 전환되는지 최종 확인.
+
+## 2026-12-09 — 캐릭터 상세에 인게임 등록 이펙트 표시
+- 요청: 인게임에 나오는 이펙트를 캐릭터 상세 화면에서도 재생합니다.
+- 원인: 상세 화면은 `MARTIAL_VFX` 모션 트레일만 재생하고, 전투 `SkillManager`가 생성하는 `SkillData.effect_scene`는 생성하지 않았습니다.
+- 결정: 상세 스킬 미리보기에서 인게임과 같은 `effect_scene`를 `impact_delay`/연속 타이밍에 맞춰 생성하고, 미리보기에서는 충돌·모니터링·피해를 비활성화합니다. 기존 캐릭터 모션 이펙트와 사운드는 유지합니다.
+- 반영: `scenes/ui/character_select.gd`, `tests/preview_animation_test.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 확인: `tests/preview_animation_test.tscn`에서 등록 이펙트 생성과 충돌 비활성 검사를 통과했습니다. 실제 화면·Android 실기기에서 크기와 밝기 확인은 남아 있습니다.
+
+## 2026-12-09 — 타이틀 카메라 라디오 시안 비교 보정
+- 피드백: 실제 화면의 카메라 선택이 시안과 달리 작은 어두운 버튼처럼 보여 어색합니다.
+- 결정: 시안처럼 `게임 시작` 아래에 배경 프레임 없는 원형 표시 `●`/`○`와 텍스트를 사용하고, 선택된 항목은 금색으로 표시합니다.
+- 반영: `scenes/ui/title_screen.gd`, `tests/mobile_input_smoke.gd`, `docs/IMPLEMENTATION_STATUS.md`.
+- 확인: 타이틀 리사이즈·라디오 선택·순서·진입 검사를 통과했습니다.
+
+## 2026-12-09 — 게임 시작 전 카메라 시점 선택
+- 요청: `게임 시작` 영역에서 `쿼터뷰`와 `숄더뷰`를 라디오 버튼으로 선택하고 인게임 카메라에 적용합니다.
+- 결정: 시안 기준으로 `게임 시작` 버튼 바로 아래에 라디오 선택을 두고, 그 아래에 `환경 설정`·`다른 앱 보기`를 배치합니다. 새 카메라 시스템을 만들지 않고 기존 `GameData.camera_view_mode` 저장값과 전투 카메라 적용 경로를 재사용하며 선택값은 기존 설정 화면과 공유합니다.
+- 반영: `scenes/ui/title_screen.gd`, `docs/UI_UX_SPEC.md`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`.
+- 보류: Godot 실제 화면과 Android 실기기에서 선택 후 전투 카메라가 보이는 최종 확인.
+
+## 2026-12-09 — 타이틀 버튼 뒤 검은 박스 제거
+- 요청: 현재 버튼 배치는 유지하고 뒤에 보이는 검은 박스만 제거합니다.
+- 결정: 버튼 묶음의 하단 어두운 그라데이션 레이어를 삭제하고 배경 이미지를 직접 노출합니다.
+- 반영: `scenes/ui/title_screen.gd`, `docs/IMPLEMENTATION_STATUS.md`.
+- 보류: Android 실기기에서 배경 대비와 버튼 가독성의 최종 확인.
+
+## 2026-12-09 — 타이틀 버튼 상향 배치
+- 요청: 타이틀 화면의 버튼이 너무 아래에 있어 구름이 있는 배경 위치까지 위로 이동합니다.
+- 결정: 버튼 묶음과 하단 음영을 세로 화면 높이의 20%만큼 위로 올리고, 하단 배너·안전 영역 계산과 기존 버튼 동작은 유지합니다.
+- 반영: `scenes/ui/title_screen.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`.
+- 보류: Godot 실제 렌더링과 Android 실기기에서 구름과 버튼이 겹치는 최종 체감 확인.
+
 ## 2026-12-08 — 타이틀 화면 배경 GIF 적용
 - 요청: `assets/ui/title_screen_background_generated.gif`를 타이틀 화면 배경으로 사용.
 - 결정: GIF 원본을 보존하고 0~27프레임은 최초 1회 재생한 뒤 28~29프레임만 무한 반복함. 기존 타이틀 이미지로 조용히 폴백하지 않으며 타이틀 UI·버튼·음영은 유지.
@@ -1059,4 +1144,101 @@
 
 - 도형과 점선이 눈에 띄는 피해 범위 표시를 바람, 먼지, 충격광으로 바꾸기로 했습니다. Q–F의 기존 충돌 범위 안에서 장식이 흩어지도록 셰이더를 수정했습니다.
 - 바닥 효과 씬과 회귀 검사를 갱신했습니다. Android 화면에서 가독성 확인이 남아 있습니다.
+
+## 2026-12-09 — 캐릭터 선택 카드 카메라 각도·크기 수정
+
+- 요청: 캐릭터 선택 화면 영웅 카드의 캐릭터 각도가 이상해 보여, 캐릭터 상세 화면과 같은 카메라 위치·구도로 맞춥니다. 이어서 캐릭터가 너무 작아 카드 안에서 확대합니다.
+- 원인: 카드용 직교 카메라를 `make_current()`한 뒤 플레이어 씬을 추가했고, 플레이어 씬 내부의 `current = true` 게임 카메라가 뷰포트 활성 카메라를 가로채 위에서 내려다보는 원근 화면으로 카드가 렌더링되었습니다.
+- 결정: 플레이어 미리보기 카메라를 비활성화하고 카드 카메라를 다시 `make_current()`합니다. 카드 시선 중심은 상세 미리보기의 `roster_preview_scale / detail_preview_scale` 비율로 보정해 상세 화면과 같은 상대 위치에 캐릭터가 오도록 했습니다. 카드 직교 카메라 크기는 상세 미리보기와 같은 3.8로 좁혀 카드 속 캐릭터를 확대했습니다.
+- 반영 파일: `scenes/ui/character_select.gd`, `tests/preview_animation_test.gd`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 확인: 영웅 목록 카드의 활성 카메라가 `CardCamera`이고 플레이어 내장 카메라가 비활성인지 회귀 검사를 추가했습니다. Godot 런타임과 Android 실기기에서 카드별 각도·전신·확대 배율 확인은 남아 있습니다.
+
+## 2026-12-09 — 타이틀 카메라 라디오를 게임 시작 버튼 안으로 이동
+
+- 요청: 타이틀 화면의 `쿼터뷰`/`숄더뷰` 라디오 버튼을 `게임 시작` 버튼 안쪽에 배치합니다.
+- 결정: 세로 화면에서 `게임 시작` 버튼 높이를 약 132px로 키우고, 상단 캡션과 하단 라디오 행을 같은 금색 버튼 배경 안에 넣습니다. 라디오 탭은 시점만 변경하고 게임을 시작하지 않으며, 게임 시작은 캡션 또는 버튼의 나머지 영역을 눌러 실행합니다. 가로 화면은 기존처럼 라디오를 숨기고 72px 버튼을 유지합니다. `GameData.camera_view_mode` 저장과 설정 화면 공유는 그대로 재사용합니다.
+- 반영 파일: `scenes/ui/title_screen.gd`, `tests/mobile_input_smoke.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Godot 실제 렌더링과 Android 실기기에서 금색 버튼 배경 위 라디오 가독성·탭 영역 확인.
+
+## 2026-12-09 — 타이틀 카메라 라디오를 게임 시작 버튼 아래로 복원
+
+- 요청: `쿼터뷰`/`숄더뷰` 라디오 버튼을 `게임 시작` 버튼 내부가 아니라 버튼 바로 아래에 배치합니다.
+- 결정: 세로 화면에서 `게임 시작` 버튼을 기존 72px로 되돌리고 라디오 행을 버튼 아래 별도 행으로 복원합니다. 직전의 버튼 내부 배치 시도는 되돌립니다. 라디오 탭은 시점만 변경하고 게임을 시작하지 않으며, 가로 화면 숨김과 `GameData.camera_view_mode` 저장·설정 공유는 그대로 유지합니다.
+- 반영 파일: `scenes/ui/title_screen.gd`, `tests/mobile_input_smoke.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 확인: Godot 헤드리스 `--title-only`, 좁은 화면, 리사이즈 타이틀 진입 검사를 통과했습니다. Android 실기기 화면은 미검증입니다.
+
+## 2026-12-10 — char02 캐릭터 크기 보정
+
+- 요청 요약: char02가 char01보다 작게 보여 char01 크기 정도로 맞춥니다.
+- 결정: 1.40은 두께감이 과하다는 피드백에 따라 Y축은 1.18로 유지하고 X/Z축은 1.28로 조정해 날씬함과 과도한 확대 사이의 중간 실루엣을 사용합니다.
+- 반영 파일: `data/characters/char02.tres`, 관련 구현 상태·변경 기록 문서.
+- 보류: Android 실기기에서 무기 파지·발 위치와 최종 화면 체감 확인.
+
+## 2026-12-10 — 미니맵 성소 느낌표 표시
+
+- 요청 요약: 전투 미니맵에서 성소/버프 위치를 느낌표로 식별할 수 있게 합니다.
+- 결정: 기존 버프 색상 다이아몬드 대신 버프 색상 원형 배경과 흰색 `!` 도형 아이콘을 사용합니다. 포털·XP 보석·적 마커는 유지합니다.
+- 반영 파일: `scenes/ui/minimap.gd`, `docs/GAME_DESIGN.md`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Android 실기기에서 축소 미니맵의 아이콘 크기와 색상 대비 확인.
+
+## 2026-12-09 — 캐릭터 상세 한 줄 텍스트 정리
+
+- 요청: 캐릭터 상세 화면의 불필요한 개행을 없애고 각 문구를 한 행으로 마무리합니다.
+- 결정: 상세 헤더의 이름·역할을 같은 행에 배치하고, 진행 정보의 강제 `\n`을 ` · ` 구분자로 바꿉니다. 스킬 카드 설명·3D 미리보기 라벨·하단 피드백은 1줄 고정 후 폭을 넘으면 말줄임 처리합니다. 목록 카드의 이름·역할 2줄 규칙은 유지합니다.
+- 여백: 이름 라벨은 글자 폭만 차지하고 역할 라벨이 남은 폭을 채우도록 해, 이름과 역할 사이가 6px 간격으로 바로 이어지게 했습니다.
+- 반영 파일: `scenes/ui/character_select.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Godot 런타임과 Android 실기기에서 좁은 화면 말줄임 폭·헤더 정렬 확인.
+
+## 2026-12-09 — char02 D/E 스킬 슬롯 교체
+
+- 요청 요약: char02의 D 스킬과 E 스킬을 서로 바꿉니다.
+- 결정: `data/characters/char02.tres`에서 D는 인사이드 크레센트, E는 펀치 콤보가 되도록 `slot_key`를 교체합니다. 기존 char02 저장이 옛 기본 조합을 사용하면 프로필 로드 시에만 D/E를 함께 변환하고, 사용자가 직접 바꾼 다른 조합은 유지합니다.
+- 반영 파일: `data/characters/char02.tres`, `scripts/game_data.gd`, `tests/char02_character_registry_test.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Android 실기기에서 D/E 입력 위치와 모션·이펙트 타이밍의 육안 확인.
+
+## 2026-12-09 — char02 스킬의 히트박스 연동 이펙트 강화
+
+- 요청: 기존 모션을 보존하면서 피해 판정에 맞는 더 화려한 이펙트를 추가합니다. 정적 시안과 실제 Godot 쿼터뷰 미리보기를 확인한 뒤 적용하기로 했습니다.
+- 반영: `scenes/skills/damage_footprint.gdshader`에 Q·E·F의 전진 충격, D의 민트색 초승달, W의 청록색 회오리, R의 이중 충격파와 균열을 적용했습니다. 전투와 상세 미리보기가 같은 셰이더를 사용합니다.
+
+## 2026-12-09 — EXP 검증과 초반 몰입 레벨디자인 확정
+
+- 요청 요약: 합의한 EXP 표와 Stage 1 5막 구조를 실제 코드에 반영하고 전투 EXP·영구 영웅 EXP·스폰 디렉터·튜토리얼 호출을 검증합니다.
+- 결정: 보스 보석 EXP는 stage 1 36, stage 10 96으로 제한합니다. Stage 1 시작 후 90초 2.5m 자석을 적용하고 기존 cleared stage에는 첫 클리어 EXP를 소급하지 않습니다.
+- 반영 파일: `scripts/game_data.gd`, `scenes/monsters/monster_spawner.gd`, `scenes/stages/buff_shrine_manager.gd`, `scenes/stages/stage_grassland.gd`, `scenes/player/player.gd`, `scripts/game_manager.gd`, 튜토리얼/픽업/성소/UI 파일, 신규 EXP·디렉터 테스트와 관련 문서.
+- 검증: 초기 샌드박스 경로에서는 Godot 사용자 폴더 쓰기 제한으로 실행이 막혔지만, 실제 프로젝트 경로의 Godot 4.7.2 headless에서 `EXPERIENCE_CURVE_TEST_OK`, `STAGE_DIRECTOR_TEST_OK`, `DIFFICULTY_CURVE_TEST_OK`, `BATTLE_STAGE_SOAK_OK`(195초·732킬)를 확인했습니다. Android 세로 화면 체감은 별도 검증이 필요합니다.
+
+## 2026-12-10 — 상황 판단형 스킬 자동시전 구현
+
+- 요청: 몬스터 수뿐 아니라 적 체력·플레이어 체력·엘리트·보스·포위 위험을 기준으로 최적의 스킬 시점을 다시 설계하고 구현합니다.
+- 결정: 자동시전은 0.1초 전투 스냅샷을 만들고, 단일 공격·광역·돌진·방어·회복·필살 역할별 후보를 유효 피해·처치 수·위협 감소·쿨타임·초과 피해로 평가합니다. HP 35% 이하 회복, HP 55%와 근접 적 2마리 이상 회복, HP 65%와 근접 적 3마리 또는 엘리트·보스 방어 준비를 사용합니다.
+- 결정: R은 보스, 엘리트+추가 적, 6마리 집단 또는 치명적 생존 위기에서만 자동 사용하며, 체력 35% 이하 적만 남은 집단에는 보류합니다. 수동 시전 우선권과 기존 스킬 큐·장착 저장 호환은 유지합니다.
+- 반영 파일: `scripts/resources/skill_data.gd`, `scenes/skills/skill_manager.gd`, char01 스킬 리소스, `data/characters/char02.tres`, 신규 `tests/auto_skill_decision_test.tscn`, 기존 R 자동시전 테스트와 관련 문서.
+- 검증: `AUTO_SKILL_DECISION_TEST_OK`, `EXPERIENCE_CURVE_TEST_OK`, `STAGE_DIRECTOR_TEST_OK`, `DIFFICULTY_CURVE_TEST_OK`, Stage 1 `BATTLE_STAGE_SOAK_OK`(195초·124킬)를 확인했습니다. Android 실기기 체감은 미검증입니다.
+
+## 2026-12-10 — char02 두께감 미세 조정
+
+- 요청 요약: X/Z 1.40은 너무 두껍고, 1.28도 조금 더 줄여야 한다는 피드백을 반영합니다.
+- 결정: char02 `model_scale`을 `Vector3(1.23, 1.18, 1.23)`으로 조정합니다. 높이는 유지하고 날씬한 체형을 보존합니다.
+- 반영 파일: `data/characters/char02.tres`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+
+## 2026-12-10 — char02 모델 스케일 중복 적용 수정
+
+- 요청 요약: char02가 char01 기준보다 크게 표시됩니다.
+- 원인: `PlayerManager.create_model()`과 `PlayerCharacter.set_character_appearance()`가 `model_scale`을 각각 적용해 char02 보정값이 중복 확대되고 있었습니다.
+- 결정: `player.gd`의 중복 적용을 제거하고 char02 `model_scale`을 `Vector3(1.18, 1.18, 1.18)`로 한 번만 적용합니다.
+- 반영 파일: `data/characters/char02.tres`, `scenes/player/player.gd`, 관련 설계·구현·변경 기록 문서.
+
+## 2026-12-10 — 전투 결과 영웅 선택 연결
+
+- 요청 요약: 전투 결과 화면의 홈 버튼을 없애고, 영웅 강화 버튼과 함께 영웅 선택 버튼을 제공해 캐릭터 선택 화면으로 이어지게 합니다.
+- 결정: 결과 상단 홈 내비는 제거하고 하단에 `영웅 선택` 버튼을 추가합니다. 버튼은 `GameManager.go_to_character_select()`를 호출하며 패배·승리 결과 화면에 공통 적용합니다.
+- 반영 파일: `scenes/ui/game_over_screen.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 보류: Android 실기기에서 결과 화면 3버튼 폭·터치 여백 확인.
+
+## 2026-12-10 — char02 크기 추가 축소
+
+- 요청 요약: X/Z 1.23도 여전히 크게 느껴집니다.
+- 결정: char02 `model_scale`을 `Vector3(1.20, 1.18, 1.20)`으로 낮춰 원래 날씬한 체형에 가깝게 조정합니다.
+- 반영 파일: `data/characters/char02.tres`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
 

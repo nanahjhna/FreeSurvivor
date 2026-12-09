@@ -65,6 +65,15 @@ extends Resource
 @export var auto_min_targets: int = 2
 ## Optional weight used by the auto-battle utility score. Slot defaults are used when zero.
 @export var auto_priority: float = 0.0
+## Semantic role used by the situation-aware auto-battle planner.
+## Empty values are inferred from cast_type, bonus_type, slot, and dash data.
+@export var auto_role: String = ""
+## Extra score when this skill can affect an elite or boss.
+@export var auto_boss_bonus: float = 0.0
+## Extra score for reducing immediate incoming threat.
+@export var auto_threat_weight: float = 0.0
+## Fraction of damage that may be wasted before a candidate is rejected.
+@export_range(0.0, 1.0, 0.05) var auto_overkill_tolerance: float = 0.15
 @export var heal_ratio: float = 0.0
 @export var passive_handler: String = ""
 @export var regen_delay: float = 0.0
@@ -116,6 +125,10 @@ func to_game_dictionary() -> Dictionary:
 		"knockback_duration": knockback_duration,
 		"auto_min_targets": auto_min_targets,
 		"auto_priority": auto_priority,
+		"auto_role": auto_role,
+		"auto_boss_bonus": auto_boss_bonus,
+		"auto_threat_weight": auto_threat_weight,
+		"auto_overkill_tolerance": auto_overkill_tolerance,
 		"heal_ratio": heal_ratio,
 		"passive_handler": passive_handler,
 		"regen_delay": regen_delay,

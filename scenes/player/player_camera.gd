@@ -34,6 +34,7 @@ extends Camera3D
 @export_range(0.5, 4.0, 0.1) var zoom_step: float = 1.0
 
 const CAMERA_ROTATION_EPSILON := deg_to_rad(1.25)
+const MOBILE_SHOULDER_FOLLOW_SPEED := 8.0
 
 @onready var _camera_pivot: Node3D = get_node("../..") as Node3D
 @onready var _spring_arm: SpringArm3D = get_parent() as SpringArm3D
@@ -245,7 +246,7 @@ func get_movement_right() -> Vector3:
 
 
 func is_movement_input_locked() -> bool:
-	if not back_view_enabled:
+	if not back_view_enabled or GameActions.is_mobile():
 		return false
 	return _orbit_mouse_active or _orbit_touch_id >= 0
 
@@ -315,6 +316,14 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_back_yaw(delta: float, yaw_offset_degrees: float) -> void:
+	# Mobile shoulder view is deliberately single-stick. The camera follows the
+	# player's movement and skill-facing direction instead of requiring a second
+	# finger to orbit it. Auto-cast skills remain readable while steering.
+	if GameActions.is_mobile():
+		_manual_orbit_timer = 0.0
+		_back_idle_time = 0.0
+		_movement_input_locked = _rotate_back_yaw(delta, yaw_offset_degrees, MOBILE_SHOULDER_FOLLOW_SPEED)
+		return
 	if _manual_orbit_timer > 0.0:
 		_manual_orbit_timer = maxf(0.0, _manual_orbit_timer - delta)
 		_back_idle_time = 0.0
@@ -336,13 +345,14 @@ func _update_back_yaw(delta: float, yaw_offset_degrees: float) -> void:
 	_movement_input_locked = _rotate_back_yaw(delta, yaw_offset_degrees)
 
 
-func _rotate_back_yaw(delta: float, yaw_offset_degrees: float) -> bool:
+func _rotate_back_yaw(delta: float, yaw_offset_degrees: float, follow_speed: float = -1.0) -> bool:
 	var desired_yaw: float = _player_yaw() + deg_to_rad(yaw_offset_degrees)
 	var yaw_error: float = wrapf(desired_yaw - _camera_yaw, -PI, PI)
 	if absf(yaw_error) <= CAMERA_ROTATION_EPSILON:
 		_camera_yaw = desired_yaw
 		return false
-	var recenter_weight: float = 1.0 - exp(-back_view_recenter_speed * delta)
+	var speed := back_view_recenter_speed if follow_speed <= 0.0 else follow_speed
+	var recenter_weight: float = 1.0 - exp(-speed * delta)
 	_camera_yaw += yaw_error * recenter_weight
 	return true
 
@@ -370,7 +380,7 @@ func reset_zoom() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch and back_view_enabled:
+	if event is InputEventScreenTouch and back_view_enabled and not GameActions.is_mobile():
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
 			var view_size: Vector2 = get_viewport().get_visible_rect().size
@@ -380,7 +390,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif touch.index == _orbit_touch_id:
 			_orbit_touch_id = -1
 			get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag and back_view_enabled:
+	elif event is InputEventScreenDrag and back_view_enabled and not GameActions.is_mobile():
 		var drag := event as InputEventScreenDrag
 		if drag.index == _orbit_touch_id:
 			_apply_orbit_drag(drag.relative)

@@ -33,6 +33,8 @@ func _ready():
 
 func _physics_process(_delta: float):
 	project_damage_footprint(_collider.shape, _collider.global_transform, _footprint_ground_y)
+	if not monitoring:
+		return
 	for body in get_overlapping_bodies():
 		if body.is_in_group("enemies") and not hit_targets.has(body):
 			hit_targets.append(body)

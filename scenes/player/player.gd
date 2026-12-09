@@ -23,7 +23,7 @@ var current_hp: float = 100.0
 @export_range(0.0, 1.0, 0.05) var ranged_attack_move_multiplier: float = 0.5
 
 var current_xp: int = 0
-var xp_to_next_level: int = 10
+var xp_to_next_level: int = 8
 var level: int = 1
 
 var is_dead: bool = false
@@ -226,7 +226,8 @@ func _handle_movement(delta: float):
 	var input_vec: Vector2 = touch_move_vector
 	if input_vec == Vector2.ZERO:
 		input_vec = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	# The touch stick and a second finger orbiting the camera can run together.
+	# In mobile shoulder view the camera follows automatically, so the single
+	# touch stick remains dedicated to movement while auto-cast handles attacks.
 	if touch_move_vector == Vector2.ZERO and camera_node and camera_node.has_method("is_movement_input_locked") and camera_node.is_movement_input_locked():
 		input_vec = Vector2.ZERO
 	current_move_input = input_vec
@@ -413,8 +414,6 @@ func set_character_appearance(character_id: String):
 		# Match the player silhouette to the enlarged standard monsters while
 		# keeping movement and combat collision sizes unchanged.
 		character_model.scale *= Vector3.ONE * character_visual_scale
-		if character_data != null:
-			character_model.scale *= character_data.model_scale
 		character_model.visible = true
 		_setup_model_animations()
 		if is_combat_enabled or preview_only:
@@ -797,7 +796,7 @@ func gain_xp(amount: int):
 	while current_xp >= xp_to_next_level:
 		current_xp -= xp_to_next_level
 		level += 1
-		xp_to_next_level = int(xp_to_next_level * 1.2) + 2
+		xp_to_next_level = GameData.get_survival_xp_to_next_level(level)
 		gained_level = true
 		if level % 2 == 0:
 			var restored_hp := heal(max_hp * 0.12, false)
@@ -813,6 +812,7 @@ func gain_xp(amount: int):
 		emit_signal("leveled_up", level)
 	if new_card_picks > 0:
 		GameManager.level_card_picks += new_card_picks
+		GameManager.show_tutorial_hint("first_card", "card_shop", Color(1.0, 0.82, 0.22))
 		if GameManager.current_state == GameManager.GameState.PLAYING:
 			GameManager.enter_level_up()
 	

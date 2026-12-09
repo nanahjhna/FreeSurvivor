@@ -37,6 +37,8 @@ var _last_time_signal_second: int = -1
 var _pending_battle_entry_id := ""
 var _pending_battle_target_path := ""
 var _exit_confirmation_open := false
+var _application_suspended := false
+var _application_pause_notice_pending := false
 
 var stat_manager: StatManager = StatManager.new()
 var skill_loadout: SkillLoadoutManager = SkillLoadoutManager.new()
@@ -51,6 +53,19 @@ func _ready():
 		add_child(manager)
 	if GameData.ensure_fixed_character_profiles():
 		GameData.save_to_disk()
+
+func show_tutorial_hint(flag: String, hint_key: String, color: Color = Color(1.0, 0.82, 0.22)) -> void:
+	if GameData.is_tutorial_done(flag):
+		return
+	GameData.mark_tutorial(flag)
+	var message := tutorial.get_hint(hint_key)
+	if message.is_empty():
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player != null and player.has_method("show_combat_subtitle"):
+		player.call("show_combat_subtitle", message, color)
+	else:
+		UiFeedback.show_info(message)
 
 func _load_battle_screen_mode() -> void:
 	var config := ConfigFile.new()
@@ -87,8 +102,55 @@ func _force_portrait_orientation() -> void:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		_handle_back_request()
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_handle_back_request()
+		NOTIFICATION_APPLICATION_PAUSED:
+			_handle_application_paused()
+		NOTIFICATION_APPLICATION_RESUMED:
+			_handle_application_resumed()
+
+func _handle_application_paused() -> void:
+	if _application_suspended:
+		return
+	_application_suspended = true
+	_application_pause_notice_pending = false
+
+	if current_location == Location.BATTLE:
+		match current_state:
+			GameState.PLAYING:
+				# Android Home/Recent Apps must never let a live run continue in
+				# the background or consume time while the player is away.
+				_application_pause_notice_pending = true
+				pause_game()
+			GameState.LEVEL_UP, GameState.BOSS_DECISION:
+				# These states are already paused and own a blocking decision UI.
+				# Keep the decision open and do not auto-resolve it on resume.
+				_application_pause_notice_pending = true
+
+	# GameData also saves on Android application pause. Keep this explicit here
+	# so the lifecycle policy remains correct if that save hook changes later.
+	GameData.save_to_disk()
+
+func _handle_application_resumed() -> void:
+	if not _application_suspended:
+		return
+	_application_suspended = false
+	if not _application_pause_notice_pending:
+		return
+	_application_pause_notice_pending = false
+	call_deferred("_show_application_resume_notice")
+
+func _show_application_resume_notice() -> void:
+	if current_location != Location.BATTLE:
+		return
+	match current_state:
+		GameState.PAUSED:
+			UiFeedback.show_info("앱이 백그라운드로 전환되어 전투를 일시정지했습니다. 전투 계속을 눌러 재개하세요.")
+		GameState.LEVEL_UP:
+			UiFeedback.show_info("앱이 백그라운드로 전환되었습니다. 카드 선택을 계속하세요.")
+		GameState.BOSS_DECISION:
+			UiFeedback.show_info("앱이 백그라운드로 전환되었습니다. 보스 결정을 계속하세요.")
 
 func request_back_navigation() -> void:
 	_handle_back_request()

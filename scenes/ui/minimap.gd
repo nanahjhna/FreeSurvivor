@@ -83,7 +83,7 @@ func _draw():
 	_draw_player_arrow(center)
 
 func _draw_battle_elements(center: Vector2, radius: float, p_pos: Vector3):
-	# Buff shrines use colored diamonds so they remain distinct from XP and enemies.
+	# Buff shrines use a colored exclamation marker so they read as points of interest.
 	var shrines = get_tree().get_nodes_in_group("buff_shrines")
 	for shrine in shrines:
 		if not is_instance_valid(shrine):
@@ -93,8 +93,7 @@ func _draw_battle_elements(center: Vector2, radius: float, p_pos: Vector3):
 		var definition := GameData.get_shrine_buff_definition(buff_id)
 		var color_value: Variant = definition.get("color", Color(0.55, 0.8, 1.0, 1.0))
 		var marker_color: Color = color_value if color_value is Color else Color(0.55, 0.8, 1.0, 1.0)
-		_draw_diamond(shrine_pos, 5.0, Color(marker_color.r, marker_color.g, marker_color.b, 0.95))
-		_draw_diamond(shrine_pos, 2.2, Color(1.0, 1.0, 1.0, 0.95))
+		_draw_exclamation_marker(shrine_pos, marker_color)
 
 	# XP Gems (small yellow-green dots)
 	var gems = get_tree().get_nodes_in_group("xp_gems")
@@ -188,3 +187,17 @@ func _draw_diamond(pos: Vector2, s: float, col: Color):
 		pos + Vector2(-s, 0)
 	])
 	draw_colored_polygon(pts, col)
+
+func _draw_exclamation_marker(pos: Vector2, marker_color: Color) -> void:
+	var fill := Color(marker_color.r, marker_color.g, marker_color.b, 0.96)
+	var outline := Color(0.02, 0.04, 0.08, 0.95)
+	var icon := Color(1.0, 1.0, 1.0, 1.0)
+	draw_circle(pos, 6.5, outline)
+	draw_circle(pos, 5.2, fill)
+
+	# Draw the exclamation as primitives instead of relying on a font glyph,
+	# keeping the marker readable in compact and scaled minimap modes.
+	draw_rect(Rect2(pos + Vector2(-1.1, -3.7), Vector2(2.2, 6.0)), outline, true)
+	draw_circle(pos + Vector2(0.0, 4.1), 1.35, outline)
+	draw_rect(Rect2(pos + Vector2(-0.75, -4.0), Vector2(1.5, 5.4)), icon, true)
+	draw_circle(pos + Vector2(0.0, 3.25), 0.95, icon)

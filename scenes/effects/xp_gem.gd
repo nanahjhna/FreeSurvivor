@@ -245,6 +245,7 @@ func collect(recipient: Node = null):
 	var p := recipient if is_instance_valid(recipient) else get_tree().get_first_node_in_group("player")
 	if p:
 		if reward_type == "경험치" and p.has_method("gain_xp"):
+			GameManager.show_tutorial_hint("first_xp", "xp_pickup", Color(0.35, 0.88, 1.0))
 			var xp_multiplier := 1.0 + GameData.get_survival_bonus("xp")
 			p.gain_xp(maxi(1, int(round(xp_value * xp_multiplier))))
 			if gold_reward > 0:

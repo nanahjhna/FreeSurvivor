@@ -17,11 +17,12 @@ func _ready() -> void:
 	var chrome_root := MobileChrome.mount(self)
 	legacy_layout = chrome_root
 	var column := MobileChrome.column_of(chrome_root)
-	var hud := MobileChrome.add_hud(column, "홈", GameManager.go_to_title)
-	MobileChrome.wallet_in(hud).hide()
 	body = MobileChrome.add_body(column)
 	body.add_child(MobileChrome.heading("전투 결과"))
 	var footer := MobileChrome.add_footer(column)
+	var character_select := MobileChrome.screen_secondary_button("영웅 선택", Vector2(0, 52))
+	character_select.pressed.connect(GameManager.go_to_character_select)
+	footer.add_child(character_select)
 	var growth := MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
 	growth.pressed.connect(func(): GameManager.go_to_growth("result"))
 	footer.add_child(growth)
@@ -144,7 +145,12 @@ func _add_hero_experience_result(result: Dictionary) -> void:
 	level_after = maxi(level_after, actual_level_after)
 	var level_label := UiStyle.make_label("영웅 레벨  Lv.%d  →  Lv.%d" % [level_before, level_after], 16, UiStyle.IVORY)
 	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var earned_label := UiStyle.make_label("+%d EXP  ·  처치·생존 기여" % earned, 14, UiStyle.GOLD_BRIGHT)
+	var contribution := int(result.get("hero_xp_contribution", earned))
+	var clear_bonus := int(result.get("hero_xp_clear_bonus", 0))
+	var earned_text := "+%d EXP  ·  기여 %d" % [earned, contribution]
+	if clear_bonus > 0:
+		earned_text += " + 클리어 보너스 %d" % clear_bonus
+	var earned_label := UiStyle.make_label(earned_text, 14, UiStyle.GOLD_BRIGHT)
 	var header := HBoxContainer.new()
 	header.add_child(level_label)
 	header.add_child(earned_label)

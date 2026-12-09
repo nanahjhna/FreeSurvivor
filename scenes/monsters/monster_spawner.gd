@@ -13,13 +13,18 @@ var spawn_timer: float = 0.0
 var spawn_interval: float = 2.0
 var player: Node3D = null
 var boss_spawned: bool = false
-var next_elite_time: float = 45.0
+var next_elite_time: float = INF
 var elite_spawn_count: int = 0
+var _director_initialized := false
+var _intro_spawn_done := false
+var _boss_warning_shown := false
+var _relief_until := -1.0
 var _spawn_scenes: Dictionary = {}
 const RANGED_MONSTER_IDS := ["spear_thrower"]
 
 
 func prepare_spawn_resources() -> void:
+	_intro_spawn_done = false
 	var stage := _stage_config()
 	var configured_pool: Array = stage.get("monster_pool", monster_pool)
 	var ids: Array = (configured_pool if not configured_pool.is_empty() else monster_pool).duplicate()
@@ -55,62 +60,93 @@ func prepare_spawn_resources() -> void:
 func _process(delta: float):
 	if GameManager.current_state != GameManager.GameState.PLAYING:
 		return
-	
 	if player == null or not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group("player")
 		return
-	
-	spawn_timer += delta
-	var current_time = GameManager.battle_time
-	if current_time >= GameManager.next_boss_time and not boss_spawned:
+	var stage := _stage_config()
+	var current_time := GameManager.battle_time
+	if not _director_initialized:
+		var director: Dictionary = stage.get("director", {})
+		next_elite_time = float(director.get("first_elite_time", 45.0))
+		_director_initialized = true
+	var director: Dictionary = stage.get("director", {})
+	var boss_time := GameManager.next_boss_time
+	var intro_spawn_time := float(director.get("intro_spawn_time", -1.0))
+	if not _intro_spawn_done and intro_spawn_time >= 0.0 and current_time >= intro_spawn_time and current_time < boss_time:
+		_intro_spawn_done = true
+		_spawn_intro_monster(director)
+		spawn_timer = 0.0
+		return
+	var warning_lead := float(director.get("boss_warning_lead_seconds", 15.0))
+	if not _boss_warning_shown and current_time >= boss_time - warning_lead and current_time < boss_time:
+		_boss_warning_shown = true
+		GameManager.show_tutorial_hint("first_boss", "boss", Color(1.0, 0.55, 0.20))
+		UiFeedback.show_info("거대한 기척… 보스가 %d초 후 나타납니다." % maxi(1, roundi(boss_time - current_time)))
+	if current_time >= boss_time and not boss_spawned:
 		boss_spawned = true
 		_spawn_boss()
+		return
+	if is_spawn_frozen_at(current_time):
+		spawn_timer = 0.0
+		return
 	if current_time >= next_elite_time:
-		_spawn_elite()
-		next_elite_time += 45.0
-		elite_spawn_count += 1
-	
-	# Each selectable sub-stage owns its own pressure curve. Later phases can
-	# also change monster roles without changing the shared scene.
-	var stage := _stage_config()
-	var interval_start := maxf(0.20, float(stage.get("spawn_interval_start", 0.65)))
-	var interval_min := clampf(float(stage.get("spawn_interval_min", 0.35)), 0.20, interval_start)
-	var ramp_seconds := maxf(1.0, float(stage.get("spawn_ramp_seconds", 180.0)))
-	spawn_interval = clampf(interval_start - (current_time / ramp_seconds) * (interval_start - interval_min), interval_min, interval_start)
-	
+		var min_level := int(director.get("elite_min_player_level", 1))
+		if GameData.player_level >= min_level:
+			_spawn_elite()
+			next_elite_time += maxf(15.0, float(director.get("elite_interval", 45.0)))
+		else:
+			next_elite_time += 15.0
+	var profile := _director_profile(current_time)
+	if not (not not (profile.get("spawn_enabled", true))):
+		spawn_timer = 0.0
+		return
+	spawn_interval = maxf(0.20, float(profile.get("interval", stage.get("spawn_interval_min", 0.35))))
+	spawn_timer += delta
 	if spawn_timer >= spawn_interval:
 		spawn_timer = 0.0
-		_spawn_wave(current_time)
+		_spawn_wave(current_time, profile)
 
-func _spawn_wave(current_time: float):
+func _spawn_wave(current_time: float, profile: Dictionary):
 	var active_count := get_tree().get_nodes_in_group("enemies").size()
-	var stage := _stage_config()
-	var active_limit := maxi(1, int(stage.get("max_active_monsters", max_active_monsters)))
+	var active_limit := maxi(1, int(profile.get("max_active", max_active_monsters)))
 	if active_count >= active_limit:
 		return
-	
-	# Number of monsters in this burst. Stage data controls when the pressure
-	# rises from one target to two and three targets.
-	var burst_size := maxi(1, int(stage.get("burst_size", 2)))
-	if (not not (stage.get("burst_growth_enabled", true))):
-		if current_time > 45.0:
-			burst_size += 1
-		if current_time > 100.0:
-			burst_size += 1
-		if current_time > 150.0:
-			burst_size += 1
-	
+	var burst_size := maxi(1, int(profile.get("burst_size", 1)))
 	for i in range(burst_size):
 		if active_count >= active_limit:
 			break
-		_spawn_single_monster(current_time)
+		_spawn_single_monster(current_time, profile)
 		active_count += 1
+
+func _spawn_intro_monster(director: Dictionary) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var distance := float(director.get("intro_spawn_distance", 14.0))
+	var profile := {
+		"arc_center_degrees": -90.0,
+		"arc_width_degrees": float(director.get("intro_spawn_arc_width_degrees", 0.0)),
+		"min_distance": distance
+	}
+	var spawn_pos := _get_safe_spawn_position(distance, profile)
+	var monster := MonsterManager.spawn_monster("infected", get_tree().current_scene, spawn_pos)
+	if monster == null:
+		return
+	var pressure := GameData.get_stage_pressure_multipliers(GameData.current_selected_stage_id, GameManager.battle_time)
+	monster.max_hp *= float(pressure.get("hp", 1.0))
+	monster.current_hp = monster.max_hp
+	monster.attack_damage *= float(pressure.get("attack", 1.0))
+	monster.move_speed *= float(pressure.get("speed", 1.0))
+	monster.global_position = spawn_pos
+	if player.has_method("show_combat_subtitle"):
+		player.call("show_combat_subtitle", "감염자 접근", Color(1.0, 0.82, 0.22))
+
 
 func _spawn_boss():
 	if player == null or not is_instance_valid(player):
 		return
 	var stage := _stage_config()
-	var dist := max_spawn_dist + 3.0
+	var profile := _director_profile(GameManager.battle_time)
+	var dist := maxf(26.0, float(profile.get("max_distance", max_spawn_dist)) + 3.0)
 	var boss_id := str(stage.get("boss_id", boss_monster_id))
 	var boss_definition := MonsterManager.get_definition(boss_id)
 	if not (not not (boss_definition.get("asset_backed", false))):
@@ -122,8 +158,9 @@ func _spawn_boss():
 	# boss01 ignore its own stronger HP and attack settings.
 	var boss_hp: float = float(boss_definition.get("hp", 900.0)) * float(stage.get("boss_hp_multiplier", 1.0)) * (1.0 + float(GameManager.boss_defeated_count) * 0.35)
 	var boss_attack: float = float(boss_definition.get("damage", 24.0)) * float(stage.get("boss_attack_multiplier", 1.0)) * (1.0 + float(GameManager.boss_defeated_count) * 0.2)
-	var boss_speed: float = 1.7 * float(stage.get("enemy_speed_multiplier", 1.0)) + float(GameManager.boss_defeated_count) * 0.05
-	var spawn_pos := _get_safe_spawn_position(dist)
+	var pressure := GameData.get_stage_pressure_multipliers(GameData.current_selected_stage_id, GameManager.battle_time)
+	var boss_speed: float = 1.7 * float(pressure.get("speed", 1.0)) + float(GameManager.boss_defeated_count) * 0.05
+	var spawn_pos := _get_safe_spawn_position(dist, {"arc_width_degrees": 360.0})
 	var boss := MonsterManager.spawn_monster(
 		boss_id,
 		get_tree().current_scene,
@@ -133,7 +170,7 @@ func _spawn_boss():
 			"move_speed": boss_speed,
 			"attack_damage": boss_attack,
 			"attack_range": 3.0,
-			"xp_value": 60,
+			"xp_value": int(stage.get("boss_xp_value", 18)),
 			"visual_scale": Vector3(2.2, 2.2, 2.2),
 			"collision_scale": Vector3(2.2, 2.2, 2.2)
 		}
@@ -154,43 +191,49 @@ func _spawn_elite() -> void:
 	var pool := _pool_for_time(stage, GameManager.battle_time)
 	if pool.is_empty():
 		return
-	var monster_id := _pick_monster_id(pool)
-	var spawn_pos := _get_safe_spawn_position(max_spawn_dist + 2.0)
+	var profile := _director_profile(GameManager.battle_time)
+	var monster_id := _pick_monster_id(pool, float(profile.get("ranged_chance", 0.0)))
+	var spawn_pos := _get_safe_spawn_position(float(profile.get("max_distance", max_spawn_dist)) + 2.0, profile)
 	var elite := MonsterManager.spawn_monster(monster_id, get_tree().current_scene, spawn_pos)
 	if elite == null:
 		return
 	var cycle_scale := 1.0 + float(elite_spawn_count) * 0.12
-	elite.max_hp *= 2.4 * cycle_scale
+	elite.max_hp *= 1.8 * cycle_scale
 	elite.current_hp = elite.max_hp
 	elite.attack_damage *= 1.35 * cycle_scale
 	elite.move_speed *= 1.12
 	elite.set_meta("elite_variant", "berserk")
 	elite.set_meta("elite_display_name", "Elite Berserk")
-	elite.set_meta("elite_reward_multiplier", 2.5)
+	elite.set_meta("elite_reward_multiplier", 1.8)
 	var visual := elite.get_node_or_null("VisualRoot") as Node3D
 	if visual:
 		visual.scale *= 1.22
-	UiFeedback.show_info("Elite Berserk spawned! Rewards increased.")
+	GameManager.show_tutorial_hint("first_elite", "elite", Color(1.0, 0.62, 0.22))
+	UiFeedback.show_info("광폭형 정예가 나타났습니다. 보상이 큰 대신 강력합니다.")
+	elite_spawn_count += 1
 func _on_boss_died(_boss: BaseMonster):
 	boss_spawned = false
+	var stage := _stage_config()
+	var director: Dictionary = stage.get("director", {})
+	_relief_until = GameManager.battle_time + float(director.get("post_boss_relief_seconds", 20.0))
+	_boss_warning_shown = false
 
-func _spawn_single_monster(current_time: float):
-	var dist = randf_range(min_spawn_dist, max_spawn_dist)
-	var spawn_pos = _get_safe_spawn_position(dist)
+func _spawn_single_monster(current_time: float, profile: Dictionary):
+	var min_distance := float(profile.get("min_distance", min_spawn_dist))
+	var max_distance := maxf(min_distance, float(profile.get("max_distance", max_spawn_dist)))
+	var dist := randf_range(min_distance, max_distance)
+	var spawn_pos := _get_safe_spawn_position(dist, profile)
 	var stage := _stage_config()
 	var pool := _pool_for_time(stage, current_time)
-	var monster_id := _pick_monster_id(pool)
+	var monster_id := _pick_monster_id(pool, float(profile.get("ranged_chance", 0.0)))
 	var monster := MonsterManager.spawn_monster(monster_id, get_tree().current_scene, spawn_pos)
 	if monster == null:
 		return
-	var time_scale: float = 1.0 + floorf(current_time / 180.0) * 0.25
-	var hp_scale := time_scale * float(stage.get("enemy_hp_multiplier", 1.0))
-	var attack_scale := time_scale * float(stage.get("enemy_attack_multiplier", 1.0))
-	var speed_scale := float(stage.get("enemy_speed_multiplier", 1.0))
-	monster.max_hp *= hp_scale
+	var pressure := GameData.get_stage_pressure_multipliers(GameData.current_selected_stage_id, current_time)
+	monster.max_hp *= float(pressure.get("hp", 1.0))
 	monster.current_hp = monster.max_hp
-	monster.attack_damage *= attack_scale
-	monster.move_speed *= speed_scale
+	monster.attack_damage *= float(pressure.get("attack", 1.0))
+	monster.move_speed *= float(pressure.get("speed", 1.0))
 	monster.global_position = spawn_pos
 
 func _stage_config() -> Dictionary:
@@ -200,6 +243,23 @@ func _stage_config() -> Dictionary:
 		if stage is Dictionary:
 			return stage
 	return {}
+
+func _director_profile(current_time: float) -> Dictionary:
+	var profile := GameData.get_stage_director_profile(GameData.current_selected_stage_id, current_time)
+	if _relief_until >= 0.0 and current_time < _relief_until:
+		profile["spawn_enabled"] = true
+		profile["interval"] = 1.6
+		profile["burst_size"] = 1
+		profile["ranged_chance"] = 0.0
+		profile["max_active"] = mini(int(profile.get("max_active", 18)), 18)
+	return profile
+
+func is_spawn_frozen_at(time_sec: float) -> bool:
+	var stage := _stage_config()
+	var director: Dictionary = stage.get("director", {})
+	var boss_time := GameManager.next_boss_time
+	var freeze_lead := float(director.get("boss_freeze_lead_seconds", 8.0))
+	return time_sec >= boss_time - freeze_lead and time_sec < boss_time
 
 func _pool_for_time(stage: Dictionary, current_time: float) -> Array:
 	var phases: Variant = stage.get("monster_pool_phases", [])
@@ -222,7 +282,7 @@ func _asset_backed_pool(values: Array) -> Array:
 			result.append(id)
 	return result
 
-func _pick_monster_id(pool: Array) -> String:
+func _pick_monster_id(pool: Array, ranged_chance: float = -1.0) -> String:
 	var available := _asset_backed_pool(pool)
 	if available.is_empty():
 		return "infected"
@@ -236,8 +296,9 @@ func _pick_monster_id(pool: Array) -> String:
 		else:
 			melee_pool.append(id)
 
-	var stage := _stage_config()
-	var ranged_chance := clampf(float(stage.get("ranged_spawn_chance", 0.20)), 0.0, 1.0)
+	if ranged_chance < 0.0:
+		ranged_chance = float(_director_profile(GameManager.battle_time).get("ranged_chance", 0.0))
+	ranged_chance = clampf(ranged_chance, 0.0, 1.0)
 	if not ranged_pool.is_empty() and not melee_pool.is_empty():
 		if randf() < ranged_chance:
 			return str(ranged_pool[randi_range(0, ranged_pool.size() - 1)])
@@ -258,12 +319,15 @@ func _constrain_spawn_position(world_position: Vector3) -> Vector3:
 		return scene.call("constrain_spawn_position", world_position)
 	return world_position
 
-func _get_safe_spawn_position(distance: float) -> Vector3:
+func _get_safe_spawn_position(distance: float, profile: Dictionary = {}) -> Vector3:
 	var origin := player.global_position
+	var width := float(profile.get("arc_width_degrees", 360.0))
+	var center := deg_to_rad(float(profile.get("arc_center_degrees", -90.0)))
+	var minimum_distance := float(profile.get("min_distance", min_spawn_dist))
 	for _attempt in range(12):
-		var angle := randf() * TAU
+		var angle := randf() * TAU if width >= 359.5 else center + deg_to_rad(randf_range(-width * 0.5, width * 0.5))
 		var candidate := _constrain_spawn_position(origin + Vector3(cos(angle) * distance, 0.0, sin(angle) * distance))
-		if candidate.distance_to(origin) >= min_spawn_dist * 0.75:
+		if candidate.distance_to(origin) >= minimum_distance * 0.75:
 			return candidate
 	# The fallback still stays inside the stage and avoids placing a monster on top
 	# of the player when the player is standing in a corner.

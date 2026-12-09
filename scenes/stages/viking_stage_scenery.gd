@@ -11,6 +11,19 @@ const PALETTE := {
 	&"shield": Color("#954b38"),
 	&"metal": Color("#626e74"),
 }
+# Collision is deliberately smaller than the rendered bounds so a player or
+# enemy does not snag on visual overhangs, roofs, foliage, or FBX origin noise.
+# Values are local X/Y/Z factors applied to the fitted visual bounds.
+const COLLISION_PROFILES := {
+	&"RuneStone_1": Vector3(0.76, 0.94, 0.76),
+	&"RuneStone_2": Vector3(0.76, 0.94, 0.76),
+	&"Box_1": Vector3(0.84, 0.98, 0.84),
+	&"Box_2": Vector3(0.84, 0.98, 0.84),
+	&"Barn_1_1": Vector3(0.86, 0.92, 0.86),
+	&"Tower_1_1": Vector3(0.78, 0.94, 0.78),
+	&"Fence_2_1": Vector3(0.96, 0.88, 0.52),
+	&"Platform_1_Stairs": Vector3(0.90, 0.84, 0.72),
+}
 
 var preview_only := false
 var _scenes: Dictionary = {}
@@ -27,19 +40,20 @@ func build_landmarks() -> void:
 	_place("Other/Hay_1.fbx", &"hay", Vector3(9.6, 0, -6.3), 1.3, -0.2, 0.55)
 	_place("Other/Rope_1.fbx", &"rope", Vector3(7.6, 0, -5.9), 0.75, -0.40, 0.28)
 	_place("Weapons/Shield_1.fbx", &"shield", Vector3(9.5, 0.06, -7.43), 0.76, 0.1, 0.84)
+	# This is a low visual deck, not a step collider. Keeping it passable
+	# prevents an invisible ankle-height snag in the early combat route.
 	_place("Palisade and Fences/Platform_2_1.fbx", &"wood", Vector3(-8.4, 0, 5.5), 3.0, 0.20, 0.16)
 
 
 func build_conservative_settlement() -> void:
-	# A small edge silhouette adds place identity without narrowing the arena.
-	# These props are decorative only; the existing rune stones and crates keep
-	# the only scenery collisions so combat flow remains unchanged.
-	_place("Buildings/Barn_1_1.fbx", &"wood", Vector3(-39.0, 0, -43.0), 8.0, 0.18, 4.8)
-	_place("Buildings/Tower_1_1.fbx", &"stone", Vector3(39.0, 0, -43.0), 5.2, -0.32, 6.2)
-	_place("Palisade and Fences/Fence_2_1.fbx", &"wood", Vector3(-28.5, 0, -43.5), 5.4, 0.02, 2.4)
-	_place("Palisade and Fences/Fence_2_1.fbx", &"wood", Vector3(-22.5, 0, -43.5), 5.4, 0.02, 2.4)
-	_place("Palisade and Fences/Fence_2_1.fbx", &"wood", Vector3(27.0, 0, -43.5), 5.4, 0.02, 2.4)
-	_place("Palisade and Fences/Platform_1_Stairs.fbx", &"wood", Vector3(-18.0, 0, 12.5), 3.8, -0.35, 0.9)
+	# The perimeter silhouette is now physically solid. Small props below stay
+	# decorative so the arena does not become a maze during dense combat.
+	_place("Buildings/Barn_1_1.fbx", &"wood", Vector3(-39.0, 0, -43.0), 8.0, 0.18, 4.8, true)
+	_place("Buildings/Tower_1_1.fbx", &"stone", Vector3(39.0, 0, -43.0), 5.2, -0.32, 6.2, true)
+	_place("Palisade and Fences/Fence_2_1.fbx", &"wood", Vector3(-28.5, 0, -43.5), 5.4, 0.02, 2.4, true)
+	_place("Palisade and Fences/Fence_2_1.fbx", &"wood", Vector3(-22.5, 0, -43.5), 5.4, 0.02, 2.4, true)
+	_place("Palisade and Fences/Fence_2_1.fbx", &"wood", Vector3(27.0, 0, -43.5), 5.4, 0.02, 2.4, true)
+	_place("Palisade and Fences/Platform_1_Stairs.fbx", &"wood", Vector3(-18.0, 0, 12.5), 3.8, -0.35, 0.9, true)
 
 	# Small points of interest stay close to the existing supply stop.
 	_place("Other/Bench_1.fbx", &"wood", Vector3(12.3, 0, -4.5), 1.7, 0.24, 1.0)
@@ -114,7 +128,13 @@ func _place(
 	foot.y = bounds.position.y
 	model.transform = Transform3D(Basis.from_scale(fit), -foot * fit) * pose * model.transform
 
-	var prop: Node3D = _make_solid(bounds.size * fit) if solid and not preview_only else Node3D.new()
+	var prop: Node3D
+	if solid and not preview_only:
+		var profile_value: Variant = COLLISION_PROFILES.get(file_name.get_file().get_basename(), Vector3(0.84, 0.92, 0.84))
+		var collision_profile: Vector3 = profile_value if profile_value is Vector3 else Vector3(0.84, 0.92, 0.84)
+		prop = _make_solid(bounds.size * fit, collision_profile)
+	else:
+		prop = Node3D.new()
 	prop.name = file_name.get_file().get_basename()
 	prop.position = origin
 	prop.rotation.y = yaw
@@ -172,13 +192,17 @@ func _style_mesh(mesh: MeshInstance3D, palette: StringName, solid: bool) -> void
 		mesh.set_surface_override_material(surface, _materials[key])
 
 
-func _make_solid(size: Vector3) -> StaticBody3D:
+func _make_solid(size: Vector3, collision_profile: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = 32
 	body.collision_mask = 3
 	var collision := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(maxf(0.1, size.x * 0.87), maxf(0.1, size.y), maxf(0.1, size.z * 0.87))
+	box.size = Vector3(
+		maxf(0.1, size.x * collision_profile.x),
+		maxf(0.1, size.y * collision_profile.y),
+		maxf(0.1, size.z * collision_profile.z)
+	)
 	collision.shape = box
 	collision.position.y = box.size.y * 0.5
 	body.add_child(collision)

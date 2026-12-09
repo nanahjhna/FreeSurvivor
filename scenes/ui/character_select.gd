@@ -54,11 +54,12 @@ var preview_player: PlayerCharacter
 var preview_camera: Camera3D
 var preview_visual: Node3D
 var preview_model_label: Label
-# Roster card model framing. A wider orthographic span keeps the full body
-# and draws the character smaller inside the tall selection card.
-const CARD_CAMERA_SIZE := 12.6
-const CARD_CAMERA_TARGET_Y := 1.45
+# Roster card model framing. The orthographic span matches the detail preview
+# camera size; the card actor uses a smaller roster scale, so the character
+# stays a thumbnail while showing the full body.
+const CARD_CAMERA_SIZE := 3.8
 const PREVIEW_CAMERA_SIZE := 3.8
+const PREVIEW_CAMERA_EYE_Y := 1.9
 const PREVIEW_CAMERA_TARGET_Y := 1.5
 const PREVIEW_DEFAULT_ZOOM := 1.0
 var preview_zoom: float = PREVIEW_DEFAULT_ZOOM
@@ -77,6 +78,7 @@ var preview_active_clip: StringName = &""
 var _preview_skill_audio: AudioStreamPlayer
 var _preview_skill_sound_streams: Dictionary = {}
 var _missing_preview_skill_sounds: Dictionary = {}
+var _preview_effect_token: int = 0
 var _preview_skill_sound_token: int = 0
 var _player_scene: PackedScene
 var _player_scene_load_attempted := false
@@ -445,7 +447,11 @@ func _fill_skill_row(row: GridContainer) -> void:
 		if skill != null:
 			var description_text := skill.description if not skill.description.is_empty() else skill.reference_description
 			var description := UiStyle.make_label(description_text, 11, UiStyle.MUTED)
-			description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			# Skill descriptions finish on a single line. clip_text keeps the
+			# long description from widening the 3-column skill grid.
+			description.autowrap_mode = TextServer.AUTOWRAP_OFF
+			description.max_lines_visible = 1
+			description.clip_text = true
 			description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			description.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			text_column.add_child(description)
@@ -868,6 +874,8 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: 
 		return
 	preview_skill_clips = sequence
 	preview_skill_index = 0
+	_preview_effect_token += 1
+	_clear_preview_skill_effects()
 	preview_player.ensure_preview_idle()
 	_set_preview_skill_card(loadout_skill_id)
 	if preview_model_label != null:
@@ -876,7 +884,74 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: 
 	_play_preview_skill_clip()
 	MARTIAL_VFX.start(preview_player, preview_player.character_model, player,
 		skill.motion_vfx, skill.motion_vfx_times, skill.effect_color)
+	_schedule_preview_skill_effects(skill, _preview_effect_token)
 	_play_preview_skill_sound(slot, skill)
+
+
+func _schedule_preview_skill_effects(skill: SkillData, token: int) -> void:
+	if skill == null or skill.effect_scene == null or not is_inside_tree():
+		return
+	var impact_times := skill.effect_sequence_delays
+	if impact_times.is_empty():
+		impact_times.append(maxf(0.0, skill.impact_delay))
+	for index in impact_times.size():
+		var delay := maxf(0.0, float(impact_times[index]))
+		if delay <= 0.0:
+			call_deferred("_spawn_preview_skill_effect", skill, index, token)
+		else:
+			get_tree().create_timer(delay, false).timeout.connect(
+				_spawn_preview_skill_effect.bind(skill, index, token))
+
+
+func _spawn_preview_skill_effect(skill: SkillData, sequence_index: int, token: int) -> void:
+	if token != _preview_effect_token or skill == null or skill.effect_scene == null:
+		return
+	if preview_player == null or not is_instance_valid(preview_player) or not preview_player.is_inside_tree():
+		return
+	var definition := skill.to_game_dictionary()
+	definition["effect_sequence_index"] = sequence_index
+	definition["resolved_damage"] = 0.0
+	definition["range_multiplier"] = 1.0
+	definition["effect_range"] = maxf(0.1, skill.range)
+	definition["visual_only"] = true
+	var direction := preview_player.get_facing_direction()
+	if direction.is_zero_approx():
+		direction = -preview_player.global_basis.z
+	var count := 1
+	if str(definition.get("cast_pattern", "")) == "fan":
+		count = maxi(1, int(definition.get("projectile_count", 3)))
+	var spread := float(definition.get("spread_radians", 0.0))
+	for projectile_index in range(count):
+		var angle := (float(projectile_index) - float(count - 1) * 0.5) * spread
+		var effect := skill.effect_scene.instantiate() as SkillEffectBase
+		if effect == null:
+			push_warning("상세 미리보기 효과 씬은 SkillEffectBase를 상속해야 합니다: %s" % skill.effect_scene.resource_path)
+			return
+		effect.set_meta("_preview_skill_effect", true)
+		effect.set_meta("resolved_damage", 0.0)
+		effect.set_meta("range_multiplier", 1.0)
+		effect.set_meta("effect_range", maxf(0.1, skill.range))
+		preview_player.add_child(effect)
+		# SkillEffectBase is intentionally visual-only in the detail preview. Some
+		# concrete effects set their collision properties in _ready(), so apply
+		# this guard both before and after the scene enters the tree.
+		effect.collision_layer = 0
+		effect.collision_mask = 0
+		effect.monitoring = false
+		effect.monitorable = false
+		effect.cast(preview_player, null, direction.rotated(Vector3.UP, angle), 1.0, definition)
+		effect.collision_layer = 0
+		effect.collision_mask = 0
+		effect.monitoring = false
+		effect.monitorable = false
+
+
+func _clear_preview_skill_effects() -> void:
+	if preview_player == null or not is_instance_valid(preview_player):
+		return
+	for child in preview_player.get_children():
+		if child.get_meta("_preview_skill_effect", false):
+			child.queue_free()
 
 
 func _play_preview_skill_sound(slot: String, skill: SkillData) -> void:
@@ -994,6 +1069,8 @@ func _on_preview_animation_finished(animation_name: StringName) -> void:
 
 func _clear_screen():
 	_preview_skill_sound_token += 1
+	_preview_effect_token += 1
+	_clear_preview_skill_effects()
 	if is_instance_valid(_preview_skill_audio):
 		_preview_skill_audio.stop()
 	preview_player = null
@@ -1140,7 +1217,7 @@ func _build_portrait_details(parent: Control) -> void:
 func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	var portrait := _is_portrait_layout()
 	detail_name_row = HBoxContainer.new()
-	detail_name_row.add_theme_constant_override("separation", 8)
+	detail_name_row.add_theme_constant_override("separation", 6)
 	detail_name_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_child(detail_name_row)
 	detail_class_icon = UiStyle.make_label("", 22 if portrait else 27, UiStyle.IVORY)
@@ -1150,31 +1227,23 @@ func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	detail_level_label = UiStyle.make_label("", 14 if portrait else 17, UiStyle.GOLD_BRIGHT)
 	detail_level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail_name_row.add_child(detail_level_label)
-	detail_name_row.add_theme_constant_override("separation", 6)
 	detail_name = UiStyle.make_title("", 24 if portrait else 31)
-	detail_name.custom_minimum_size.x = 120.0 if portrait else 160.0
-	detail_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Size the name to its own text so the role sits right next to it. The role
+	# label absorbs the remaining width and trims with an ellipsis.
+	detail_name.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	detail_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	detail_name.max_lines_visible = 1
-	detail_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	detail_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail_subtitle = UiStyle.make_label("", 13 if portrait else 16, UiStyle.GOLD_BRIGHT if portrait else UiStyle.MUTED)
 	detail_subtitle.visible = false
 	detail_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_subtitle.autowrap_mode = TextServer.AUTOWRAP_OFF
 	detail_subtitle.max_lines_visible = 1
+	detail_subtitle.clip_text = true
 	detail_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	detail_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if portrait:
-		var identity_text := VBoxContainer.new()
-		identity_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		identity_text.add_theme_constant_override("separation", 0)
-		identity_text.add_child(detail_name)
-		identity_text.add_child(detail_subtitle)
-		detail_name_row.add_child(identity_text)
-	else:
-		detail_name_row.add_child(detail_name)
-		detail_name_row.add_child(detail_subtitle)
+	detail_name_row.add_child(detail_name)
+	detail_name_row.add_child(detail_subtitle)
 	if include_stats:
 		UiStyle.divider(panel)
 		var stats_grid := GridContainer.new()
@@ -1193,7 +1262,10 @@ func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	detail_progress_block = progress_block
 	detail_progress_block.visible = include_stats
 	detail_progress = UiStyle.make_label("", 15, UiStyle.MUTED)
-	detail_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_progress.autowrap_mode = TextServer.AUTOWRAP_OFF
+	detail_progress.max_lines_visible = 1
+	detail_progress.clip_text = true
+	detail_progress.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	detail_progress.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	progress_block.add_child(detail_progress)
 
@@ -1287,8 +1359,9 @@ func _show_stat_info(stat_name: String) -> void:
 func _add_feedback(layout: VBoxContainer, text: String) -> Label:
 	var label := UiStyle.make_label(text, 13, UiStyle.MUTED)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.max_lines_visible = 2
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.max_lines_visible = 1
+	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	layout.add_child(label)
 	return label
@@ -1468,9 +1541,10 @@ func _build_card_model_slot() -> SubViewportContainer:
 	floor.material_override = floor_material
 	viewport.add_child(floor)
 	var camera := Camera3D.new()
+	camera.name = "CardCamera"
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = CARD_CAMERA_SIZE
-	camera.look_at_from_position(Vector3(0.0, 1.9, 5.0), Vector3(0, PREVIEW_CAMERA_TARGET_Y, 0))
+	camera.look_at_from_position(Vector3(0.0, PREVIEW_CAMERA_EYE_Y, 5.0), Vector3(0, PREVIEW_CAMERA_TARGET_Y, 0))
 	viewport.add_child(camera)
 	camera.make_current()
 	return host
@@ -1485,6 +1559,7 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 	var viewport := host.get_node_or_null("ModelViewport") as SubViewport
 	if viewport == null:
 		return
+	var card_camera := viewport.get_node_or_null("CardCamera") as Camera3D
 	var player_scene := _get_player_scene()
 	if player_scene == null:
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -1500,6 +1575,18 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 	card_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	card_player.is_combat_enabled = false
 	viewport.add_child(card_player)
+	# The player scene ships with a gameplay Camera3D marked current. Because it
+	# enters this SubViewport after the card camera, it takes over the viewport
+	# and renders the thumbnail from the high follow camera. Disable it and
+	# re-select the card framing so the roster card matches the detail preview.
+	if card_camera != null:
+		if is_instance_valid(card_player.camera_node):
+			card_player.camera_node.current = false
+			card_player.camera_node.process_mode = Node.PROCESS_MODE_DISABLED
+		var target_y := _card_camera_target_y(character)
+		var eye_y := target_y + (PREVIEW_CAMERA_EYE_Y - PREVIEW_CAMERA_TARGET_Y)
+		card_camera.look_at_from_position(Vector3(0.0, eye_y, 5.0), Vector3(0.0, target_y, 0.0))
+		card_camera.make_current()
 	card_player.position.y = 0.0
 	card_player.set_character_appearance(character.id)
 	if is_instance_valid(card_player.character_model):
@@ -1512,6 +1599,8 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(card_player) or not is_instance_valid(viewport):
 		return
+	if is_instance_valid(card_camera):
+		card_camera.make_current()
 	var visual := card_player.get_node_or_null("VisualRoot") as Node3D
 	if visual != null:
 		visual.rotation.y = 0.0
@@ -1525,6 +1614,15 @@ func _setup_card_model_deferred(card_button: Button, character: CharacterData) -
 	if not is_instance_valid(card_button) or not card_button.is_inside_tree():
 		return
 	_setup_card_model(card_button, character)
+
+
+func _card_camera_target_y(character: CharacterData) -> float:
+	# Match the detail preview's relative placement: the card actor uses
+	# roster_preview_scale while the detail actor uses detail_preview_scale on
+	# top of the same player scaling, so scale the look target by that ratio.
+	var detail_scale := maxf(0.001, absf(character.detail_preview_scale.y))
+	var roster_scale := maxf(0.001, absf(character.roster_preview_scale.y))
+	return PREVIEW_CAMERA_TARGET_Y * (roster_scale / detail_scale)
 
 
 func _get_player_scene() -> PackedScene:
@@ -1631,7 +1729,7 @@ func _update_selected_profile():
 		detail_progress.text = ""
 		detail_progress_block.visible = false
 	else:
-		detail_progress.text = "최고 생존 시간 %s · 최고 서바이벌 레벨 %d\n총 플레이 시간 %s · 마지막 접속 %s" % [
+		detail_progress.text = "최고 생존 시간 %s · 최고 서바이벌 레벨 %d · 총 플레이 시간 %s · 마지막 접속 %s" % [
 			_format_survival_time(float(profile.get("best_survival_time", 0.0))), int(profile.get("best_survival_level", 1)),
 			_format_play_time(int(profile.get("play_time_seconds", 0))), str(profile.get("last_played_at", "아직 접속하지 않음"))]
 	_set_preview_class(class_id, class_data)
@@ -1723,8 +1821,9 @@ func _build_preview(parent: Control):
 	preview_model_label.offset_bottom = 32.0
 	preview_model_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	preview_model_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	preview_model_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	preview_model_label.max_lines_visible = 2
+	preview_model_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	preview_model_label.max_lines_visible = 1
+	preview_model_label.clip_text = true
 	preview_model_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	preview_model_label.z_index = 15
 	preview_model_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1813,6 +1912,8 @@ func _build_preview(parent: Control):
 func _set_preview_class(class_id: String, character: Dictionary):
 	if not is_instance_valid(preview_visual) or not is_instance_valid(preview_player):
 		return
+	_preview_effect_token += 1
+	_clear_preview_skill_effects()
 	preview_skill_clips.clear()
 	preview_skill_index = -1
 	preview_active_clip = &""

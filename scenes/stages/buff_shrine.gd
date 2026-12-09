@@ -166,6 +166,7 @@ func _on_body_entered(body: Node3D) -> void:
 	set_deferred("monitorable", false)
 	var result := GameData.activate_shrine_buff(buff_id, body)
 	var message := str(result.get("message", "버프가 적용되었습니다."))
+	GameManager.show_tutorial_hint("first_shrine", "shrine", _get_glow_color())
 	if body.has_method("show_combat_subtitle"):
 		body.call("show_combat_subtitle", message, _get_glow_color())
 	else:

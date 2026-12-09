@@ -9,12 +9,16 @@ const PLAYABLE_HALF_SIZE := 64.0
 @export var preview_only: bool = false
 var _scenery: Node3D
 var _buff_shrines: Node3D
+var _stage_one_intro_magnet_active := false
 
 func _ready():
 	if preview_only:
 		set_physics_process(false)
 		_generate_environment()
 		return
+	_stage_one_intro_magnet_active = GameData.normalize_stage_id(GameData.current_selected_stage_id) == "stage_1"
+	if _stage_one_intro_magnet_active:
+		GameData.set_intro_xp_magnet_range(2.5)
 	if OS.has_feature("android"):
 		$DirectionalLight3D.shadow_enabled = false
 	process_physics_priority = 100
@@ -47,6 +51,13 @@ func _ready():
 	if not SceneTransition.is_transitioning:
 		_generate_environment()
 		$MonsterSpawner.prepare_spawn_resources()
+
+func _process(_delta: float) -> void:
+	if preview_only or not _stage_one_intro_magnet_active:
+		return
+	if GameManager.battle_time >= 90.0:
+		_stage_one_intro_magnet_active = false
+		GameData.set_intro_xp_magnet_range(0.0)
 
 func prepare_transition(report_progress: Callable) -> void:
 	await report_progress.call(77.0, "던전 지형 준비 중…")

@@ -10,6 +10,8 @@ const FIRST_SPAWN_DELAY_MIN := 8.0
 const FIRST_SPAWN_DELAY_MAX := 20.0
 const NEXT_SPAWN_DELAY_MIN := 10.0
 const NEXT_SPAWN_DELAY_MAX := 24.0
+const STAGE_ONE_FIRST_SHRINE_TIME := 35.0
+const STAGE_ONE_FIRST_SHRINE_MAX_DISTANCE := 22.0
 
 var _rng := RandomNumberGenerator.new()
 var _elapsed := 0.0
@@ -19,6 +21,7 @@ var _spawned_count := 0
 var _placed_positions: Array[Vector3] = []
 var _buff_pool: Array[String] = []
 var _configured := false
+var _stage_one_first_shrine := false
 
 
 func _process(delta: float) -> void:
@@ -39,14 +42,16 @@ func _process(delta: float) -> void:
 
 func build_for_stage(stage_id: String) -> void:
 	_rng.randomize()
-	var stage: Dictionary = GameData.stages.get(GameData.normalize_stage_id(stage_id), {})
+	var normalized_stage_id := GameData.normalize_stage_id(stage_id)
+	var stage: Dictionary = GameData.stages.get(normalized_stage_id, {})
 	_spawn_target_count = maxi(0, int(stage.get("buff_shrine_count", 2)))
 	_spawned_count = 0
 	_elapsed = 0.0
 	_placed_positions.clear()
 	_buff_pool = ["attack", "speed", "defense", "heal"]
 	_shuffle(_buff_pool)
-	_next_spawn_at = _rng.randf_range(FIRST_SPAWN_DELAY_MIN, FIRST_SPAWN_DELAY_MAX)
+	_stage_one_first_shrine = normalized_stage_id == "stage_1"
+	_next_spawn_at = STAGE_ONE_FIRST_SHRINE_TIME if _stage_one_first_shrine else _rng.randf_range(FIRST_SPAWN_DELAY_MIN, FIRST_SPAWN_DELAY_MAX)
 	_configured = _spawn_target_count > 0
 	set_process(_configured)
 
@@ -54,9 +59,12 @@ func build_for_stage(stage_id: String) -> void:
 func _spawn_next_shrine() -> void:
 	var spawn_index := _spawned_count
 	_spawned_count += 1
-	var position := _find_position(_placed_positions)
+	var position := _find_first_position() if _stage_one_first_shrine and spawn_index == 0 else _find_position(_placed_positions)
 	_placed_positions.append(position)
 	var buff_id := _buff_pool[spawn_index] if spawn_index < _buff_pool.size() else _buff_pool[_rng.randi_range(0, _buff_pool.size() - 1)]
+	if _stage_one_first_shrine and spawn_index == 0:
+		# The first landmark teaches either the offensive or recovery use case.
+		buff_id = ["attack", "heal"][_rng.randi_range(0, 1)]
 	var shrine := SHRINE_SCENE.instantiate() as Node3D
 	if shrine == null:
 		return
@@ -65,6 +73,8 @@ func _spawn_next_shrine() -> void:
 	shrine.position = position
 	shrine.rotation.y = _rng.randf_range(0.0, TAU)
 	add_child(shrine)
+	if _stage_one_first_shrine and spawn_index == 0:
+		UiFeedback.show_info("첫 성소가 나타났습니다. 근처의 빛나는 구조물을 찾아보세요.")
 
 
 func _find_position(placed: Array[Vector3]) -> Vector3:
@@ -88,6 +98,20 @@ func _find_position(placed: Array[Vector3]) -> Vector3:
 		0.0,
 		_rng.randf_range(-PLAYABLE_HALF_SIZE + PLACEMENT_MARGIN, PLAYABLE_HALF_SIZE - PLACEMENT_MARGIN)
 	)
+
+func _find_first_position() -> Vector3:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var origin := player.global_position if player != null else Vector3.ZERO
+	for _attempt in range(MAX_POSITION_ATTEMPTS):
+		var radius := _rng.randf_range(10.0, STAGE_ONE_FIRST_SHRINE_MAX_DISTANCE)
+		var angle := _rng.randf_range(0.0, TAU)
+		var candidate := origin + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		var stage := get_tree().current_scene
+		if stage != null and stage.has_method("constrain_spawn_position"):
+			candidate = stage.call("constrain_spawn_position", candidate)
+		if candidate.distance_to(origin) <= STAGE_ONE_FIRST_SHRINE_MAX_DISTANCE:
+			return candidate
+	return origin + Vector3(0.0, 0.0, 16.0)
 
 
 func _shuffle(values: Array[String]) -> void:

@@ -20,6 +20,7 @@ enum CastResult {
 enum CastPriority {
 	NORMAL_ATTACK = 10,
 	NORMAL_HEAL = 20,
+	DEFENSIVE_PREP = 25,
 	ULTIMATE = 30,
 	EMERGENCY_HEAL = 40,
 	MANUAL = 50,
@@ -64,8 +65,20 @@ const ULTIMATE_SLOT := "r"
 const ULTIMATE_CHARGE_MAX := 100.0
 const ULTIMATE_CHARGE_PER_SECOND := 2.0
 const ULTIMATE_CHARGE_PER_KILL := 10.0
-const ULTIMATE_AUTO_MIN_TARGETS := 3
+const ULTIMATE_AUTO_MIN_TARGETS := 6
 const ULTIMATE_EMERGENCY_HP_RATIO := 0.35
+const AUTO_CLOSE_RADIUS := 3.5
+const AUTO_THREAT_RADIUS := 6.0
+const AUTO_PLAYER_GUARD_HP_RATIO := 0.65
+const AUTO_PLAYER_DANGER_HP_RATIO := 0.45
+const AUTO_PLAYER_HEAL_HP_RATIO := 0.35
+const AUTO_PLAYER_CRITICAL_HP_RATIO := 0.25
+const AUTO_WEAK_ENEMY_HP_RATIO := 0.35
+const AUTO_HEALTHY_ENEMY_HP_RATIO := 0.70
+const AUTO_EMERGENCY_TTD_SECONDS := 2.5
+const AUTO_DANGER_TTD_SECONDS := 4.0
+const AUTO_PACK_TARGETS := 4
+const AUTO_ULTIMATE_PACK_TARGETS := 6
 const ENEMY_SCAN_INTERVAL := 0.10
 const BASE_SKILL_RANGE_MULTIPLIER := 1.15
 ## Damage augments also make the impact volume read larger in combat.
@@ -197,14 +210,22 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 	if is_automatic:
 		# Automatic casts are checked again after queue delay. Manual casts keep
 		# their existing behavior and intentionally bypass these safety gates.
-		if skill_key == ULTIMATE_SLOT:
-			if not _can_auto_cast_ultimate(meta):
+		var situation := _build_combat_situation()
+		var auto_role := _get_auto_role(skill_key, meta)
+		if auto_role == "heal":
+			if not _can_auto_cast_heal(situation):
+				return CastResult.INSUFFICIENT_TARGETS
+		elif auto_role == "defense":
+			if not _can_auto_cast_defense(meta, situation):
+				return CastResult.INSUFFICIENT_TARGETS
+		elif auto_role == "ultimate":
+			if not _can_auto_cast_ultimate(meta, situation):
 				_debug_log("R: AUTO_GATE_BLOCKED")
 				return CastResult.INSUFFICIENT_TARGETS
-		elif _is_area_skill(meta):
-			if not _can_auto_cast_area_skill(skill_key, meta):
+		elif auto_role in ["area", "burst", "escape"]:
+			if not _can_auto_cast_damage_skill(skill_key, meta, auto_role, situation):
 				return CastResult.INSUFFICIENT_TARGETS
-		elif cast_type not in ["heal", "buff", "passive"]:
+		elif auto_role not in ["heal", "defense"]:
 			var live_target := _get_auto_attack_target(target, _get_skill_effect_range(meta))
 			if live_target == null:
 				return CastResult.OUT_OF_RANGE
@@ -568,7 +589,9 @@ func _run_auto_battle(delta: float):
 			return
 		if _queued_skill_priority >= priority:
 			return
-	var target := _nearest_enemy()
+	var target := best.get("target", null) as Node3D
+	if target == null:
+		target = _nearest_enemy()
 	var result := cast_skill(key, target, true)
 	if result == CastResult.QUEUED and key == ULTIMATE_SLOT:
 		_debug_log("R: QUEUED")
@@ -582,10 +605,7 @@ func _select_best_auto_candidate() -> Dictionary:
 	var best: Dictionary = {}
 	if player == null or not is_instance_valid(player) or player.is_dead:
 		return best
-	var hp_ratio: float = float(player.current_hp) / maxf(1.0, float(player.max_hp))
-	var nearest := _nearest_enemy()
-	var has_target := nearest != null and is_instance_valid(nearest)
-	var distance := player.global_position.distance_to(nearest.global_position) if has_target else INF
+	var situation := _build_combat_situation()
 	for key in CharacterSkillDatabase.COMBAT_SLOTS:
 		if not is_skill_auto_enabled(key):
 			continue
@@ -597,42 +617,268 @@ func _select_best_auto_candidate() -> Dictionary:
 		var meta: Dictionary = GameData.skill_meta.get(ability_id, {})
 		if meta.is_empty():
 			continue
-		var cast_type := str(meta.get("cast_type", ""))
-		if cast_type == "passive":
+		var candidate := _evaluate_auto_candidate(key, ability_id, meta, situation)
+		if candidate.is_empty():
 			continue
-		var priority := CastPriority.NORMAL_ATTACK
-		var nearby_count := 0
-		var reach := _get_skill_effect_range(meta)
-		if cast_type == "heal":
-			if hp_ratio > 0.7:
-				continue
-			priority = CastPriority.EMERGENCY_HEAL if hp_ratio <= 0.3 else CastPriority.NORMAL_HEAL
-		elif key == ULTIMATE_SLOT:
-			if ultimate_charge < ULTIMATE_CHARGE_MAX - 0.001:
-				continue
-			if not _can_auto_cast_ultimate(meta):
-				continue
-			# _can_auto_cast_ultimate() already counted the current snapshot.
-			# Reusing it avoids a second full enemy scan for the same candidate.
-			nearby_count = _ultimate_target_count_cache
-			priority = CastPriority.ULTIMATE
-		else:
-			if not has_target:
-				continue
-			if distance > reach:
-				continue
-			if _is_area_skill(meta):
-				nearby_count = _count_live_nearby_enemies(reach)
-				var minimum_targets := _get_auto_area_min_targets(key, meta)
-				var boss_nearby := _has_boss_nearby(reach)
-				var emergency_defense := hp_ratio <= ULTIMATE_EMERGENCY_HP_RATIO and nearby_count >= 1
-				if nearby_count < minimum_targets and not boss_nearby and not emergency_defense:
-					continue
-		var score := _get_auto_skill_score(key, meta, distance, reach, nearby_count)
-		var candidate := {"key": key, "priority": priority, "score": score}
-		if best.is_empty() or priority > int(best["priority"]) or (priority == int(best["priority"]) and score > float(best["score"])):
+		var candidate_priority := int(candidate.get("priority", CastPriority.NORMAL_ATTACK))
+		var candidate_score := float(candidate.get("score", 0.0))
+		if best.is_empty() or candidate_priority > int(best.get("priority", 0)) or (candidate_priority == int(best.get("priority", 0)) and candidate_score > float(best.get("score", 0.0))):
 			best = candidate
 	return best
+
+
+func _build_combat_situation() -> Dictionary:
+	var hp_ratio := float(player.current_hp) / maxf(1.0, float(player.max_hp))
+	var targets: Array = []
+	var nearby_count := 0
+	var close_count := 0
+	var weak_count := 0
+	var healthy_count := 0
+	var elite_count := 0
+	var boss_count := 0
+	var incoming_dps := 0.0
+	for enemy in _enemy_snapshot:
+		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or _is_enemy_dead(enemy):
+			continue
+		var enemy_node := enemy as Node3D
+		if enemy_node == null:
+			continue
+		var distance := player.global_position.distance_to(enemy_node.global_position)
+		var enemy_hp_ratio := _get_enemy_hp_ratio(enemy)
+		var is_boss := _is_enemy_boss(enemy)
+		var is_elite := _is_enemy_elite(enemy)
+		var attack_range := _get_enemy_float(enemy, "attack_range", 1.5)
+		var threat_radius := maxf(AUTO_CLOSE_RADIUS, attack_range + 1.0)
+		var is_close := distance <= AUTO_CLOSE_RADIUS
+		var is_threatening := distance <= maxf(AUTO_THREAT_RADIUS, threat_radius)
+		if distance <= AUTO_THREAT_RADIUS:
+			nearby_count += 1
+		if is_close:
+			close_count += 1
+		if enemy_hp_ratio <= AUTO_WEAK_ENEMY_HP_RATIO:
+			weak_count += 1
+		if enemy_hp_ratio >= AUTO_HEALTHY_ENEMY_HP_RATIO:
+			healthy_count += 1
+		if is_boss:
+			boss_count += 1
+		elif is_elite:
+			elite_count += 1
+		if is_threatening:
+			var attack_damage := maxf(1.0, _get_enemy_float(enemy, "attack_damage", 6.0))
+			var attack_interval := maxf(0.25, _get_enemy_float(enemy, "attack_interval", 1.0))
+			var distance_factor := clampf(1.0 - distance / 12.0, 0.15, 1.0)
+			var threat_multiplier := 4.0 if is_boss else 2.0 if is_elite else 1.0
+			incoming_dps += attack_damage / attack_interval * distance_factor * threat_multiplier
+		targets.append({
+			"enemy": enemy_node,
+			"distance": distance,
+			"hp_ratio": enemy_hp_ratio,
+			"is_boss": is_boss,
+			"is_elite": is_elite,
+			"is_close": is_close,
+			"is_threatening": is_threatening
+		})
+	var time_to_death := INF
+	if incoming_dps > 0.0:
+		time_to_death = float(player.current_hp) / incoming_dps
+	return {
+		"player_hp_ratio": hp_ratio,
+		"nearby_count": nearby_count,
+		"close_count": close_count,
+		"weak_count": weak_count,
+		"healthy_count": healthy_count,
+		"elite_count": elite_count,
+		"boss_count": boss_count,
+		"incoming_dps": incoming_dps,
+		"time_to_death": time_to_death,
+		"targets": targets,
+		"critical": hp_ratio <= AUTO_PLAYER_CRITICAL_HP_RATIO or time_to_death <= AUTO_EMERGENCY_TTD_SECONDS,
+		"danger": hp_ratio <= AUTO_PLAYER_DANGER_HP_RATIO or time_to_death <= AUTO_DANGER_TTD_SECONDS
+	}
+
+
+func _evaluate_auto_candidate(key: String, ability_id: String, meta: Dictionary, situation: Dictionary) -> Dictionary:
+	var role := _get_auto_role(key, meta)
+	var priority := CastPriority.NORMAL_ATTACK
+	var reach := _get_skill_effect_range(meta)
+	var target := _select_auto_target(situation, reach)
+	var nearby_count := _count_situation_targets(situation, reach)
+	var hp_ratio := float(situation.get("player_hp_ratio", 1.0))
+	if role == "heal":
+		if not _can_auto_cast_heal(situation):
+			return {}
+		priority = CastPriority.EMERGENCY_HEAL if bool(situation.get("critical", false)) or hp_ratio <= AUTO_PLAYER_HEAL_HP_RATIO else CastPriority.NORMAL_HEAL
+	elif role == "defense":
+		if not _can_auto_cast_defense(meta, situation):
+			return {}
+		priority = CastPriority.DEFENSIVE_PREP
+	elif role == "ultimate":
+		if ultimate_charge < ULTIMATE_CHARGE_MAX - 0.001 or not _can_auto_cast_ultimate(meta, situation):
+			return {}
+		priority = CastPriority.ULTIMATE
+	elif role in ["area", "burst", "escape"]:
+		if not _can_auto_cast_damage_skill(key, meta, role, situation):
+			return {}
+	else:
+		if target == null:
+			return {}
+	var distance := player.global_position.distance_to(target.global_position) if target != null else INF
+	var score := _get_auto_skill_score(key, meta, distance, reach, nearby_count, situation, ability_id)
+	return {
+		"key": key,
+		"ability_id": ability_id,
+		"priority": priority,
+		"score": score,
+		"target": target,
+		"role": role,
+		"nearby_count": nearby_count
+	}
+
+
+func _get_auto_role(skill_key: String, meta: Dictionary) -> String:
+	var configured := str(meta.get("auto_role", "")).strip_edges()
+	if not configured.is_empty():
+		return configured
+	var cast_type := str(meta.get("cast_type", ""))
+	if cast_type == "heal":
+		return "heal"
+	if cast_type == "buff" or float(meta.get("defense_buff_ratio", 0.0)) > 0.0 or float(meta.get("shield_duration", 0.0)) > 0.0:
+		return "defense"
+	if skill_key == ULTIMATE_SLOT:
+		return "ultimate"
+	if float(meta.get("dash_distance", 0.0)) > 0.0:
+		return "escape"
+	if _is_area_skill(meta):
+		return "area"
+	return "filler"
+
+
+func _can_auto_cast_heal(situation: Dictionary) -> bool:
+	var hp_ratio := float(situation.get("player_hp_ratio", 1.0))
+	var close_count := int(situation.get("close_count", 0))
+	var time_to_death := float(situation.get("time_to_death", INF))
+	return hp_ratio <= AUTO_PLAYER_HEAL_HP_RATIO \
+		or time_to_death <= AUTO_DANGER_TTD_SECONDS \
+		or (hp_ratio <= 0.55 and close_count >= 2)
+
+
+func _can_auto_cast_defense(meta: Dictionary, situation: Dictionary) -> bool:
+	if player == null or not is_instance_valid(player) or player.is_dead:
+		return false
+	var active_timer := float(player.get("defense_buff_timer"))
+	var configured_duration := maxf(0.1, float(meta.get("defense_buff_duration", 0.0)))
+	if active_timer > configured_duration * 0.35:
+		return false
+	var hp_ratio := float(situation.get("player_hp_ratio", 1.0))
+	var close_count := int(situation.get("close_count", 0))
+	var elite_count := int(situation.get("elite_count", 0))
+	var boss_count := int(situation.get("boss_count", 0))
+	var time_to_death := float(situation.get("time_to_death", INF))
+	return (hp_ratio <= AUTO_PLAYER_GUARD_HP_RATIO and (close_count >= 3 or elite_count > 0 or boss_count > 0)) \
+		or (time_to_death <= AUTO_DANGER_TTD_SECONDS and close_count >= 2)
+
+
+func _can_auto_cast_damage_skill(skill_key: String, meta: Dictionary, role: String, situation: Dictionary) -> bool:
+	var reach := _get_skill_effect_range(meta)
+	var nearby_count := _count_situation_targets(situation, reach)
+	var close_count := int(situation.get("close_count", 0))
+	var boss_nearby := _has_boss_in_situation(situation, reach)
+	var elite_nearby := _has_elite_in_situation(situation, reach)
+	var critical := bool(situation.get("critical", false))
+	if role == "escape":
+		return close_count >= 2 or elite_nearby or boss_nearby or (critical and nearby_count >= 1)
+	var minimum_targets := _get_auto_area_min_targets(skill_key, meta)
+	if boss_nearby or (elite_nearby and nearby_count >= 2):
+		return true
+	if critical and nearby_count >= 1:
+		return true
+	if nearby_count < minimum_targets:
+		return false
+	if role == "burst" and _all_targets_weak_in_range(situation, reach):
+		return false
+	return true
+
+
+func _select_auto_target(situation: Dictionary, reach: float) -> Node3D:
+	var best: Node3D = null
+	var best_score := -INF
+	var targets: Array = situation.get("targets", [])
+	for target_data in targets:
+		var target := target_data.get("enemy", null) as Node3D
+		if target == null or not is_instance_valid(target):
+			continue
+		var distance := float(target_data.get("distance", INF))
+		if distance > reach:
+			continue
+		var score := (1.0 - float(target_data.get("hp_ratio", 1.0))) * 2.0
+		score += clampf(1.0 - distance / maxf(0.1, reach), 0.0, 1.0)
+		if bool(target_data.get("is_elite", false)):
+			score += 4.0
+		if bool(target_data.get("is_boss", false)):
+			score += 8.0
+		if score > best_score:
+			best_score = score
+			best = target
+	return best
+
+
+func _count_situation_targets(situation: Dictionary, reach: float) -> int:
+	var count := 0
+	var targets: Array = situation.get("targets", [])
+	for target_data in targets:
+		if float(target_data.get("distance", INF)) <= reach:
+			count += 1
+	return count
+
+
+func _has_boss_in_situation(situation: Dictionary, reach: float) -> bool:
+	var targets: Array = situation.get("targets", [])
+	for target_data in targets:
+		if float(target_data.get("distance", INF)) <= reach and bool(target_data.get("is_boss", false)):
+			return true
+	return false
+
+
+func _has_elite_in_situation(situation: Dictionary, reach: float) -> bool:
+	var targets: Array = situation.get("targets", [])
+	for target_data in targets:
+		if float(target_data.get("distance", INF)) <= reach and bool(target_data.get("is_elite", false)):
+			return true
+	return false
+
+
+func _all_targets_weak_in_range(situation: Dictionary, reach: float) -> bool:
+	var count := 0
+	var targets: Array = situation.get("targets", [])
+	for target_data in targets:
+		if float(target_data.get("distance", INF)) > reach:
+			continue
+		count += 1
+		if float(target_data.get("hp_ratio", 1.0)) > AUTO_WEAK_ENEMY_HP_RATIO:
+			return false
+	return count > 0
+
+
+func _get_enemy_float(enemy: Node, property_name: String, fallback: float) -> float:
+	var value: Variant = enemy.get(property_name)
+	return fallback if value == null else float(value)
+
+
+func _get_enemy_hp_ratio(enemy: Node) -> float:
+	var max_hp := _get_enemy_float(enemy, "max_hp", 1.0)
+	var current_hp := _get_enemy_float(enemy, "current_hp", max_hp)
+	return clampf(current_hp / maxf(1.0, max_hp), 0.0, 1.0)
+
+
+func _is_enemy_elite(enemy: Node) -> bool:
+	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+		return false
+	if enemy.is_in_group("elite") or enemy.is_in_group("elites"):
+		return true
+	if enemy.has_meta("elite_variant"):
+		return not str(enemy.get_meta("elite_variant", "")).is_empty()
+	var variant: Variant = enemy.get("elite_variant")
+	return variant != null and not str(variant).is_empty()
 
 
 func _cast_result_name(result: CastResult) -> String:
@@ -659,58 +905,122 @@ func _cast_result_name(result: CastResult) -> String:
 			return "FAILED"
 
 
-func _get_auto_skill_score(key: String, meta: Dictionary, distance: float, reach: float, nearby_count: int) -> float:
-	var slot_priority := float({"r": 5.0, "q": 3.0, "w": 2.2, "e": 2.0, "d": 1.8, "f": 1.5}.get(key, 1.0))
-	var score := float(meta.get("auto_priority", 0.0))
-	if score <= 0.0:
-		score = float(slot_priority)
-	score += float(meta.get("base_dmg_ratio", 1.0)) * 0.65
+func _get_auto_skill_score(
+	key: String,
+	meta: Dictionary,
+	distance: float,
+	reach: float,
+	nearby_count: int,
+	situation: Dictionary = {},
+	ability_id: String = ""
+) -> float:
+	if situation.is_empty():
+		situation = _build_combat_situation()
+	var role := _get_auto_role(key, meta)
+	var hp_ratio := float(situation.get("player_hp_ratio", 1.0))
+	var incoming_dps := float(situation.get("incoming_dps", 0.0))
+	if role == "heal":
+		return (1.0 - hp_ratio) * 55.0 + incoming_dps * 1.5
+	if role == "defense":
+		return incoming_dps * maxf(1.0, float(meta.get("auto_threat_weight", 1.0))) + (1.0 - hp_ratio) * 20.0
+
+	var projected_damage := _estimate_skill_damage(ability_id, meta)
+	var effective_damage := 0.0
+	var overkill_damage := 0.0
+	var kill_count := 0
+	var elite_hits := 0
+	var boss_hits := 0
+	var targets: Array = situation.get("targets", [])
+	var hit_factor := 1.0 if role in ["area", "burst", "ultimate"] else 0.70
+	var consumed_targets := 0
+	for target_data in targets:
+		var target_distance := float(target_data.get("distance", INF))
+		if target_distance > reach:
+			continue
+		if role == "filler" and consumed_targets > 0:
+			continue
+		consumed_targets += 1
+		var target_hp := maxf(1.0, _get_enemy_float(target_data.get("enemy") as Node, "current_hp", 1.0))
+		var damage := projected_damage * hit_factor
+		effective_damage += minf(damage, target_hp)
+		overkill_damage += maxf(0.0, damage - target_hp)
+		if damage >= target_hp * 0.85:
+			kill_count += 1
+		if bool(target_data.get("is_elite", false)):
+			elite_hits += 1
+		if bool(target_data.get("is_boss", false)):
+			boss_hits += 1
+	var cooldown_cost := maxf(0.5, get_max_cooldown(key)) + maxf(0.15, float(meta.get("impact_delay", 0.25))) * 0.5
+	var score := effective_damage / cooldown_cost
+	score += float(kill_count) * 2.5
+	score += float(elite_hits) * 3.0
+	score += float(boss_hits) * float(meta.get("auto_boss_bonus", 0.0))
+	score += float(situation.get("close_count", 0)) * float(meta.get("auto_threat_weight", 0.0))
+	score -= overkill_damage * (1.0 - clampf(float(meta.get("auto_overkill_tolerance", 0.15)), 0.0, 1.0)) * 0.08
 	score += clampf(1.0 - distance / maxf(0.1, reach), 0.0, 1.0) * 0.5
-	if _is_area_skill(meta):
-		score += minf(6.0, float(nearby_count)) * 1.35
+	score += minf(6.0, float(nearby_count)) * (1.35 if role in ["area", "burst", "ultimate"] else 0.25)
+	score += float(meta.get("auto_priority", 0.0)) * 2.0
 	return score
+
+
+func _estimate_skill_damage(ability_id: String, meta: Dictionary) -> float:
+	var cast_type := str(meta.get("cast_type", ""))
+	if cast_type in ["heal", "buff", "passive"]:
+		return 0.0
+	var definition := _prepare_skill_definition(ability_id, meta)
+	var resolved_damage := maxf(0.0, float(definition.get("resolved_damage", 0.0)))
+	var base_ratio := maxf(0.001, float(meta.get("base_dmg_ratio", 1.0)))
+	var sequence_ratios: PackedFloat32Array = meta.get("effect_sequence_damage_ratios", PackedFloat32Array())
+	if sequence_ratios.is_empty():
+		return resolved_damage
+	var total_ratio := 0.0
+	for ratio in sequence_ratios:
+		total_ratio += maxf(0.0, float(ratio))
+	return resolved_damage * total_ratio / base_ratio
 
 func _is_area_skill(meta: Dictionary) -> bool:
 	return str(meta.get("bonus_type", "")) == "area" or str(meta.get("cast_type", "")) in ["spin", "burst", "flame"]
 
 
 func _get_auto_area_min_targets(skill_key: String, meta: Dictionary) -> int:
-	# An explicit skill value wins. Otherwise long cooldown area skills use a
-	# more conservative default so they are not spent on a small pack.
-	if meta.has("auto_min_targets"):
-		return maxi(1, int(meta.get("auto_min_targets", 2)))
+	# Long cooldown and ultimate skills require a larger pack unless an elite
+	# or boss creates a high-value exception in the situation evaluator.
+	var role := _get_auto_role(skill_key, meta)
+	var configured := int(meta.get("auto_min_targets", 2))
+	if role == "ultimate":
+		return maxi(ULTIMATE_AUTO_MIN_TARGETS, configured)
+	if role == "burst":
+		return maxi(3, configured)
 	if get_max_cooldown(skill_key) >= 8.0:
-		return 3
-	return 2
+		return maxi(3, configured)
+	return maxi(2, configured)
 
 
-func _can_auto_cast_area_skill(skill_key: String, meta: Dictionary) -> bool:
-	if player == null or not is_instance_valid(player) or player.is_dead:
-		return false
-	var reach := _get_skill_effect_range(meta)
-	var nearby_count := _count_live_nearby_enemies(reach)
-	var minimum_targets := _get_auto_area_min_targets(skill_key, meta)
-	if nearby_count >= minimum_targets:
-		return true
-	if _has_boss_nearby(reach):
-		return true
-	var hp_ratio := float(player.current_hp) / maxf(1.0, float(player.max_hp))
-	return hp_ratio <= ULTIMATE_EMERGENCY_HP_RATIO and nearby_count >= 1
+func _can_auto_cast_area_skill(skill_key: String, meta: Dictionary, situation: Dictionary = {}) -> bool:
+	if situation.is_empty():
+		situation = _build_combat_situation()
+	return _can_auto_cast_damage_skill(skill_key, meta, _get_auto_role(skill_key, meta), situation)
 
 
-func _can_auto_cast_ultimate(meta: Dictionary) -> bool:
+func _can_auto_cast_ultimate(meta: Dictionary, situation: Dictionary = {}) -> bool:
 	if meta.is_empty() or player == null or not is_instance_valid(player) or player.is_dead:
 		return false
+	if situation.is_empty():
+		situation = _build_combat_situation()
 	var reach := _get_skill_effect_range(meta)
-	var nearby_count := _count_live_nearby_enemies(reach)
+	var nearby_count := _count_situation_targets(situation, reach)
 	_ultimate_target_count_cache = nearby_count
 	_ultimate_target_count_cached_at = Time.get_ticks_msec()
-	if _has_boss_nearby(reach):
+	if _has_boss_in_situation(situation, reach):
 		return true
-	if nearby_count >= ULTIMATE_AUTO_MIN_TARGETS:
+	if _has_elite_in_situation(situation, reach) and nearby_count >= 2:
 		return true
-	var hp_ratio := float(player.current_hp) / maxf(1.0, float(player.max_hp))
-	return hp_ratio <= ULTIMATE_EMERGENCY_HP_RATIO and nearby_count >= 1
+	if nearby_count >= maxi(ULTIMATE_AUTO_MIN_TARGETS, int(meta.get("auto_min_targets", 0))) \
+		and not _all_targets_weak_in_range(situation, reach):
+		return true
+	var hp_ratio := float(situation.get("player_hp_ratio", 1.0))
+	var time_to_death := float(situation.get("time_to_death", INF))
+	return (hp_ratio <= AUTO_PLAYER_CRITICAL_HP_RATIO or time_to_death <= AUTO_EMERGENCY_TTD_SECONDS) and nearby_count >= 1
 
 
 func _is_ultimate_auto_ready() -> bool:

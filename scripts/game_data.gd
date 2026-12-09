@@ -48,6 +48,11 @@ const CHAR01_LEGACY_BASE := {"STR": 4, "AGI": 8, "VIT": 4, "INT": 3, "DEX": 9, "
 const DEFAULT_CHARACTER_NAMES := {"fighter": "무도가", "fighter_2d": "화염권객", "char01": "마리아", "char02": "무도가"}
 const CHARACTER_XP_CURVE_VERSION := 2
 const HERO_BATTLE_XP_CAP_RATIO := 0.5
+const SURVIVAL_XP_THRESHOLDS: Array[int] = [8, 11, 15, 20, 26, 34, 44, 57, 73, 92]
+const HERO_BATTLE_XP_CAP_RATIO_START := 1.20
+const HERO_BATTLE_XP_CAP_RATIO_END := 0.50
+const STAGE_FIRST_CLEAR_XP: Array[int] = [120, 260, 450, 650, 850, 1050, 1300, 1550, 1850, 2200]
+const STAGE_REPEAT_CLEAR_XP_RATIO := 0.25
 const EXPERIENCE_PURCHASE_CONFIG := {
 	"base_xp_to_next": 300,
 	"xp_growth_rate": 1.2
@@ -85,7 +90,7 @@ var survival_level_start: int = 1
 var run_hero_stats_before: Dictionary = {}
 var run_hero_skills_before: Dictionary = {}
 var player_current_xp: int = 0
-var player_xp_to_next: int = 10
+var player_xp_to_next: int = SURVIVAL_XP_THRESHOLDS[0]
 var player_gold: int = 1500
 var player_gems: int = 100
 var play_coins: int = PLAY_COIN_CAP
@@ -111,6 +116,7 @@ var survival_kills: int = 0
 var battle_damage_by_source: Dictionary = {}
 var shrine_buffs: Dictionary = {}
 var _shrine_bonus_totals: Dictionary[String, float] = {}
+var _intro_xp_magnet_range: float = 0.0
 
 # --- UI / Tutorial / Meta state ---
 var input_mode: String = "auto" # auto, pc, mobile
@@ -125,6 +131,12 @@ var tutorial_flags: Dictionary = {
 	"seen_character": false,
 	"seen_party": false,
 	"seen_skill": false,
+	"battle_prep": false,
+	"first_xp": false,
+	"first_shrine": false,
+	"first_card": false,
+	"first_elite": false,
+	"first_boss": false,
 	"first_battle_done": false,
 	"post_battle_pending": false
 }
@@ -236,22 +248,50 @@ var stages: Dictionary = {
 			{"pool": ["infected", "spear_thrower"]}
 		],
 		"boss_id": "boss01",
-		"enemy_hp_multiplier": 1.05,
-		"enemy_attack_multiplier": 0.95,
+		"boss_xp_value": 18,
+		"director": {
+			"intro_spawn_time": 6.0,
+			"intro_spawn_distance": 14.0,
+			"intro_spawn_arc_width_degrees": 0.0,
+			"first_elite_time": 120.0,
+			"elite_min_player_level": 5,
+			"elite_interval": 45.0,
+			"boss_warning_lead_seconds": 15.0,
+			"boss_freeze_lead_seconds": 8.0,
+			"post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 6.0, "spawn_enabled": false},
+				{"until": 45.0, "spawn_enabled": true, "interval_start": 1.50, "interval_end": 1.50, "burst_size_start": 1, "burst_size_end": 1, "max_active": 8, "ranged_start": 0.0, "ranged_end": 0.0, "arc_width_degrees": 90.0, "min_distance": 14.0, "max_distance": 22.0},
+				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.30, "interval_end": 1.10, "burst_size_start": 1, "burst_size_end": 1, "max_active": 12, "ranged_start": 0.0, "ranged_end": 0.12, "arc_width_degrees": 180.0, "min_distance": 14.0, "max_distance": 24.0},
+				{"until": 150.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.95, "burst_size_start": 1, "burst_size_end": 2, "max_active": 16, "ranged_start": 0.12, "ranged_end": 0.18, "arc_width_degrees": 270.0, "min_distance": 14.0, "max_distance": 25.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.95, "burst_size_start": 2, "burst_size_end": 2, "max_active": 18, "ranged_start": 0.18, "ranged_end": 0.18, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0},
+				{"spawn_enabled": true, "interval_start": 0.90, "interval_end": 0.90, "burst_size_start": 2, "burst_size_end": 2, "max_active": 22, "ranged_start": 0.18, "ranged_end": 0.18, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0}
+			]
+		},
+		"pressure_warmup_seconds": 60.0,
+		"pressure_ramp_seconds": 240.0,
+		"late_pressure_per_30s": 0.06,
+		"enemy_hp_start_multiplier": 0.80,
+		"enemy_hp_multiplier": 1.30,
+		"enemy_attack_start_multiplier": 0.65,
+		"enemy_attack_multiplier": 1.00,
 		"enemy_speed_multiplier": 1.00,
-		"spawn_interval_start": 1.05,
-		"spawn_interval_min": 0.58,
-		"spawn_ramp_seconds": 180.0,
+		"spawn_warmup_seconds": 60.0,
+		"spawn_interval_start": 1.50,
+		"spawn_interval_min": 0.90,
+		"spawn_ramp_seconds": 240.0,
 		"burst_size": 1,
+		"burst_size_max": 3,
 		"burst_growth_enabled": true,
-		"max_active_monsters": 40,
-		"boss_hp_multiplier": 1.15,
-		"boss_attack_multiplier": 1.00,
+		"max_active_monsters": 18,
+		"boss_hp_multiplier": 1.00,
+		"boss_attack_multiplier": 0.85,
 		"first_boss_time": 180.0,
 		"boss_interval": 90.0,
 		"buff_shrine_count": 14,
 		"ranged_spawn_chance": 0.20,
-		"rewards": {"xp": 60},
+		"rewards": {"xp": 120},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"preview_scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
@@ -269,20 +309,40 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "창 투척자", "거대 감염자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "infected_boss",
+		"boss_xp_value": 21,
+		"director": {
+			"first_elite_time": 90.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"ranged_start_time": 45.0, "ranged_chance": 0.15,
+			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 20.0, "spawn_enabled": false},
+				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.40, "interval_end": 1.10, "burst_size_start": 1, "burst_size_end": 1, "max_active": 22, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 24.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.85, "burst_size_start": 1, "burst_size_end": 2, "max_active": 26, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0},
+				{"spawn_enabled": true, "interval_start": 0.85, "interval_end": 0.85, "burst_size_start": 2, "burst_size_end": 2, "max_active": 28, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0}
+			]
+		},
 		"first_boss_time": 180.0,
 		"boss_interval": 58.0,
 		"buff_shrine_count": 13,
 		"ranged_spawn_chance": 0.20,
-		"enemy_hp_multiplier": 1.08,
-		"enemy_attack_multiplier": 1.05,
+		"pressure_warmup_seconds": 60.0,
+		"pressure_ramp_seconds": 240.0,
+		"late_pressure_per_30s": 0.06,
+		"enemy_hp_start_multiplier": 0.85,
+		"enemy_hp_multiplier": 1.45,
+		"enemy_attack_start_multiplier": 0.70,
+		"enemy_attack_multiplier": 1.10,
 		"enemy_speed_multiplier": 1.02,
-		"spawn_interval_start": 0.90,
-		"spawn_interval_min": 0.60,
-		"spawn_ramp_seconds": 175.0,
-		"burst_size": 2,
-		"boss_hp_multiplier": 1.15,
-		"boss_attack_multiplier": 1.08,
-		"rewards": {"xp": 140},
+		"spawn_warmup_seconds": 30.0,
+		"spawn_interval_start": 1.40,
+		"spawn_interval_min": 0.85,
+		"spawn_ramp_seconds": 240.0,
+		"burst_size": 1,
+		"burst_size_max": 3,
+		"boss_hp_multiplier": 1.30,
+		"boss_attack_multiplier": 0.95,
+		"rewards": {"xp": 260},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -299,20 +359,40 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "창 투척자", "거대 감염자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "infected_boss",
+		"boss_xp_value": 24,
+		"director": {
+			"first_elite_time": 90.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"ranged_start_time": 45.0, "ranged_chance": 0.15,
+			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 20.0, "spawn_enabled": false},
+				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.30, "interval_end": 1.00, "burst_size_start": 1, "burst_size_end": 1, "max_active": 24, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 25.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 1.00, "interval_end": 0.80, "burst_size_start": 1, "burst_size_end": 2, "max_active": 28, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 27.0},
+				{"spawn_enabled": true, "interval_start": 0.80, "interval_end": 0.80, "burst_size_start": 2, "burst_size_end": 2, "max_active": 30, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 27.0}
+			]
+		},
 		"first_boss_time": 180.0,
 		"boss_interval": 56.0,
 		"buff_shrine_count": 12,
 		"ranged_spawn_chance": 0.20,
-		"enemy_hp_multiplier": 1.18,
-		"enemy_attack_multiplier": 1.10,
+		"pressure_warmup_seconds": 60.0,
+		"pressure_ramp_seconds": 240.0,
+		"late_pressure_per_30s": 0.06,
+		"enemy_hp_start_multiplier": 0.95,
+		"enemy_hp_multiplier": 1.65,
+		"enemy_attack_start_multiplier": 0.80,
+		"enemy_attack_multiplier": 1.20,
 		"enemy_speed_multiplier": 1.04,
-		"spawn_interval_start": 0.86,
-		"spawn_interval_min": 0.56,
-		"spawn_ramp_seconds": 170.0,
-		"burst_size": 2,
-		"boss_hp_multiplier": 1.35,
-		"boss_attack_multiplier": 1.18,
-		"rewards": {"xp": 350},
+		"spawn_warmup_seconds": 20.0,
+		"spawn_interval_start": 1.30,
+		"spawn_interval_min": 0.80,
+		"spawn_ramp_seconds": 240.0,
+		"burst_size": 1,
+		"burst_size_max": 4,
+		"boss_hp_multiplier": 1.70,
+		"boss_attack_multiplier": 1.10,
+		"rewards": {"xp": 450},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -329,20 +409,40 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "창 투척자", "바이킹 정복자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "boss01",
+		"boss_xp_value": 27,
+		"director": {
+			"first_elite_time": 90.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"ranged_start_time": 45.0, "ranged_chance": 0.15,
+			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 20.0, "spawn_enabled": false},
+				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.20, "interval_end": 0.95, "burst_size_start": 2, "burst_size_end": 2, "max_active": 26, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.75, "burst_size_start": 2, "burst_size_end": 2, "max_active": 30, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 28.0},
+				{"spawn_enabled": true, "interval_start": 0.75, "interval_end": 0.75, "burst_size_start": 2, "burst_size_end": 2, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 28.0}
+			]
+		},
 		"first_boss_time": 180.0,
 		"boss_interval": 54.0,
 		"buff_shrine_count": 11,
 		"ranged_spawn_chance": 0.20,
-		"enemy_hp_multiplier": 1.28,
-		"enemy_attack_multiplier": 1.15,
+		"pressure_warmup_seconds": 60.0,
+		"pressure_ramp_seconds": 240.0,
+		"late_pressure_per_30s": 0.06,
+		"enemy_hp_start_multiplier": 1.05,
+		"enemy_hp_multiplier": 1.85,
+		"enemy_attack_start_multiplier": 0.90,
+		"enemy_attack_multiplier": 1.30,
 		"enemy_speed_multiplier": 1.06,
-		"spawn_interval_start": 0.82,
-		"spawn_interval_min": 0.53,
-		"spawn_ramp_seconds": 165.0,
+		"spawn_warmup_seconds": 20.0,
+		"spawn_interval_start": 1.20,
+		"spawn_interval_min": 0.75,
+		"spawn_ramp_seconds": 240.0,
 		"burst_size": 2,
-		"boss_hp_multiplier": 1.55,
-		"boss_attack_multiplier": 1.28,
-		"rewards": {"xp": 230},
+		"burst_size_max": 4,
+		"boss_hp_multiplier": 2.10,
+		"boss_attack_multiplier": 1.25,
+		"rewards": {"xp": 650},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -359,20 +459,40 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "boss01",
+		"boss_xp_value": 30,
+		"director": {
+			"first_elite_time": 75.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"ranged_start_time": 0.0, "ranged_chance": 0.15,
+			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 10.0, "spawn_enabled": false},
+				{"until": 75.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.90, "burst_size_start": 2, "burst_size_end": 2, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 27.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.90, "interval_end": 0.70, "burst_size_start": 2, "burst_size_end": 3, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 29.0},
+				{"spawn_enabled": true, "interval_start": 0.70, "interval_end": 0.70, "burst_size_start": 3, "burst_size_end": 3, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 29.0}
+			]
+		},
 		"first_boss_time": 180.0,
 		"boss_interval": 52.0,
 		"buff_shrine_count": 10,
 		"ranged_spawn_chance": 0.20,
-		"enemy_hp_multiplier": 1.40,
-		"enemy_attack_multiplier": 1.20,
+		"pressure_warmup_seconds": 60.0,
+		"pressure_ramp_seconds": 240.0,
+		"late_pressure_per_30s": 0.06,
+		"enemy_hp_start_multiplier": 1.15,
+		"enemy_hp_multiplier": 2.10,
+		"enemy_attack_start_multiplier": 1.00,
+		"enemy_attack_multiplier": 1.45,
 		"enemy_speed_multiplier": 1.08,
-		"spawn_interval_start": 0.78,
-		"spawn_interval_min": 0.50,
-		"spawn_ramp_seconds": 160.0,
-		"burst_size": 3,
-		"boss_hp_multiplier": 1.80,
-		"boss_attack_multiplier": 1.38,
-		"rewards": {"xp": 280},
+		"spawn_warmup_seconds": 10.0,
+		"spawn_interval_start": 1.10,
+		"spawn_interval_min": 0.70,
+		"spawn_ramp_seconds": 240.0,
+		"burst_size": 2,
+		"burst_size_max": 5,
+		"boss_hp_multiplier": 2.50,
+		"boss_attack_multiplier": 1.40,
+		"rewards": {"xp": 850},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -389,20 +509,40 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "boss01",
+		"boss_xp_value": 34,
+		"director": {
+			"first_elite_time": 75.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"ranged_start_time": 0.0, "ranged_chance": 0.15,
+			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 10.0, "spawn_enabled": false},
+				{"until": 75.0, "spawn_enabled": true, "interval_start": 1.00, "interval_end": 0.85, "burst_size_start": 2, "burst_size_end": 2, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 28.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.85, "interval_end": 0.65, "burst_size_start": 2, "burst_size_end": 3, "max_active": 36, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 30.0},
+				{"spawn_enabled": true, "interval_start": 0.65, "interval_end": 0.65, "burst_size_start": 3, "burst_size_end": 3, "max_active": 36, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 30.0}
+			]
+		},
 		"first_boss_time": 180.0,
 		"boss_interval": 50.0,
 		"buff_shrine_count": 9,
 		"ranged_spawn_chance": 0.20,
-		"enemy_hp_multiplier": 1.55,
-		"enemy_attack_multiplier": 1.28,
+		"pressure_warmup_seconds": 60.0,
+		"pressure_ramp_seconds": 240.0,
+		"late_pressure_per_30s": 0.06,
+		"enemy_hp_start_multiplier": 1.25,
+		"enemy_hp_multiplier": 2.40,
+		"enemy_attack_start_multiplier": 1.10,
+		"enemy_attack_multiplier": 1.60,
 		"enemy_speed_multiplier": 1.10,
-		"spawn_interval_start": 0.74,
-		"spawn_interval_min": 0.47,
-		"spawn_ramp_seconds": 155.0,
-		"burst_size": 3,
-		"boss_hp_multiplier": 2.10,
-		"boss_attack_multiplier": 1.52,
-		"rewards": {"xp": 340},
+		"spawn_warmup_seconds": 10.0,
+		"spawn_interval_start": 1.00,
+		"spawn_interval_min": 0.65,
+		"spawn_ramp_seconds": 240.0,
+		"burst_size": 2,
+		"burst_size_max": 5,
+		"boss_hp_multiplier": 2.90,
+		"boss_attack_multiplier": 1.60,
+		"rewards": {"xp": 1050},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -419,6 +559,18 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "boss01",
+		"boss_xp_value": 37,
+		"director": {
+			"first_elite_time": 75.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"ranged_start_time": 0.0, "ranged_chance": 0.15,
+			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 10.0, "spawn_enabled": false},
+				{"until": 75.0, "spawn_enabled": true, "interval_start": 0.70, "interval_end": 0.58, "burst_size_start": 3, "burst_size_end": 3, "max_active": 35, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 29.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.58, "interval_end": 0.44, "burst_size_start": 3, "burst_size_end": 4, "max_active": 37, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 31.0},
+				{"spawn_enabled": true, "interval_start": 0.44, "interval_end": 0.44, "burst_size_start": 4, "burst_size_end": 4, "max_active": 37, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 31.0}
+			]
+		},
 		"first_boss_time": 180.0,
 		"boss_interval": 48.0,
 		"buff_shrine_count": 8,
@@ -432,7 +584,8 @@ var stages: Dictionary = {
 		"burst_size": 3,
 		"boss_hp_multiplier": 2.45,
 		"boss_attack_multiplier": 1.68,
-		"rewards": {"xp": 410},
+		"rewards": {"xp": 1300},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -449,6 +602,17 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "boss01",
+		"boss_xp_value": 41,
+		"director": {
+			"first_elite_time": 45.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"ranged_start_time": 0.0, "ranged_chance": 0.25,
+			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 45.0, "spawn_enabled": true, "interval_start": 0.66, "interval_end": 0.55, "burst_size_start": 4, "burst_size_end": 4, "max_active": 30, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 30.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.55, "interval_end": 0.41, "burst_size_start": 4, "burst_size_end": 5, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 32.0},
+				{"spawn_enabled": true, "interval_start": 0.41, "interval_end": 0.41, "burst_size_start": 5, "burst_size_end": 5, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 32.0}
+			]
+		},
 		"first_boss_time": 180.0,
 		"boss_interval": 46.0,
 		"buff_shrine_count": 7,
@@ -462,7 +626,8 @@ var stages: Dictionary = {
 		"burst_size": 4,
 		"boss_hp_multiplier": 2.85,
 		"boss_attack_multiplier": 1.85,
-		"rewards": {"xp": 490},
+		"rewards": {"xp": 1550},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -479,6 +644,17 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "boss01",
+		"boss_xp_value": 44,
+		"director": {
+			"first_elite_time": 45.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"ranged_start_time": 0.0, "ranged_chance": 0.28,
+			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 45.0, "spawn_enabled": true, "interval_start": 0.62, "interval_end": 0.52, "burst_size_start": 4, "burst_size_end": 4, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 31.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.52, "interval_end": 0.38, "burst_size_start": 4, "burst_size_end": 5, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 33.0},
+				{"spawn_enabled": true, "interval_start": 0.38, "interval_end": 0.38, "burst_size_start": 5, "burst_size_end": 5, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 33.0}
+			]
+		},
 		"first_boss_time": 180.0,
 		"boss_interval": 44.0,
 		"buff_shrine_count": 6,
@@ -492,7 +668,8 @@ var stages: Dictionary = {
 		"burst_size": 4,
 		"boss_hp_multiplier": 3.30,
 		"boss_attack_multiplier": 2.05,
-		"rewards": {"xp": 580},
+		"rewards": {"xp": 1850},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	},
@@ -509,6 +686,17 @@ var stages: Dictionary = {
 		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "boss01",
+		"boss_xp_value": 48,
+		"director": {
+			"first_elite_time": 45.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"ranged_start_time": 0.0, "ranged_chance": 0.30,
+			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
+			"acts": [
+				{"until": 45.0, "spawn_enabled": true, "interval_start": 0.58, "interval_end": 0.50, "burst_size_start": 4, "burst_size_end": 4, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 32.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.50, "interval_end": 0.35, "burst_size_start": 4, "burst_size_end": 5, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 34.0},
+				{"spawn_enabled": true, "interval_start": 0.35, "interval_end": 0.35, "burst_size_start": 5, "burst_size_end": 5, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 34.0}
+			]
+		},
 		"first_boss_time": 180.0,
 		"boss_interval": 42.0,
 		"buff_shrine_count": 6,
@@ -522,7 +710,8 @@ var stages: Dictionary = {
 		"burst_size": 4,
 		"boss_hp_multiplier": 3.85,
 		"boss_attack_multiplier": 2.30,
-		"rewards": {"xp": 700},
+		"rewards": {"xp": 2200},
+		"first_clear_rewarded": false,
 		"scene": "res://scenes/stages/stage_grassland.tscn",
 		"cleared": false
 	}
@@ -535,6 +724,125 @@ func normalize_stage_id(_stage_id: String = "") -> String:
 	if candidate.is_empty():
 		candidate = current_selected_stage_id
 	return candidate if stages.has(candidate) else SINGLE_STAGE_ID
+
+func get_survival_xp_to_next_level(survival_level: int) -> int:
+	var target_level := maxi(1, survival_level)
+	var index := target_level - 1
+	if index < SURVIVAL_XP_THRESHOLDS.size():
+		return SURVIVAL_XP_THRESHOLDS[index]
+	var value := float(SURVIVAL_XP_THRESHOLDS.back())
+	for _level in range(SURVIVAL_XP_THRESHOLDS.size(), target_level):
+		value = ceili(value * 1.24)
+	return maxi(1, ceili(value))
+
+func get_stage_director_profile(stage_id: String = "", time_sec: float = 0.0) -> Dictionary:
+	var normalized := normalize_stage_id(stage_id)
+	var stage: Dictionary = stages.get(normalized, {})
+	var director_value: Variant = stage.get("director", {})
+	var director: Dictionary = director_value if director_value is Dictionary else {}
+	var acts_value: Variant = director.get("acts", [])
+	var acts: Array = acts_value if acts_value is Array else []
+	var selected: Dictionary = {}
+	var previous_until := 0.0
+	var found_act := false
+	for act_value in acts:
+		if not act_value is Dictionary:
+			continue
+		var act: Dictionary = act_value
+		var until := float(act.get("until", -1.0))
+		if until < 0.0 or time_sec < until:
+			selected = act.duplicate(true)
+			found_act = true
+			break
+		previous_until = until
+	if not found_act:
+		if not acts.is_empty() and acts.back() is Dictionary:
+			selected = (acts.back() as Dictionary).duplicate(true)
+		else:
+			selected = {"spawn_enabled": true}
+	if selected.is_empty():
+		selected = {"spawn_enabled": true}
+	var span := maxf(0.001, float(selected.get("until", previous_until + 1.0)) - previous_until)
+	var progress := clampf((time_sec - previous_until) / span, 0.0, 1.0)
+	var interval_start := float(selected.get("interval_start", stage.get("spawn_interval_start", 1.0)))
+	var interval_end := float(selected.get("interval_end", interval_start))
+	var burst_start := int(selected.get("burst_size_start", selected.get("burst_size", stage.get("burst_size", 1))))
+	var burst_end := int(selected.get("burst_size_end", burst_start))
+	var ranged_start := float(selected.get("ranged_start", director.get("ranged_chance", stage.get("ranged_spawn_chance", 0.0))))
+	var ranged_end := float(selected.get("ranged_end", ranged_start))
+	var profile := selected.duplicate(true)
+	profile["interval"] = lerpf(interval_start, interval_end, progress)
+	profile["burst_size"] = maxi(1, roundi(lerpf(float(burst_start), float(burst_end), progress)))
+	profile["ranged_chance"] = clampf(lerpf(ranged_start, ranged_end, progress), 0.0, 1.0)
+	profile["max_active"] = maxi(1, int(selected.get("max_active", stage.get("max_active_monsters", 56))))
+	profile["arc_center_degrees"] = float(selected.get("arc_center_degrees", -90.0))
+	profile["arc_width_degrees"] = float(selected.get("arc_width_degrees", 360.0))
+	profile["min_distance"] = float(selected.get("min_distance", stage.get("min_spawn_distance", 18.0)))
+	profile["max_distance"] = float(selected.get("max_distance", stage.get("max_spawn_distance", 26.0)))
+	var ranged_unlock_time := float(director.get("ranged_start_time", -1.0))
+	if ranged_unlock_time >= 0.0 and time_sec < ranged_unlock_time:
+		profile["ranged_chance"] = 0.0
+	return profile
+
+func get_stage_pressure_multipliers(stage_id: String = "", time_sec: float = 0.0) -> Dictionary:
+	var stage: Dictionary = stages.get(normalize_stage_id(stage_id), {})
+	var warmup := maxf(0.0, float(stage.get("pressure_warmup_seconds", 0.0)))
+	var ramp := maxf(1.0, float(stage.get("pressure_ramp_seconds", 240.0)))
+	var progress := clampf((time_sec - warmup) / ramp, 0.0, 1.0)
+	var late_start := float(stage.get("late_pressure_start_seconds", 300.0))
+	var late_steps := floorf(maxf(0.0, time_sec - late_start) / 30.0)
+	var late_multiplier := 1.0 + late_steps * float(stage.get("late_pressure_per_30s", 0.06))
+	return {
+		"hp": lerpf(float(stage.get("enemy_hp_start_multiplier", 1.0)), float(stage.get("enemy_hp_multiplier", 1.0)), progress) * late_multiplier,
+		"attack": lerpf(float(stage.get("enemy_attack_start_multiplier", 1.0)), float(stage.get("enemy_attack_multiplier", 1.0)), progress) * late_multiplier,
+		"speed": float(stage.get("enemy_speed_multiplier", 1.0))
+	}
+
+func get_stage_boss_xp_gem_value(stage_id: String = "") -> int:
+	var stage: Dictionary = stages.get(normalize_stage_id(stage_id), {})
+	return maxi(1, roundi(float(stage.get("boss_xp_value", 18)) * 8.0 * 0.25))
+
+func get_stage_clear_experience(stage_id: String = "") -> int:
+	var stage: Dictionary = stages.get(normalize_stage_id(stage_id), {})
+	var configured: Dictionary = stage.get("rewards", {})
+	var fallback_index := clampi(int(stage.get("stage_number", 1)) - 1, 0, STAGE_FIRST_CLEAR_XP.size() - 1)
+	return maxi(0, int(configured.get("xp", STAGE_FIRST_CLEAR_XP[fallback_index])))
+
+func get_stage_repeat_clear_experience(stage_id: String = "") -> int:
+	return roundi(float(get_stage_clear_experience(stage_id)) * STAGE_REPEAT_CLEAR_XP_RATIO)
+
+func calculate_battle_experience(kills: int, time_sec: float, stage_id: String = "", successful: bool = false, first_clear: bool = false) -> Dictionary:
+	var normalized := normalize_stage_id(stage_id)
+	var stage: Dictionary = stages.get(normalized, {})
+	var stage_number := maxi(1, int(stage.get("stage_number", 1)))
+	var target_id := get_leader_id()
+	var contribution_rate := 8 + stage_number * 2
+	var time_rate := 2.0 + float(stage_number) * 0.2
+	var raw_contribution := maxi(0, maxi(0, kills) * contribution_rate + floori(maxf(0.0, time_sec) * time_rate))
+	var cap_ratio := lerpf(
+		HERO_BATTLE_XP_CAP_RATIO_START,
+		HERO_BATTLE_XP_CAP_RATIO_END,
+		clampf(float(stage_number - 1) / 9.0, 0.0, 1.0)
+	)
+	var cap := maxi(1, ceili(float(get_character_xp_to_next(target_id)) * cap_ratio))
+	var contribution := mini(cap, raw_contribution)
+	if not successful:
+		contribution = floori(float(contribution) * 0.5)
+	var clear_bonus := 0
+	if successful:
+		clear_bonus = get_stage_clear_experience(normalized) if first_clear else get_stage_repeat_clear_experience(normalized)
+	return {
+		"raw_contribution": raw_contribution,
+		"contribution": contribution,
+		"cap": cap,
+		"cap_ratio": cap_ratio,
+		"clear_bonus": clear_bonus,
+		"total": contribution + clear_bonus,
+		"stage_id": normalized,
+		"stage_number": stage_number,
+		"successful": successful,
+		"first_clear": first_clear
+	}
 
 func get_shrine_buff_definition(buff_id: String) -> Dictionary:
 	return (SHRINE_BUFF_DEFINITIONS.get(buff_id, {}) as Dictionary).duplicate(true)
@@ -988,11 +1296,19 @@ func purchase_character_experience(char_id: String = "") -> bool:
 ## the run.  Keep this separate from the gold formula so first-clear rewards,
 ## item rewards, and gold bonuses never inflate hero experience.
 func get_battle_contribution_experience(kills: int, time_sec: float, char_id: String = "") -> int:
-	var contribution := maxi(0, maxi(0, kills) * 12 + int(maxf(0.0, time_sec) * 3.0))
 	var target_id := char_id if not char_id.is_empty() else get_leader_id()
-	var level_requirement := get_character_xp_to_next(target_id)
-	var max_award := maxi(1, ceili(float(level_requirement) * HERO_BATTLE_XP_CAP_RATIO))
-	return mini(max_award, contribution)
+	var previous_leader := get_leader_id()
+	if target_id != previous_leader and characters.has(target_id):
+		# Keep the compatibility API side-effect free while allowing tests and
+		# legacy callers to query a character-specific cap.
+		var stage: Dictionary = stages.get(normalize_stage_id(current_selected_stage_id), {})
+		var stage_number := maxi(1, int(stage.get("stage_number", 1)))
+		var rate := 8 + stage_number * 2
+		var time_rate := 2.0 + float(stage_number) * 0.2
+		var raw := maxi(0, maxi(0, kills) * rate + floori(maxf(0.0, time_sec) * time_rate))
+		var ratio := lerpf(HERO_BATTLE_XP_CAP_RATIO_START, HERO_BATTLE_XP_CAP_RATIO_END, clampf(float(stage_number - 1) / 9.0, 0.0, 1.0))
+		return mini(maxi(1, ceili(float(get_character_xp_to_next(target_id)) * ratio)), raw)
+	return int(calculate_battle_experience(kills, time_sec, current_selected_stage_id, true, false).get("contribution", 0))
 
 func _character_progress_snapshot(char_id: String) -> Dictionary:
 	return {
@@ -1202,6 +1518,17 @@ func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictiona
 		if saved_e == "Sword_Attack_Air_Vertical" and saved_r == "Sword_Dash_RM":
 			source["e"] = "Sword_Dash_RM"
 			source["r"] = "Sword_Attack_Air_Vertical"
+	# char02's default D/E assignments were swapped: D is now Inside Crescent
+	# and E is Punch Combo. Convert only the old default combination so a custom
+	# loadout is not silently rearranged.
+	if character_class_id in ["char02", "mage"]:
+		var saved_d := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
+			character_class_id, "d", str(source.get("d", "")))
+		var saved_e := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
+			character_class_id, "e", str(source.get("e", "")))
+		if saved_e == "char02_arcane_burst" and saved_d in ["", "char02_mana_recovery"]:
+			source["e"] = "char02_mana_recovery"
+			source["d"] = "char02_arcane_burst" if saved_d == "char02_mana_recovery" else ""
 	var result: Dictionary = {}
 	var assigned: Dictionary = {}
 	for slot in slots:
@@ -1275,22 +1602,22 @@ func get_skill_damage_multiplier(skill_key: String) -> float:
 
 func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 	var new_stage_record := time_sec > get_stage_best_survival(current_selected_stage_id)
-	var completed_stage_id := current_selected_stage_id
-	var stage = stages.get(completed_stage_id, stages["stage_1"])
-	var first_clear = won and not stage.get("cleared", false)
+	var completed_stage_id := normalize_stage_id(current_selected_stage_id)
+	var stage: Dictionary = stages.get(completed_stage_id, stages["stage_1"])
+	var first_clear: bool = won and not (not not (stage.get("first_clear_rewarded", false)))
 
 	var base_gold = int(round((kills * 12 + int(time_sec * 3.0)) * (1.0 + get_survival_bonus("gold"))))
 	var hero_id := get_leader_id()
-	var hero_progress := grant_character_experience(hero_id, get_battle_contribution_experience(kills, time_sec, hero_id))
+	var xp_settlement := calculate_battle_experience(kills, time_sec, completed_stage_id, won, first_clear)
+	var hero_progress := grant_character_experience(hero_id, int(xp_settlement.get("total", 0)))
 	var hero_stats_after := _snapshot_hero_stats(hero_id)
 	var hero_skills_after := get_profile_skill_loadout(hero_id).duplicate(true)
 	if won:
-		if first_clear:
-			base_gold += stage.rewards.gold
+		# Boss defeat unlocks the next stage immediately, but the first-clear EXP
+		# flag is only consumed when the result is actually settled as a win.
 		stage["cleared"] = true
-	else:
-		# Partial rewards
-		base_gold += int(stage.rewards.gold * 0.3)
+		if first_clear:
+			stage["first_clear_rewarded"] = true
 
 	# Apply currencies
 	player_gold += base_gold
@@ -1326,6 +1653,10 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 		"gold_earned": base_gold,
 		"hero_id": hero_id,
 		"hero_xp_earned": int(hero_progress.get("xp_earned", 0)),
+		"hero_xp_contribution": int(xp_settlement.get("contribution", 0)),
+		"hero_xp_cap": int(xp_settlement.get("cap", 0)),
+		"hero_xp_clear_bonus": int(xp_settlement.get("clear_bonus", 0)),
+		"hero_xp_first_clear": first_clear,
 		"hero_level_before": int(hero_progress.get("level_before", 1)),
 		"hero_xp_before": int(hero_progress.get("xp_before", 0)),
 		"hero_xp_to_next_before": int(hero_progress.get("xp_to_next_before", 1)),
@@ -1361,9 +1692,13 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 		profile["best_survival_time"] = maxf(previous_best, time_sec)
 		profile["best_survival_level"] = maxi(previous_level, player_level)
 	_record_stage_survival(time_sec)
-	var stage: Dictionary = stages.get(current_selected_stage_id, {})
+	var stage_id := normalize_stage_id(current_selected_stage_id)
+	var stage: Dictionary = stages.get(stage_id, {})
 	var hero_id := get_leader_id()
-	var hero_progress := grant_character_experience(hero_id, get_battle_contribution_experience(kills, time_sec, hero_id))
+	# Returning or dying ends an infinite run without a clear bonus. Both use
+	# the same contribution cap and the same 50% partial-result multiplier.
+	var xp_settlement := calculate_battle_experience(kills, time_sec, stage_id, false, false)
+	var hero_progress := grant_character_experience(hero_id, int(xp_settlement.get("total", 0)))
 	var hero_stats_after := _snapshot_hero_stats(hero_id)
 	var hero_skills_after := get_profile_skill_loadout(hero_id).duplicate(true)
 	player_gold += paid_gold
@@ -1382,6 +1717,10 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 		"hero_xp_to_next_after": int(hero_progress.get("xp_to_next_after", 1)),
 		"hero_level_ups": int(hero_progress.get("level_ups", 0)),
 		"gold_found": GameManager.dungeon_gold,
+		"hero_xp_contribution": int(xp_settlement.get("contribution", 0)),
+		"hero_xp_cap": int(xp_settlement.get("cap", 0)),
+		"hero_xp_clear_bonus": 0,
+		"hero_xp_first_clear": false,
 		"cards_earned": [], "stage_name": stage.get("name", "무한 던전"),
 		"difficulty": stage.get("difficulty", ""),
 		"damage_by_source": battle_damage_by_source.duplicate(),
@@ -1573,7 +1912,7 @@ func begin_survival_run():
 	player_level = 1
 	survival_level_start = player_level
 	player_current_xp = 0
-	player_xp_to_next = 10
+	player_xp_to_next = get_survival_xp_to_next_level(player_level)
 	attack_damage_mult = 1.0
 	attack_speed_mult = 1.0
 	move_speed_mult = 1.0
@@ -1582,6 +1921,7 @@ func begin_survival_run():
 	survival_card_counts.clear()
 	shrine_buffs.clear()
 	_shrine_bonus_totals.clear()
+	_intro_xp_magnet_range = 0.0
 	survival_kills = 0
 	xp_magnet_range_changed.emit(0.0)
 	for skill_key in skill_meta:
@@ -1619,7 +1959,16 @@ func get_random_upgrades(count: int = 3, run_deck: Array = []) -> Array[Dictiona
 	return SurvivalCardDatabase.draw_offers(offer_count, survival_card_counts, get_survival_bonus("rare_weight"))
 
 func get_survival_bonus(stat: String) -> float:
-	return float(survival_bonuses.get(stat, 0.0)) + _shrine_bonus_totals.get(stat, 0.0)
+	var temporary := _intro_xp_magnet_range if stat == "xp_magnet_range" else 0.0
+	return float(survival_bonuses.get(stat, 0.0)) + _shrine_bonus_totals.get(stat, 0.0) + temporary
+
+func set_intro_xp_magnet_range(radius: float) -> void:
+	var next_radius := maxf(0.0, radius)
+	if is_equal_approx(_intro_xp_magnet_range, next_radius):
+		return
+	_intro_xp_magnet_range = next_radius
+	xp_magnet_range_changed.emit(get_survival_bonus("xp_magnet_range"))
+	survival_modifiers_changed.emit()
 
 func _rebuild_shrine_bonus_totals() -> void:
 	_shrine_bonus_totals.clear()
@@ -2031,7 +2380,17 @@ func _apply_runtime_state(data: Dictionary):
 	if data.has("stages") and data["stages"] is Dictionary:
 		for stage_id in data["stages"]:
 			if stages.has(stage_id):
-				stages[stage_id]["cleared"] = (not not (data["stages"][stage_id].get("cleared", false)))
+				var saved_stage: Variant = data["stages"][stage_id]
+				if saved_stage is Dictionary:
+					stages[stage_id]["cleared"] = (not not (saved_stage.get("cleared", false)))
+					# Saves created before first_clear_rewarded existed may already
+					# contain a cleared stage. Mark it migrated so the reward is not
+					# paid retroactively.
+					stages[stage_id]["first_clear_rewarded"] = (
+						(not not (saved_stage.get("first_clear_rewarded", false)))
+						if saved_stage.has("first_clear_rewarded")
+						else (not not (saved_stage.get("cleared", false)))
+					)
 	# Older saves may contain a 1-2 ... 1-10 selection. Keep valid selections
 	# while falling back safely for saves that never stored one.
 	current_selected_stage_id = normalize_stage_id(str(data.get("current_selected_stage_id", SINGLE_STAGE_ID)))
@@ -2310,6 +2669,18 @@ func activate_character_profile(character_id: String) -> bool:
 		return false
 	var shared_gold := player_gold
 	var shared_gems := player_gems
+	# Camera mode is a global play preference, not character state. Keep the
+	# current title/settings selection when loading a profile so entering a
+	# character cannot silently switch the battle camera back to an old value.
+	var camera_settings := {
+		"camera_view_mode": camera_view_mode,
+		"camera_elevation_degrees": camera_elevation_degrees,
+		"camera_azimuth_degrees": camera_azimuth_degrees,
+		"camera_distance": camera_distance,
+		"camera_shoulder_elevation_degrees": camera_shoulder_elevation_degrees,
+		"camera_shoulder_azimuth_degrees": camera_shoulder_azimuth_degrees,
+		"camera_shoulder_distance": camera_shoulder_distance,
+	}
 	if not active_character_id.is_empty() and active_character_id != character_id:
 		_commit_active_profile()
 	var profile: Dictionary = character_profiles[character_id]
@@ -2319,6 +2690,15 @@ func activate_character_profile(character_id: String) -> bool:
 	var saved_skill_loadout: Variant = state.get("skill_loadout", {})
 	var saved_loadout: Dictionary = saved_skill_loadout if saved_skill_loadout is Dictionary else {}
 	_apply_runtime_state(state.duplicate(true))
+	camera_view_mode = str(camera_settings["camera_view_mode"])
+	if camera_view_mode != "shoulder":
+		camera_view_mode = "quarter"
+	camera_elevation_degrees = float(camera_settings["camera_elevation_degrees"])
+	camera_azimuth_degrees = float(camera_settings["camera_azimuth_degrees"])
+	camera_distance = float(camera_settings["camera_distance"])
+	camera_shoulder_elevation_degrees = float(camera_settings["camera_shoulder_elevation_degrees"])
+	camera_shoulder_azimuth_degrees = float(camera_settings["camera_shoulder_azimuth_degrees"])
+	camera_shoulder_distance = float(camera_settings["camera_shoulder_distance"])
 	player_gold = shared_gold
 	player_gems = shared_gems
 	var class_id := str(profile.get("class_id", FIGHTER_ID))
@@ -2721,7 +3101,7 @@ func has_save_data() -> bool:
 func reset_save() -> bool:
 	player_level = 1
 	player_current_xp = 0
-	player_xp_to_next = 10
+	player_xp_to_next = get_survival_xp_to_next_level(player_level)
 	player_gold = 1500
 	player_gems = 100
 	play_coins = PLAY_COIN_CAP
@@ -2744,6 +3124,7 @@ func reset_save() -> bool:
 	move_speed_mult = 1.0
 	max_hp_bonus = 0.0
 	survival_bonuses.clear()
+	_intro_xp_magnet_range = 0.0
 	survival_card_counts.clear()
 	survival_kills = 0
 	xp_magnet_range_changed.emit(0.0)
@@ -2774,6 +3155,7 @@ func reset_save() -> bool:
 		quest["claimed"] = false
 	for stage_id in stages:
 		stages[stage_id]["cleared"] = false
+		stages[stage_id]["first_clear_rewarded"] = false
 	current_selected_stage_id = SINGLE_STAGE_ID
 	input_mode = "auto"
 	camera_view_mode = "quarter"
@@ -2787,6 +3169,12 @@ func reset_save() -> bool:
 		"seen_character": false,
 		"seen_party": false,
 			"seen_skill": false,
+		"battle_prep": false,
+		"first_xp": false,
+		"first_shrine": false,
+		"first_card": false,
+		"first_elite": false,
+		"first_boss": false,
 		"first_battle_done": false,
 		"post_battle_pending": false
 	}

@@ -20,7 +20,7 @@ func _check(condition: bool, message: String) -> bool:
 func _find_button(parent: Node, caption: String) -> Button:
 	for child in parent.find_children("*", "Button", true, false):
 		var button := child as Button
-		if button.is_visible_in_tree() and caption in [button.text, button.accessibility_name, button.tooltip_text]:
+		if button.is_visible_in_tree() and (caption in [button.text, button.accessibility_name, button.tooltip_text] or caption in button.text):
 			return button
 	_check(false, "visible button missing: " + caption)
 	return null
@@ -90,6 +90,10 @@ func _run() -> void:
 		print("TITLE ENTRY COMPLETE: ", failures)
 		quit(0 if failures == 0 else 1)
 		return
+	var shoulder_radio := _find_button(title, "숄더뷰")
+	if shoulder_radio != null:
+		await _tap(shoulder_radio)
+		_check(data.camera_view_mode == "shoulder", "shoulder camera mode was not selected before battle entry")
 	await _tap(_find_button(title, "환경 설정"))
 	var settings := title.get_node("SettingsUI")
 	_check(settings.visible, "title settings tap did not work")
@@ -125,9 +129,22 @@ func _run() -> void:
 
 
 func _check_title_entry(title: Node) -> void:
+	var data := root.get_node("GameData")
+	var quarter_radio := _find_button(title, "쿼터뷰")
+	var shoulder_radio := _find_button(title, "숄더뷰")
+	_check(quarter_radio != null and shoulder_radio != null, "title camera mode radio buttons are missing")
+	if shoulder_radio != null and quarter_radio != null:
+		await _tap(shoulder_radio)
+		_check(data.camera_view_mode == "shoulder", "shoulder camera radio did not update the saved mode")
+		_check(not transition.is_transitioning and current_scene == title, "camera radio tap started a scene transition")
+		await _tap(quarter_radio)
+		_check(data.camera_view_mode == "quarter", "quarter camera radio did not update the saved mode")
+		_check(not transition.is_transitioning and current_scene == title, "camera radio tap started a scene transition")
 	var guest := _find_button(title, "게임 시작")
 	if guest == null:
 		return
+	if quarter_radio != null:
+		_check(quarter_radio.get_global_rect().position.y >= guest.get_global_rect().end.y, "camera mode radio buttons are not below the game-start button")
 	if "--native-touch" in OS.get_cmdline_user_args():
 		Input.emulate_mouse_from_touch = false
 	var point := _center(guest)
@@ -166,6 +183,10 @@ func _check_title_resizing(title: Node) -> void:
 
 func _check_battle() -> void:
 	var stage := current_scene
+	var camera := stage.get_node_or_null("Player/CameraPivot/SpringArm3D/Camera3D") as Camera3D
+	if camera != null:
+		_check(camera.get_view_mode() == "shoulder", "title shoulder selection was not applied to the battle camera")
+		_check(bool(camera.get("back_view_enabled")) and not bool(camera.get("quarter_view_enabled")), "battle camera rig is not shoulder view")
 	var cards := stage.get_node("LevelUpPanel")
 	if not _check(cards.has_method("show_upgrades"), "start card panel failed to load"):
 		return

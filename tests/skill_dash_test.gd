@@ -141,10 +141,19 @@ func _run() -> void:
 	manager.ultimate_charge = float(manager.call("get_ultimate_charge_max"))
 	manager.cooldowns["r"] = 0.0
 	var test_enemies: Array[Node3D] = []
-	# R no longer requires a minimum nearby-enemy count; a full gauge fires it.
+	# A full gauge makes R ready for manual use, but automatic use waits for a
+	# high-value condition such as a boss or a dense pack.
 	_check((not not (manager.call("is_ultimate_ready"))), "R ready on full gauge without nearby enemies")
 	var ultimate_status: Dictionary = manager.call("get_ultimate_status")
 	_check((not not (ultimate_status.get("ready", false))), "R HUD ready on full gauge without nearby enemies")
+	_check(not (not not (ultimate_status.get("auto_cast_ready", true))), "R auto gate holds without a useful condition")
+	_check(not manager.try_cast("r", target, true), "R auto cast waits for a useful condition")
+	target.add_to_group("boss")
+	target.global_position = Vector3(0.0, 0.0, -4.0)
+	manager._enemy_snapshot.clear()
+	manager._enemy_snapshot.append(target)
+	manager.ultimate_charge = float(manager.call("get_ultimate_charge_max"))
+	manager.cooldowns["r"] = 0.0
 
 	var effect_times: Array[int] = []
 	var spawned_effects: Array[Node] = []
