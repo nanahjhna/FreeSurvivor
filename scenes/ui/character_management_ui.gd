@@ -386,7 +386,8 @@ func _refresh_ui() -> void:
 	var character: Dictionary = GameData.characters[selected_char_id]
 	var stats := GameData.get_character_stat_manager(selected_char_id)
 	var current_level := GameData.get_character_total_level(selected_char_id)
-	var character_name := str(character.get("name", character.get("role", "")))
+	var registered_character := CharacterRegistry.get_by_id(selected_char_id)
+	var character_name := registered_character.display_name if registered_character != null and not registered_character.display_name.is_empty() else str(character.get("name", character.get("role", "")))
 	name_label.text = UiStyle.character_identity_text(character_name, current_level)
 	title_label.text = ""
 	icon_label.text = character.get("icon", "⚔️")

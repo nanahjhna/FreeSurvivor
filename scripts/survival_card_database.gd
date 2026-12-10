@@ -128,13 +128,14 @@ static func get_recommendation(card: Dictionary, class_id: String) -> Dictionary
 	var card_id := str(card.get("id", ""))
 	var character := CharacterRegistry.get_by_id(class_id)
 	var is_melee := class_id == "fighter" or (character != null and character.role == "근접 전투가")
+	var character_name := character.display_name if character != null and not character.display_name.is_empty() else "근접 영웅"
 	if is_melee:
 		if card_id in ["013", "018", "081", "082", "083", "085", "086", "089", "090"]:
 			return {"score": 1, "reason": "원거리 중심"}
 		if stat in ["physical_damage", "attack_speed", "extra_attack", "crit_chance", "crit_damage", "lifesteal", "skill_damage", "cooldown", "area_damage", "kill_explosion"]:
-			return {"score": 5, "reason": "무도가 핵심 전투 강화"}
+			return {"score": 5, "reason": "%s 핵심 전투 강화" % character_name}
 		if stat in ["magic_damage", "fire_damage", "lightning_proc", "chain_lightning", "magic_reduction"]:
-			return {"score": 2, "reason": "무도가와 시너지가 낮음"}
+			return {"score": 2, "reason": "%s와 시너지가 낮음" % character_name}
 		if stat in ["max_hp_percent", "hp_regen", "kill_heal", "damage_reduction", "low_hp_reduction", "last_stand", "revive", "xp_magnet_range", "potion_magnet_range"]:
 			return {"score": 4, "reason": "생존·수집에 유용"}
 		if stat in ["xp", "instant_xp", "boss_xp", "gold", "move_speed", "dodge", "attack_range", "rare_weight"]:

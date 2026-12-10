@@ -59,6 +59,11 @@ extends Resource
 @export var spread_radians: float = 0.0
 @export var projectile_pierce: int = 1
 @export_range(0.25, 3.0, 0.05) var wave_width_multiplier: float = 1.0
+## Character-specific forgiveness for directional hitboxes. Visual scale stays
+## independent so a narrow-looking projectile can still have a fair contact
+## margin without changing unrelated characters.
+@export_range(0.5, 3.0, 0.05) var hitbox_width_multiplier: float = 1.0
+@export_range(0.5, 2.0, 0.05) var hitbox_range_multiplier: float = 1.0
 @export_range(0.0, 20.0, 0.1) var knockback_distance: float = 0.0
 @export_range(0.0, 2.0, 0.01) var knockback_duration: float = 0.0
 ## Minimum nearby enemies required before auto battle considers an area skill.
@@ -121,6 +126,8 @@ func to_game_dictionary() -> Dictionary:
 		"spread_radians": spread_radians,
 		"projectile_pierce": projectile_pierce,
 		"wave_width_multiplier": wave_width_multiplier,
+		"hitbox_width_multiplier": hitbox_width_multiplier,
+		"hitbox_range_multiplier": hitbox_range_multiplier,
 		"knockback_distance": knockback_distance,
 		"knockback_duration": knockback_duration,
 		"auto_min_targets": auto_min_targets,

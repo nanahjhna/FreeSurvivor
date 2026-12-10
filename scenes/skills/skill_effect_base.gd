@@ -12,13 +12,27 @@ var _motion_style := ""
 var _footprint: DAMAGE_FOOTPRINT
 
 
+var _border_style := ""
+var _border_color := Color.WHITE
+var _augment_count := 0
+
+func configure_footprint(definition: Dictionary) -> void:
+	_border_style = str(definition.get("motion_vfx", ""))
+	_border_color = Color.from_string(str(definition.get("visual_color", "")), Color.WHITE)
+	if _border_style.is_empty():
+		var sword := str(definition.get("effect_visual", ""))
+		if IMPACT_VISUAL.COLORS.has(sword):
+			_border_style = "ground_impact" if definition.get("cast_pattern", "") == "ground_impact" else sword
+			_border_color = Color("#ffbc54")
+	_augment_count = int(definition.get("augment_count", 0))
+
 func project_damage_footprint(shape: Shape3D, pose: Transform3D, ground_y: float) -> void:
-	if _motion_style.is_empty():
+	if _border_style.is_empty():
 		return
 	if _footprint == null:
 		_footprint = DAMAGE_FOOTPRINT.new()
 		_footprint.name = "DamageFootprint"
-		_footprint.configure(_motion_style, _motion_hit_color)
+		_footprint.configure(_border_style, _border_color, _augment_count)
 		add_child(_footprint)
 	_footprint.project_shape(shape, pose, ground_y)
 

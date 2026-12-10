@@ -57,7 +57,7 @@ var revive_used: bool = false
 # References
 @onready var visual_root: Node3D = $VisualRoot
 @onready var character_model_root: Node3D = $VisualRoot/CharacterModelRoot
-@onready var slash_effect: Node3D = $VisualRoot/SlashEffect
+const BASIC_FOOTPRINT := preload("res://scenes/skills/damage_footprint.gd")
 const PlayerCamera = preload("res://scenes/player/player_camera.gd")
 const MovingAttackLegs = preload("res://scenes/player/moving_attack_legs.gd")
 @onready var camera_node: PlayerCamera = $CameraPivot/SpringArm3D/Camera3D
@@ -149,8 +149,6 @@ func _ready():
 	emit_signal("hp_changed", current_hp, max_hp)
 	emit_signal("shield_changed", get_total_shield(), 0.0)
 	emit_signal("exp_changed", current_xp, xp_to_next_level)
-	if slash_effect:
-		slash_effect.visible = false
 
 func _physics_process(delta: float):
 	if preview_only or is_dead:
@@ -596,20 +594,20 @@ func _make_head_hp_mesh(color: Color) -> MeshInstance3D:
 	return mesh_instance
 
 func _update_head_hp_bar(current: float, maximum: float) -> void:
+	set_head_hp_bar_state(current, maximum, Color(0.15, 0.85, 0.25, 1.0))
+
+func set_head_hp_bar_state(current: float, total_capacity: float, fill_color: Color) -> void:
 	if _head_hp_fill == null or _head_hp_background == null:
 		return
-	var ratio := clampf(current / maximum, 0.0, 1.0) if maximum > 0.0 else 0.0
+	var safe_current := current if is_finite(current) else 0.0
+	var safe_capacity := total_capacity if is_finite(total_capacity) else 0.0
+	var ratio := clampf(safe_current / safe_capacity, 0.0, 1.0) if safe_capacity > 0.0 else 0.0
 	var gauge := _head_hp_fill.mesh as QuadMesh
 	var width := HEAD_HP_BAR_WIDTH * ratio
 	gauge.size.x = maxf(0.001, width)
 	gauge.center_offset.x = (width - HEAD_HP_BAR_WIDTH) * 0.5
 	if _head_hp_fill_material != null:
-		if ratio <= 0.3:
-			_head_hp_fill_material.albedo_color = Color(0.9, 0.12, 0.12, 1.0)
-		elif ratio <= 0.6:
-			_head_hp_fill_material.albedo_color = Color(0.95, 0.8, 0.1, 1.0)
-		else:
-			_head_hp_fill_material.albedo_color = Color(0.15, 0.85, 0.25, 1.0)
+		_head_hp_fill_material.albedo_color = fill_color
 	_head_hp_background.visible = _head_hp_bar_enabled
 	_head_hp_fill.visible = _head_hp_bar_enabled and ratio > 0.0
 
@@ -703,14 +701,15 @@ func _release_basic_attack(dir_to_target: Vector3, target: Node3D) -> void:
 	await get_tree().create_timer(0.22).timeout
 	if is_dead:
 		return
-	if not is_instance_valid(target) or (not not (target.get("is_dead"))):
-		if not _has_ranged_weapon:
-			_show_slash_effect()
+	var reach := attack_range * (1.0 + GameData.get_survival_bonus("attack_range"))
+	if not _has_ranged_weapon:
+		_show_basic_attack_footprint(reach)
+	if not is_instance_valid(target) or bool(target.get("is_dead")):
+		return
+	if global_position.distance_to(target.global_position) >= reach:
 		return
 	if _has_ranged_weapon:
 		_spawn_ranged_attack_visual(target, dir_to_target)
-	else:
-		_show_slash_effect()
 	if randf() * 100.0 >= stat_manager.hit_rate():
 		return
 	var is_critical := randf() * 100.0 < minf(80.0, stat_manager.crit_rate() + GameData.get_survival_bonus("crit_chance") * 100.0)
@@ -779,13 +778,22 @@ func _apply_card_hit_effects(monster: BaseMonster, damage: float) -> float:
 			monster.apply_card_status(status, float(card_hit_bonuses[status]))
 	return damage
 
-func _show_slash_effect():
-	if slash_effect:
-		slash_effect.visible = true
-		slash_effect.scale = Vector3(0.5, 0.5, 0.5)
-		var tween = create_tween()
-		tween.tween_property(slash_effect, "scale", Vector3(1.3, 1.3, 1.3), 0.15)
-		tween.tween_callback(func(): slash_effect.visible = false)
+func _show_basic_attack_footprint(reach: float) -> void:
+	var world := get_tree().current_scene
+	if world == null or reach <= 0.0:
+		return
+	var footprint := BASIC_FOOTPRINT.new()
+	footprint.name = "BasicAttackFootprint"
+	var tint := Color("#58e7b7") if current_appearance == "char02" else Color("#ffc45c")
+	footprint.configure("basic_attack", tint)
+	world.add_child(footprint)
+	var shape := SphereShape3D.new()
+	shape.radius = reach
+	footprint.project_shape(shape, Transform3D(Basis.IDENTITY, global_position), global_position.y)
+	var tween := footprint.create_tween()
+	tween.tween_interval(0.30)
+	tween.tween_callback(footprint.queue_free)
+
 
 func gain_xp(amount: int):
 	if is_dead:

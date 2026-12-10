@@ -45,17 +45,16 @@ const CHAR01_WARRIOR_STATS_VERSION := 2
 const CHAR01_WARRIOR_BASE := {"STR": 9, "AGI": 6, "VIT": 9, "INT": 2, "DEX": 4, "LUK": 4}
 const CHAR01_WARRIOR_COMBAT := {"base_hp": 165.0, "base_atk": 29.0, "base_def": 15.0, "base_spd": 7.0}
 const CHAR01_LEGACY_BASE := {"STR": 4, "AGI": 8, "VIT": 4, "INT": 3, "DEX": 9, "LUK": 5}
-const DEFAULT_CHARACTER_NAMES := {"fighter": "무도가", "fighter_2d": "화염권객", "char01": "마리아", "char02": "무도가"}
-const CHARACTER_XP_CURVE_VERSION := 2
-const HERO_BATTLE_XP_CAP_RATIO := 0.5
+const DEFAULT_CHARACTER_NAMES := {"fighter": "무도가", "fighter_2d": "화염권객", "char01": "마리아", "char02": "레이나"}
+const CHARACTER_XP_CURVE_VERSION := 3
+const HERO_BATTLE_XP_OVERFLOW_RATE := 0.20
 const SURVIVAL_XP_THRESHOLDS: Array[int] = [8, 11, 15, 20, 26, 34, 44, 57, 73, 92]
 const HERO_BATTLE_XP_CAP_RATIO_START := 1.20
-const HERO_BATTLE_XP_CAP_RATIO_END := 0.50
+const HERO_BATTLE_XP_CAP_RATIO_END := 1.80
 const STAGE_FIRST_CLEAR_XP: Array[int] = [120, 260, 450, 650, 850, 1050, 1300, 1550, 1850, 2200]
-const STAGE_REPEAT_CLEAR_XP_RATIO := 0.25
+const STAGE_REPEAT_CLEAR_XP_RATIO := 0.50
 const EXPERIENCE_PURCHASE_CONFIG := {
-	"base_xp_to_next": 300,
-	"xp_growth_rate": 1.2
+	"base_xp_to_next": 300
 }
 const HERO_LEVEL_PURCHASE_BASE_GOLD := 800
 const HERO_LEVEL_PURCHASE_GOLD_PER_LEVEL := 200
@@ -91,8 +90,8 @@ var run_hero_stats_before: Dictionary = {}
 var run_hero_skills_before: Dictionary = {}
 var player_current_xp: int = 0
 var player_xp_to_next: int = SURVIVAL_XP_THRESHOLDS[0]
-var player_gold: int = 1500
-var player_gems: int = 100
+var player_gold: int = 3000
+var player_gems: int = 300
 var play_coins: int = PLAY_COIN_CAP
 var play_coin_last_regen_at: int = 0
 var rewarded_ad_day_key: String = ""
@@ -250,35 +249,34 @@ var stages: Dictionary = {
 		"boss_id": "boss01",
 		"boss_xp_value": 18,
 		"director": {
-			"intro_spawn_time": 6.0,
+			"intro_spawn_time": 0.0,
 			"intro_spawn_distance": 14.0,
 			"intro_spawn_arc_width_degrees": 0.0,
-			"first_elite_time": 120.0,
-			"elite_min_player_level": 5,
-			"elite_interval": 45.0,
+			"first_elite_time": 45.0,
+			"elite_min_player_level": 1,
+			"elite_interval": 35.0,
 			"boss_warning_lead_seconds": 15.0,
 			"boss_freeze_lead_seconds": 8.0,
 			"post_boss_relief_seconds": 20.0,
 			"acts": [
-				{"until": 6.0, "spawn_enabled": false},
-				{"until": 45.0, "spawn_enabled": true, "interval_start": 1.50, "interval_end": 1.50, "burst_size_start": 1, "burst_size_end": 1, "max_active": 8, "ranged_start": 0.0, "ranged_end": 0.0, "arc_width_degrees": 90.0, "min_distance": 14.0, "max_distance": 22.0},
-				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.30, "interval_end": 1.10, "burst_size_start": 1, "burst_size_end": 1, "max_active": 12, "ranged_start": 0.0, "ranged_end": 0.12, "arc_width_degrees": 180.0, "min_distance": 14.0, "max_distance": 24.0},
-				{"until": 150.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.95, "burst_size_start": 1, "burst_size_end": 2, "max_active": 16, "ranged_start": 0.12, "ranged_end": 0.18, "arc_width_degrees": 270.0, "min_distance": 14.0, "max_distance": 25.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.95, "burst_size_start": 2, "burst_size_end": 2, "max_active": 18, "ranged_start": 0.18, "ranged_end": 0.18, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0},
-				{"spawn_enabled": true, "interval_start": 0.90, "interval_end": 0.90, "burst_size_start": 2, "burst_size_end": 2, "max_active": 22, "ranged_start": 0.18, "ranged_end": 0.18, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0}
+				{"until": 30.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 1.00, "burst_size_start": 2, "burst_size_end": 2, "max_active": 14, "ranged_start": 0.0, "ranged_end": 0.0, "arc_width_degrees": 180.0, "min_distance": 12.0, "max_distance": 20.0},
+				{"until": 75.0, "spawn_enabled": true, "interval_start": 1.00, "interval_end": 0.82, "burst_size_start": 2, "burst_size_end": 3, "max_active": 20, "ranged_start": 0.08, "ranged_end": 0.16, "arc_width_degrees": 270.0, "min_distance": 12.0, "max_distance": 23.0},
+				{"until": 150.0, "spawn_enabled": true, "interval_start": 0.82, "interval_end": 0.68, "burst_size_start": 3, "burst_size_end": 3, "max_active": 26, "ranged_start": 0.16, "ranged_end": 0.22, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 25.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.68, "interval_end": 0.62, "burst_size_start": 3, "burst_size_end": 4, "max_active": 30, "ranged_start": 0.22, "ranged_end": 0.24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0},
+				{"spawn_enabled": true, "interval_start": 0.62, "interval_end": 0.62, "burst_size_start": 4, "burst_size_end": 4, "max_active": 34, "ranged_start": 0.24, "ranged_end": 0.24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0}
 			]
 		},
-		"pressure_warmup_seconds": 60.0,
-		"pressure_ramp_seconds": 240.0,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 180.0,
 		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 0.80,
+		"enemy_hp_start_multiplier": 1.00,
 		"enemy_hp_multiplier": 1.30,
-		"enemy_attack_start_multiplier": 0.65,
+		"enemy_attack_start_multiplier": 0.90,
 		"enemy_attack_multiplier": 1.00,
 		"enemy_speed_multiplier": 1.00,
-		"spawn_warmup_seconds": 60.0,
-		"spawn_interval_start": 1.50,
-		"spawn_interval_min": 0.90,
+		"spawn_warmup_seconds": 0.0,
+		"spawn_interval_start": 1.10,
+		"spawn_interval_min": 0.62,
 		"spawn_ramp_seconds": 240.0,
 		"burst_size": 1,
 		"burst_size_max": 3,
@@ -311,31 +309,31 @@ var stages: Dictionary = {
 		"boss_id": "infected_boss",
 		"boss_xp_value": 21,
 		"director": {
-			"first_elite_time": 90.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"first_elite_time": 60.0, "elite_min_player_level": 1, "elite_interval": 40.0,
 			"ranged_start_time": 45.0, "ranged_chance": 0.15,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
-				{"until": 20.0, "spawn_enabled": false},
-				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.40, "interval_end": 1.10, "burst_size_start": 1, "burst_size_end": 1, "max_active": 22, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 24.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.85, "burst_size_start": 1, "burst_size_end": 2, "max_active": 26, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0},
-				{"spawn_enabled": true, "interval_start": 0.85, "interval_end": 0.85, "burst_size_start": 2, "burst_size_end": 2, "max_active": 28, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0}
+				{"until": 25.0, "spawn_enabled": true, "interval_start": 1.25, "interval_end": 1.10, "burst_size_start": 2, "burst_size_end": 2, "max_active": 16, "arc_width_degrees": 270.0, "min_distance": 12.0, "max_distance": 22.0},
+				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.95, "burst_size_start": 2, "burst_size_end": 2, "max_active": 22, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 24.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.78, "burst_size_start": 2, "burst_size_end": 3, "max_active": 28, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0},
+				{"spawn_enabled": true, "interval_start": 0.78, "interval_end": 0.78, "burst_size_start": 3, "burst_size_end": 3, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0}
 			]
 		},
 		"first_boss_time": 180.0,
 		"boss_interval": 58.0,
 		"buff_shrine_count": 13,
 		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 60.0,
-		"pressure_ramp_seconds": 240.0,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 210.0,
 		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 0.85,
+		"enemy_hp_start_multiplier": 1.05,
 		"enemy_hp_multiplier": 1.45,
-		"enemy_attack_start_multiplier": 0.70,
+		"enemy_attack_start_multiplier": 0.95,
 		"enemy_attack_multiplier": 1.10,
 		"enemy_speed_multiplier": 1.02,
-		"spawn_warmup_seconds": 30.0,
-		"spawn_interval_start": 1.40,
-		"spawn_interval_min": 0.85,
+		"spawn_warmup_seconds": 0.0,
+		"spawn_interval_start": 1.25,
+		"spawn_interval_min": 0.78,
 		"spawn_ramp_seconds": 240.0,
 		"burst_size": 1,
 		"burst_size_max": 3,
@@ -361,31 +359,31 @@ var stages: Dictionary = {
 		"boss_id": "infected_boss",
 		"boss_xp_value": 24,
 		"director": {
-			"first_elite_time": 90.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"first_elite_time": 55.0, "elite_min_player_level": 1, "elite_interval": 38.0,
 			"ranged_start_time": 45.0, "ranged_chance": 0.15,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
-				{"until": 20.0, "spawn_enabled": false},
-				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.30, "interval_end": 1.00, "burst_size_start": 1, "burst_size_end": 1, "max_active": 24, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 25.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 1.00, "interval_end": 0.80, "burst_size_start": 1, "burst_size_end": 2, "max_active": 28, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 27.0},
-				{"spawn_enabled": true, "interval_start": 0.80, "interval_end": 0.80, "burst_size_start": 2, "burst_size_end": 2, "max_active": 30, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 27.0}
+				{"until": 20.0, "spawn_enabled": true, "interval_start": 1.15, "interval_end": 1.00, "burst_size_start": 2, "burst_size_end": 2, "max_active": 18, "arc_width_degrees": 270.0, "min_distance": 12.0, "max_distance": 23.0},
+				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.00, "interval_end": 0.86, "burst_size_start": 2, "burst_size_end": 3, "max_active": 24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 25.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.86, "interval_end": 0.72, "burst_size_start": 3, "burst_size_end": 3, "max_active": 30, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 27.0},
+				{"spawn_enabled": true, "interval_start": 0.72, "interval_end": 0.72, "burst_size_start": 3, "burst_size_end": 3, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 27.0}
 			]
 		},
 		"first_boss_time": 180.0,
 		"boss_interval": 56.0,
 		"buff_shrine_count": 12,
 		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 60.0,
-		"pressure_ramp_seconds": 240.0,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 205.0,
 		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 0.95,
+		"enemy_hp_start_multiplier": 1.10,
 		"enemy_hp_multiplier": 1.65,
-		"enemy_attack_start_multiplier": 0.80,
+		"enemy_attack_start_multiplier": 1.00,
 		"enemy_attack_multiplier": 1.20,
 		"enemy_speed_multiplier": 1.04,
-		"spawn_warmup_seconds": 20.0,
-		"spawn_interval_start": 1.30,
-		"spawn_interval_min": 0.80,
+		"spawn_warmup_seconds": 0.0,
+		"spawn_interval_start": 1.15,
+		"spawn_interval_min": 0.72,
 		"spawn_ramp_seconds": 240.0,
 		"burst_size": 1,
 		"burst_size_max": 4,
@@ -411,31 +409,31 @@ var stages: Dictionary = {
 		"boss_id": "boss01",
 		"boss_xp_value": 27,
 		"director": {
-			"first_elite_time": 90.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"first_elite_time": 50.0, "elite_min_player_level": 1, "elite_interval": 36.0,
 			"ranged_start_time": 45.0, "ranged_chance": 0.15,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
-				{"until": 20.0, "spawn_enabled": false},
-				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.20, "interval_end": 0.95, "burst_size_start": 2, "burst_size_end": 2, "max_active": 26, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 26.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.75, "burst_size_start": 2, "burst_size_end": 2, "max_active": 30, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 28.0},
-				{"spawn_enabled": true, "interval_start": 0.75, "interval_end": 0.75, "burst_size_start": 2, "burst_size_end": 2, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 28.0}
+				{"until": 15.0, "spawn_enabled": true, "interval_start": 1.05, "interval_end": 0.92, "burst_size_start": 2, "burst_size_end": 3, "max_active": 20, "arc_width_degrees": 300.0, "min_distance": 12.0, "max_distance": 24.0},
+				{"until": 90.0, "spawn_enabled": true, "interval_start": 0.92, "interval_end": 0.78, "burst_size_start": 3, "burst_size_end": 3, "max_active": 26, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.78, "interval_end": 0.66, "burst_size_start": 3, "burst_size_end": 4, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 28.0},
+				{"spawn_enabled": true, "interval_start": 0.66, "interval_end": 0.66, "burst_size_start": 4, "burst_size_end": 4, "max_active": 36, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 28.0}
 			]
 		},
 		"first_boss_time": 180.0,
 		"boss_interval": 54.0,
 		"buff_shrine_count": 11,
 		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 60.0,
-		"pressure_ramp_seconds": 240.0,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 200.0,
 		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 1.05,
+		"enemy_hp_start_multiplier": 1.15,
 		"enemy_hp_multiplier": 1.85,
-		"enemy_attack_start_multiplier": 0.90,
+		"enemy_attack_start_multiplier": 1.05,
 		"enemy_attack_multiplier": 1.30,
 		"enemy_speed_multiplier": 1.06,
-		"spawn_warmup_seconds": 20.0,
-		"spawn_interval_start": 1.20,
-		"spawn_interval_min": 0.75,
+		"spawn_warmup_seconds": 0.0,
+		"spawn_interval_start": 1.05,
+		"spawn_interval_min": 0.66,
 		"spawn_ramp_seconds": 240.0,
 		"burst_size": 2,
 		"burst_size_max": 4,
@@ -461,31 +459,31 @@ var stages: Dictionary = {
 		"boss_id": "boss01",
 		"boss_xp_value": 30,
 		"director": {
-			"first_elite_time": 75.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"first_elite_time": 45.0, "elite_min_player_level": 1, "elite_interval": 34.0,
 			"ranged_start_time": 0.0, "ranged_chance": 0.15,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
-				{"until": 10.0, "spawn_enabled": false},
-				{"until": 75.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.90, "burst_size_start": 2, "burst_size_end": 2, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 27.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.90, "interval_end": 0.70, "burst_size_start": 2, "burst_size_end": 3, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 29.0},
-				{"spawn_enabled": true, "interval_start": 0.70, "interval_end": 0.70, "burst_size_start": 3, "burst_size_end": 3, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 29.0}
+				{"until": 10.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.84, "burst_size_start": 3, "burst_size_end": 3, "max_active": 24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 25.0},
+				{"until": 75.0, "spawn_enabled": true, "interval_start": 0.84, "interval_end": 0.72, "burst_size_start": 3, "burst_size_end": 4, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 28.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.72, "interval_end": 0.58, "burst_size_start": 4, "burst_size_end": 4, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 30.0},
+				{"spawn_enabled": true, "interval_start": 0.58, "interval_end": 0.58, "burst_size_start": 4, "burst_size_end": 4, "max_active": 40, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 30.0}
 			]
 		},
 		"first_boss_time": 180.0,
 		"boss_interval": 52.0,
 		"buff_shrine_count": 10,
 		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 60.0,
-		"pressure_ramp_seconds": 240.0,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 190.0,
 		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 1.15,
+		"enemy_hp_start_multiplier": 1.20,
 		"enemy_hp_multiplier": 2.10,
-		"enemy_attack_start_multiplier": 1.00,
+		"enemy_attack_start_multiplier": 1.10,
 		"enemy_attack_multiplier": 1.45,
 		"enemy_speed_multiplier": 1.08,
-		"spawn_warmup_seconds": 10.0,
-		"spawn_interval_start": 1.10,
-		"spawn_interval_min": 0.70,
+		"spawn_warmup_seconds": 0.0,
+		"spawn_interval_start": 0.95,
+		"spawn_interval_min": 0.58,
 		"spawn_ramp_seconds": 240.0,
 		"burst_size": 2,
 		"burst_size_max": 5,
@@ -511,31 +509,31 @@ var stages: Dictionary = {
 		"boss_id": "boss01",
 		"boss_xp_value": 34,
 		"director": {
-			"first_elite_time": 75.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"first_elite_time": 40.0, "elite_min_player_level": 1, "elite_interval": 32.0,
 			"ranged_start_time": 0.0, "ranged_chance": 0.15,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
-				{"until": 10.0, "spawn_enabled": false},
-				{"until": 75.0, "spawn_enabled": true, "interval_start": 1.00, "interval_end": 0.85, "burst_size_start": 2, "burst_size_end": 2, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 28.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.85, "interval_end": 0.65, "burst_size_start": 2, "burst_size_end": 3, "max_active": 36, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 30.0},
-				{"spawn_enabled": true, "interval_start": 0.65, "interval_end": 0.65, "burst_size_start": 3, "burst_size_end": 3, "max_active": 36, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 30.0}
+				{"until": 10.0, "spawn_enabled": true, "interval_start": 0.88, "interval_end": 0.78, "burst_size_start": 3, "burst_size_end": 3, "max_active": 28, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 27.0},
+				{"until": 75.0, "spawn_enabled": true, "interval_start": 0.78, "interval_end": 0.66, "burst_size_start": 3, "burst_size_end": 4, "max_active": 36, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 30.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.66, "interval_end": 0.52, "burst_size_start": 4, "burst_size_end": 5, "max_active": 42, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 32.0},
+				{"spawn_enabled": true, "interval_start": 0.52, "interval_end": 0.52, "burst_size_start": 5, "burst_size_end": 5, "max_active": 44, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 32.0}
 			]
 		},
 		"first_boss_time": 180.0,
 		"boss_interval": 50.0,
 		"buff_shrine_count": 9,
 		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 60.0,
-		"pressure_ramp_seconds": 240.0,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 180.0,
 		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 1.25,
+		"enemy_hp_start_multiplier": 1.30,
 		"enemy_hp_multiplier": 2.40,
-		"enemy_attack_start_multiplier": 1.10,
+		"enemy_attack_start_multiplier": 1.15,
 		"enemy_attack_multiplier": 1.60,
 		"enemy_speed_multiplier": 1.10,
-		"spawn_warmup_seconds": 10.0,
-		"spawn_interval_start": 1.00,
-		"spawn_interval_min": 0.65,
+		"spawn_warmup_seconds": 0.0,
+		"spawn_interval_start": 0.88,
+		"spawn_interval_min": 0.52,
 		"spawn_ramp_seconds": 240.0,
 		"burst_size": 2,
 		"burst_size_max": 5,
@@ -561,12 +559,11 @@ var stages: Dictionary = {
 		"boss_id": "boss01",
 		"boss_xp_value": 37,
 		"director": {
-			"first_elite_time": 75.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"first_elite_time": 35.0, "elite_min_player_level": 1, "elite_interval": 30.0,
 			"ranged_start_time": 0.0, "ranged_chance": 0.15,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
-				{"until": 10.0, "spawn_enabled": false},
-				{"until": 75.0, "spawn_enabled": true, "interval_start": 0.70, "interval_end": 0.58, "burst_size_start": 3, "burst_size_end": 3, "max_active": 35, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 29.0},
+				{"until": 75.0, "spawn_enabled": true, "interval_start": 0.70, "interval_end": 0.58, "burst_size_start": 3, "burst_size_end": 3, "max_active": 35, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 29.0},
 				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.58, "interval_end": 0.44, "burst_size_start": 3, "burst_size_end": 4, "max_active": 37, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 31.0},
 				{"spawn_enabled": true, "interval_start": 0.44, "interval_end": 0.44, "burst_size_start": 4, "burst_size_end": 4, "max_active": 37, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 31.0}
 			]
@@ -575,7 +572,11 @@ var stages: Dictionary = {
 		"boss_interval": 48.0,
 		"buff_shrine_count": 8,
 		"ranged_spawn_chance": 0.20,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 180.0,
+		"enemy_hp_start_multiplier": 1.35,
 		"enemy_hp_multiplier": 1.70,
+		"enemy_attack_start_multiplier": 1.20,
 		"enemy_attack_multiplier": 1.36,
 		"enemy_speed_multiplier": 1.12,
 		"spawn_interval_start": 0.70,
@@ -604,7 +605,7 @@ var stages: Dictionary = {
 		"boss_id": "boss01",
 		"boss_xp_value": 41,
 		"director": {
-			"first_elite_time": 45.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"first_elite_time": 30.0, "elite_min_player_level": 1, "elite_interval": 28.0,
 			"ranged_start_time": 0.0, "ranged_chance": 0.25,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
@@ -617,7 +618,11 @@ var stages: Dictionary = {
 		"boss_interval": 46.0,
 		"buff_shrine_count": 7,
 		"ranged_spawn_chance": 0.20,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 175.0,
+		"enemy_hp_start_multiplier": 1.45,
 		"enemy_hp_multiplier": 1.90,
+		"enemy_attack_start_multiplier": 1.25,
 		"enemy_attack_multiplier": 1.45,
 		"enemy_speed_multiplier": 1.15,
 		"spawn_interval_start": 0.66,
@@ -646,7 +651,7 @@ var stages: Dictionary = {
 		"boss_id": "boss01",
 		"boss_xp_value": 44,
 		"director": {
-			"first_elite_time": 45.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"first_elite_time": 25.0, "elite_min_player_level": 1, "elite_interval": 26.0,
 			"ranged_start_time": 0.0, "ranged_chance": 0.28,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
@@ -659,7 +664,11 @@ var stages: Dictionary = {
 		"boss_interval": 44.0,
 		"buff_shrine_count": 6,
 		"ranged_spawn_chance": 0.20,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 170.0,
+		"enemy_hp_start_multiplier": 1.55,
 		"enemy_hp_multiplier": 2.10,
+		"enemy_attack_start_multiplier": 1.30,
 		"enemy_attack_multiplier": 1.55,
 		"enemy_speed_multiplier": 1.18,
 		"spawn_interval_start": 0.62,
@@ -688,7 +697,7 @@ var stages: Dictionary = {
 		"boss_id": "boss01",
 		"boss_xp_value": 48,
 		"director": {
-			"first_elite_time": 45.0, "elite_min_player_level": 1, "elite_interval": 45.0,
+			"first_elite_time": 20.0, "elite_min_player_level": 1, "elite_interval": 24.0,
 			"ranged_start_time": 0.0, "ranged_chance": 0.30,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
@@ -701,7 +710,11 @@ var stages: Dictionary = {
 		"boss_interval": 42.0,
 		"buff_shrine_count": 6,
 		"ranged_spawn_chance": 0.20,
+		"pressure_warmup_seconds": 0.0,
+		"pressure_ramp_seconds": 165.0,
+		"enemy_hp_start_multiplier": 1.65,
 		"enemy_hp_multiplier": 2.35,
+		"enemy_attack_start_multiplier": 1.40,
 		"enemy_attack_multiplier": 1.70,
 		"enemy_speed_multiplier": 1.22,
 		"spawn_interval_start": 0.58,
@@ -811,6 +824,15 @@ func get_stage_clear_experience(stage_id: String = "") -> int:
 func get_stage_repeat_clear_experience(stage_id: String = "") -> int:
 	return roundi(float(get_stage_clear_experience(stage_id)) * STAGE_REPEAT_CLEAR_XP_RATIO)
 
+func _hero_xp_for_level(level: int) -> int:
+	var steps := float(maxi(1, level) - 1)
+	return roundi(minf(1.0e12, float(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next) + 55.0 * steps + 4.0 * steps * steps))
+
+
+func _hero_xp_contribution(raw: int, threshold: int) -> int:
+	return mini(raw, threshold) + floori(float(maxi(0, raw - threshold)) * HERO_BATTLE_XP_OVERFLOW_RATE)
+
+
 func calculate_battle_experience(kills: int, time_sec: float, stage_id: String = "", successful: bool = false, first_clear: bool = false) -> Dictionary:
 	var normalized := normalize_stage_id(stage_id)
 	var stage: Dictionary = stages.get(normalized, {})
@@ -825,9 +847,9 @@ func calculate_battle_experience(kills: int, time_sec: float, stage_id: String =
 		clampf(float(stage_number - 1) / 9.0, 0.0, 1.0)
 	)
 	var cap := maxi(1, ceili(float(get_character_xp_to_next(target_id)) * cap_ratio))
-	var contribution := mini(cap, raw_contribution)
+	var contribution := _hero_xp_contribution(raw_contribution, cap)
 	if not successful:
-		contribution = floori(float(contribution) * 0.5)
+		contribution = floori(float(contribution) * 0.70)
 	var clear_bonus := 0
 	if successful:
 		clear_bonus = get_stage_clear_experience(normalized) if first_clear else get_stage_repeat_clear_experience(normalized)
@@ -1123,7 +1145,7 @@ func _migrate_character_progress() -> void:
 		character["level"] = legacy_growth + 1
 		character["growth_level"] = legacy_growth
 		character["character_xp"] = 0
-		character["character_xp_to_next"] = base_xp
+		character["character_xp_to_next"] = _hero_xp_for_level(legacy_growth + 1)
 		character["character_progress_v1"] = true
 		character["character_xp_curve_version"] = CHARACTER_XP_CURVE_VERSION
 	for profile_id in character_profiles:
@@ -1147,15 +1169,12 @@ func _migrate_character_progress() -> void:
 func _apply_character_xp_curve_migration(character: Dictionary) -> void:
 	if int(character.get("character_xp_curve_version", 0)) >= CHARACTER_XP_CURVE_VERSION:
 		return
-	var base_xp := maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next))
-	if (not not (character.get("character_progress_v1", false))):
-		var old_xp_to_next := maxi(1, int(character.get("character_xp_to_next", base_xp / 3)))
-		var old_xp := maxi(0, int(character.get("character_xp", 0)))
-		character["character_xp_to_next"] = old_xp_to_next * 3
-		character["character_xp"] = clampi(old_xp * 3, 0, character["character_xp_to_next"] - 1)
-	else:
-		character["character_xp"] = 0
-		character["character_xp_to_next"] = base_xp
+	var level := maxi(maxi(1, int(character.get("level", 1))), int(character.get("growth_level", 0)) + 1)
+	var old_requirement := maxi(1, int(character.get("character_xp_to_next", EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next)))
+	var new_requirement := _hero_xp_for_level(level)
+	var old_progress := clampf(float(character.get("character_xp", 0)) / old_requirement, 0.0, 1.0)
+	character["character_xp"] = clampi(roundi(old_progress * new_requirement), 0, new_requirement - 1)
+	character["character_xp_to_next"] = new_requirement
 	character["character_xp_curve_version"] = CHARACTER_XP_CURVE_VERSION
 	_character_xp_curve_migration_pending = true
 
@@ -1307,7 +1326,7 @@ func get_battle_contribution_experience(kills: int, time_sec: float, char_id: St
 		var time_rate := 2.0 + float(stage_number) * 0.2
 		var raw := maxi(0, maxi(0, kills) * rate + floori(maxf(0.0, time_sec) * time_rate))
 		var ratio := lerpf(HERO_BATTLE_XP_CAP_RATIO_START, HERO_BATTLE_XP_CAP_RATIO_END, clampf(float(stage_number - 1) / 9.0, 0.0, 1.0))
-		return mini(maxi(1, ceili(float(get_character_xp_to_next(target_id)) * ratio)), raw)
+		return _hero_xp_contribution(raw, maxi(1, ceili(float(get_character_xp_to_next(target_id)) * ratio)))
 	return int(calculate_battle_experience(kills, time_sec, current_selected_stage_id, true, false).get("contribution", 0))
 
 func _character_progress_snapshot(char_id: String) -> Dictionary:
@@ -1345,7 +1364,7 @@ func grant_character_experience(char_id: String, amount: int) -> Dictionary:
 		current_xp = 0
 		total_level += 1
 		level_ups += 1
-		xp_to_next = maxi(1, ceili(float(xp_to_next) * float(EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
+		xp_to_next = _hero_xp_for_level(total_level)
 		_apply_character_level_growth(char_id, character)
 	current_xp += applied
 	character["level"] = total_level
@@ -1696,7 +1715,7 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 	var stage: Dictionary = stages.get(stage_id, {})
 	var hero_id := get_leader_id()
 	# Returning or dying ends an infinite run without a clear bonus. Both use
-	# the same contribution cap and the same 50% partial-result multiplier.
+	# the same contribution threshold and the same 70% partial-result multiplier.
 	var xp_settlement := calculate_battle_experience(kills, time_sec, stage_id, false, false)
 	var hero_progress := grant_character_experience(hero_id, int(xp_settlement.get("total", 0)))
 	var hero_stats_after := _snapshot_hero_stats(hero_id)
@@ -3102,8 +3121,8 @@ func reset_save() -> bool:
 	player_level = 1
 	player_current_xp = 0
 	player_xp_to_next = get_survival_xp_to_next_level(player_level)
-	player_gold = 1500
-	player_gems = 100
+	player_gold = 3000
+	player_gems = 300
 	play_coins = PLAY_COIN_CAP
 	play_coin_last_regen_at = _now_unix()
 	rewarded_ad_day_key = _get_kst_day_key(play_coin_last_regen_at)

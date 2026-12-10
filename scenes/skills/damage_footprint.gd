@@ -3,7 +3,7 @@ extends MeshInstance3D
 
 const FOOTPRINT_SHADER := preload("res://scenes/skills/damage_footprint.gdshader")
 const MOTIFS := {"flying_kick": 0, "hurricane": 1, "crescent": 2,
-	"knee_punch": 3, "punch_combo": 4, "punch_elbow": 5}
+	"knee_punch": 3, "punch_combo": 4, "punch_elbow": 5, "sword_impact": 6, "ground_impact": 7, "sword_combo": 8, "sword_cut": 9, "sword_sweep": 10}
 static var _plane: PlaneMesh
 const GROUND_OFFSET := 0.055
 
@@ -11,7 +11,7 @@ var _material: ShaderMaterial
 var _age := 0.0
 
 
-func configure(style: String, color: Color) -> void:
+func configure(style: String, color: Color, stacks := 0) -> void:
 	top_level = true
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hide()
@@ -22,6 +22,7 @@ func configure(style: String, color: Color) -> void:
 	_material = ShaderMaterial.new()
 	_material.shader = FOOTPRINT_SHADER
 	_material.set_shader_parameter("tint", color)
+	_material.set_shader_parameter("stacks", stacks)
 	_material.set_shader_parameter("motif", int(MOTIFS.get(style, 0)))
 	_material.render_priority = 2
 	material_override = _material

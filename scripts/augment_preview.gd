@@ -155,5 +155,5 @@ static func _preview_skill_range(meta: Dictionary, bonus_stat: String, bonus_val
 		damage_bonus += bonus_value
 	elif bonus_stat == "area_damage" and str(meta.get("bonus_type", "")) == "area":
 		damage_bonus += bonus_value
-	var range_multiplier := clampf((1.0 + attack_range_bonus) * (1.0 + maxf(0.0, damage_bonus) * 0.60), 1.0, 2.5)
-	return maxf(0.1, float(meta.get("range", 8.0))) * 1.30 * range_multiplier
+	var range_multiplier := preload("res://scripts/skill_range.gd").multiplier(attack_range_bonus, damage_bonus)
+	return maxf(0.1, float(meta.get("range", 8.0))) * range_multiplier

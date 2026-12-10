@@ -22,6 +22,9 @@ var _caster: Node3D
 var _animation: AnimationPlayer
 var _clip: StringName
 var _rig: Skeleton3D
+var _tier := 0
+var _cast_direction := Vector3.ZERO
+var _first_accent_on_effect := false
 var _style: String
 var _color: Color
 var _times: PackedFloat32Array
@@ -36,7 +39,7 @@ var _trail := ImmediateMesh.new()
 
 
 static func start(caster: Node3D, model: Node3D, animation: AnimationPlayer,
-		style: String, times: PackedFloat32Array, color: Color) -> void:
+		style: String, times: PackedFloat32Array, color: Color, tier := 0, cast_direction := Vector3.ZERO, first_accent_on_effect := false) -> void:
 	if not LIMBS.has(style) or times.is_empty() or not is_instance_valid(model):
 		return
 	if not is_instance_valid(animation) or not animation.is_playing():
@@ -55,6 +58,9 @@ static func start(caster: Node3D, model: Node3D, animation: AnimationPlayer,
 	effect._clip = animation.current_animation
 	effect._rig = rigs[0] as Skeleton3D
 	effect._style = style
+	effect._tier = tier
+	effect._cast_direction = cast_direction
+	effect._first_accent_on_effect = first_accent_on_effect
 	effect._color = color
 	effect._times = times
 	var limbs: Array = LIMBS[style]
@@ -131,6 +137,14 @@ func _flash_cue(cue: int) -> void:
 	if host == null:
 		host = _caster
 	var point := _limb_point(cue)
+	var origin := _caster.global_position if _style == "hurricane" else point
+	var facing := _cast_direction
+	var finishing := cue == _times.size() - 1
+	if _style == "punch_elbow":
+		finishing = LIMBS[_style][cue] == &"lowerarm_l"
+	var duration := 0.48 / maxf(0.1, _animation.get_playing_speed())
+	if cue != 0 or not _first_accent_on_effect:
+		preload("res://scenes/skills/skill_accent.gd").play(host, origin, facing, _style, _tier, duration, finishing)
 	IMPACT_VISUAL.colored_spark(host, point, color, strength, 9 if heavy else 5)
 	if heavy and _style == "knee_punch":
 		point.y = _caster.global_position.y + 0.045

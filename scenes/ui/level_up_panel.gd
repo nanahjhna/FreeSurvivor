@@ -145,12 +145,15 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 	var color := UiStyle.category_tint(category)
 	var recommendation := SurvivalCardDatabase.get_recommendation(upgrade_data, GameData.get_leader_id())
 	var recommended := index == _top_recommendation_index()
+	card.set_meta("recommended", recommended)
 	UiStyle.apply_button(card)
 	if recommended:
-		UiStyle.skin_button(card, UiStyle.INK_SOFT.lerp(UiStyle.GOLD, 0.22), UiStyle.GOLD_BRIGHT, UiStyle.IVORY)
+		UiStyle.skin_button(card, Color("#2d281e"), UiStyle.GOLD_BRIGHT, UiStyle.IVORY)
+		card.custom_minimum_size.y = 148
 	else:
 		UiStyle.skin_button(card, UiStyle.INK_SOFT, color, UiStyle.IVORY)
-	card.tooltip_text = UiStyle.single_line_text(str(recommendation.get("reason", "")))
+	var recommendation_reason := str(recommendation.get("reason", ""))
+	card.tooltip_text = UiStyle.single_line_text(recommendation_reason)
 	var margin := UiStyle.make_margin(card, 12)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -158,6 +161,25 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 6)
 	margin.add_child(column)
+	if recommended:
+		var recommendation_banner := PanelContainer.new()
+		recommendation_banner.name = "RecommendationBanner"
+		recommendation_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		recommendation_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var banner_style := UiStyle.frame(Color("#59431c"), UiStyle.GOLD_BRIGHT, 7, 2)
+		banner_style.content_margin_left = 10
+		banner_style.content_margin_right = 10
+		banner_style.content_margin_top = 5
+		banner_style.content_margin_bottom = 5
+		recommendation_banner.add_theme_stylebox_override("panel", banner_style)
+		var banner_label := UiStyle.make_label("★ 가장 추천  ·  %s" % recommendation_reason, 16, UiStyle.GOLD_BRIGHT)
+		banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		banner_label.max_lines_visible = 2
+		banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		recommendation_banner.add_child(banner_label)
+		column.add_child(recommendation_banner)
 	var heading := HBoxContainer.new()
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heading.add_theme_constant_override("separation", 7)
@@ -181,13 +203,6 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 	var description := _card_label(copy, str(upgrade_data.get("description", "")), 18, UiStyle.MUTED)
 	description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	description.max_lines_visible = 3
-	if recommended:
-		var badge := UiStyle.status_badge("추천", UiStyle.GOLD_BRIGHT)
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var badge_label := badge.get_child(0) as Control
-		if badge_label != null:
-			badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		heading.add_child(badge)
 	var chevron := _card_label(heading, "›", 28, UiStyle.RUST)
 	chevron.autowrap_mode = TextServer.AUTOWRAP_OFF
 	chevron.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

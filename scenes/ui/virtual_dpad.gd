@@ -11,6 +11,9 @@ var _stick_radius: float = 1.0
 const TOUCH_DEADZONE := 0.08
 const LANDSCAPE_TOUCH_WIDTH := 0.31
 const LANDSCAPE_TOUCH_TOP := 0.43
+const LANDSCAPE_STICK_RADIUS_RATIO := 0.34
+const LANDSCAPE_INPUT_RESPONSE := 1.35
+const LANDSCAPE_INPUT_MAX := 0.82
 var _floating_mode: bool = false
 var _touch_bounds: Rect2 = Rect2()
 var _movement_bounds: Rect2 = Rect2()
@@ -90,7 +93,7 @@ func _relayout() -> void:
 			maxf(_touch_bounds.position.y + 16.0, _touch_bounds.end.y - bottom_margin - side)
 		)
 	_base.size = Vector2.ONE * side
-	_stick_radius = side * 0.27
+	_stick_radius = side * (LANDSCAPE_STICK_RADIUS_RATIO if _landscape_layout else 0.27)
 	_knob.size = Vector2.ONE * side * 0.40
 	_cancel_input()
 	_base.visible = _gameplay_input_enabled()
@@ -149,6 +152,10 @@ func _update_from_position(viewport_position: Vector2) -> void:
 		_move_vector = Vector2.ZERO
 	else:
 		var strength := inverse_lerp(TOUCH_DEADZONE, 1.0, minf(distance / _stick_radius, 1.0))
+		if _landscape_layout:
+			# Landscape uses a smaller thumb area, so soften short drags and keep
+			# the maximum movement speed controllable on a wide screen.
+			strength = minf(LANDSCAPE_INPUT_MAX, pow(strength, LANDSCAPE_INPUT_RESPONSE))
 		_move_vector = displacement / distance * strength
 	_update_visual()
 	_send_move()

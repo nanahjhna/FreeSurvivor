@@ -27,6 +27,10 @@ func _ready():
 	GameManager.current_state = GameManager.GameState.PLAYING
 	var player = find_child("Player", true, false)
 	if player:
+		var hints := preload("res://scenes/stages/battle_hints.gd").new()
+		hints.name = "BattleHints"
+		hints.player = player
+		add_child(hints)
 		player.is_combat_enabled = true
 		if player.has_method("set_head_hp_bar_visible"):
 			player.call("set_head_hp_bar_visible", true)

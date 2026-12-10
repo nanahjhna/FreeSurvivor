@@ -717,6 +717,21 @@ func _buy_locked_skill_slot(slot: String, _skill_id: String) -> void:
 			Callable(self, "_request_skill_slot_ad").bind(slot)
 		)
 		return
+	UiFeedback.confirm_yes_no(
+		"스킬 구매",
+		"%s 슬롯 스킬을 %d다이아로 구매하시겠습니까?" % [slot.to_upper(), GameData.CHARACTER_SKILL_SLOT_PRICE],
+		Callable(self, "_confirm_buy_locked_skill_slot").bind(slot)
+	)
+
+
+func _confirm_buy_locked_skill_slot(slot: String) -> void:
+	if selected_character_id.is_empty() or _awaiting_skill_slot_ad:
+		return
+	if GameData.player_gems < GameData.CHARACTER_SKILL_SLOT_PRICE:
+		if feedback_label:
+			feedback_label.text = "다이아가 부족합니다."
+			feedback_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+		return
 	var error_text := GameData.buy_character_skill_slot(selected_character_id, slot)
 	if not error_text.is_empty():
 		if feedback_label:

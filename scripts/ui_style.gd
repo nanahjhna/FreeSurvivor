@@ -32,9 +32,7 @@ const DEFENSE := Color("#9bd4ff")
 const RECOVERY := Color("#77e0a0")
 const UI_TEXT_SCALE := 1.3
 
-# The optional Kenney texture pack was removed from the project. Keep these
-# slots nullable so existing screen styling falls back to the code-drawn frame
-# without trying to preload deleted files.
+# Optional image slots remain disabled; the original code-drawn UI is used.
 const FANTASY_PANEL_TEXTURE: Texture2D = null
 const FANTASY_BUTTON_TEXTURE: Texture2D = null
 const FANTASY_HUD_TEXTURE: Texture2D = null
@@ -213,19 +211,12 @@ static func fantasy_texture_style(
 
 static func art_panel(edge: Color = RUST, padding: Vector2 = Vector2(13, 8), opacity: float = 1.0) -> StyleBox:
 	var face := TEXT_SURFACE_DARK
-	# Keep the surface charcoal and use the requested tone only as a thin trim.
-	# Blending the trim into the face made fallback panels look brown/olive when
-	# the optional Fantasy textures were removed.
-	if FANTASY_PANEL_TEXTURE == null:
-		var fallback := frame(Color(face.r, face.g, face.b, opacity), edge, 8, 1)
-		fallback.content_margin_left = padding.x
-		fallback.content_margin_right = padding.x
-		fallback.content_margin_top = padding.y
-		fallback.content_margin_bottom = padding.y
-		return fallback
-	var tint := face
-	tint.a = opacity
-	return fantasy_texture_style(FANTASY_PANEL_TEXTURE, tint, padding)
+	var fallback := frame(Color(face.r, face.g, face.b, opacity), edge, 8, 1)
+	fallback.content_margin_left = padding.x
+	fallback.content_margin_right = padding.x
+	fallback.content_margin_top = padding.y
+	fallback.content_margin_bottom = padding.y
+	return fallback
 
 static func hud_panel(edge: Color = STEEL_DARK, padding: Vector2 = Vector2(8, 6), opacity: float = 0.94) -> StyleBox:
 	var face := Color("#162333")
@@ -234,17 +225,14 @@ static func hud_panel(edge: Color = STEEL_DARK, padding: Vector2 = Vector2(8, 6)
 	return fantasy_texture_style(FANTASY_HUD_TEXTURE, tint, padding)
 
 static func modal_panel_style(edge: Color = RUST, padding: Vector2 = Vector2(4, 4)) -> StyleBox:
-	var face := TEXT_SURFACE_DARK
 	if FANTASY_MODAL_TEXTURE == null:
-		var fallback := frame(face, edge, 8, 1)
+		var fallback := frame(TEXT_SURFACE_DARK, edge, 8, 1)
 		fallback.content_margin_left = padding.x
 		fallback.content_margin_right = padding.x
 		fallback.content_margin_top = padding.y
 		fallback.content_margin_bottom = padding.y
 		return fallback
-	var tint := face
-	tint.a = 1.0
-	return fantasy_texture_style(FANTASY_MODAL_TEXTURE, tint, padding)
+	return fantasy_texture_style(FANTASY_MODAL_TEXTURE, Color.WHITE, padding)
 
 static func notice_board() -> PanelContainer:
 	var board := PanelContainer.new()
@@ -322,11 +310,7 @@ static func skin_button(button: Button, face: Color, edge: Color, ink: Color = C
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("disabled", disabled)
 	var focus_color := edge.lightened(0.45)
-	var focus := fantasy_texture_style(
-		FANTASY_BUTTON_TEXTURE,
-		Color(focus_color.r, focus_color.g, focus_color.b, 0.82),
-		Vector2(13, 7)
-	)
+	var focus := fantasy_texture_style(FANTASY_BUTTON_TEXTURE, Color(focus_color.r, focus_color.g, focus_color.b, 0.82), Vector2(13, 7))
 	button.add_theme_stylebox_override("focus", focus)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, ink)

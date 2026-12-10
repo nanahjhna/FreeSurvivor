@@ -152,7 +152,7 @@ theme_override_constants/separation = 10
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.95, 0.7, 1)
 theme_override_font_sizes/font_size = 29
-text = "무도가"
+text = "레이나"
 
 [node name="GradeBadge" type="Label" parent="Panel/Margin/VBox/Body/RightDetail/Content/Header/TextInfo/TopRow"]
 layout_mode = 2
@@ -164,7 +164,7 @@ text = " R • 무도가 "
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.8, 0.9, 1)
 theme_override_font_sizes/font_size = 18
-text = "권법 수련자"
+text = "폭풍의 레이나"
 
 [node name="HSep" type="HSeparator" parent="Panel/Margin/VBox/Body/RightDetail/Content"]
 layout_mode = 2

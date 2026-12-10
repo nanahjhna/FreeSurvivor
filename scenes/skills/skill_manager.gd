@@ -80,9 +80,9 @@ const AUTO_DANGER_TTD_SECONDS := 4.0
 const AUTO_PACK_TARGETS := 4
 const AUTO_ULTIMATE_PACK_TARGETS := 6
 const ENEMY_SCAN_INTERVAL := 0.10
-const BASE_SKILL_RANGE_MULTIPLIER := 1.15
+const SKILL_RANGE := preload("res://scripts/skill_range.gd")
 ## Damage augments also make the impact volume read larger in combat.
-const DAMAGE_TO_RANGE_SCALE := 0.60
+
 var _enemy_scan_timer := 0.0
 var _enemy_snapshot: Array[Node3D] = []
 var _effect_scene_cache: Dictionary = {}
@@ -308,14 +308,12 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	var aim := {
 		"target": weakref(target) if is_instance_valid(target) else null,
 		"direction": direction,
-		"update_facing": false,
 	}
-	var on_impact := _release_skill_impact.bind(ability_id, impacts, aim, damage_multiplier, directional)
+	var on_impact := _release_skill_impact.bind(ability_id, impacts, aim, damage_multiplier)
 	if player.play_skill_animation(skill_key, ability_id, impact_times, on_impact, playback_rate, facing):
-		aim["update_facing"] = directional
 		MARTIAL_VFX.start(player, player.character_model, player.model_animation_player,
 			str(meta.get("motion_vfx", "")), meta.get("motion_vfx_times", PackedFloat32Array()),
-			Color.from_string(str(meta.get("visual_color", "")), Color.WHITE))
+			Color.from_string(str(meta.get("visual_color", "")), Color.WHITE), int(definition["visual_tier"]), direction, str(meta.get("cast_type", "")) in ["wave", "flame"])
 		return
 	# Allow data-only skills or missing model clips to keep their registered effects.
 	for index in impact_times.size():
@@ -329,10 +327,26 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 func _prepare_skill_definition(skill_id: String, definition: Dictionary) -> Dictionary:
 	var prepared := definition.duplicate(true)
 	prepared["skill_id"] = skill_id
+	prepared["augment_count"] = _augment_count(definition)
+	prepared["visual_tier"] = mini(2, int(prepared["augment_count"]))
 	prepared["resolved_damage"] = _get_skill_attack_power(prepared) * GameData.get_skill_damage_multiplier(skill_id) * GameData.attack_damage_mult * _get_survival_skill_multiplier(skill_id, prepared)
 	prepared["range_multiplier"] = _get_skill_range_multiplier(prepared)
 	prepared["effect_range"] = maxf(0.1, float(prepared.get("range", 1.0))) * float(prepared["range_multiplier"])
 	return prepared
+
+
+func _augment_count(definition: Dictionary) -> int:
+	var stats := ["damage", "skill_damage", "damage_reckless"]
+	stats.append("magic_damage" if definition.get("uses_magic_power", false) else "physical_damage")
+	if definition.get("bonus_type", "") in ["fire", "area"]:
+		stats.append(str(definition["bonus_type"]) + "_damage")
+	if definition.get("cast_type", "") == "buff":
+		stats = ["damage_reduction", "magic_reduction", "low_hp_reduction", "shield_regen"]
+	var total := 0
+	for id in GameData.survival_card_counts:
+		if SurvivalCardDatabase.get_card(str(id)).get("stat", "") in stats:
+			total += int(GameData.survival_card_counts[id])
+	return total
 
 
 func _get_skill_attack_power(definition: Dictionary) -> float:
@@ -356,9 +370,7 @@ func _get_skill_range_multiplier(definition: Dictionary) -> float:
 	var cast_type := str(definition.get("cast_type", ""))
 	var is_area := cast_type in ["spin", "burst", "flame"] or str(definition.get("bonus_type", "")) == "area"
 	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if is_area else 0.0
-	var damage_range_bonus := _get_skill_damage_bonus(definition) * DAMAGE_TO_RANGE_SCALE
-	var bonus_multiplier := clampf((1.0 + attack_range_bonus) * (1.0 + damage_range_bonus), 1.0, 2.5)
-	return BASE_SKILL_RANGE_MULTIPLIER * bonus_multiplier
+	return SKILL_RANGE.multiplier(attack_range_bonus, _get_skill_damage_bonus(definition))
 
 
 func _get_skill_damage_bonus(definition: Dictionary) -> float:
@@ -376,7 +388,7 @@ func _get_skill_damage_bonus(definition: Dictionary) -> float:
 
 func _release_skill_impact(
 	index: int, skill_id: String, impacts: Array[Dictionary], aim: Dictionary,
-	damage_multiplier: float, directional: bool
+	damage_multiplier: float
 ) -> void:
 	if not is_instance_valid(player) or player.is_dead:
 		return
@@ -394,11 +406,6 @@ func _release_skill_impact(
 		if is_instance_valid(target):
 			aim["target"] = weakref(target)
 	var direction: Vector3 = aim["direction"]
-	if directional and is_instance_valid(target):
-		direction = _get_cast_direction(target)
-		aim["direction"] = direction
-		if aim["update_facing"]:
-			player.set_skill_facing_direction(direction)
 	_spawn_registered_effect(skill_id, definition, target, direction, damage_multiplier)
 
 
@@ -428,9 +435,12 @@ func _spawn_registered_effect(
 			push_warning("효과 씬은 SkillEffectBase를 상속해야 합니다: %s" % scene_path)
 			return
 		effect.damage_source = skill_id
+		effect.configure_footprint(definition)
 		effect.set_meta("resolved_damage", float(definition.get("resolved_damage", 0.0)))
 		effect.set_meta("range_multiplier", float(definition.get("range_multiplier", 1.0)))
 		effect.set_meta("effect_range", float(definition.get("effect_range", 0.0)))
+		effect.set_meta("hitbox_width_multiplier", float(definition.get("hitbox_width_multiplier", 1.0)))
+		effect.set_meta("hitbox_range_multiplier", float(definition.get("hitbox_range_multiplier", 1.0)))
 		get_tree().current_scene.add_child(effect)
 		effect.cast(player, target, direction.rotated(Vector3.UP, angle), damage_multiplier, definition)
 

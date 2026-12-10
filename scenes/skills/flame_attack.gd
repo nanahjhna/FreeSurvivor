@@ -11,12 +11,17 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 	apply_definition_visual(definition)
 	setup(caster.global_position, cast_direction, damage_multiplier)
 	if not _motion_style.is_empty():
+		if _motion_style == "crescent":
+			preload("res://scenes/skills/skill_accent.gd").play(get_parent_node_3d(), global_position,
+				direction, _motion_style, int(definition.get("visual_tier", 0)), lifetime * 0.7)
 		_footprint_ground_y = caster.global_position.y
 		project_damage_footprint(_collider.shape, _collider.global_transform, _footprint_ground_y)
 
 func setup(origin: Vector3, dir: Vector3, dmg_mult: float):
 	global_position = origin + Vector3(0, 0.8, 0)
-	direction = dir.normalized()
+	direction = dir.slide(Vector3.UP).normalized()
+	if direction.is_zero_approx():
+		direction = Vector3.FORWARD
 	var resolved_damage := float(get_meta("resolved_damage", 0.0))
 	damage = resolved_damage if resolved_damage > 0.0 else 38.0 * dmg_mult
 	look_at(global_position + direction, Vector3.UP)
@@ -32,6 +37,8 @@ func _ready():
 	var length_multiplier := effect_range / 3.5
 	var hitbox := $CollisionShape3D.shape.duplicate() as BoxShape3D
 	hitbox.size *= HITBOX_RANGE_SCALE
+	hitbox.size.x *= maxf(0.5, float(get_meta("hitbox_width_multiplier", 1.0)))
+	hitbox.size.z *= maxf(0.5, float(get_meta("hitbox_range_multiplier", 1.0)))
 	$CollisionShape3D.shape = hitbox
 	scale = Vector3(0.5 * range_multiplier, 0.5 * range_multiplier, 0.2 * length_multiplier)
 	var expanded_scale := Vector3(2.5 * range_multiplier, 1.2 * range_multiplier, 2.8 * length_multiplier)

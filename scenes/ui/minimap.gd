@@ -11,6 +11,7 @@ const ZOOM_STEP := 10.0
 var player: Node3D = null
 var portal: Node3D = null
 var _redraw_timer: float = 0.0
+var _marker_time: float = 0.0
 var compact_display := false
 @onready var zoom_label: Label = $ZoomLabel
 @onready var portal_distance_label: Label = $PortalDistance
@@ -30,6 +31,7 @@ func set_compact_display() -> void:
 	queue_redraw()
 
 func _process(delta: float):
+	_marker_time += delta
 	_redraw_timer += delta
 	if _redraw_timer < 0.15:
 		return
@@ -93,7 +95,8 @@ func _draw_battle_elements(center: Vector2, radius: float, p_pos: Vector3):
 		var definition := GameData.get_shrine_buff_definition(buff_id)
 		var color_value: Variant = definition.get("color", Color(0.55, 0.8, 1.0, 1.0))
 		var marker_color: Color = color_value if color_value is Color else Color(0.55, 0.8, 1.0, 1.0)
-		_draw_exclamation_marker(shrine_pos, marker_color)
+		var shrine_distance := player.global_position.distance_to(shrine.global_position)
+		_draw_shrine_marker(shrine_pos, marker_color, buff_id, shrine_distance)
 
 	# XP Gems (small yellow-green dots)
 	var gems = get_tree().get_nodes_in_group("xp_gems")
@@ -188,16 +191,53 @@ func _draw_diamond(pos: Vector2, s: float, col: Color):
 	])
 	draw_colored_polygon(pts, col)
 
-func _draw_exclamation_marker(pos: Vector2, marker_color: Color) -> void:
+func _draw_shrine_marker(pos: Vector2, marker_color: Color, buff_id: String, distance: float) -> void:
 	var fill := Color(marker_color.r, marker_color.g, marker_color.b, 0.96)
-	var outline := Color(0.02, 0.04, 0.08, 0.95)
+	var outline := Color(0.01, 0.02, 0.05, 0.98)
+	var inner_outline := Color(1.0, 1.0, 1.0, 0.92)
 	var icon := Color(1.0, 1.0, 1.0, 1.0)
-	draw_circle(pos, 6.5, outline)
-	draw_circle(pos, 5.2, fill)
+	var close_scale := 1.12 if distance < radar_range * 0.45 else 1.0
+	var pulse := 0.5 + 0.5 * sin(_marker_time * TAU * 1.1)
+	var ring_radius := 10.0 + pulse * 2.0
+	# A soft animated ring makes a shrine visible without hiding nearby enemies.
+	draw_arc(pos, ring_radius, 0.0, TAU, 28, Color(fill.r, fill.g, fill.b, 0.28 + pulse * 0.24), 1.6)
+	draw_circle(pos, 9.0 * close_scale, outline)
+	draw_circle(pos, 7.4 * close_scale, inner_outline)
+	draw_circle(pos, 6.5 * close_scale, fill)
+	_draw_shrine_icon(pos, buff_id, icon, close_scale)
 
-	# Draw the exclamation as primitives instead of relying on a font glyph,
-	# keeping the marker readable in compact and scaled minimap modes.
-	draw_rect(Rect2(pos + Vector2(-1.1, -3.7), Vector2(2.2, 6.0)), outline, true)
-	draw_circle(pos + Vector2(0.0, 4.1), 1.35, outline)
-	draw_rect(Rect2(pos + Vector2(-0.75, -4.0), Vector2(1.5, 5.4)), icon, true)
-	draw_circle(pos + Vector2(0.0, 3.25), 0.95, icon)
+func _draw_shrine_icon(pos: Vector2, buff_id: String, icon: Color, scale: float) -> void:
+	var s := scale
+	if buff_id == "attack":
+		# Crossed blades.
+		draw_line(pos + Vector2(-3.3, -3.8) * s, pos + Vector2(3.2, 3.6) * s, icon, 1.8 * s, true)
+		draw_line(pos + Vector2(3.3, -3.8) * s, pos + Vector2(-3.2, 3.6) * s, icon, 1.8 * s, true)
+		draw_line(pos + Vector2(-4.2, -2.8) * s, pos + Vector2(-2.2, -4.8) * s, icon, 1.2 * s, true)
+		draw_line(pos + Vector2(4.2, -2.8) * s, pos + Vector2(2.2, -4.8) * s, icon, 1.2 * s, true)
+	elif buff_id == "speed":
+		# Forward arrow.
+		var points := PackedVector2Array([
+			pos + Vector2(4.8, 0.0) * s,
+			pos + Vector2(-1.8, -4.0) * s,
+			pos + Vector2(-1.2, -1.2) * s,
+			pos + Vector2(-4.5, -1.2) * s,
+			pos + Vector2(-4.5, 1.2) * s,
+			pos + Vector2(-1.2, 1.2) * s,
+			pos + Vector2(-1.8, 4.0) * s
+		])
+		draw_colored_polygon(points, icon)
+	elif buff_id == "heal":
+		# Plus sign.
+		draw_rect(Rect2(pos + Vector2(-1.35, -4.3) * s, Vector2(2.7, 8.6) * s), icon, true)
+		draw_rect(Rect2(pos + Vector2(-4.3, -1.35) * s, Vector2(8.6, 2.7) * s), icon, true)
+	else:
+		# Shield/defense diamond.
+		var shield := PackedVector2Array([
+			pos + Vector2(0.0, -4.4) * s,
+			pos + Vector2(4.0, -2.0) * s,
+			pos + Vector2(3.0, 2.6) * s,
+			pos + Vector2(0.0, 4.6) * s,
+			pos + Vector2(-3.0, 2.6) * s,
+			pos + Vector2(-4.0, -2.0) * s
+		])
+		draw_colored_polygon(shield, icon)

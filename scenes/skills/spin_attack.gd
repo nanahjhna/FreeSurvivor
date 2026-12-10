@@ -14,18 +14,19 @@ var _footprint_ground_y := 0.0
 
 func cast(caster: Node3D, _target: Node3D, _direction: Vector3, damage_multiplier: float, definition: Dictionary) -> void:
 	setup(caster, damage_multiplier)
+	_footprint_ground_y = caster.global_position.y
 	if str(definition.get("cast_pattern", "")) == "ground_impact":
 		player_ref = null
 	var world := get_parent_node_3d()
 	if str(definition.get("effect_visual", "")) == "sword_impact" and world:
 		mesh.hide()
 		var radius := (hitbox.shape as CylinderShape3D).radius
+		preload("res://scenes/skills/skill_accent.gd").play(world, caster.global_position, _direction, "ground", int(definition.get("visual_tier", 0)), 0.70)
 		VFX.ground(world, global_position - Vector3.UP * 0.74, radius)
 		_hit_flashes_remaining = 3
 	else:
 		apply_definition_visual(definition)
-		_footprint_ground_y = caster.global_position.y
-		project_damage_footprint(hitbox.shape, hitbox.global_transform, _footprint_ground_y)
+	project_damage_footprint(hitbox.shape, hitbox.global_transform, _footprint_ground_y)
 
 func setup(player: Node3D, dmg_mult: float):
 	player_ref = player

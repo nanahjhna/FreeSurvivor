@@ -1934,8 +1934,7 @@ func _on_hp_changed(curr: float, maximum: float):
 	_last_hp_value = curr
 	_hp_maximum_value = maximum
 	hp_bar.max_value = maximum + _shield_value
-	# The world-space head bar listens to the same hp_changed signal. Apply the
-	# HUD value immediately so both bars represent the same HP at the same frame.
+	# The world-space head bar listens to the same hp_changed signal.
 	hp_bar.value = clampf(curr, hp_bar.min_value, hp_bar.max_value)
 	hp_label.text = "%d / %d" % [ceili(curr), ceili(maximum)]
 	_update_shield_overlay()

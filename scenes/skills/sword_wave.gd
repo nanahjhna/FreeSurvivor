@@ -17,25 +17,30 @@ var _footprint_ground_y := 0.0
 @onready var _hit_shape: BoxShape3D = ($CollisionShape3D.shape as BoxShape3D).duplicate() as BoxShape3D
 
 func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multiplier: float, definition: Dictionary) -> void:
+	_footprint_ground_y = caster.global_position.y
 	direction = cast_direction.slide(Vector3.UP).normalized()
 	if direction.is_zero_approx():
 		direction = -caster.global_basis.z.slide(Vector3.UP).normalized()
 	global_position = caster.global_position + Vector3.UP * 0.8
 	look_at(global_position + direction, Vector3.UP)
 	damage = float(get_meta("resolved_damage", damage * damage_multiplier))
-	_remaining_range = maxf(0.1, float(get_meta("effect_range", speed * 1.2))) * HITBOX_RANGE_SCALE
+	var hitbox_range_multiplier := maxf(0.5, float(definition.get("hitbox_range_multiplier", 1.0)))
+	_remaining_range = maxf(0.1, float(get_meta("effect_range", speed * 1.2))) * HITBOX_RANGE_SCALE * hitbox_range_multiplier
 	var range_multiplier := maxf(1.0, float(get_meta("range_multiplier", 1.0)))
 	var width_multiplier := float(definition.get("wave_width_multiplier", 1.0))
+	var hitbox_width_multiplier := maxf(0.5, float(definition.get("hitbox_width_multiplier", 1.0)))
 	_knockback_distance = maxf(0.0, float(definition.get("knockback_distance", 0.0)))
 	_knockback_duration = maxf(0.0, float(definition.get("knockback_duration", 0.0)))
 	var visual_scale := Vector3(width_multiplier, 1.0, 1.0) * range_multiplier
 	_hit_size = _hit_shape.size * visual_scale * HITBOX_RANGE_SCALE
+	_hit_size.x *= hitbox_width_multiplier
 	_hit_query.shape = _hit_shape
 	_hit_query.collision_mask = collision_mask
 	_visual_style = str(definition.get("effect_visual", "legacy"))
 	if VFX.COLORS.has(_visual_style):
 		$MeshInstance3D.hide()
 		var step := int(definition.get("effect_sequence_index", 0))
+		preload("res://scenes/skills/skill_accent.gd").play(self, global_position, direction, _visual_style, int(definition.get("visual_tier", 0)), _remaining_range / maxf(speed, 0.1))
 		VFX.wave(self, _visual_style, step, visual_scale, _remaining_range / maxf(speed, 0.1))
 		var world := get_parent_node_3d()
 		if world:
@@ -45,9 +50,11 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 		apply_definition_visual(definition)
 		$MeshInstance3D.scale = visual_scale
 		if not _motion_style.is_empty():
-			_footprint_ground_y = caster.global_position.y
-			_hit_shape.size = _hit_size
-			project_damage_footprint(_hit_shape, global_transform, _footprint_ground_y)
+			var duration := _remaining_range / maxf(speed, 0.1)
+			preload("res://scenes/skills/skill_accent.gd").play(self, global_position, direction,
+				_motion_style, int(definition.get("visual_tier", 0)), duration, _motion_style == "flying_kick")
+	_hit_shape.size = _hit_size
+	project_damage_footprint(_hit_shape, global_transform, _footprint_ground_y)
 
 func _physics_process(delta: float):
 	if _remaining_range <= 0.0:

@@ -22,6 +22,7 @@ func _run() -> void:
 		return
 
 	_check(registry.get_by_id("mage") == character, "char02 legacy_id 별칭 mage가 끊겼습니다.")
+	_check(character.display_name == "레이나", "char02 표시 이름이 레이나가 아닙니다.")
 	_check(character.model_scene != null, "char02 모델 씬이 비어 있습니다.")
 	_check(character.skills.size() == 6, "char02 Q/W/E/R/D/F 스킬 6개가 등록되지 않았습니다.")
 	_check(not registry.validate_refs().has("char02: 모델 씬 누락"), "char02 모델 참조 검증에 실패했습니다.")

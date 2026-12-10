@@ -158,6 +158,10 @@ func _make_glow_material(color: Color, alpha: float, energy: float) -> StandardM
 	return material
 
 
+func is_available_for_hint() -> bool:
+	return not _consumed and not is_queued_for_deletion()
+
+
 func _on_body_entered(body: Node3D) -> void:
 	if _consumed or not body.is_in_group("player"):
 		return

@@ -8,6 +8,9 @@ var approved: REFERENCE_SCREEN
 var legacy_layout: Control
 var current_result: Dictionary = {}
 var combat_log_popup: Control
+var character_select_button: Button
+var growth_button: Button
+var retry_button: Button
 
 
 func _ready() -> void:
@@ -20,16 +23,16 @@ func _ready() -> void:
 	body = MobileChrome.add_body(column)
 	body.add_child(MobileChrome.heading("전투 결과"))
 	var footer := MobileChrome.add_footer(column)
-	var character_select := MobileChrome.screen_secondary_button("영웅 선택", Vector2(0, 52))
-	character_select.pressed.connect(GameManager.go_to_character_select)
-	footer.add_child(character_select)
-	var growth := MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
-	growth.pressed.connect(func(): GameManager.go_to_growth("result"))
-	footer.add_child(growth)
-	var retry := MobileChrome.screen_primary_button("다시 도전", Vector2(0, 52))
-	UiStyle.button_icon(retry, "restart", 25)
-	retry.pressed.connect(GameManager.restart)
-	footer.add_child(retry)
+	character_select_button = MobileChrome.screen_secondary_button("영웅 선택", Vector2(0, 52))
+	character_select_button.pressed.connect(GameManager.go_to_character_select)
+	footer.add_child(character_select_button)
+	growth_button = MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
+	growth_button.pressed.connect(func(): GameManager.go_to_growth("result"))
+	footer.add_child(growth_button)
+	retry_button = MobileChrome.screen_primary_button("다시 도전", Vector2(0, 52))
+	UiStyle.button_icon(retry_button, "restart", 25)
+	retry_button.pressed.connect(GameManager.restart)
+	footer.add_child(retry_button)
 	GameManager.state_changed.connect(_on_state_changed)
 
 
@@ -49,6 +52,7 @@ func _on_state_changed(state: int) -> void:
 
 func _render_result(result: Dictionary) -> void:
 	current_result = result.duplicate(true)
+	_refresh_result_attention()
 	if combat_log_popup:
 		combat_log_popup.queue_free()
 		combat_log_popup = null
@@ -118,6 +122,31 @@ func _render_result(result: Dictionary) -> void:
 	_add_hero_experience_result(result)
 	_add_result_character_details(hero_id, result)
 	legacy_layout.show()
+
+
+func _refresh_result_attention() -> void:
+	if growth_button == null or retry_button == null:
+		return
+	var hero_id := GameData.get_leader_id()
+	var ad_info := GameData.get_character_experience_ad_info()
+	var ad_available := int(ad_info.get("ads_remaining", 0)) > 0
+	var gold_cost := GameData.get_character_experience_purchase_cost(hero_id)
+	var gold_available := gold_cost > 0 and GameData.player_gold >= gold_cost
+	var growth_available := GameData.characters.has(hero_id) and (ad_available or gold_available)
+	UiStyle.set_attention(
+		growth_button,
+		growth_available,
+		"➤",
+		"영웅 경험치 강화가 가능합니다. 광고 또는 골드로 레벨을 올릴 수 있습니다."
+	)
+	UiStyle.set_attention(
+		retry_button,
+		GameData.can_enter_dungeon(),
+		"➤",
+		"플레이 코인이 있어 바로 다시 도전할 수 있습니다."
+	)
+	# 영웅 선택은 항상 가능한 일반 이동이므로 주의 표시를 사용하지 않습니다.
+	UiStyle.set_attention(character_select_button, false)
 
 
 func _add_hero_experience_result(result: Dictionary) -> void:

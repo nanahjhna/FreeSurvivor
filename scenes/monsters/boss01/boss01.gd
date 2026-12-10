@@ -85,6 +85,11 @@ func perform_attack() -> void:
 		2:
 			_play_model_animation("Thrust", true)
 			_spawn_warning("lane", facing)
+	var scene := get_tree().current_scene
+	if scene != null and is_instance_valid(target) and _inside_attack(target.global_position, pattern, facing):
+		var hints := scene.get_node_or_null("BattleHints")
+		if hints != null:
+			hints.call("warn_boss_attack")
 	var timer := get_tree().create_timer(PATTERN_WARNINGS[pattern], true, false, true)
 	timer.timeout.connect(_resolve_attack.bind(serial, pattern, facing))
 
@@ -94,29 +99,32 @@ func _resolve_attack(serial: int, pattern: int, facing: Vector3) -> void:
 		return
 	if target == null or not is_instance_valid(target):
 		return
-	var to_target := target.global_position - global_position
-	to_target.y = 0.0
-	var distance := to_target.length()
-	var hit := false
-	var impact_offset := Vector3.ZERO
-	match pattern:
-		0:
-			hit = distance <= SLAM_RADIUS
-			impact_offset = Vector3.ZERO
-		1:
-			hit = distance <= SWEEP_RADIUS and distance > 0.1 and facing.dot(to_target.normalized()) >= cos(SWEEP_HALF_ANGLE)
-			impact_offset = facing * 2.4
-		2:
-			var forward_distance := to_target.dot(facing)
-			var side_distance := absf(to_target.cross(facing).y)
-			hit = forward_distance >= 0.0 and forward_distance <= THRUST_LENGTH and side_distance <= THRUST_HALF_WIDTH
-			impact_offset = facing * 4.2
+	var hit := _inside_attack(target.global_position, pattern, facing)
+	var impact_offset: Vector3 = facing * [0.0, 2.4, 4.2][pattern]
 	_spawn_boss_burst(true, impact_offset, 1.55)
 	if pattern == 0 and hit:
 		_shake_player_camera(0.14, 0.18)
 	if hit and target.has_method("take_damage"):
 		target.take_damage(attack_damage, global_position)
 		_shake_player_camera(0.12, 0.16)
+
+
+func _inside_attack(point: Vector3, pattern: int, facing: Vector3) -> bool:
+	var to_target := point - global_position
+	to_target.y = 0.0
+	var distance := to_target.length()
+	var hit := false
+	match pattern:
+		0:
+			hit = distance <= SLAM_RADIUS
+		1:
+			hit = distance <= SWEEP_RADIUS and distance > 0.1 and facing.dot(to_target.normalized()) >= cos(SWEEP_HALF_ANGLE)
+		2:
+			var forward_distance := to_target.dot(facing)
+			var side_distance := absf(to_target.cross(facing).y)
+			hit = forward_distance >= 0.0 and forward_distance <= THRUST_LENGTH and side_distance <= THRUST_HALF_WIDTH
+
+	return hit
 
 
 func _direction_to_target() -> Vector3:

@@ -35,7 +35,7 @@ static func wave(host: Node3D, style: String, step: int, dimensions: Vector3, du
 	if not _ribbon_meshes.has(key):
 		_ribbon_meshes[key] = _wave_mesh(style, step)
 	effect._renderer(_ribbon_meshes[key], color)
-	effect._particles(34 if final_strike else 17, color, Vector3.BACK + Vector3.UP * 0.35, 7.2 if final_strike else 6.1, 2.8, 0.36 if final_strike else 0.31, 0.050 if final_strike else 0.040)
+	effect._particles(34 if final_strike else 17, color, Vector3.FORWARD + Vector3.UP * 0.35, 7.2 if final_strike else 6.1, 2.8, 0.36 if final_strike else 0.31, 0.050 if final_strike else 0.040)
 	if final_strike and not OS.has_feature("android"):
 		effect._particles(18, color.lightened(0.35), Vector3(0.0, 0.55, -0.35), 8.4, 2.0, 0.42, 0.042)
 

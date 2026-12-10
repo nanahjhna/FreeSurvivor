@@ -16,6 +16,7 @@ general/ios/enabled=false
 
 config/name="FreeSurvivor"
 run/main_scene="res://scenes/ui/title_screen.tscn"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://assets/ui/app_icon.png"
 
