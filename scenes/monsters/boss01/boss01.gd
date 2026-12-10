@@ -10,6 +10,9 @@ const SWEEP_HALF_ANGLE := 0.9075712
 const THRUST_LENGTH := 8.0
 const THRUST_HALF_WIDTH := 1.1
 const PATTERN_WARNINGS := [0.82, 0.72, 0.78]
+const PATTERN_ACTIONS := ["Attack", "Sweep", "Thrust"]
+const PATTERN_CONTACT_FRACTIONS := [0.46, 0.48, 0.44]
+const PATTERN_SHAPES := ["circle", "sweep", "lane"]
 const INTRO_CLIP := &"boss01_shared/Intro"
 const HIT_CLIP := &"boss01_shared/Hit"
 const SOURCE_CLIPS: Dictionary = {
@@ -127,16 +130,13 @@ func _commit_attack(forced_pattern := -1, follow_up := false, signature_end := f
 	_attack_committed = true
 	if visual_root and not facing.is_zero_approx():
 		visual_root.rotation.y = atan2(facing.x, facing.z) + (PI if model_faces_negative_z else 0.0)
-	match pattern:
-		0:
-			_play_model_animation("Attack", true)
-			_spawn_warning("circle", origin, facing)
-		1:
-			_play_model_animation("Sweep", true, 0.8)
-			_spawn_warning("sweep", origin, facing)
-		2:
-			_play_model_animation("Thrust", true)
-			_spawn_warning("lane", origin, facing)
+	var action: String = PATTERN_ACTIONS[pattern]
+	var clip := StringName(str(ANIMATION_LIBRARY_NAME) + "/" + action)
+	var playback := 1.0
+	if model_animation_player != null and model_animation_player.has_animation(clip):
+		playback = model_animation_player.get_animation(clip).length * PATTERN_CONTACT_FRACTIONS[pattern] / PATTERN_WARNINGS[pattern]
+	_play_model_animation(action, true, playback)
+	_spawn_warning(PATTERN_SHAPES[pattern], origin, facing)
 	var scene := get_tree().current_scene
 	if scene != null and is_instance_valid(target) and _inside_attack(target.global_position, pattern, origin, facing):
 		var hints := scene.get_node_or_null("BattleHints")

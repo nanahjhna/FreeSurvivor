@@ -318,16 +318,31 @@ static func _build_library(player: AnimationPlayer, target: Skeleton3D, target_p
 		_align_arm_reference(reference, target_reference)
 	for alias in data.animation_source_clips:
 		var source_name := str(data.animation_source_clips[alias])
-		if not source.has_animation(source_name):
+		var resolved_name := _resolve_imported_clip(source, source_name)
+		if resolved_name.is_empty():
 			push_warning("애니메이션을 찾을 수 없습니다: " + source_name)
 			continue
-		var original := source.get_animation(source_name)
+		var original := source.get_animation(resolved_name)
 		var copy := _retarget_clip(original, target, target_path, source_rest, target_rest) if bone_map.is_empty() else _retarget_idle(original, target, target_path, reference, rig_to_model, target_reference, bone_map)
 		if copy.get_track_count() == 0:
 			push_warning("No matching bone tracks: " + source_name)
 			continue
 		library.add_animation(str(alias), copy)
 	return library
+
+
+static func _resolve_imported_clip(source: AnimationLibrary, name: String) -> StringName:
+	if source.has_animation(name):
+		return StringName(name)
+	var key := name.replace(".", "").replace("_", "")
+	var match_name := &""
+	for candidate in source.get_animation_list():
+		if str(candidate).replace(".", "").replace("_", "") != key:
+			continue
+		if not match_name.is_empty():
+			return &""
+		match_name = StringName(candidate)
+	return match_name
 
 
 static func _align_arm_reference(source: Dictionary, target: Dictionary) -> void:

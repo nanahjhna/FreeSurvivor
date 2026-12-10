@@ -79,6 +79,14 @@ func _process(delta: float) -> void:
 	_check_conditions()
 
 func _check_conditions() -> void:
+	var elapsed := GameManager.battle_time
+	if GameData.current_selected_stage_id == "stage_1":
+		if elapsed >= 5.0 and elapsed < 15.0:
+			if _show("intro_move", "적이 몰리기 전에 빈 길로 이동하세요.", 60.0):
+				return
+		if elapsed >= 25.0 and elapsed < 40.0:
+			if _show("intro_shrine", "미니맵의 !는 성소입니다. 가까이 가면 전투에 도움이 됩니다.", 60.0):
+				return
 	var hp := float(player.get("current_hp")) / maxf(1.0, float(player.get("max_hp")))
 	if hp >= 0.45:
 		_low_hp = false

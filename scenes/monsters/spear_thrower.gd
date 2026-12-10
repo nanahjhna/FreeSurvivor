@@ -8,6 +8,8 @@ const MIN_KEEP_DISTANCE: float = 4.2
 const PROJECTILE_SPEED: float = 9.0
 const THROW_CLIP := &"spear_thrower_source/Attack"
 const THROW_RELEASE_TIME := 0.65
+const THROW_READY_TIME := 0.35
+const THROW_VISUAL := preload("res://scenes/skills/sword_skill_visual.gd")
 const SOURCE_CLIPS: Dictionary = {
 	&"Idle": &"Neutral_Idle",
 	&"Walk": &"Unarmed_Walk_Forward",
@@ -20,6 +22,7 @@ const SOURCE_CLIPS: Dictionary = {
 var model_animation_player: AnimationPlayer
 var active_action_clip: StringName = &""
 var _throw_pending := false
+var _throw_ready_shown := false
 var _throw_rig: Skeleton3D
 var _throw_hand := -1
 
@@ -41,9 +44,13 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if is_dead or model_animation_player == null:
 		return
-	if _throw_pending and model_animation_player.current_animation == THROW_CLIP \
-			and model_animation_player.current_animation_position >= THROW_RELEASE_TIME:
-		_release_throw()
+	if _throw_pending and model_animation_player.current_animation == THROW_CLIP:
+		var time := model_animation_player.current_animation_position
+		if time >= THROW_RELEASE_TIME:
+			_release_throw()
+		elif time >= THROW_READY_TIME and not _throw_ready_shown:
+			_throw_ready_shown = true
+			THROW_VISUAL.colored_spark(get_parent_node_3d(), _throw_origin(), Color("#ffe6a8"), 0.36, 3)
 	if _skip_offscreen_locomotion(not active_action_clip.is_empty()):
 		return
 	var horizontal_velocity := Vector3(velocity.x, 0.0, velocity.z)
@@ -61,7 +68,7 @@ func _update_movement(delta: float) -> void:
 	var to_target := target.global_position - global_position
 	to_target.y = 0.0
 	var distance := to_target.length()
-	if distance > 0.1:
+	if distance > 0.1 and active_action_clip != THROW_CLIP:
 		var target_rotation := atan2(to_target.x, to_target.z) + (PI if model_faces_negative_z else 0.0)
 		if visual_root:
 			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_rotation, 7.0 * delta)
@@ -100,6 +107,7 @@ func perform_attack() -> void:
 		return
 	if model_animation_player != null and model_animation_player.has_animation(THROW_CLIP):
 		_throw_pending = true
+		_throw_ready_shown = false
 		_play_model_animation("Attack", true)
 	else:
 		_release_throw()
@@ -117,12 +125,17 @@ func _release_throw() -> void:
 		return
 	projectile.set("speed", PROJECTILE_SPEED)
 	scene.add_child(projectile)
-	projectile.global_position = global_position + Vector3(0.0, 1.2, 0.0)
-	if _throw_hand >= 0:
-		projectile.global_position = _throw_rig.to_global(_throw_rig.get_bone_global_pose(_throw_hand).origin)
+	projectile.global_position = _throw_origin()
+	THROW_VISUAL.colored_spark(get_parent_node_3d(), projectile.global_position, Color("#dbc398"), 0.45, 4)
 	var aim_position := target.global_position + Vector3(0.0, 0.8, 0.0)
 	var fire_direction := (aim_position - projectile.global_position).normalized()
 	projectile.call("setup", fire_direction, attack_damage)
+
+
+func _throw_origin() -> Vector3:
+	if _throw_hand >= 0 and is_instance_valid(_throw_rig):
+		return _throw_rig.to_global(_throw_rig.get_bone_global_pose(_throw_hand).origin)
+	return global_position + Vector3.UP * 1.2
 
 
 func take_damage(amount: float, is_crit: bool = false, source: String = "other") -> void:

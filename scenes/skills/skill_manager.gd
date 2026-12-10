@@ -293,6 +293,7 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	var dash_distance := maxf(0.0, float(meta.get("dash_distance", 0.0)))
 	var dash_duration := maxf(0.0, float(meta.get("dash_duration", 0.0)))
 	if dash_distance > 0.0 and dash_duration > 0.0:
+		impact_times[0] = maxf(impact_times[0], dash_duration)
 		# Match the animation clock so the hit lands at the dash destination.
 		player.start_skill_dash(direction, dash_distance, maxf(0.01, dash_duration / maxf(0.01, playback_rate)))
 	var shield_ratio := maxf(0.0, float(meta.get("shield_magic_ratio", 0.0)))
@@ -313,7 +314,7 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	if player.play_skill_animation(skill_key, ability_id, impact_times, on_impact, playback_rate, facing):
 		MARTIAL_VFX.start(player, player.character_model, player.model_animation_player,
 			str(meta.get("motion_vfx", "")), meta.get("motion_vfx_times", PackedFloat32Array()),
-			Color.from_string(str(meta.get("visual_color", "")), Color.WHITE), int(definition["visual_tier"]), direction, str(meta.get("cast_type", "")) in ["wave", "flame"])
+			Color.from_string(str(meta.get("visual_color", "")), Color.WHITE), int(definition["visual_tier"]), direction, str(meta.get("cast_type", "")) in ["wave", "flame"], impact_times)
 		return
 	# Allow data-only skills or missing model clips to keep their registered effects.
 	for index in impact_times.size():
@@ -340,6 +341,8 @@ func _augment_count(definition: Dictionary) -> int:
 	stats.append("magic_damage" if definition.get("uses_magic_power", false) else "physical_damage")
 	if definition.get("bonus_type", "") in ["fire", "area"]:
 		stats.append(str(definition["bonus_type"]) + "_damage")
+	if SKILL_RANGE.supports_range_upgrade(definition):
+		stats.append("attack_range")
 	if definition.get("cast_type", "") == "buff":
 		stats = ["damage_reduction", "magic_reduction", "low_hp_reduction", "shield_regen"]
 	var total := 0
@@ -367,9 +370,7 @@ func _get_skill_total_multiplier(_skill_id: String, definition: Dictionary) -> f
 func _get_skill_range_multiplier(definition: Dictionary) -> float:
 	# All active skills get the requested base range increase. Existing run
 	# bonuses still multiply on top of it.
-	var cast_type := str(definition.get("cast_type", ""))
-	var is_area := cast_type in ["spin", "burst", "flame"] or str(definition.get("bonus_type", "")) == "area"
-	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if is_area else 0.0
+	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if SKILL_RANGE.supports_range_upgrade(definition) else 0.0
 	return SKILL_RANGE.multiplier(attack_range_bonus, _get_skill_damage_bonus(definition))
 
 
@@ -395,6 +396,14 @@ func _release_skill_impact(
 	if GameManager.current_location != GameManager.Location.BATTLE or GameManager.current_state != GameManager.GameState.PLAYING:
 		return
 	var definition := impacts[index]
+	# The animation clock can reach contact a frame ahead of physics.
+	if float(definition.get("dash_duration", 0.0)) > 0.0:
+		while is_instance_valid(player) and not player.is_dead and player.is_skill_dashing():
+			await get_tree().physics_frame
+		if not is_instance_valid(player) or player.is_dead:
+			return
+		if GameManager.current_location != GameManager.Location.BATTLE or GameManager.current_state != GameManager.GameState.PLAYING:
+			return
 	var target_ref := aim["target"] as WeakRef
 	var target: Node3D = target_ref.get_ref() as Node3D if target_ref != null else null
 	var target_dead := false

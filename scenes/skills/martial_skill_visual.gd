@@ -28,6 +28,7 @@ var _first_accent_on_effect := false
 var _style: String
 var _color: Color
 var _times: PackedFloat32Array
+var _impact_times: PackedFloat32Array
 var _bones := PackedInt32Array()
 var _tips := PackedInt32Array()
 var _next_cue := 0
@@ -39,7 +40,8 @@ var _trail := ImmediateMesh.new()
 
 
 static func start(caster: Node3D, model: Node3D, animation: AnimationPlayer,
-		style: String, times: PackedFloat32Array, color: Color, tier := 0, cast_direction := Vector3.ZERO, first_accent_on_effect := false) -> void:
+		style: String, times: PackedFloat32Array, color: Color, tier := 0, cast_direction := Vector3.ZERO, first_accent_on_effect := false,
+		impact_times := PackedFloat32Array()) -> void:
 	if not LIMBS.has(style) or times.is_empty() or not is_instance_valid(model):
 		return
 	if not is_instance_valid(animation) or not animation.is_playing():
@@ -63,6 +65,7 @@ static func start(caster: Node3D, model: Node3D, animation: AnimationPlayer,
 	effect._first_accent_on_effect = first_accent_on_effect
 	effect._color = color
 	effect._times = times
+	effect._impact_times = impact_times
 	var limbs: Array = LIMBS[style]
 	for index in times.size():
 		var limb: StringName = limbs[mini(index, limbs.size() - 1)]
@@ -130,8 +133,14 @@ func _limb_point(cue: int) -> Vector3:
 
 
 func _flash_cue(cue: int) -> void:
-	var heavy := (_style in ["knee_punch", "punch_combo"] and cue == _times.size() - 1) or (_style == "punch_elbow" and cue == 6)
-	var strength := 1.34 if heavy else (0.98 if _style in ["flying_kick", "crescent"] else 0.66)
+	var heavy := false
+	for impact_time in _impact_times:
+		if absf(_times[cue] - impact_time) <= 0.035:
+			heavy = true
+			break
+	if not heavy and not _impact_times.is_empty():
+		return
+	var strength := 1.34 if heavy else 0.66
 	var color := Color("#ff9b58") if heavy and _style != "punch_combo" else _color
 	var host := _caster.get_parent() as Node3D
 	if host == null:

@@ -90,12 +90,14 @@ func toggle_battle_screen_mode() -> void:
 func _apply_battle_screen_mode() -> void:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_ORIENTATION):
 		return
-	# The selected orientation belongs to the whole battle scene, including
-	# paused, level-up, boss-decision, and result overlays. Non-battle screens
-	# remain portrait so the saved battle preference does not rotate menus.
-	var battle_scene_active := current_location == Location.BATTLE
+	var battle_scene_active := current_location == Location.BATTLE and current_state not in [GameState.GAME_OVER, GameState.VICTORY]
+	for settings_window in get_tree().get_nodes_in_group("settings_window"):
+		if settings_window.visible:
+			battle_scene_active = false
+			break
 	var orientation := DisplayServer.SCREEN_LANDSCAPE if battle_scene_active and battle_screen_mode == BATTLE_SCREEN_LANDSCAPE else DisplayServer.SCREEN_PORTRAIT
-	DisplayServer.screen_set_orientation(orientation)
+	if DisplayServer.screen_get_orientation() != orientation:
+		DisplayServer.screen_set_orientation(orientation)
 
 func _force_portrait_orientation() -> void:
 	if DisplayServer.has_feature(DisplayServer.FEATURE_ORIENTATION):
@@ -170,11 +172,10 @@ func _handle_back_request() -> void:
 
 	# A settings modal opened from the battle pause menu must close before the
 	# pause state itself is changed.
-	var current_scene := get_tree().current_scene
-	var settings_ui := (current_scene.find_child("SettingsUI", true, false) as Control) if current_scene else null
-	if settings_ui != null and settings_ui.visible and settings_ui.has_method("close"):
-		settings_ui.call("close")
-		return
+	for settings_window in get_tree().get_nodes_in_group("settings_window"):
+		if settings_window.visible:
+			settings_window.close()
+			return
 
 	if current_location == Location.BATTLE:
 		match current_state:
@@ -531,11 +532,21 @@ func _is_battle_player_dead() -> bool:
 	var player := get_tree().get_first_node_in_group("player") as PlayerCharacter
 	return player != null and player.is_dead
 
+func is_intro_retry_free() -> bool:
+	return (
+		current_location == Location.BATTLE and current_state == GameState.GAME_OVER
+		and GameData.current_selected_stage_id == "stage_1" and battle_time < 60.0
+	)
+
+
 func restart():
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
 	if SceneTransition.is_transitioning or not _pending_battle_entry_id.is_empty():
+		return
+	if is_intro_retry_free():
+		SceneTransition.change_scene(scene.scene_file_path, _prepare_battle.bind("stage_1"))
 		return
 	if not GameData.can_enter_dungeon():
 		UiFeedback.show_error("플레이 코인이 부족합니다. 코인 회복을 기다리거나 광고로 충전해 주세요.")

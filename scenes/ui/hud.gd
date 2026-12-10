@@ -86,7 +86,7 @@ var _last_cooldowns: Dictionary = {}
 var _last_ultimate_ready := false
 var _damage_edge_controls: Array[ColorRect] = []
 var _damage_feedback_tween: Tween
-var _damage_feedback_base_alpha: float = 0.0
+var _low_health_vignette: ColorRect
 var _landscape_layout_positions: Dictionary = {}
 var _landscape_layout_snapshot: Dictionary = {}
 var _layout_edit_mode := false
@@ -127,6 +127,7 @@ func _ready():
 	_layout_top_stack()
 	_layout_battle_hud()
 	_build_damage_feedback_overlay()
+	_build_low_health_vignette()
 	_sync_landscape_manual_mode()
 	_register_hud_controls()
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -315,24 +316,36 @@ func _set_damage_edge_alpha(alpha: float) -> void:
 		tint.a = clamped_alpha
 		edge.modulate = tint
 
-func _update_damage_feedback(curr: float, maximum: float, flash: bool) -> void:
-	var ratio := curr / maxf(1.0, maximum)
-	# Keep a restrained red edge warning while critical, then add a clear flash
-	# on the exact damage event. This remains useful on small mobile screens.
-	var danger := clampf((0.28 - ratio) / 0.28, 0.0, 1.0)
-	_damage_feedback_base_alpha = danger * 0.16
+func _build_low_health_vignette() -> void:
+	_low_health_vignette = ColorRect.new()
+	_low_health_vignette.name = "LowHealthVignette"
+	_low_health_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_low_health_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://scenes/ui/low_health_vignette.gdshader")
+	_low_health_vignette.material = material
+	_low_health_vignette.hide()
+	add_child(_low_health_vignette)
+	move_child(_low_health_vignette, 0)
+
+func _refresh_low_health_vignette(state: int) -> void:
+	if is_instance_valid(_low_health_vignette):
+		_low_health_vignette.visible = state == GameManager.GameState.PLAYING \
+			and _last_hp_value > 0.0 and _last_hp_value <= _hp_maximum_value * 0.30
+
+func _update_damage_feedback(flash: bool) -> void:
 	if flash:
 		if _damage_feedback_tween != null and _damage_feedback_tween.is_running():
 			_damage_feedback_tween.kill()
 		_damage_feedback_tween = create_tween()
 		_damage_feedback_tween.tween_method(
 			_set_damage_edge_alpha,
-			maxf(0.34, _damage_feedback_base_alpha + 0.22),
-			_damage_feedback_base_alpha,
+			0.34,
+			0.0,
 			0.34
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	else:
-		_set_damage_edge_alpha(_damage_feedback_base_alpha)
+		_set_damage_edge_alpha(0.0)
 
 func _register_hud_controls():
 	_hud_controls.clear()
@@ -1551,6 +1564,7 @@ func _update_boss_row():
 		next_boss_label.text = "다음 보스  %s" % UiStyle.format_time(ceilf(remaining))
 
 func _on_game_state_changed(state: int) -> void:
+	_refresh_low_health_vignette(state)
 	_sync_landscape_manual_mode()
 	var hide_hud := state in [GameManager.GameState.LEVEL_UP, GameManager.GameState.BOSS_DECISION, GameManager.GameState.VICTORY, GameManager.GameState.GAME_OVER]
 	var dim_hud := state == GameManager.GameState.PAUSED
@@ -1835,7 +1849,7 @@ func _update_skill_slot_labels():
 			elif str(slot) == "r":
 				key_label.text = "필살 R"
 			else:
-				key_label.text = str(slot).to_upper() if GameActions.is_mobile() else GameActions.get_key_name("skill_" + str(slot))
+				key_label.text = "" if GameActions.is_mobile() else GameActions.get_key_name("skill_" + str(slot))
 		panel.tooltip_text = str(meta.get("name", "빈 스킬 슬롯"))
 	_update_skill_damage_labels()
 	_update_skill_availability()
@@ -1941,7 +1955,6 @@ func _on_hp_changed(curr: float, maximum: float):
 	_last_hp_value = curr
 	_hp_maximum_value = maximum
 	hp_bar.max_value = maximum + _shield_value
-	# The world-space head bar listens to the same hp_changed signal.
 	hp_bar.value = clampf(curr, hp_bar.min_value, hp_bar.max_value)
 	hp_label.text = "%d / %d" % [ceili(curr), ceili(maximum)]
 	_update_shield_overlay()
@@ -1950,7 +1963,8 @@ func _on_hp_changed(curr: float, maximum: float):
 		_pulse_hud(hp_bar, UiStyle.ATTACK if took_damage else UiStyle.RECOVERY, 0.24)
 	if took_damage:
 		_pulse_hud(hp_label, UiStyle.DANGER_EDGE, 0.30)
-	_update_damage_feedback(curr, maximum, took_damage)
+	_update_damage_feedback(took_damage)
+	_refresh_low_health_vignette(GameManager.current_state)
 
 func _on_shield_changed(amount: float, _duration_remaining: float = 0.0) -> void:
 	_shield_value = maxf(0.0, amount)

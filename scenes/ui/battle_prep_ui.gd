@@ -34,11 +34,8 @@ var chrome_root: Control
 var chrome_wallet: HBoxContainer
 var stage_buttons: Dictionary = {}
 var play_coin_label: Label
-var play_coin_timer_label: Label
-var rewarded_ad_count_label: Label
-var rewarded_ad_status_label: Label
+var action_margin: MarginContainer
 var rewarded_coin_button: Button
-var rewarded_diamond_button: Button
 var growth_button: Button
 var _wallet_refresh_elapsed := 0.0
 var standalone_mode := false
@@ -160,7 +157,7 @@ func _build_legacy_layout() -> void:
 	start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
 	start_button.pressed.connect(_on_start_battle_pressed)
-	layout.add_child(start_button)
+	_build_play_coin_controls(layout, false)
 
 
 func _build_standalone_layout() -> void:
@@ -236,13 +233,13 @@ func _build_standalone_layout() -> void:
 	rewards = _briefing_row(report, "보상")
 	record = _briefing_row(report, "최고 기록")
 
-	var footer := MobileChrome.add_footer(column)
+	action_margin = MarginContainer.new()
+	column.add_child(action_margin)
 	growth_button = MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
 	growth_button.pressed.connect(_on_growth_pressed)
-	footer.add_child(growth_button)
 	start_button = MobileChrome.screen_primary_button("던전 입장", Vector2(0, 52))
 	start_button.pressed.connect(_on_start_battle_pressed)
-	footer.add_child(start_button)
+	_build_play_coin_controls(action_margin, true)
 
 
 func _on_growth_pressed() -> void:
@@ -268,6 +265,12 @@ func _briefing_row(parent: Control, caption: String) -> Label:
 
 
 func _fit_layout() -> void:
+	if action_margin != null:
+		var safe := UiStyle.safe_insets(get_viewport())
+		action_margin.add_theme_constant_override("margin_left", 14 + ceili(safe.x))
+		action_margin.add_theme_constant_override("margin_right", 14 + ceili(safe.z))
+		action_margin.add_theme_constant_override("margin_top", 6)
+		action_margin.add_theme_constant_override("margin_bottom", 10 + ceili(safe.w))
 	if hero_container == null:
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
@@ -353,15 +356,27 @@ func _build_stage_selector(parent: Control, mobile_style: bool) -> void:
 
 
 func _refresh_stage_buttons() -> void:
+	var next_stage := ""
+	for stage_id in stage_buttons:
+		if GameData.is_stage_unlocked(stage_id) and not bool(GameData.stages[stage_id].get("cleared", false)):
+			next_stage = stage_id
+			break
 	for stage_id in stage_buttons:
 		var button := stage_buttons[stage_id] as Button
 		if button == null:
 			continue
 		var unlocked := GameData.is_stage_unlocked(stage_id)
+		button.disabled = not unlocked
 		button.button_pressed = stage_id == current_stage_id
 		if (not not (button.get_meta("mobile_style", false))):
 			MobileChrome.apply_chip(button, stage_id == current_stage_id)
-		button.modulate = Color.WHITE if unlocked else Color(0.58, 0.58, 0.58, 1.0)
+		var stage: Dictionary = GameData.stages[stage_id]
+		var cleared := bool(stage.get("cleared", false))
+		var marker := "✓" if cleared else ("🔒" if not unlocked else ("›" if stage_id == next_stage else ""))
+		button.text = "%02d%s" % [int(stage.get("stage_number", 0)), marker]
+		button.modulate = UiStyle.GOLD_BRIGHT if stage_id == next_stage else (Color.WHITE if unlocked else Color(0.72, 0.72, 0.72))
+		var state_text := "클리어" if cleared else ("다음 도전" if stage_id == next_stage else ("입장 가능" if unlocked else "잠김"))
+		button.accessibility_name = "%s · %s" % [stage.get("name", stage_id), state_text]
 		button.tooltip_text = (
 			str(GameData.stages.get(stage_id, {}).get("name", stage_id))
 			+ ("" if unlocked else " · " + GameData.get_stage_lock_reason(stage_id))
@@ -406,141 +421,51 @@ func _refresh_wallet() -> void:
 
 func _on_currency_changed(_gold: int, _gems: int) -> void:
 	_refresh_wallet()
+	_refresh_growth_attention()
 
 
 func _refresh_growth_attention() -> void:
 	if growth_button == null:
 		return
-	var leader_id := GameData.get_leader_id()
-	var has_growth_target := not leader_id.is_empty() and GameData.characters.has(leader_id)
-	var ad_info := GameData.get_character_experience_ad_info()
-	var ads_remaining := int(ad_info.get("ads_remaining", 0))
-	var should_attention := has_growth_target and ads_remaining > 0
-	var tooltip := "영웅 경험치 광고 가능 횟수 %d회 남음 · 눌러서 강화" % ads_remaining
-	UiStyle.set_attention(growth_button, should_attention, "!", tooltip)
+	MobileChrome.update_hero_growth_attention(growth_button, GameData.get_leader_id())
 
 func _build_play_coin_controls(parent: Control, mobile_style: bool) -> void:
-	var panel := PanelContainer.new()
-	panel.name = "PlayCoinWallet"
-	panel.add_theme_stylebox_override(
-		"panel", MobileChrome.surface() if mobile_style else UiStyle.art_panel()
-	)
-	parent.add_child(panel)
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 5)
-	panel.add_child(content)
-	var top_row := HBoxContainer.new()
-	content.add_child(top_row)
-	play_coin_label = UiStyle.make_label("", 15, UiStyle.GOLD_BRIGHT)
-	play_coin_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(play_coin_label)
-	play_coin_timer_label = UiStyle.make_label("", 13, UiStyle.MUTED)
-	top_row.add_child(play_coin_timer_label)
-	rewarded_ad_count_label = UiStyle.make_label("", 12, UiStyle.IVORY)
-	content.add_child(rewarded_ad_count_label)
-	rewarded_ad_status_label = UiStyle.make_label("", 12, UiStyle.MUTED)
-	content.add_child(rewarded_ad_status_label)
-	var ad_actions := HBoxContainer.new()
-	ad_actions.add_theme_constant_override("separation", 6)
-	content.add_child(ad_actions)
-	if mobile_style:
-		rewarded_coin_button = MobileChrome.screen_secondary_button("광고 +3 🪙", Vector2(0, 40))
-		rewarded_diamond_button = MobileChrome.screen_secondary_button("광고 +5 💎", Vector2(0, 40))
+	var wallet := VBoxContainer.new()
+	wallet.add_theme_constant_override("separation", 6)
+	parent.add_child(wallet)
+	play_coin_label = UiStyle.make_label("", 14, UiStyle.GOLD_BRIGHT)
+	play_coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	play_coin_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wallet.add_child(play_coin_label)
+	if growth_button != null:
+		var actions := HBoxContainer.new()
+		actions.add_theme_constant_override("separation", 8)
+		wallet.add_child(actions)
+		actions.add_child(growth_button)
+		actions.add_child(start_button)
 	else:
-		rewarded_coin_button = UiStyle.make_button("광고 +3 🪙", Vector2(0, 40))
-		rewarded_diamond_button = UiStyle.make_button("광고 +5 💎", Vector2(0, 40))
-		rewarded_coin_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
-		rewarded_diamond_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
-	rewarded_coin_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rewarded_diamond_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rewarded_coin_button.tooltip_text = "보상 광고를 완료하면 플레이 코인 3개를 받습니다."
-	rewarded_diamond_button.tooltip_text = "보상 광고를 완료하면 다이아 5개를 받습니다."
+		wallet.add_child(start_button)
+	var caption := "광고로 코인 +3 충전"
+	rewarded_coin_button = MobileChrome.screen_secondary_button(caption, Vector2(0, 44)) if mobile_style else UiStyle.make_button(caption, Vector2(0, 44))
 	rewarded_coin_button.pressed.connect(_on_rewarded_coin_pressed)
-	rewarded_diamond_button.pressed.connect(_on_rewarded_diamonds_pressed)
-	ad_actions.add_child(rewarded_coin_button)
-	ad_actions.add_child(rewarded_diamond_button)
+	wallet.add_child(rewarded_coin_button)
+
 
 func _refresh_play_coin_panel() -> void:
 	var wallet := GameData.get_play_coin_wallet_info()
 	var balance := int(wallet["balance"])
 	var cap := int(wallet["cap"])
-	var seconds_to_next := int(wallet["seconds_to_next"])
-	if play_coin_label != null:
-		play_coin_label.text = "🪙 플레이 코인 %d / %d · 입장 비용 1개" % [balance, cap]
-	if play_coin_timer_label != null:
-		play_coin_timer_label.text = (
-			"가득 참" if balance >= cap else "다음 회복 %s" % _format_countdown(seconds_to_next)
-		)
+	var stage_unlocked := GameData.is_stage_unlocked(current_stage_id)
 	var provider_available := RewardedAdService.supports_rewarded_ads()
 	var service_busy := RewardedAdService.is_busy()
-	if rewarded_ad_count_label != null:
-		rewarded_ad_count_label.text = "광고 보상 제한 없음"
-	if rewarded_coin_button != null:
-		rewarded_coin_button.visible = provider_available
-		rewarded_coin_button.disabled = (
-			not provider_available or service_busy or balance >= cap
-		)
-	if rewarded_diamond_button != null:
-		rewarded_diamond_button.disabled = (
-			not provider_available or service_busy
-		)
-	if rewarded_ad_status_label != null:
-		if RewardedAdService.is_pc_editor_mock_enabled():
-			rewarded_ad_status_label.text = (
-				"PC 개발용 모의 광고 · 확인 시 보상 완료 처리 · 실제 광고 아님"
-			)
-		elif not provider_available:
-			rewarded_ad_status_label.text = RewardedAdService.get_unavailable_reason()
-		elif service_busy:
-			rewarded_ad_status_label.text = (
-				"광고를 재생 중입니다." if RewardedAdService.get_state() == "showing"
-				else "광고를 준비하고 있습니다."
-			)
-		elif (
-			not RewardedAdService.is_rewarded_ad_ready("play_coin")
-			or not RewardedAdService.is_rewarded_ad_ready("diamonds")
-		):
-			rewarded_ad_status_label.text = "광고를 준비하고 있습니다. 누르면 준비 후 자동으로 재생됩니다."
-		else:
-			rewarded_ad_status_label.text = "광고 완료 시 선택 보상 지급 · 일일 제한 없음"
-	if start_button != null:
-		var stage_unlocked := GameData.is_stage_unlocked(current_stage_id)
-		start_button.disabled = (
-			not stage_unlocked or (
-				balance <= 0 and (
-					not provider_available or service_busy
-				)
-			)
-		)
-		if not stage_unlocked:
-			start_button.text = "잠긴 던전"
-		elif balance <= 0:
-			if not provider_available:
-				start_button.text = (
-					"Android 빌드에서 충전" if OS.get_name() != "Android"
-					else "AdMob 플러그인 확인"
-				)
-			elif service_busy:
-				start_button.text = (
-					"모의 광고 확인 중..." if RewardedAdService.is_pc_editor_mock_enabled()
-					else "광고 준비 중..."
-				)
-			else:
-				start_button.text = "광고 보고 코인 +3 충전"
-		else:
-			start_button.text = "던전 입장 · 1 🪙"
-		UiStyle.set_attention(
-			start_button,
-			stage_unlocked and GameData.can_enter_dungeon(),
-			"➤",
-			"플레이 코인이 있어 바로 던전에 입장할 수 있습니다."
-		)
-		UiStyle.set_attention(
-			rewarded_coin_button,
-			stage_unlocked and balance <= 0 and provider_available and not service_busy,
-			"➤",
-			"플레이 코인이 부족합니다. 광고를 완료해 1개를 충전하세요."
-		)
+	play_coin_label.text = "플레이 코인 %d/%d" % [balance, cap]
+	if balance < cap:
+		play_coin_label.text += " · 다음 코인까지 %s" % _format_countdown(int(wallet["seconds_to_next"]))
+	rewarded_coin_button.visible = stage_unlocked and balance == 0 and provider_available
+	rewarded_coin_button.disabled = service_busy
+	rewarded_coin_button.text = "광고 진행 중…" if service_busy else "광고로 코인 +3 충전"
+	start_button.disabled = not stage_unlocked or balance == 0 or _awaiting_rewarded_ad
+	start_button.text = "던전 입장 · 코인 1개" if stage_unlocked else "잠긴 던전"
 
 func _format_countdown(total_seconds: int) -> String:
 	var minutes := int(total_seconds / 60)
@@ -552,11 +477,6 @@ func _on_rewarded_coin_pressed() -> void:
 		_awaiting_rewarded_ad = true
 	_refresh_play_coin_panel()
 
-func _on_rewarded_diamonds_pressed() -> void:
-	if RewardedAdService.request_rewarded_ad("diamonds"):
-		_awaiting_rewarded_ad = true
-	_refresh_play_coin_panel()
-
 func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
 	if not _awaiting_rewarded_ad:
 		return
@@ -565,10 +485,7 @@ func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
 		UiFeedback.show_error("광고 보상을 저장하지 못했습니다. 다시 시도해 주세요.")
 		_refresh_play_coin_panel()
 		return
-	if reward_type == "play_coin":
-		UiFeedback.show_reward("광고 보상 획득!", ["플레이 코인 +3"])
-	else:
-		UiFeedback.show_reward("광고 보상 획득!", ["다이아 +5"])
+	UiFeedback.show_reward("광고 보상 획득!", ["플레이 코인 +3"])
 	_refresh_wallet()
 	_refresh_play_coin_panel()
 
@@ -615,8 +532,16 @@ func _select_stage(stage_id: String) -> void:
 		enemies.text = ", ".join(stage.get("monster_types", []))
 		var first_clear_xp := GameData.get_stage_clear_experience(stage_id)
 		var repeat_clear_xp := GameData.get_stage_repeat_clear_experience(stage_id)
-		rewards.text = "첫 클리어 EXP %d · 반복 클리어 EXP %d" % [first_clear_xp, repeat_clear_xp]
-		rewards.text += "\n사망/귀환: 기여 EXP 50% · 클리어 보너스 없음"
+		var cleared := bool(stage.get("cleared", false))
+		rewards.text = "반복 클리어 EXP %d" % repeat_clear_xp if cleared else "첫 클리어 EXP %d" % first_clear_xp
+		if not cleared:
+			rewards.text += " · 이후 반복 %d" % repeat_clear_xp
+		rewards.text += "\n사망·귀환 시 기여 EXP 50%"
+		var director: Dictionary = stage.get("director", {})
+		var highlight := str(stage.get("briefing_hint", ""))
+		if highlight.is_empty():
+			highlight = "정예 후보 %d초부터 · 창 투척자 혼합" % int(director.get("first_elite_time", 0))
+		objective.text = highlight + "\n" + objective.text
 		var best := GameData.get_stage_best_survival(stage_id)
 		record.text = "%s  ·  %s" % [
 			UiStyle.format_time(best) if best > 0.0 else "—",
@@ -631,8 +556,7 @@ func _select_stage(stage_id: String) -> void:
 func _on_start_battle_pressed() -> void:
 	if not GameData.is_stage_unlocked(current_stage_id):
 		return
-	if not GameData.can_enter_dungeon():
-		_on_rewarded_coin_pressed()
+	if start_button.disabled or not GameData.can_enter_dungeon():
 		return
 	GameManager.go_to_battle(current_stage_id)
 	_refresh_play_coin_panel()

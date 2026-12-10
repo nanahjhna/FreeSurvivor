@@ -116,6 +116,9 @@ func _ready():
 
 func _on_currency_changed(_gold: int, _gems: int) -> void:
 	_refresh_wallet()
+	if screen_mode == "intro" and is_instance_valid(growth_button):
+		var profile := GameData.get_character_profile(selected_character_id)
+		MobileChrome.update_hero_growth_attention(growth_button, str(profile.get("class_id", "")))
 
 func _on_play_coin_wallet_changed() -> void:
 	_refresh_wallet()
@@ -897,8 +900,11 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: 
 		preview_model_label.text = "%s · 모션 미리보기" % skill_name
 		preview_model_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	_play_preview_skill_clip()
+	var contact_times := skill.effect_sequence_delays
+	if contact_times.is_empty():
+		contact_times = PackedFloat32Array([skill.impact_delay])
 	MARTIAL_VFX.start(preview_player, preview_player.character_model, player,
-		skill.motion_vfx, skill.motion_vfx_times, skill.effect_color)
+		skill.motion_vfx, skill.motion_vfx_times, skill.effect_color, 0, Vector3.ZERO, false, contact_times)
 	_schedule_preview_skill_effects(skill, _preview_effect_token)
 	_play_preview_skill_sound(slot, skill)
 
@@ -1681,13 +1687,7 @@ func _update_selected_profile():
 		preview_visual.visible = exists
 	if is_instance_valid(growth_button):
 		growth_button.disabled = not exists
-		var ad_info := GameData.get_character_experience_ad_info()
-		UiStyle.set_attention(
-			growth_button,
-			exists and int(ad_info.get("ads_remaining", 0)) > 0,
-			"!",
-			"광고를 보면 선택한 영웅의 영웅 경험치를 올릴 수 있습니다."
-		)
+		MobileChrome.update_hero_growth_attention(growth_button, str(profile.get("class_id", "")))
 	if is_instance_valid(deploy_button):
 		deploy_button.visible = true
 		deploy_button.disabled = not exists
@@ -1731,7 +1731,7 @@ func _update_selected_profile():
 	if role_text.is_empty():
 		role_text = _detail_description_text(class_id)
 	detail_level_label.text = "LV.%d" % maxi(1, saved_level)
-	detail_subtitle.text = role_text
+	detail_subtitle.text = registered.combat_style if registered != null and not registered.combat_style.is_empty() else role_text
 	detail_subtitle.visible = true
 	if detail_combat_summary != null:
 		detail_combat_summary.text = "체력 %d · 공격력 %.1f · 이동속도 %.2f" % [

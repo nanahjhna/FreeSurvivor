@@ -71,7 +71,7 @@ func show_upgrades():
 			if int(skill.unlock_level) == level:
 				learned.append(str(skill.name))
 	last_level = GameData.player_level
-	title_label.text = "홀수 레벨 증강 선택"
+	title_label.text = "증강 선택"
 	subtitle.text = "카드 한 장을 고르세요"
 	if GameManager.level_card_picks > 1:
 		title_label.text += " · 남은 선택 %d회" % GameManager.level_card_picks
@@ -92,9 +92,25 @@ func _render_cards():
 		child.queue_free()
 	_apply_layout()
 	cards_scroll.scroll_vertical = 0
-	for i in range(current_upgrades.size()):
+	var player := get_tree().get_first_node_in_group("player") as PlayerCharacter
+	var hp_ratio := player.current_hp / maxf(1.0, player.max_hp) if player != null else 1.0
+	var recommendations: Array[Dictionary] = []
+	var best_index := -1
+	var best_score := 0.0
+	for upgrade in current_upgrades:
+		var evaluation := AUGMENT_PREVIEW.recommendation(upgrade, hp_ratio)
+		var score := float(evaluation["score"])
+		if score > best_score:
+			best_score = score
+			best_index = recommendations.size()
+		recommendations.append(evaluation)
+	var display_order := range(current_upgrades.size())
+	if best_index > 0:
+		display_order.remove_at(best_index)
+		display_order.push_front(best_index)
+	for i in display_order:
 		var up = current_upgrades[i]
-		var card = _create_card(up, i)
+		var card = _create_card(up, i, i == best_index, str(recommendations[i]["reason"]))
 		cards_container.add_child(card)
 		card.modulate.a = 0.0
 		card.scale = Vector2(0.94, 0.94)
@@ -104,20 +120,7 @@ func _render_cards():
 		entry_tween.set_parallel(true)
 		entry_tween.tween_property(card, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		entry_tween.tween_property(card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	call_deferred("_fit_card_heights")
 	_fit_card_scroll.call_deferred()
-
-func _top_recommendation_index() -> int:
-	var best_score := -1
-	var best_index := 0
-	for index in range(current_upgrades.size()):
-		var recommendation := SurvivalCardDatabase.get_recommendation(current_upgrades[index], GameData.get_leader_id())
-		var score := int(recommendation.get("score", 0))
-		if score > best_score:
-			best_score = score
-			best_index = index
-	return best_index
-
 
 func _on_reroll_pressed():
 	if not visible or rerolls_left <= 0:
@@ -136,7 +139,7 @@ func _finish_without_upgrades() -> void:
 	hide()
 	GameManager.exit_level_up.call_deferred()
 
-func _create_card(upgrade_data: Dictionary, index: int) -> Button:
+func _create_card(upgrade_data: Dictionary, index: int, recommended: bool, recommendation_reason: String) -> Control:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var landscape := viewport_size.x > viewport_size.y
 	var base_card_height := 150.0 if landscape else 122.0
@@ -149,23 +152,21 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 	var icon_size := 56.0 if landscape else 48.0
 	var card_padding := 14 if landscape else 12
 
-	var card := Button.new()
-	card.custom_minimum_size = Vector2(card_width, base_card_height)
+	var card := MarginContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(card_width, base_card_height)
+	var button := Button.new()
+	card.add_child(button)
 	var grade := str(upgrade_data.get("grade", "일반"))
 	var category := SurvivalCardDatabase.get_category(str(upgrade_data.get("stat", "")))
 	var color := UiStyle.category_tint(category)
-	var recommendation := SurvivalCardDatabase.get_recommendation(upgrade_data, GameData.get_leader_id())
-	var recommended := index == _top_recommendation_index()
 	card.set_meta("recommended", recommended)
-	UiStyle.apply_button(card)
+	UiStyle.apply_button(button)
 	if recommended:
-		UiStyle.skin_button(card, Color("#2d281e"), UiStyle.GOLD_BRIGHT, UiStyle.IVORY)
+		UiStyle.skin_button(button, Color("#2d281e"), UiStyle.GOLD_BRIGHT, UiStyle.IVORY)
 		card.custom_minimum_size.y = recommended_card_height
 	else:
-		UiStyle.skin_button(card, UiStyle.INK_SOFT, color, UiStyle.IVORY)
-	var recommendation_reason := str(recommendation.get("reason", ""))
-	card.tooltip_text = UiStyle.single_line_text(recommendation_reason)
+		UiStyle.skin_button(button, UiStyle.INK_SOFT, color, UiStyle.IVORY)
 	var margin := UiStyle.make_margin(card, card_padding)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -178,17 +179,16 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 		recommendation_banner.name = "RecommendationBanner"
 		recommendation_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		recommendation_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var banner_style := UiStyle.frame(Color("#59431c"), UiStyle.GOLD_BRIGHT, 7, 2)
+		var banner_style := UiStyle.frame(Color("#e8b34d"), UiStyle.GOLD_BRIGHT, 7, 2)
 		banner_style.content_margin_left = 10
 		banner_style.content_margin_right = 10
 		banner_style.content_margin_top = 6 if landscape else 5
 		banner_style.content_margin_bottom = 6 if landscape else 5
 		recommendation_banner.add_theme_stylebox_override("panel", banner_style)
-		var banner_label := UiStyle.make_label("★ 가장 추천  ·  %s" % recommendation_reason, badge_size, UiStyle.GOLD_BRIGHT)
+		var banner_label := UiStyle.make_label("★ 추천\n%s" % recommendation_reason, badge_size, Color("#22170a"))
 		banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		banner_label.max_lines_visible = 2
 		banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		recommendation_banner.add_child(banner_label)
 		column.add_child(recommendation_banner)
@@ -211,43 +211,23 @@ func _create_card(upgrade_data: Dictionary, index: int) -> Button:
 	copy.alignment = BoxContainer.ALIGNMENT_CENTER
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heading.add_child(copy)
-	_card_label(copy, str(upgrade_data.get("name", "강화")), title_size, UiStyle.IVORY)
-	var description := _card_label(copy, str(upgrade_data.get("description", "")), desc_size, UiStyle.MUTED)
-	description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	description.max_lines_visible = 3
+	_card_label(copy, str(upgrade_data.get("description", "")), title_size, UiStyle.IVORY)
+	_card_label(copy, str(upgrade_data.get("name", "강화")), desc_size, UiStyle.MUTED)
 	var chevron := _card_label(heading, "›", 30 if landscape else 28, UiStyle.RUST)
 	chevron.autowrap_mode = TextServer.AUTOWRAP_OFF
 	chevron.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if grade != "일반":
 		_card_label(copy, grade, grade_size, UiStyle.GOLD_BRIGHT)
 	var application := AUGMENT_PREVIEW.describe(upgrade_data)
+	button.tooltip_text = application
+	button.accessibility_name = str(upgrade_data.get("name", "강화")) + " · " + str(upgrade_data.get("description", ""))
 	if not application.is_empty():
 		UiStyle.divider(column)
-		var application_label := _card_label(column, application, application_size, UiStyle.IVORY)
-		application_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		# Header plus three paired skill rows keeps Q/W/E/R/D/F visible.
-		application_label.max_lines_visible = 4
-	margin.minimum_size_changed.connect(func():
-		card.custom_minimum_size.y = maxf(base_card_height, margin.get_combined_minimum_size().y)
-	)
-	card.pressed.connect(_apply_upgrade_at.bind(index))
+		_card_label(column, application, application_size, UiStyle.IVORY)
+	card.minimum_size_changed.connect(_fit_card_scroll, CONNECT_DEFERRED)
+	button.pressed.connect(_apply_upgrade_at.bind(index))
 	return card
 
-
-func _fit_card_heights() -> void:
-	if cards_container == null or cards_container.get_child_count() == 0:
-		return
-	var viewport_size := get_viewport().get_visible_rect().size
-	var landscape := viewport_size.x > viewport_size.y
-	var fixed_height := 150.0 if landscape else 122.0
-	for child in cards_container.get_children():
-		var card := child as Control
-		if card:
-			fixed_height = maxf(fixed_height, card.get_combined_minimum_size().y)
-	for child in cards_container.get_children():
-		var card := child as Control
-		if card:
-			card.custom_minimum_size.y = fixed_height
 
 func _card_label(parent: Control, caption: String, font_size: int, color: Color) -> Label:
 	var label := UiStyle.make_label(caption, font_size, color)
@@ -276,7 +256,7 @@ func _apply_layout():
 		# available width cannot give each card at least 260 logical pixels.
 		if target_width >= 3.0 * 260.0 + 2.0 * card_gap and current_upgrades.size() >= 3:
 			columns = 3
-		elif target_width >= 2.0 * 260.0 + card_gap:
+		elif target_width >= 2.0 * 255.0 + card_gap:
 			columns = 2
 	cards_container.columns = columns
 	card_width = floorf((target_width - float(columns - 1) * card_gap) / float(columns))
@@ -288,7 +268,6 @@ func _apply_layout():
 		reroll_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22 if landscape else 18))
 	for child in cards_container.get_children():
 		(child as Control).custom_minimum_size.x = card_width
-	_fit_card_heights.call_deferred()
 	_fit_card_scroll.call_deferred()
 
 

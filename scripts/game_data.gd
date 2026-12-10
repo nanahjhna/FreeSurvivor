@@ -250,6 +250,7 @@ const SHRINE_BUFF_DEFINITIONS: Dictionary = {
 }
 var stages: Dictionary = {
 	"stage_1": {
+		"briefing_hint": "감염자 무리를 피하고 미니맵에서 성소를 찾으세요.",
 		"id": "stage_1",
 		"name": "평화로운 초원 외곽",
 		"art_key": "grassland",
@@ -315,6 +316,7 @@ var stages: Dictionary = {
 		"cleared": false
 	},
 	"stage_2": {
+		"briefing_hint": "창 투척자가 측면에서 압박하고 공격 방향이 바뀝니다.",
 		"id": "stage_2",
 		"name": "초원 외곽 · 2단계",
 		"art_key": "grassland",
@@ -365,6 +367,7 @@ var stages: Dictionary = {
 		"cleared": false
 	},
 	"stage_3": {
+		"briefing_hint": "잠시 숨을 돌린 뒤 후방에서 창 투척자가 몰려옵니다.",
 		"id": "stage_3",
 		"name": "초원 외곽 · 3단계",
 		"art_key": "grassland",
@@ -380,13 +383,13 @@ var stages: Dictionary = {
 		"boss_xp_value": 24,
 		"director": {
 			"first_elite_time": 55.0, "elite_min_player_level": 1, "elite_interval": 38.0,
-			"ranged_start_time": 90.0, "ranged_chance": 0.08,
+			"ranged_start_time": 66.0, "ranged_chance": 0.14,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
 				{"until": 25, "interval_start": 1.32, "interval_end": 1.25, "burst_size": 2, "max_active": 18, "arc_center_degrees": -90, "arc_width_degrees": 160, "min_distance": 13, "max_distance": 24},
 				{"until": 58, "interval_start": 1.55, "interval_end": 1.35, "burst_size": 4, "max_active": 24, "arc_center_degrees": 25, "arc_width_degrees": 100, "min_distance": 13, "max_distance": 24},
 				{"until": 66, "spawn_enabled": false, "max_active": 24},
-				{"until": 110, "interval_start": 1.45, "interval_end": 1.3, "burst_size": 4, "max_active": 26, "arc_center_degrees": 195, "arc_width_degrees": 110, "min_distance": 13, "max_distance": 24},
+				{"until": 110, "interval_start": 1.45, "interval_end": 1.3, "burst_size": 4, "max_active": 26, "ranged_start": 0.24, "ranged_end": 0.14, "arc_center_degrees": 195, "arc_width_degrees": 110, "min_distance": 13, "max_distance": 24},
 				{"until": 118, "spawn_enabled": false, "max_active": 26},
 				{"until": 180, "interval_start": 1.38, "interval_end": 1.12, "burst_size": 4, "max_active": 30, "arc_center_degrees": -30, "arc_width_degrees": 150, "min_distance": 13, "max_distance": 24},
 				{"interval_start": 0.72, "interval_end": 0.72, "burst_size": 3, "max_active": 34, "arc_center_degrees": 0, "arc_width_degrees": 360, "min_distance": 13, "max_distance": 24}
@@ -901,8 +904,11 @@ func activate_shrine_buff(buff_id: String, player: Node = null) -> Dictionary:
 	if definition.is_empty():
 		return {"message": "알 수 없는 버프 성소입니다."}
 	var name := str(definition.get("name", "버프 성소"))
+	var target := player if player != null else get_tree().get_first_node_in_group("player")
+	var shield_ratio := get_survival_bonus("shrine_shield")
+	if shield_ratio > 0.0 and is_instance_valid(target) and target.has_method("grant_skill_shield"):
+		target.call("grant_skill_shield", float(target.get("max_hp")) * shield_ratio, 8.0)
 	if str(definition.get("type", "timed")) == "heal":
-		var target := player if player != null else get_tree().get_first_node_in_group("player")
 		var restored := 0.0
 		if target != null and is_instance_valid(target) and target.has_method("heal"):
 			restored = float(target.call("heal", float(target.get("max_hp")) * float(definition.get("heal_ratio", 0.3)), true))
@@ -2057,11 +2063,11 @@ func apply_upgrade(upgrade: Dictionary):
 			var stat := str(upgrade.get("stat", "damage"))
 			var value := float(upgrade.get("value", 0.0))
 			survival_card_counts[id] = int(survival_card_counts.get(id, 0)) + 1
-			survival_bonuses[stat] = get_survival_bonus(stat) + value
+			survival_bonuses[stat] = float(survival_bonuses.get(stat, 0.0)) + value
 			if stat == "xp_magnet_range":
 				xp_magnet_range_changed.emit(get_survival_bonus(stat))
 			if stat == "damage_reckless":
-				survival_bonuses["damage_reduction"] = get_survival_bonus("damage_reduction") - 0.15
+				survival_bonuses["damage_reduction"] = float(survival_bonuses.get("damage_reduction", 0.0)) - 0.15
 			if stat in ["last_stand", "revive"]:
 				survival_bonuses[stat] = 1.0
 			if stat == "max_hp_percent" and player and player.has_method("refresh_persistent_stats"):

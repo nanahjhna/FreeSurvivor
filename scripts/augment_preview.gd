@@ -1,5 +1,48 @@
 extends RefCounted
 
+static func recommendation(upgrade: Dictionary, hp_ratio: float) -> Dictionary:
+	var stat := str(upgrade.get("stat", ""))
+	var value := float(upgrade.get("value", 0.0))
+	var before := 0.0
+	var after := 0.0
+	var changes := skill_damage_changes(upgrade)
+	for change in changes:
+		before += float(change.before)
+		after += float(change.after)
+	if before > 0.0:
+		var gain := maxf(0.0, (after - before) / before)
+		# Weight narrow bonuses by the share of equipped attack skills affected.
+		var coverage := float(changes.size()) / maxf(1.0, skill_damage_changes({"stat": "damage"}).size())
+		var risk := 0.55 if stat == "damage_reckless" and hp_ratio <= 0.40 else 1.0
+		return {"score": gain * coverage * risk, "reason": "적용 스킬 피해 합계 +%.0f%% · %d개 적용" % [gain * 100.0, changes.size()]}
+	match stat:
+		"attack_range":
+			var ranges_before := 0.0
+			var ranges_after := 0.0
+			for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+				var meta: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(slot), {})
+				if preload("res://scripts/skill_range.gd").supports_range_upgrade(meta):
+					ranges_before += _preview_skill_range(meta, "", 0.0)
+					ranges_after += _preview_skill_range(meta, stat, value)
+			var gain := maxf(0.0, ranges_after - ranges_before) / maxf(ranges_before, 0.001)
+			return {"score": gain * 0.8, "reason": "장착 공격 스킬 범위 평균 +%.0f%%" % (gain * 100.0)}
+		"damage_reduction":
+			var current := GameData.get_survival_bonus(stat)
+			var reduction := maxf(0.0, clampf(current + value, -0.5, 0.75) - clampf(current, -0.5, 0.75))
+			return {"score": reduction * (2.2 if hp_ratio <= 0.30 else 1.0), "reason": "받는 피해 %.0f%%p 감소" % (reduction * 100.0)}
+		"last_stand", "revive":
+			if GameData.get_survival_bonus(stat) < 1.0:
+				return {"score": 0.55 if hp_ratio <= 0.30 else 0.20, "reason": "치명적인 피해를 버틸 기회 1회"}
+		"kill_heal", "hp_regen":
+			return {"score": value * (6.0 if hp_ratio <= 0.30 else 2.0), "reason": "회복으로 낮아진 체력 보완" if hp_ratio <= 0.30 else "전투 중 체력 회복"}
+		"cooldown":
+			return {"score": value, "reason": "스킬을 더 자주 사용"}
+		"xp", "instant_xp":
+			return {"score": value * (0.65 if stat == "xp" else 0.25), "reason": "다음 전투 레벨을 앞당김"}
+		"move_speed", "dodge", "max_hp_percent":
+			return {"score": value * 0.6, "reason": str(upgrade.get("description", ""))}
+	return {"score": 0.0, "reason": ""}
+
 ## Display estimates from the active character and the proposed card.
 static func describe(upgrade: Dictionary) -> String:
 	var stat := str(upgrade.get("stat", ""))
@@ -77,7 +120,7 @@ static func _skill_application_summary(upgrade_data: Dictionary) -> String:
 			var meta: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(slot), {})
 			if meta.is_empty():
 				continue
-			if stat == "attack_range" and str(meta.get("bonus_type", "")) != "area" and str(meta.get("cast_type", "")) not in ["spin", "burst", "flame"]:
+			if stat == "attack_range" and not preload("res://scripts/skill_range.gd").supports_range_upgrade(meta):
 				continue
 			affected.append(slot.to_upper())
 		return "적용 슬롯  " + " · ".join(affected) if not affected.is_empty() else "장착한 스킬 중 적용 대상 없음"
@@ -131,10 +174,9 @@ static func _preview_skill_damage(skill_id: String, meta: Dictionary, bonus_stat
 
 
 static func _preview_skill_range(meta: Dictionary, bonus_stat: String, bonus_value: float) -> float:
-	var cast_type := str(meta.get("cast_type", ""))
-	var is_area := cast_type in ["spin", "burst", "flame"] or str(meta.get("bonus_type", "")) == "area"
-	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if is_area else 0.0
-	if bonus_stat == "attack_range" and is_area:
+	var supports_range := preload("res://scripts/skill_range.gd").supports_range_upgrade(meta)
+	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if supports_range else 0.0
+	if bonus_stat == "attack_range" and supports_range:
 		attack_range_bonus += bonus_value
 	var damage_bonus := GameData.get_survival_bonus("damage")
 	damage_bonus += GameData.get_survival_bonus("damage_reckless")

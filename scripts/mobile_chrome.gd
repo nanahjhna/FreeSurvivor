@@ -212,6 +212,17 @@ static func screen_secondary_button(text: String, min_size: Vector2 = Vector2(0,
 	_bind_click(button)
 	return button
 
+static func update_hero_growth_attention(button: Button, hero_id: String) -> void:
+	var gold_cost := GameData.get_character_experience_purchase_cost(hero_id) if not hero_id.is_empty() else 0
+	var can_pay_gold := gold_cost > 0 and GameData.player_gold >= gold_cost
+	var can_use_ad := not hero_id.is_empty() and RewardedAdService.supports_rewarded_ads() \
+		and int(GameData.get_character_experience_ad_info().get("ads_remaining", 0)) > 0
+	var tooltip := "%sG로 1레벨 강화 가능" % String.num_int64(gold_cost) if can_pay_gold else (
+		"광고로 1레벨 강화 가능" if can_use_ad else ""
+	)
+	UiStyle.set_attention(button, can_pay_gold or can_use_ad, "!", tooltip)
+
+
 static func screen_nav_button(text: String, icon_name: String) -> Button:
 	var button := Button.new()
 	button.text = text

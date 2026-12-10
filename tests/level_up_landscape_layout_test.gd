@@ -29,7 +29,24 @@ func _run() -> void:
 		SurvivalCardDatabase.get_card("002"),
 		SurvivalCardDatabase.get_card("031"),
 	]
+	var long_description := "성소를 발동하면 최대 체력에 비례하는 보호막을 얻습니다. ".repeat(9)
+	sample_cards[0]["description"] = long_description
 	panel.current_upgrades = sample_cards
+	var first_offers := SurvivalCardDatabase.draw_offers(3, {})
+	var manager := preload("res://scenes/skills/skill_manager.gd").new()
+	var previous_counts := GameData.survival_card_counts
+	GameData.survival_card_counts = {"043": 1, "042": 1}
+	_check(manager._augment_count({"cast_type": "wave"}) == 2, "range and amplification both advance attack visuals")
+	_check(manager._augment_count({"cast_type": "buff"}) == 0, "offensive cards do not advance defensive visuals")
+	GameData.survival_card_counts = previous_counts
+	manager.free()
+	_check(first_offers.size() == 3 and first_offers[0].id == "001" and first_offers[1].id == "022" and first_offers[2].id == "091", "first offer includes attack, defense, and growth")
+	for attempt in range(12):
+		var offers := SurvivalCardDatabase.draw_offers(3, {"001": 1})
+		var effects := {}
+		for offer in offers:
+			effects[offer.stat] = true
+		_check(offers.size() == 3 and effects.size() == 3, "later offer has three distinct effects")
 
 	var cases := [
 		{"size": Vector2i(1280, 720), "columns": 3},
@@ -40,6 +57,21 @@ func _run() -> void:
 		viewport.size = test_case["size"]
 		panel._render_cards()
 		await _settle()
+		var first_card := panel.cards_container.get_child(0) as Control
+		_check(first_card.find_child("RecommendationBanner", true, false) != null, "recommendation is visible on the first card")
+		var found_description := false
+		for node in panel.cards_container.find_children("*", "Label", true, false):
+			var label := node as Label
+			if label.text == long_description:
+				found_description = true
+				var container: Node = label
+				while container.get_parent() != panel.cards_container:
+					container = container.get_parent()
+				var card_root := container as Control
+				_check(label.get_line_count() > 3 and label.get_visible_line_count() == label.get_line_count(), "long description displays every line")
+				var text_bottom := (card_root.get_global_transform().affine_inverse() * label.get_global_transform() * Vector2(0.0, label.size.y)).y
+				_check(text_bottom <= card_root.size.y + 1.0, "long description fits in the card")
+		_check(found_description, "long description is still present after recommendation reordering")
 		_check(
 			int(panel.cards_container.columns) == int(test_case["columns"]),
 			"%s uses %s card columns" % [test_case["size"], test_case["columns"]]
@@ -53,7 +85,7 @@ func _run() -> void:
 
 
 func _settle() -> void:
-	for _frame in 3:
+	for _frame in 10:
 		await get_tree().process_frame
 
 

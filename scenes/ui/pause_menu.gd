@@ -70,7 +70,7 @@ func _build_orientation_button() -> void:
 	orientation_button.pressed.connect(_on_orientation_button_pressed)
 	pause_content.add_child(orientation_button)
 	pause_content.move_child(orientation_button, restart_button.get_index() + 1)
-	orientation_hint = UiStyle.make_label("전투 씬 전체가 선택 방향을 유지합니다.\n비전투 화면은 세로 고정", 11, UiStyle.MUTED)
+	orientation_hint = UiStyle.make_label("자동 시전은 세로 · 수동 전투는 가로\n수동 처치 골드·경험치 +25%", 11, UiStyle.MUTED)
 	orientation_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	orientation_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pause_content.add_child(orientation_hint)
@@ -81,7 +81,7 @@ func _update_orientation_button() -> void:
 	if orientation_button == null:
 		return
 	var landscape := GameManager.battle_screen_mode == GameManager.BATTLE_SCREEN_LANDSCAPE
-	orientation_button.text = "가로모드 (수동전투)" if not landscape else "세로모드 (자동전투)"
+	orientation_button.text = "수동 전투 · 가로" if not landscape else "자동 시전 · 세로"
 
 func _on_orientation_button_pressed() -> void:
 	GameManager.toggle_battle_screen_mode()

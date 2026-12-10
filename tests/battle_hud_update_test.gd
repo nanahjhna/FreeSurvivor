@@ -26,6 +26,14 @@ func _run() -> void:
 	_check(damage_label.visible and initial_damage.begins_with("물리 "), "Initial damage label missing")
 	player.hp_changed.emit(72.0, 100.0)
 	_check(is_equal_approx(hud.get("hp_bar").value, 72.0), "HP signal did not update the HUD immediately")
+	var vignette := hud.get_node("LowHealthVignette") as ColorRect
+	GameManager.current_state = GameManager.GameState.PLAYING
+	hud._on_hp_changed(30.0, 100.0)
+	_check(vignette.visible, "Low health warning is missing at 30% HP")
+	hud._on_game_state_changed(GameManager.GameState.PAUSED)
+	_check(not vignette.visible, "Low health warning covers the pause menu")
+	hud._on_hp_changed(31.0, 100.0)
+	_check(not vignette.visible, "Low health warning remained after recovery")
 
 	GameData.activate_shrine_buff("attack")
 	_check(damage_label.text != initial_damage, "Shrine activation did not refresh the damage label")

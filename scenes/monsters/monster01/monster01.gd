@@ -3,6 +3,9 @@ extends "res://scenes/monsters/base_monster.gd"
 var model_animation_player: AnimationPlayer
 var model_clips: Dictionary = {}
 var active_action_clip: String = ""
+var _pending_strike := false
+const ATTACK_CONTACT_FRACTION := 0.42
+const IMPACT_VISUAL := preload("res://scenes/skills/sword_skill_visual.gd")
 
 
 func _ready():
@@ -29,19 +32,53 @@ func _physics_process(delta: float):
 
 
 func perform_attack():
-	super.perform_attack()
-	_play_model_animation("Attack", true)
+	if _pending_strike or not is_instance_valid(target):
+		return
+	can_attack = false
+	attack_cooldown_timer = attack_interval
+	_pending_strike = true
+	var heavy := monster_id == "infected_boss" or has_meta("elite_variant")
+	var windup := minf(0.46 if heavy else 0.28, attack_interval * 0.75)
+	var clip_name := str(model_clips.get("Attack", ""))
+	if model_animation_player != null and not clip_name.is_empty():
+		var clip := model_animation_player.get_animation(clip_name)
+		var speed := maxf(0.1, clip.length * ATTACK_CONTACT_FRACTION / windup)
+		_play_model_animation("Attack", true, speed)
+	get_tree().create_timer(windup, false, true).timeout.connect(_resolve_strike.bind(weakref(target), heavy))
+
+
+func _update_movement(delta: float) -> void:
+	if _pending_strike:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_move_with_gravity(delta)
+		return
+	super._update_movement(delta)
+
+
+func _resolve_strike(locked_target: WeakRef, heavy: bool) -> void:
+	if is_dead or not _pending_strike:
+		return
+	_pending_strike = false
+	var victim := locked_target.get_ref() as Node3D
+	if heavy and is_instance_valid(get_parent_node_3d()):
+		IMPACT_VISUAL.ground(get_parent_node_3d(), global_position, attack_range)
+	if is_instance_valid(victim) and victim.has_method("take_damage"):
+		if global_position.distance_to(victim.global_position) <= attack_range + 0.8:
+			victim.take_damage(attack_damage, global_position)
 
 
 func take_damage(amount: float, is_crit: bool = false, source: String = "other"):
 	super.take_damage(amount, is_crit, source)
-	if not is_dead:
+	var attack_clip := str(model_clips.get("Attack", ""))
+	if not is_dead and not _pending_strike and (attack_clip.is_empty() or active_action_clip != attack_clip):
 		_play_model_animation("Hit", true)
 
 
 func die():
 	if is_dead:
 		return
+	_pending_strike = false
 	super.die()
 	_play_model_animation("Death", true)
 
@@ -73,14 +110,14 @@ func _on_model_animation_finished(animation_name: StringName):
 		active_action_clip = ""
 
 
-func _play_model_animation(clip_key: String, action: bool = false):
+func _play_model_animation(clip_key: String, action: bool = false, speed: float = 1.0):
 	if model_animation_player == null or not model_clips.has(clip_key):
 		return
 	var clip_name := str(model_clips[clip_key])
 	if action:
 		_resume_model_animation()
 		active_action_clip = clip_name
-		model_animation_player.play(clip_name, 0.12)
+		model_animation_player.play(clip_name, 0.12, speed)
 		return
 	if not active_action_clip.is_empty() and model_animation_player.is_playing():
 		return

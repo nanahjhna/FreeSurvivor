@@ -589,7 +589,9 @@ func _end_capture():
 	_refresh_key_list()
 
 func open():
+	add_to_group("settings_window")
 	visible = true
+	GameManager._apply_battle_screen_mode()
 	_refresh_hud_layout_controls()
 	_refresh_camera_controls()
 	if _portrait_layout:
@@ -606,6 +608,7 @@ func close():
 	if _awaiting_action != "":
 		_end_capture()
 	visible = false
+	GameManager._apply_battle_screen_mode()
 	if _camera_settings_changed:
 		GameData.save_to_disk()
 		_camera_settings_changed = false

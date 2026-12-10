@@ -128,5 +128,5 @@ weapon_grip_position = Vector3(0, 8.65, 0)
 weapon_mount_position = Vector3(-0.051, 0.003, 0.009)
 weapon_mount_rotation_degrees = Vector3(-90, 0, 0)
 weapon_mount_scale = Vector3(0.123, 0.123, 0.123)
-combat_style = "대검 베기와 연속 검격"
+combat_style = "대검으로 무리를 베고, 둘러싸이기 전에 빠져나오세요."
 description = "검술로 주변의 적을 상대하는 근접 전투가."

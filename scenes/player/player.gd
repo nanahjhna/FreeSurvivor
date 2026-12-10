@@ -61,12 +61,6 @@ const BASIC_FOOTPRINT := preload("res://scenes/skills/damage_footprint.gd")
 const PlayerCamera = preload("res://scenes/player/player_camera.gd")
 const MovingAttackLegs = preload("res://scenes/player/moving_attack_legs.gd")
 @onready var camera_node: PlayerCamera = $CameraPivot/SpringArm3D/Camera3D
-var _head_hp_fill: MeshInstance3D
-var _head_hp_background: MeshInstance3D
-var _head_hp_fill_material: StandardMaterial3D
-var _head_hp_bar_enabled: bool = true
-const HEAD_HP_BAR_WIDTH: float = 1.25
-const HEAD_HP_BAR_HEIGHT: float = 0.24
 
 var model_animation_player: AnimationPlayer
 var model_clips: Dictionary = {}
@@ -138,9 +132,6 @@ func _ready():
 		character_model.visible = true
 	# Create and connect independently of model loading so the world-space bar
 	# always receives the same hp_changed signal as the HUD bar.
-	_create_head_hp_bar()
-	if not hp_changed.is_connected(_update_head_hp_bar):
-		hp_changed.connect(_update_head_hp_bar)
 	refresh_persistent_stats()
 	collision_layer = 1 # Layer 1: Player
 	collision_mask = 35 # Layer 1: Player, Layer 2: Enemies, Layer 6: Environment
@@ -573,50 +564,6 @@ func _attach_character_weapon(character_id: String) -> void:
 			break
 
 
-func _create_head_hp_bar() -> void:
-	var bar_root := Node3D.new()
-	bar_root.name = "HeadHPBar"
-	bar_root.position = Vector3(0.0, 2.85, 0.0)
-	add_child(bar_root)
-	_head_hp_background = _make_head_hp_mesh(Color(0.10, 0.12, 0.14, 1.0))
-	bar_root.add_child(_head_hp_background)
-	_head_hp_fill = _make_head_hp_mesh(Color(0.9, 0.12, 0.12, 1.0))
-	bar_root.add_child(_head_hp_fill)
-	_head_hp_fill.position.z = 0.01
-	_head_hp_fill_material = _head_hp_fill.material_override as StandardMaterial3D
-
-func _make_head_hp_mesh(color: Color) -> MeshInstance3D:
-	var mesh_instance := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(HEAD_HP_BAR_WIDTH, HEAD_HP_BAR_HEIGHT)
-	mesh_instance.mesh = quad
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.albedo_color = color
-	material.no_depth_test = true
-	mesh_instance.material_override = material
-	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mesh_instance
-
-func _update_head_hp_bar(current: float, maximum: float) -> void:
-	set_head_hp_bar_state(current, maximum, Color(0.15, 0.85, 0.25, 1.0))
-
-func set_head_hp_bar_state(current: float, total_capacity: float, fill_color: Color) -> void:
-	if _head_hp_fill == null or _head_hp_background == null:
-		return
-	var safe_current := current if is_finite(current) else 0.0
-	var safe_capacity := total_capacity if is_finite(total_capacity) else 0.0
-	var ratio := clampf(safe_current / safe_capacity, 0.0, 1.0) if safe_capacity > 0.0 else 0.0
-	var gauge := _head_hp_fill.mesh as QuadMesh
-	var width := HEAD_HP_BAR_WIDTH * ratio
-	gauge.size.x = maxf(0.001, width)
-	gauge.center_offset.x = (width - HEAD_HP_BAR_WIDTH) * 0.5
-	if _head_hp_fill_material != null:
-		_head_hp_fill_material.albedo_color = fill_color
-	_head_hp_background.visible = _head_hp_bar_enabled
-	_head_hp_fill.visible = _head_hp_bar_enabled and ratio > 0.0
-
 func set_character_2d_mode(enabled: bool):
 	set_character_appearance("fighter_2d" if enabled else "fighter")
 
@@ -697,6 +644,7 @@ func _release_basic_attack(dir_to_target: Vector3, target: Node3D) -> void:
 	if not _has_ranged_weapon and not _moving_by_input:
 		_standing_attack_direction = Vector3(dir_to_target.x, 0.0, dir_to_target.z)
 	var animation_key := _basic_attack_animation_keys[_basic_attack_index]
+	var heavy_finisher := current_appearance == "char01" and _basic_attack_index == _basic_attack_animation_keys.size() - 1
 	var timings: Array = BASIC_ATTACK_TIMINGS.get(current_appearance, [])
 	var timing: Vector2 = timings[_basic_attack_index] if not _has_ranged_weapon and _basic_attack_index < timings.size() else Vector2(0.22, 0.0)
 	if not _play_model_animation(animation_key, true, timing.y):
@@ -737,7 +685,7 @@ func _release_basic_attack(dir_to_target: Vector3, target: Node3D) -> void:
 	if target.has_method("take_damage"):
 		if not _has_ranged_weapon:
 			var tint := Color("#58e7b7") if current_appearance == "char02" else Color("#ffc45c")
-			BASIC_ATTACK_IMPACT.colored_spark(get_tree().current_scene, target.global_position + Vector3.UP * 0.8, tint, 0.95, 7)
+			BASIC_ATTACK_IMPACT.colored_spark(get_tree().current_scene, target.global_position + Vector3.UP * 0.8, tint, 1.30 if heavy_finisher else 0.95, 10 if heavy_finisher else 7)
 		target.take_damage(dmg, is_critical, "basic")
 		if randf() < GameData.get_survival_bonus("extra_attack"):
 			target.take_damage(dmg * 0.8, false, "basic")

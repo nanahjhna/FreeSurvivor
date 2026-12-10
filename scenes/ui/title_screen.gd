@@ -56,11 +56,6 @@ var _title_motion_time: float = 0.0
 var title_footer: VBoxContainer
 var title_footer_margin: MarginContainer
 var title_action_row: VBoxContainer
-var title_camera_mode_picker: HBoxContainer
-var title_camera_mode_group: ButtonGroup
-var title_quarter_radio: Button
-var title_shoulder_radio: Button
-var title_screen_orientation_option: OptionButton
 
 var daily_login_root: Control
 var daily_login_panel: PanelContainer
@@ -202,36 +197,6 @@ func _build_title_actions() -> void:
 	title_footer.alignment = BoxContainer.ALIGNMENT_END
 	title_footer.add_theme_constant_override("separation", 14)
 	title_footer_margin.add_child(title_footer)
-	title_camera_mode_picker = HBoxContainer.new()
-	title_camera_mode_picker.name = "CameraModePicker"
-	title_camera_mode_picker.alignment = BoxContainer.ALIGNMENT_CENTER
-	title_camera_mode_picker.add_theme_constant_override("separation", 8)
-	title_camera_mode_picker.custom_minimum_size = Vector2(420, 44)
-	title_camera_mode_picker.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	title_camera_mode_group = ButtonGroup.new()
-	title_camera_mode_group.allow_unpress = false
-	var quarter_selected := not is_instance_valid(GameData) or GameData.camera_view_mode != "shoulder"
-	title_quarter_radio = _make_title_camera_radio("쿼터뷰", quarter_selected)
-	title_shoulder_radio = _make_title_camera_radio("숄더뷰", not quarter_selected)
-	for radio in [title_quarter_radio, title_shoulder_radio]:
-		radio.toggle_mode = true
-		radio.button_group = title_camera_mode_group
-		radio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title_camera_mode_picker.add_child(radio)
-		radio.button_pressed = radio == title_quarter_radio and quarter_selected or radio == title_shoulder_radio and not quarter_selected
-		radio.toggled.connect(_on_title_camera_mode_toggled.bind(radio))
-	title_screen_orientation_option = OptionButton.new()
-	title_screen_orientation_option.name = "ScreenOrientationOption"
-	title_screen_orientation_option.custom_minimum_size = Vector2(132, 44)
-	title_screen_orientation_option.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	title_screen_orientation_option.focus_mode = Control.FOCUS_NONE
-	title_screen_orientation_option.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15))
-	title_screen_orientation_option.add_item("세로모드", 0)
-	title_screen_orientation_option.add_item("가로모드", 1)
-	var landscape_selected := is_instance_valid(GameData) and GameData.get_screen_orientation_mode() == "landscape"
-	title_screen_orientation_option.select(1 if landscape_selected else 0)
-	title_screen_orientation_option.item_selected.connect(_on_title_screen_orientation_selected)
-	title_camera_mode_picker.add_child(title_screen_orientation_option)
 	var action_row := VBoxContainer.new()
 	action_row.name = "ActionRow"
 	title_action_row = action_row
@@ -244,27 +209,6 @@ func _build_title_actions() -> void:
 		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17))
 		_use_compact_button_padding(button)
 		action_row.add_child(button)
-		if button == start_button:
-			action_row.add_child(title_camera_mode_picker)
-
-
-func _make_title_camera_radio(label_text: String, selected: bool) -> Button:
-	var radio := UiStyle.make_clean_button("", Vector2(140, 48), false)
-	radio.custom_minimum_size = Vector2(140, 48)
-	radio.focus_mode = Control.FOCUS_NONE
-	radio.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16))
-	_style_title_camera_radio(radio, label_text, selected)
-	return radio
-
-
-func _style_title_camera_radio(radio: Button, label_text: String, selected: bool) -> void:
-	radio.text = ("●  " if selected else "○  ") + label_text
-	radio.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT if selected else UiStyle.IVORY)
-	radio.add_theme_color_override("font_hover_color", UiStyle.GOLD_BRIGHT)
-	radio.add_theme_color_override("font_pressed_color", UiStyle.GOLD_BRIGHT)
-	radio.add_theme_color_override("font_focus_color", UiStyle.GOLD_BRIGHT)
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		radio.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 
 
 func _use_compact_button_padding(button: Button) -> void:
@@ -312,14 +256,12 @@ func _layout() -> void:
 	title_action_root.offset_left = (viewport_size.x - content_width) * 0.5
 	title_action_root.offset_right = title_action_root.offset_left + content_width - viewport_size.x
 	if portrait:
-		title_camera_mode_picker.visible = true
 		title_action_row.visible = true
 		for button in [start_button, settings_button, quit_button]:
 			button.visible = true
 			button.custom_minimum_size = Vector2(0, 72)
 		start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 	else:
-		title_camera_mode_picker.visible = false
 		title_action_row.visible = true
 		settings_button.visible = true
 		quit_button.visible = true
@@ -354,19 +296,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_start_btn_pressed() -> void:
 	GameManager.go_to_character_select()
-
-
-func _on_title_camera_mode_toggled(button_pressed: bool, radio: Button) -> void:
-	_style_title_camera_radio(radio, "쿼터뷰" if radio == title_quarter_radio else "숄더뷰", button_pressed)
-	if not button_pressed or not is_instance_valid(GameData):
-		return
-	GameData.camera_view_mode = "shoulder" if radio == title_shoulder_radio else "quarter"
-
-
-func _on_title_screen_orientation_selected(index: int) -> void:
-	if not is_instance_valid(GameData):
-		return
-	GameData.screen_orientation_mode = "landscape" if index == 1 else "portrait"
 
 
 func _on_settings_btn_pressed() -> void:
