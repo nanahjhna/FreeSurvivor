@@ -707,7 +707,7 @@ func _apply_landscape_button_positions(cluster_size: Vector2, skill_side: float,
 			continue
 		panel.custom_minimum_size = skill_size
 		panel.size = skill_size
-		_layout_skill_card_contents(panel, skill_side / LAND_SKILL_SIDE)
+		_layout_skill_card_contents(panel, skill_side / LAND_SKILL_SIDE, 12.0)
 		panel.position = _landscape_layout_control_position(str(key), skill_size, cluster_size)
 	basic_attack_button.custom_minimum_size = Vector2(primary_side, primary_side)
 	basic_attack_button.size = Vector2(primary_side, primary_side)
@@ -754,10 +754,10 @@ func _set_landscape_action_styles(landscape: bool) -> void:
 		var panel := _skill_panels.get(key) as Panel
 		if panel == null:
 			continue
-		var edge := UiStyle.GOLD_BRIGHT if str(key) == "r" else HUD_BORDER
-		panel.add_theme_stylebox_override("panel", _flat_style(HUD_SKILL_SURFACE, edge, 2, 999))
+		var edge := UiStyle.GOLD_BRIGHT if str(key) == "r" else Color("#99adc0")
+		panel.add_theme_stylebox_override("panel", _flat_style(HUD_SKILL_SURFACE, edge, 3, 999))
 
-func _layout_skill_card_contents(panel: Control, scale: float) -> void:
+func _layout_skill_card_contents(panel: Control, scale: float, damage_font_size: float = 10.0) -> void:
 	var icon := panel.get_node_or_null("Icon") as Label
 	if icon:
 		icon.offset_bottom = 33.0 * scale
@@ -771,7 +771,7 @@ func _layout_skill_card_contents(panel: Control, scale: float) -> void:
 	if damage_label:
 		damage_label.offset_top = 34.0 * scale
 		damage_label.offset_bottom = 52.0 * scale
-		damage_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(10.0 * scale))
+		damage_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(damage_font_size * scale))
 	var cd_label := panel.get_node_or_null("CDLabel") as Label
 	if cd_label:
 		cd_label.offset_top = 6.0 * scale
@@ -1225,7 +1225,7 @@ func _build_battle_action_bar():
 	landscape_status_panel = PanelContainer.new()
 	landscape_status_panel.name = "LandscapeStatusPanel"
 	landscape_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	landscape_status_panel.add_theme_stylebox_override("panel", _flat_style(Color("#111820e8"), HUD_BORDER, 1, 12))
+	landscape_status_panel.add_theme_stylebox_override("panel", _flat_style(Color("#101720fa"), Color("#8193a4"), 2, 12))
 	landscape_root.add_child(landscape_status_panel)
 	var status_margin := MarginContainer.new()
 	status_margin.add_theme_constant_override("margin_left", 10)
