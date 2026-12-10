@@ -16,6 +16,8 @@ func _ready():
 		set_physics_process(false)
 		_generate_environment()
 		return
+	if is_instance_valid(GameData):
+		GameData.apply_screen_orientation_for_stage()
 	_stage_one_intro_magnet_active = GameData.normalize_stage_id(GameData.current_selected_stage_id) == "stage_1"
 	if _stage_one_intro_magnet_active:
 		GameData.set_intro_xp_magnet_range(2.5)

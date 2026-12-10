@@ -77,6 +77,12 @@ const DEFAULT_BASIC_ATTACK_ANIMATION_KEYS := ["Attack", "AttackAlt"]
 var _basic_attack_animation_keys := PackedStringArray(DEFAULT_BASIC_ATTACK_ANIMATION_KEYS)
 var _basic_attack_index := 0
 const MANUAL_BASIC_ATTACK_INPUT_COOLDOWN := 0.18
+const BASIC_ATTACK_IMPACT := preload("res://scenes/skills/sword_skill_visual.gd")
+const BASIC_ATTACK_TIMINGS := {
+	"char01": [Vector2(0.34, 0.82), Vector2(0.39, 0.90), Vector2(0.44, 0.98)],
+	"char02": [Vector2(0.24, 0.58), Vector2(0.29, 0.68), Vector2(0.37, 0.80)],
+}
+var _basic_attack_serial := 0
 var _skill_animation_busy := false
 var _skill_animation_sequence := PackedStringArray()
 var _skill_animation_sequence_index: int = -1
@@ -653,7 +659,6 @@ func try_manual_attack() -> bool:
 	if not _moving_by_input and not direction.is_zero_approx():
 		_standing_attack_direction = direction
 	_release_basic_attack(direction, target)
-	manual_attack_cooldown = MANUAL_BASIC_ATTACK_INPUT_COOLDOWN
 	return true
 
 func get_basic_attack_combo_step() -> int:
@@ -692,14 +697,18 @@ func _release_basic_attack(dir_to_target: Vector3, target: Node3D) -> void:
 	if not _has_ranged_weapon and not _moving_by_input:
 		_standing_attack_direction = Vector3(dir_to_target.x, 0.0, dir_to_target.z)
 	var animation_key := _basic_attack_animation_keys[_basic_attack_index]
-	if not _play_model_animation(animation_key, true):
+	var timings: Array = BASIC_ATTACK_TIMINGS.get(current_appearance, [])
+	var timing: Vector2 = timings[_basic_attack_index] if not _has_ranged_weapon and _basic_attack_index < timings.size() else Vector2(0.22, 0.0)
+	if not _play_model_animation(animation_key, true, timing.y):
 		return
 	_basic_attack_index = (_basic_attack_index + 1) % _basic_attack_animation_keys.size()
 	basic_attack_step_changed.emit(get_basic_attack_combo_step())
-	# Put the slash and damage on the swing's contact frame instead of the
-	# animation's starting frame. This keeps the visual and hit response together.
-	await get_tree().create_timer(0.22).timeout
-	if is_dead:
+	_basic_attack_serial += 1
+	var serial := _basic_attack_serial
+	var action_clip := active_action_clip
+	manual_attack_cooldown = maxf(MANUAL_BASIC_ATTACK_INPUT_COOLDOWN, timing.x + 0.09)
+	await get_tree().create_timer(timing.x, false, true).timeout
+	if is_dead or serial != _basic_attack_serial or _skill_animation_busy or active_action_clip != action_clip:
 		return
 	var reach := attack_range * (1.0 + GameData.get_survival_bonus("attack_range"))
 	if not _has_ranged_weapon:
@@ -726,6 +735,9 @@ func _release_basic_attack(dir_to_target: Vector3, target: Node3D) -> void:
 	if monster_target != null and not card_hit_bonuses.is_empty():
 		dmg = _apply_card_hit_effects(monster_target, dmg)
 	if target.has_method("take_damage"):
+		if not _has_ranged_weapon:
+			var tint := Color("#58e7b7") if current_appearance == "char02" else Color("#ffc45c")
+			BASIC_ATTACK_IMPACT.colored_spark(get_tree().current_scene, target.global_position + Vector3.UP * 0.8, tint, 0.95, 7)
 		target.take_damage(dmg, is_critical, "basic")
 		if randf() < GameData.get_survival_bonus("extra_attack"):
 			target.take_damage(dmg * 0.8, false, "basic")

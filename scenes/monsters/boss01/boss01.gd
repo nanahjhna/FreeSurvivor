@@ -26,7 +26,13 @@ const SOURCE_CLIPS: Dictionary = {
 var model_animation_player: AnimationPlayer
 var active_action_clip: StringName = &""
 var _attack_serial := 0
-var _next_pattern := 0
+var _last_pattern := -1
+var _attack_committed := false
+var _phase_two := false
+var _phase_two_attacks := 0
+const SIGNATURE_DELAY := 0.32
+const SIGNATURE_RECOVERY := 1.55
+const BOSS_VISUAL := preload("res://scenes/skills/sword_skill_visual.gd")
 var _boss_rest_scale := Vector3.ONE
 
 
@@ -35,7 +41,7 @@ func _ready() -> void:
 	max_hp = 1300.0
 	move_speed = 1.55
 	attack_damage = 34.0
-	attack_range = 3.2
+	attack_range = 7.4
 	attack_interval = 2.2
 	xp_value = 80
 	death_visual_duration = 2.4
@@ -59,58 +65,134 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_movement(delta: float) -> void:
-	if active_action_clip == INTRO_CLIP:
+	if active_action_clip == INTRO_CLIP or _attack_committed:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		_move_with_gravity(delta)
 		return
+	var reach := attack_range
+	if not can_attack:
+		attack_range = 3.2
 	super._update_movement(delta)
+	attack_range = reach
 
 
 func perform_attack() -> void:
+	if not is_instance_valid(target) or _attack_committed:
+		return
+	if not _phase_two and current_hp <= max_hp * 0.5:
+		_phase_two = true
+		_announce_boss("바이킹 정복자 · 격노")
+		_play_model_animation("Intro", true, 1.75)
+		_spawn_boss_burst(false, Vector3.ZERO, 2.5)
+		_shake_player_camera(0.17, 0.30)
+		_attack_committed = true
+		can_attack = false
+		var opening := get_tree().create_timer(0.85, false, true)
+		opening.timeout.connect(_start_signature)
+		return
+	if _phase_two:
+		_phase_two_attacks += 1
+		if _phase_two_attacks % 3 == 0:
+			_start_signature()
+			return
+	_commit_attack()
+
+
+func _start_signature() -> void:
+	if is_dead:
+		return
+	_announce_boss("연속 공격 · 휩쓸기 후 내려찍기")
+	_commit_attack(1, true)
+
+
+func _commit_attack(forced_pattern := -1, follow_up := false, signature_end := false) -> void:
 	can_attack = false
 	attack_cooldown_timer = attack_interval
 	_attack_serial += 1
 	var serial := _attack_serial
-	var pattern := _next_pattern
-	_next_pattern = (_next_pattern + 1) % PATTERN_WARNINGS.size()
+	var origin := global_position
 	var facing := _direction_to_target()
+	var motion := Vector3.ZERO
+	if target is CharacterBody3D:
+		motion = (target as CharacterBody3D).velocity.slide(Vector3.UP)
+	var target_point := target.global_position if is_instance_valid(target) else origin + facing
+	var distance := origin.slide(Vector3.UP).distance_to(target_point.slide(Vector3.UP))
+	var lateral_speed := absf(motion.cross(facing).y)
+	var pattern := forced_pattern if forced_pattern >= 0 else _choose_attack_pattern(distance, lateral_speed)
+	_last_pattern = pattern
+	if pattern != 0:
+		var lead := (motion * 0.18).limit_length(0.85)
+		facing = (target_point + lead - origin).slide(Vector3.UP).normalized()
+	_attack_committed = true
+	if visual_root and not facing.is_zero_approx():
+		visual_root.rotation.y = atan2(facing.x, facing.z) + (PI if model_faces_negative_z else 0.0)
 	match pattern:
 		0:
 			_play_model_animation("Attack", true)
-			_spawn_warning("circle", facing)
+			_spawn_warning("circle", origin, facing)
 		1:
 			_play_model_animation("Sweep", true, 0.8)
-			_spawn_warning("sweep", facing)
+			_spawn_warning("sweep", origin, facing)
 		2:
 			_play_model_animation("Thrust", true)
-			_spawn_warning("lane", facing)
+			_spawn_warning("lane", origin, facing)
 	var scene := get_tree().current_scene
-	if scene != null and is_instance_valid(target) and _inside_attack(target.global_position, pattern, facing):
+	if scene != null and is_instance_valid(target) and _inside_attack(target.global_position, pattern, origin, facing):
 		var hints := scene.get_node_or_null("BattleHints")
 		if hints != null:
 			hints.call("warn_boss_attack")
-	var timer := get_tree().create_timer(PATTERN_WARNINGS[pattern], true, false, true)
-	timer.timeout.connect(_resolve_attack.bind(serial, pattern, facing))
+	var timer := get_tree().create_timer(PATTERN_WARNINGS[pattern], false, true)
+	timer.timeout.connect(_resolve_attack.bind(serial, pattern, origin, facing, follow_up, signature_end))
 
 
-func _resolve_attack(serial: int, pattern: int, facing: Vector3) -> void:
+func _resolve_attack(serial: int, pattern: int, origin: Vector3, facing: Vector3, follow_up: bool, signature: bool) -> void:
 	if is_dead or serial != _attack_serial:
 		return
-	if target == null or not is_instance_valid(target):
-		return
-	var hit := _inside_attack(target.global_position, pattern, facing)
+	_attack_committed = follow_up
+	if follow_up:
+		var next := get_tree().create_timer(SIGNATURE_DELAY, false, true)
+		next.timeout.connect(_finish_signature.bind(serial))
+	elif signature:
+		attack_cooldown_timer = SIGNATURE_RECOVERY
+	var hit := is_instance_valid(target) and _inside_attack(target.global_position, pattern, origin, facing)
 	var impact_offset: Vector3 = facing * [0.0, 2.4, 4.2][pattern]
-	_spawn_boss_burst(true, impact_offset, 1.55)
-	if pattern == 0 and hit:
-		_shake_player_camera(0.14, 0.18)
+	_spawn_boss_burst(true, origin - global_position + impact_offset, 1.55)
+	if pattern == 0 and signature:
+		var world := get_parent_node_3d()
+		if world:
+			BOSS_VISUAL.ground(world, origin, SLAM_RADIUS)
+		_shake_player_camera(0.15, 0.22)
 	if hit and target.has_method("take_damage"):
-		target.take_damage(attack_damage, global_position)
+		target.take_damage(attack_damage, origin)
 		_shake_player_camera(0.12, 0.16)
 
 
-func _inside_attack(point: Vector3, pattern: int, facing: Vector3) -> bool:
-	var to_target := point - global_position
+func _finish_signature(serial: int) -> void:
+	if not is_dead and serial == _attack_serial:
+		_commit_attack(0, false, true)
+
+
+func _announce_boss(message: String) -> void:
+	var scene := get_tree().current_scene
+	if scene != null:
+		var hints := scene.get_node_or_null("BattleHints")
+		if hints != null:
+			hints.call("announce_boss_phase", message)
+
+
+func _choose_attack_pattern(distance: float, lateral_speed: float) -> int:
+	if distance > 5.15:
+		return 2
+	if distance < 3.0:
+		return 1 if _last_pattern == 0 and lateral_speed < 3.0 else 0
+	if lateral_speed >= 2.8:
+		return 0 if _last_pattern == 1 and distance <= 4.8 else 1
+	return 2 if _last_pattern == 1 else 1
+
+
+func _inside_attack(point: Vector3, pattern: int, origin: Vector3, facing: Vector3) -> bool:
+	var to_target := point - origin
 	to_target.y = 0.0
 	var distance := to_target.length()
 	var hit := false
@@ -136,20 +218,21 @@ func _direction_to_target() -> Vector3:
 	return -global_transform.basis.z
 
 
-func _spawn_warning(pattern: String, facing: Vector3) -> void:
+func _spawn_warning(pattern: String, origin: Vector3, facing: Vector3) -> void:
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
 	var warning := MeshInstance3D.new()
 	warning.set_script(WARNING_SCRIPT)
+	warning.set("warning_seconds", PATTERN_WARNINGS[["circle", "sweep", "lane"].find(pattern)])
 	scene.add_child(warning)
 	match pattern:
 		"circle":
-			warning.call("show_circle", global_position, SLAM_RADIUS)
+			warning.call("show_circle", origin, SLAM_RADIUS)
 		"sweep":
-			warning.call("show_sweep", global_position, facing, SWEEP_RADIUS, SWEEP_HALF_ANGLE)
+			warning.call("show_sweep", origin, facing, SWEEP_RADIUS, SWEEP_HALF_ANGLE)
 		"lane":
-			warning.call("show_lane", global_position, facing, THRUST_LENGTH, THRUST_HALF_WIDTH * 2.0)
+			warning.call("show_lane", origin, facing, THRUST_LENGTH, THRUST_HALF_WIDTH * 2.0)
 
 
 func take_damage(amount: float, is_crit: bool = false, source: String = "other") -> void:
@@ -211,11 +294,12 @@ func _play_model_animation(action: String, force: bool = false, speed: float = 1
 
 
 func _play_intro() -> void:
-	if is_dead or visual_root == null:
+	if is_dead or visual_root == null or process_mode == Node.PROCESS_MODE_DISABLED:
 		return
+	_announce_boss("초원 외곽의 보스 · 바이킹 정복자")
 	_boss_rest_scale = visual_root.scale
 	visual_root.scale = _boss_rest_scale * 0.82
-	_play_model_animation("Intro", true, 1.6)
+	_play_model_animation("Intro", true, 1.20)
 	_spawn_boss_burst(false, Vector3.ZERO, 1.25)
 	_shake_player_camera(0.08, 0.14)
 	var tween := create_tween()

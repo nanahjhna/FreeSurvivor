@@ -326,10 +326,10 @@ base_vit = 5
 base_int = 3
 base_dex = 6
 base_luk = 4
-base_hp = 112.0
-base_atk = 21.0
-base_def = 8.0
-base_spd = 7.2
+base_hp = 124.0
+base_atk = 24.0
+base_def = 9.0
+base_spd = 7.4
 skills = Array[SkillData]([SubResource("SkillData_char02_q"), SubResource("SkillData_char02_w"), SubResource("SkillData_char02_e"), SubResource("SkillData_char02_r"), SubResource("SkillData_char02_d"), SubResource("SkillData_char02_f")])
 skill_sounds = {
 "q": "res://assets/audio/char02/q_floraphonic-punch-6-166699.mp3",

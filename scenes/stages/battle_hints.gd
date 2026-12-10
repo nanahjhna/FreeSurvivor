@@ -151,6 +151,10 @@ func _check_conditions() -> void:
 		var name_text := str(GameData.get_shrine_buff_definition(shrine.buff_id).get("name", "버프 성소"))
 		_show("shrine", "%s에 %s 성소가 있어요." % [_direction(shrine.global_position), name_text], 25.0)
 
+func announce_boss_phase(message: String) -> void:
+	_show("boss_phase", message, 0.0, Color("#ffbb79"), true)
+
+
 func warn_boss_attack() -> void:
 	_show("danger", "보스 공격! 붉은 범위 밖으로 피하세요.", 3.0, Color("#ff9078"), true)
 

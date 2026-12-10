@@ -1,6 +1,6 @@
 extends MeshInstance3D
 
-const WARNING_SECONDS := 0.82
+var warning_seconds := 0.82
 const WARNING_LIFT := 0.08
 
 
@@ -41,10 +41,39 @@ func _build_fan(radius: float, angle: float, start_angle: float) -> void:
 	for index in range(1, points.size() - 1):
 		triangles.append_array([points[0], points[index], points[index + 1]])
 	_build_triangles(triangles)
+	if angle >= TAU - 0.001:
+		points.remove_at(0)
+	_add_outline(points)
 
 
 func _build_polygon(points: Array[Vector3]) -> void:
 	_build_triangles([points[0], points[1], points[2], points[0], points[2], points[3]])
+	_add_outline(points)
+
+
+func _add_outline(points: Array[Vector3]) -> void:
+	var outline := MeshInstance3D.new()
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.no_depth_test = true
+	material.render_priority = 12
+	material.albedo_color = Color("#ff9d57")
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		var side := (b - a).cross(Vector3.UP).normalized() * 0.085
+		for p in [a - side, a + side, b - side, b - side, a + side, b + side]:
+			surface.add_vertex(p)
+	outline.mesh = surface.commit()
+	outline.material_override = material
+	outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(outline)
+	var pulse := create_tween()
+	pulse.tween_property(material, "albedo_color", Color("#ffe2b1"), warning_seconds)
 
 
 func _build_triangles(vertices: Array[Vector3]) -> void:
@@ -53,11 +82,12 @@ func _build_triangles(vertices: Array[Vector3]) -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	material.albedo_color = Color(1.0, 0.16, 0.05, 0.70)
+	material.albedo_color = Color(0.65, 0.09, 0.025, 0.26)
 	material.emission_enabled = true
 	material.emission = Color(1.0, 0.05, 0.01)
 	material.emission_energy_multiplier = 0.8
 	material.no_depth_test = true
+	material.render_priority = 11
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_material(material)
@@ -70,5 +100,5 @@ func _build_triangles(vertices: Array[Vector3]) -> void:
 
 func _fade_out() -> void:
 	var tween := create_tween()
-	tween.tween_property(self, "transparency", 0.65, WARNING_SECONDS)
-	get_tree().create_timer(WARNING_SECONDS).timeout.connect(queue_free)
+	tween.tween_interval(warning_seconds)
+	tween.tween_callback(queue_free)

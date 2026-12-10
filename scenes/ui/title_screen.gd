@@ -60,6 +60,7 @@ var title_camera_mode_picker: HBoxContainer
 var title_camera_mode_group: ButtonGroup
 var title_quarter_radio: Button
 var title_shoulder_radio: Button
+var title_screen_orientation_option: OptionButton
 
 var daily_login_root: Control
 var daily_login_panel: PanelContainer
@@ -70,6 +71,8 @@ var daily_login_status_label: Label
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameManager.current_location = GameManager.Location.TITLE
+	if is_instance_valid(GameData):
+		GameData.apply_screen_orientation_for_title()
 	if is_instance_valid(RewardedAdService):
 		RewardedAdService.call_deferred("sync_banner_visibility")
 	start_button.text = "게임 시작"
@@ -203,7 +206,7 @@ func _build_title_actions() -> void:
 	title_camera_mode_picker.name = "CameraModePicker"
 	title_camera_mode_picker.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_camera_mode_picker.add_theme_constant_override("separation", 8)
-	title_camera_mode_picker.custom_minimum_size = Vector2(272, 44)
+	title_camera_mode_picker.custom_minimum_size = Vector2(420, 44)
 	title_camera_mode_picker.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	title_camera_mode_group = ButtonGroup.new()
 	title_camera_mode_group.allow_unpress = false
@@ -217,6 +220,18 @@ func _build_title_actions() -> void:
 		title_camera_mode_picker.add_child(radio)
 		radio.button_pressed = radio == title_quarter_radio and quarter_selected or radio == title_shoulder_radio and not quarter_selected
 		radio.toggled.connect(_on_title_camera_mode_toggled.bind(radio))
+	title_screen_orientation_option = OptionButton.new()
+	title_screen_orientation_option.name = "ScreenOrientationOption"
+	title_screen_orientation_option.custom_minimum_size = Vector2(132, 44)
+	title_screen_orientation_option.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title_screen_orientation_option.focus_mode = Control.FOCUS_NONE
+	title_screen_orientation_option.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(15))
+	title_screen_orientation_option.add_item("세로모드", 0)
+	title_screen_orientation_option.add_item("가로모드", 1)
+	var landscape_selected := is_instance_valid(GameData) and GameData.get_screen_orientation_mode() == "landscape"
+	title_screen_orientation_option.select(1 if landscape_selected else 0)
+	title_screen_orientation_option.item_selected.connect(_on_title_screen_orientation_selected)
+	title_camera_mode_picker.add_child(title_screen_orientation_option)
 	var action_row := VBoxContainer.new()
 	action_row.name = "ActionRow"
 	title_action_row = action_row
@@ -346,6 +361,12 @@ func _on_title_camera_mode_toggled(button_pressed: bool, radio: Button) -> void:
 	if not button_pressed or not is_instance_valid(GameData):
 		return
 	GameData.camera_view_mode = "shoulder" if radio == title_shoulder_radio else "quarter"
+
+
+func _on_title_screen_orientation_selected(index: int) -> void:
+	if not is_instance_valid(GameData):
+		return
+	GameData.screen_orientation_mode = "landscape" if index == 1 else "portrait"
 
 
 func _on_settings_btn_pressed() -> void:

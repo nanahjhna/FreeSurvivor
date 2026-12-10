@@ -120,6 +120,22 @@ var _intro_xp_magnet_range: float = 0.0
 # --- UI / Tutorial / Meta state ---
 var input_mode: String = "auto" # auto, pc, mobile
 var camera_view_mode: String = "quarter"
+var screen_orientation_mode: String = "portrait" # portrait, landscape
+
+
+func get_screen_orientation_mode() -> String:
+	return "landscape" if screen_orientation_mode == "landscape" else "portrait"
+
+
+func apply_screen_orientation_for_stage() -> void:
+	if get_screen_orientation_mode() == "landscape":
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
+	else:
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
+
+
+func apply_screen_orientation_for_title() -> void:
+	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 var camera_elevation_degrees: float = 35.0
 var camera_azimuth_degrees: float = 0.0
 var camera_distance: float = 18.0
@@ -303,19 +319,19 @@ var stages: Dictionary = {
 		"stage_number": 2,
 		"level_req": 3,
 		"difficulty": "★★☆☆☆",
-		"desc": "같은 초원 외곽에서 더 많은 감염자와 창 투척자가 몰려옵니다. 기본 스킬 운용을 익히세요.",
+		"desc": "창 투척자가 구간마다 다른 방향에서 압박합니다. 옆으로 빠져나가며 투척자를 먼저 노리세요.",
 		"monster_types": ["감염자", "창 투척자", "거대 감염자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "infected_boss",
 		"boss_xp_value": 21,
 		"director": {
 			"first_elite_time": 60.0, "elite_min_player_level": 1, "elite_interval": 40.0,
-			"ranged_start_time": 45.0, "ranged_chance": 0.15,
+			"ranged_start_time": 15.0, "ranged_chance": 0.20,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
 				{"until": 25.0, "spawn_enabled": true, "interval_start": 1.25, "interval_end": 1.10, "burst_size_start": 2, "burst_size_end": 2, "max_active": 16, "arc_width_degrees": 270.0, "min_distance": 12.0, "max_distance": 22.0},
-				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.95, "burst_size_start": 2, "burst_size_end": 2, "max_active": 22, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 24.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.78, "burst_size_start": 2, "burst_size_end": 3, "max_active": 28, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0},
+				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.95, "burst_size_start": 2, "burst_size_end": 2, "max_active": 22, "ranged_start": 0.32, "ranged_end": 0.48, "arc_center_degrees": -20.0, "arc_width_degrees": 130.0, "min_distance": 12.0, "max_distance": 24.0},
+				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.78, "burst_size_start": 2, "burst_size_end": 3, "max_active": 28, "ranged_start": 0.42, "ranged_end": 0.28, "arc_center_degrees": 150.0, "arc_width_degrees": 160.0, "min_distance": 12.0, "max_distance": 26.0},
 				{"spawn_enabled": true, "interval_start": 0.78, "interval_end": 0.78, "burst_size_start": 3, "burst_size_end": 3, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0}
 			]
 		},
@@ -353,20 +369,23 @@ var stages: Dictionary = {
 		"stage_number": 3,
 		"level_req": 5,
 		"difficulty": "★★★☆☆",
-		"desc": "초원 외곽의 넓은 길을 따라 몬스터 군단이 밀려옵니다. 이동과 광역 스킬이 필요합니다.",
+		"desc": "짧은 휴지기 뒤 근접 무리가 한 방향에서 몰려옵니다. 적을 모으고 광역 스킬로 길을 여세요.",
 		"monster_types": ["감염자", "창 투척자", "거대 감염자 (보스)"],
 		"monster_pool": ["infected", "spear_thrower"],
 		"boss_id": "infected_boss",
 		"boss_xp_value": 24,
 		"director": {
 			"first_elite_time": 55.0, "elite_min_player_level": 1, "elite_interval": 38.0,
-			"ranged_start_time": 45.0, "ranged_chance": 0.15,
+			"ranged_start_time": 90.0, "ranged_chance": 0.08,
 			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
 			"acts": [
-				{"until": 20.0, "spawn_enabled": true, "interval_start": 1.15, "interval_end": 1.00, "burst_size_start": 2, "burst_size_end": 2, "max_active": 18, "arc_width_degrees": 270.0, "min_distance": 12.0, "max_distance": 23.0},
-				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.00, "interval_end": 0.86, "burst_size_start": 2, "burst_size_end": 3, "max_active": 24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 25.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.86, "interval_end": 0.72, "burst_size_start": 3, "burst_size_end": 3, "max_active": 30, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 27.0},
-				{"spawn_enabled": true, "interval_start": 0.72, "interval_end": 0.72, "burst_size_start": 3, "burst_size_end": 3, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 27.0}
+				{"until": 25, "interval_start": 1.32, "interval_end": 1.25, "burst_size": 2, "max_active": 18, "arc_center_degrees": -90, "arc_width_degrees": 160, "min_distance": 13, "max_distance": 24},
+				{"until": 58, "interval_start": 1.55, "interval_end": 1.35, "burst_size": 4, "max_active": 24, "arc_center_degrees": 25, "arc_width_degrees": 100, "min_distance": 13, "max_distance": 24},
+				{"until": 66, "spawn_enabled": false, "max_active": 24},
+				{"until": 110, "interval_start": 1.45, "interval_end": 1.3, "burst_size": 4, "max_active": 26, "arc_center_degrees": 195, "arc_width_degrees": 110, "min_distance": 13, "max_distance": 24},
+				{"until": 118, "spawn_enabled": false, "max_active": 26},
+				{"until": 180, "interval_start": 1.38, "interval_end": 1.12, "burst_size": 4, "max_active": 30, "arc_center_degrees": -30, "arc_width_degrees": 150, "min_distance": 13, "max_distance": 24},
+				{"interval_start": 0.72, "interval_end": 0.72, "burst_size": 3, "max_active": 34, "arc_center_degrees": 0, "arc_width_degrees": 360, "min_distance": 13, "max_distance": 24}
 			]
 		},
 		"first_boss_time": 180.0,
@@ -1024,6 +1043,7 @@ func _ready():
 	play_coin_last_regen_at = _now_unix()
 	rewarded_ad_day_key = _get_kst_day_key(play_coin_last_regen_at)
 	character_ad_day_key = rewarded_ad_day_key
+	_refresh_hero_base_combat()
 	_default_runtime_template = _serialize_runtime_state()
 	add_child(character_slot_manager)
 	var loaded_existing_save := load_from_disk()
@@ -1031,6 +1051,7 @@ func _ready():
 	_migrate_character_progress()
 	if loaded_existing_save:
 		_migrate_char01_warrior_stats()
+		_refresh_hero_base_combat()
 	_migrate_skill_loadout(skill_loadout)
 	recalculate_party_stats()
 	if loaded_existing_save and (_economy_migration_pending or _char01_stats_migration_pending or _character_xp_curve_migration_pending):
@@ -1122,6 +1143,28 @@ func _apply_char01_warrior_stats(character: Dictionary) -> bool:
 	character["warrior_stats_version"] = CHAR01_WARRIOR_STATS_VERSION
 	return true
 
+func _refresh_hero_base_combat() -> void:
+	var collections: Array[Dictionary] = [characters]
+	for profile in character_profiles.values():
+		if profile is Dictionary:
+			var state: Variant = profile.get("state", {})
+			if state is Dictionary and state.get("characters") is Dictionary:
+				collections.append(state["characters"])
+	for collection in collections:
+		for id in ["char01", "char02"]:
+			if not collection.get(id) is Dictionary:
+				continue
+			var definition := CharacterRegistry.get_by_id(id)
+			if definition == null:
+				continue
+			var character: Dictionary = collection[id]
+			var defaults := definition.to_legacy_dictionary()
+			for key in ["base_hp", "base_atk", "base_def", "base_spd"]:
+				if character.get(key) != defaults[key]:
+					character[key] = defaults[key]
+					_char01_stats_migration_pending = true
+
+
 func _migrate_character_progress() -> void:
 	var base_xp := maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next))
 	for char_id in characters:
@@ -1211,7 +1254,9 @@ func get_character_growth_profile(char_id: String) -> Dictionary:
 	var character: Dictionary = characters.get(char_id, {})
 	var role := str(character.get("role", ""))
 	var attack_style := str(character.get("attack_style", ""))
-	if char_id == "char02" or role in ["무도가", "fighter"]:
+	if char_id in ["char01", "char02"]:
+		return {"STR": 1, "VIT": 1, "AGI": 1, "DEX": 1}
+	if role in ["무도가", "fighter"]:
 		return {"STR": 2, "VIT": 1, "AGI": 1, "DEX": 1}
 	if role in ["마법사", "mage"]:
 		return {"INT": 2, "VIT": 1, "DEX": 1, "AGI": 1}
@@ -2063,6 +2108,7 @@ func _serialize_runtime_state() -> Dictionary:
 		"last_battle_result": last_battle_result,
 		"input_mode": input_mode,
 		"camera_view_mode": camera_view_mode,
+		"screen_orientation_mode": screen_orientation_mode,
 		"camera_elevation_degrees": camera_elevation_degrees,
 		"camera_azimuth_degrees": camera_azimuth_degrees,
 		"camera_distance": camera_distance,
@@ -2422,6 +2468,9 @@ func _apply_runtime_state(data: Dictionary):
 	camera_view_mode = str(data.get("camera_view_mode", "quarter"))
 	if camera_view_mode != "shoulder":
 		camera_view_mode = "quarter"
+	screen_orientation_mode = str(data.get("screen_orientation_mode", "portrait"))
+	if screen_orientation_mode != "landscape":
+		screen_orientation_mode = "portrait"
 	camera_elevation_degrees = clampf(float(data.get("camera_elevation_degrees", camera_elevation_degrees)), 20.0, 75.0)
 	camera_azimuth_degrees = wrapf(float(data.get("camera_azimuth_degrees", camera_azimuth_degrees)), -180.0, 180.0)
 	camera_distance = clampf(float(data.get("camera_distance", camera_distance)), 8.0, 24.0)
@@ -2693,6 +2742,7 @@ func activate_character_profile(character_id: String) -> bool:
 	# character cannot silently switch the battle camera back to an old value.
 	var camera_settings := {
 		"camera_view_mode": camera_view_mode,
+		"screen_orientation_mode": screen_orientation_mode,
 		"camera_elevation_degrees": camera_elevation_degrees,
 		"camera_azimuth_degrees": camera_azimuth_degrees,
 		"camera_distance": camera_distance,
@@ -2712,6 +2762,9 @@ func activate_character_profile(character_id: String) -> bool:
 	camera_view_mode = str(camera_settings["camera_view_mode"])
 	if camera_view_mode != "shoulder":
 		camera_view_mode = "quarter"
+	screen_orientation_mode = str(camera_settings.get("screen_orientation_mode", screen_orientation_mode))
+	if screen_orientation_mode != "landscape":
+		screen_orientation_mode = "portrait"
 	camera_elevation_degrees = float(camera_settings["camera_elevation_degrees"])
 	camera_azimuth_degrees = float(camera_settings["camera_azimuth_degrees"])
 	camera_distance = float(camera_settings["camera_distance"])
@@ -3178,6 +3231,7 @@ func reset_save() -> bool:
 	current_selected_stage_id = SINGLE_STAGE_ID
 	input_mode = "auto"
 	camera_view_mode = "quarter"
+	screen_orientation_mode = "portrait"
 	camera_elevation_degrees = 35.0
 	camera_azimuth_degrees = 0.0
 	camera_distance = 18.0

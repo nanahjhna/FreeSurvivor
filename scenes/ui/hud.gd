@@ -447,6 +447,7 @@ func _layout_top_stack_portrait(screen: Vector2, safe: Vector4) -> void:
 
 func _layout_top_stack_landscape(screen: Vector2, safe: Vector4) -> void:
 	var scale := _landscape_hud_scale(screen, safe)
+	var ui_scale := maxf(scale, 0.82)
 	var margin := LAND_MARGIN * scale
 	for spacer in _landscape_top_spacers:
 		spacer.show()
@@ -457,28 +458,29 @@ func _layout_top_stack_landscape(screen: Vector2, safe: Vector4) -> void:
 	top_stack.offset_right = -safe.z - margin
 	top_stack.offset_top = safe.y + 10.0 * scale
 	top_stack.offset_bottom = top_stack.offset_top + top_stack.get_combined_minimum_size().y
-	var side_size := Vector2(146.0, 58.0) * scale
+	var side_size := Vector2(168.0, 62.0) * ui_scale
 	top_row.custom_minimum_size.y = side_size.y
 	top_controls.custom_minimum_size = side_size
 	var stage_side := top_row.get_node_or_null("StageSide") as Control
 	if stage_side:
 		stage_side.custom_minimum_size = side_size
-	timer_plate.custom_minimum_size = Vector2(152.0, 58.0) * scale
-	boss_health.custom_minimum_size = Vector2(290.0, 18.0) * scale
+	timer_plate.custom_minimum_size = Vector2(160.0, 62.0) * ui_scale
+	boss_health.custom_minimum_size = Vector2(300.0, 20.0) * ui_scale
 	boss_health.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 func _fit_top_row_labels(scale: float) -> void:
-	time_label.custom_minimum_size.x = 64.0 * scale
-	kill_label.custom_minimum_size.x = 46.0 * scale
-	next_boss_label.custom_minimum_size.y = 18.0 * scale
-	time_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22.0 * scale))
-	kill_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12.0 * scale))
-	next_boss_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12.0 * scale))
-	stage_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14.0 * scale))
-	top_controls.add_theme_constant_override("separation", roundi(6.0 * scale))
+	var ui_scale := maxf(scale, 0.82)
+	time_label.custom_minimum_size.x = 72.0 * ui_scale
+	kill_label.custom_minimum_size.x = 56.0 * ui_scale
+	next_boss_label.custom_minimum_size.y = 20.0 * ui_scale
+	time_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(24.0 * ui_scale))
+	kill_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14.0 * ui_scale))
+	next_boss_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14.0 * ui_scale))
+	stage_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16.0 * ui_scale))
+	top_controls.add_theme_constant_override("separation", roundi(8.0 * ui_scale))
 	for button in [speed_button, pause_button, settings_button]:
-		button.custom_minimum_size = Vector2.ONE * 42.0 * scale
-		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18.0 * scale))
+		button.custom_minimum_size = Vector2.ONE * maxf(46.0 * ui_scale, 44.0)
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20.0 * ui_scale))
 
 func _landscape_hud_scale(screen: Vector2, safe: Vector4) -> float:
 	var usable := screen - Vector2(safe.x + safe.z, safe.y + safe.w)
@@ -568,6 +570,7 @@ func _layout_battle_hud_landscape(screen: Vector2, safe: Vector4) -> void:
 	auto_battle_button.visible = false
 	basic_attack_button.visible = true
 	var scale := _landscape_hud_scale(screen, safe)
+	var ui_scale := maxf(scale, 0.82)
 	var margin := LAND_MARGIN * scale
 	var safe_end := screen - Vector2(safe.z, safe.w)
 	var skill_side := LAND_SKILL_SIDE * scale
@@ -577,37 +580,41 @@ func _layout_battle_hud_landscape(screen: Vector2, safe: Vector4) -> void:
 	landscape_action_cluster.size = cluster_size
 	landscape_action_panel.size = cluster_size + Vector2(26.0, 22.0)
 	landscape_action_panel.position = safe_end - Vector2.ONE * margin - landscape_action_panel.size
-	landscape_mode_badge.custom_minimum_size = Vector2(116.0, 25.0) * scale
+	landscape_mode_badge.custom_minimum_size = Vector2(124.0, 30.0) * ui_scale
 	landscape_mode_badge.size = landscape_mode_badge.custom_minimum_size
 	landscape_mode_badge.position = Vector2(safe_end.x - margin - landscape_mode_badge.size.x, landscape_action_panel.position.y - 6.0 * scale - landscape_mode_badge.size.y)
+	var mode_badge_label := landscape_mode_badge.get_child(0) as Label
+	if mode_badge_label:
+		mode_badge_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14.0 * ui_scale))
 	basic_attack_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16.0 * scale))
 	_apply_landscape_button_positions(cluster_size, skill_side, primary_side)
-	_fit_status_bars(scale)
+	_fit_status_bars(ui_scale)
 	var status_left := safe.x + (safe_end.x - safe.x) * VIRTUAL_DPAD_SCRIPT.LANDSCAPE_TOUCH_WIDTH + margin
 	var status_right := landscape_action_panel.position.x - margin
 	var status_width := minf(324.0 * scale, maxf(1.0, status_right - status_left))
 	landscape_status_cluster.custom_minimum_size = Vector2.ZERO
-	landscape_status_cluster.add_theme_constant_override("separation", roundi(6.0 * scale))
-	landscape_status_panel.custom_minimum_size = Vector2(status_width, 46.0 * scale + 22.0)
+	landscape_status_cluster.add_theme_constant_override("separation", roundi(6.0 * ui_scale))
+	landscape_status_panel.custom_minimum_size = Vector2(status_width, 52.0 * ui_scale + 24.0)
 	landscape_status_panel.size = landscape_status_panel.custom_minimum_size
 	landscape_status_panel.position = Vector2((status_left + status_right - landscape_status_panel.size.x) * 0.5, safe_end.y - margin - landscape_status_panel.size.y)
 	_layout_minimap()
 	_update_landscape_dpad_layout(screen, safe)
 
 func _fit_status_bars(scale: float) -> void:
-	hp_level_row.custom_minimum_size = Vector2(0.0, 24.0 * scale)
+	var bump := 1.15 if scale < 0.999 else 1.0
+	hp_level_row.custom_minimum_size = Vector2(0.0, 24.0 * scale * bump)
 	hp_level_row.add_theme_constant_override("separation", roundi(8.0 * scale))
-	hp_bar.custom_minimum_size.y = 24.0 * scale
-	hp_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16.0 * scale))
-	level_label.custom_minimum_size = Vector2(48.0, 24.0) * scale
-	level_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16.0 * scale))
-	landscape_exp_row.custom_minimum_size = Vector2(0.0, 14.0 * scale)
+	hp_bar.custom_minimum_size.y = 24.0 * scale * bump
+	hp_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16.0 * scale * bump))
+	level_label.custom_minimum_size = Vector2(48.0, 24.0 * scale * bump)
+	level_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16.0 * scale * bump))
+	landscape_exp_row.custom_minimum_size = Vector2(0.0, 14.0 * scale * bump)
 	landscape_exp_row.add_theme_constant_override("separation", roundi(8.0 * scale))
-	exp_bar.custom_minimum_size.y = 14.0 * scale
+	exp_bar.custom_minimum_size.y = 14.0 * scale * bump
 	var exp_label := landscape_exp_row.get_node_or_null("ExpLabel") as Label
 	if exp_label != null:
-		exp_label.custom_minimum_size.x = 48.0 * scale
-		exp_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18.0 * scale))
+		exp_label.custom_minimum_size.x = 48.0 * scale * bump
+		exp_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18.0 * scale * bump))
 
 func _update_landscape_dpad_layout(screen: Vector2, safe: Vector4) -> void:
 	if not is_instance_valid(dpad):
