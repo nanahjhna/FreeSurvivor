@@ -72,7 +72,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameManager.current_location = GameManager.Location.TITLE
 	if is_instance_valid(GameData):
-		GameData.apply_screen_orientation_for_title()
+		GameData.call_deferred("apply_screen_orientation_for_title")
 	if is_instance_valid(RewardedAdService):
 		RewardedAdService.call_deferred("sync_banner_visibility")
 	start_button.text = "게임 시작"

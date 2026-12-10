@@ -127,15 +127,19 @@ func get_screen_orientation_mode() -> String:
 	return "landscape" if screen_orientation_mode == "landscape" else "portrait"
 
 
+func _apply_screen_orientation(mode: String) -> void:
+	var target := DisplayServer.SCREEN_LANDSCAPE if mode == "landscape" else DisplayServer.SCREEN_PORTRAIT
+	if DisplayServer.screen_get_orientation() == target:
+		return
+	DisplayServer.screen_set_orientation(target)
+
+
 func apply_screen_orientation_for_stage() -> void:
-	if get_screen_orientation_mode() == "landscape":
-		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
-	else:
-		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
+	_apply_screen_orientation(get_screen_orientation_mode())
 
 
 func apply_screen_orientation_for_title() -> void:
-	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
+	_apply_screen_orientation("portrait")
 var camera_elevation_degrees: float = 35.0
 var camera_azimuth_degrees: float = 0.0
 var camera_distance: float = 18.0
@@ -842,6 +846,10 @@ func get_stage_clear_experience(stage_id: String = "") -> int:
 
 func get_stage_repeat_clear_experience(stage_id: String = "") -> int:
 	return roundi(float(get_stage_clear_experience(stage_id)) * STAGE_REPEAT_CLEAR_XP_RATIO)
+
+func get_hero_xp_for_level(level: int) -> int:
+	return _hero_xp_for_level(level)
+
 
 func _hero_xp_for_level(level: int) -> int:
 	var steps := float(maxi(1, level) - 1)

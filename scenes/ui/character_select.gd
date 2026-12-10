@@ -1252,11 +1252,11 @@ func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	detail_subtitle = UiStyle.make_label("", 13 if portrait else 16, UiStyle.GOLD_BRIGHT if portrait else UiStyle.MUTED)
 	detail_subtitle.visible = false
 	detail_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail_subtitle.autowrap_mode = TextServer.AUTOWRAP_OFF
-	detail_subtitle.max_lines_visible = 1
-	detail_subtitle.clip_text = true
+	detail_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_subtitle.max_lines_visible = 4
+	detail_subtitle.clip_text = false
 	detail_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	detail_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	detail_name_row.add_child(detail_name)
 	detail_name_row.add_child(detail_subtitle)
 	if include_stats:
@@ -1764,11 +1764,28 @@ func _detail_description_text(class_id: String) -> String:
 	if description.is_empty():
 		description = character.combat_style.strip_edges()
 	if not description.is_empty():
-		parts.append(description)
+		parts.append(_linebreak_after_periods(description))
 	var result := ""
 	for part in parts:
-		result = part if result.is_empty() else result + " · " + part
+		result = part if result.is_empty() else result + "\n" + part
 	return result
+
+
+func _linebreak_after_periods(text: String) -> String:
+	var result := text.strip_edges().replace("\r\n", "\n")
+	if result.is_empty():
+		return result
+	result = result.replace(". ", ".\n")
+	# If a period remains before more text on the same line, break there too.
+	var rebuilt := ""
+	for i in range(result.length()):
+		var ch := result[i]
+		rebuilt += ch
+		if ch == "." and i < result.length() - 1:
+			var next_ch := result[i + 1]
+			if next_ch != "\n" and next_ch != " " and next_ch != ".":
+				rebuilt += "\n"
+	return rebuilt.strip_edges()
 
 
 func _format_play_time(total_seconds: int) -> String:

@@ -498,9 +498,11 @@ func _refresh_chrome_ui() -> void:
 	var remaining_xp := current_xp + xp_gain
 	var next_requirement := xp_to_next
 	var level_ups := 0
+	var projected_level := GameData.get_character_total_level(selected_char_id)
 	while ad_remaining > 0 and remaining_xp >= next_requirement:
 		remaining_xp -= next_requirement
-		next_requirement = maxi(1, ceili(float(next_requirement) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
+		projected_level += 1
+		next_requirement = maxi(1, int(GameData.get_hero_xp_for_level(projected_level)))
 		level_ups += 1
 	for _level in range(level_ups):
 		var growth_profile := GameData.get_character_growth_profile(selected_char_id)
@@ -564,9 +566,11 @@ func _projected_stats_for_ad(char_id: String, _current: StatManager) -> StatMana
 	var xp := GameData.get_character_current_xp(char_id) + GameData.get_character_experience_ad_xp(char_id)
 	var requirement := GameData.get_character_xp_to_next(char_id)
 	var level_ups := 0
+	var projected_level := GameData.get_character_total_level(char_id)
 	while int(ad_info.get("ads_remaining", 0)) > 0 and xp >= requirement:
 		xp -= requirement
-		requirement = maxi(1, ceili(float(requirement) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
+		projected_level += 1
+		requirement = maxi(1, int(GameData.get_hero_xp_for_level(projected_level)))
 		level_ups += 1
 	for _level in range(level_ups):
 		var growth_profile := GameData.get_character_growth_profile(char_id)
@@ -849,7 +853,7 @@ func _growth_segments_from_result(result: Dictionary) -> Array[Dictionary]:
 		if remaining > 0:
 			segment_level += 1
 			segment_xp = 0
-			segment_need = maxi(1, ceili(float(segment_need) * float(GameData.EXPERIENCE_PURCHASE_CONFIG.xp_growth_rate)))
+			segment_need = maxi(1, int(GameData.get_hero_xp_for_level(segment_level)))
 		else:
 			segment_xp += applied
 	return segments
