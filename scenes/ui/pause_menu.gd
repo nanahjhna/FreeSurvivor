@@ -9,6 +9,7 @@ var pause_content: VBoxContainer
 var pause_panel: PanelContainer
 var orientation_button: Button
 var orientation_hint: Label
+var skill_tree_button: Button
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -17,6 +18,7 @@ func _ready():
 	_style_buttons()
 	_build_pause_panel()
 	_build_orientation_button()
+	_build_skill_tree_button()
 
 func _style_buttons():
 	for button in [resume_button, restart_button, settings_button, character_button]:
@@ -86,6 +88,24 @@ func _update_orientation_button() -> void:
 func _on_orientation_button_pressed() -> void:
 	GameManager.toggle_battle_screen_mode()
 	_update_orientation_button()
+
+func _build_skill_tree_button() -> void:
+	skill_tree_button = UiStyle.make_button("", Vector2(220, 52))
+	skill_tree_button.name = "SkillTreeButton"
+	skill_tree_button.pressed.connect(_open_skill_tree)
+	pause_content.add_child(skill_tree_button)
+	pause_content.move_child(skill_tree_button, orientation_hint.get_index() + 1)
+	GameData.skill_points_changed.connect(_update_skill_tree_button)
+	_update_skill_tree_button(GameData.run_skill_points)
+
+func _update_skill_tree_button(points: int) -> void:
+	skill_tree_button.text = "스킬 트리 · %d" % points
+	UiStyle.apply_button(skill_tree_button, points > 0)
+
+func _open_skill_tree() -> void:
+	var skill_tree := get_tree().get_first_node_in_group("battle_skill_tree")
+	if is_instance_valid(skill_tree):
+		skill_tree.open()
 
 func _input(event: InputEvent):
 	if event.is_action_pressed("pause") and not GameActions.is_capturing():

@@ -150,7 +150,7 @@ func _show_application_resume_notice() -> void:
 		GameState.PAUSED:
 			UiFeedback.show_info("앱이 백그라운드로 전환되어 전투를 일시정지했습니다. 전투 계속을 눌러 재개하세요.")
 		GameState.LEVEL_UP:
-			UiFeedback.show_info("앱이 백그라운드로 전환되었습니다. 카드 선택을 계속하세요.")
+			UiFeedback.show_info("앱이 백그라운드로 전환되었습니다. 스킬 트리에서 전투로 복귀할 수 있습니다.")
 		GameState.BOSS_DECISION:
 			UiFeedback.show_info("앱이 백그라운드로 전환되었습니다. 보스 결정을 계속하세요.")
 
@@ -183,7 +183,11 @@ func _handle_back_request() -> void:
 				pause_game()
 			GameState.PAUSED:
 				resume_game()
-			GameState.LEVEL_UP, GameState.BOSS_DECISION, GameState.GAME_OVER, GameState.VICTORY:
+			GameState.LEVEL_UP:
+				var tree_panel := get_tree().get_first_node_in_group("battle_skill_tree")
+				if is_instance_valid(tree_panel) and tree_panel.visible:
+					tree_panel.close()
+			GameState.BOSS_DECISION, GameState.GAME_OVER, GameState.VICTORY:
 				# These states own a modal/result flow. Do not dismiss the choice or
 				# settle/rewrite the run because Android back was pressed.
 				pass
@@ -401,9 +405,12 @@ func resume_game():
 	_apply_battle_screen_mode()
 	state_changed.emit(current_state)
 
-func enter_level_up():
-	if current_state != GameState.PLAYING:
+var level_up_return_state := GameState.PLAYING
+
+func enter_level_up(from_pause: bool = false):
+	if current_state != (GameState.PAUSED if from_pause else GameState.PLAYING):
 		return
+	level_up_return_state = current_state
 	current_state = GameState.LEVEL_UP
 	get_tree().paused = true
 	_apply_battle_screen_mode()
@@ -412,8 +419,8 @@ func enter_level_up():
 func exit_level_up():
 	if current_state != GameState.LEVEL_UP:
 		return
-	current_state = GameState.PLAYING
-	get_tree().paused = false
+	current_state = level_up_return_state
+	get_tree().paused = current_state == GameState.PAUSED
 	_apply_battle_screen_mode()
 	state_changed.emit(current_state)
 

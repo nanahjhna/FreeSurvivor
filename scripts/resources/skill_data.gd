@@ -24,6 +24,8 @@ extends Resource
 @export var cast_type: String = "unassigned"
 ## Semantic animation key looked up in CharacterData.animation_aliases.
 @export var animation_key: String = "AttackAlt"
+## Optional branch-specific animation keys used by run-only skill evolution.
+@export var evolution_animation_keys: Dictionary = {}
 ## Positive values protect the skill animation and cap playback at this many seconds.
 @export var animation_duration: float = 0.0
 ## Optional ordered animation aliases for a combo skill.
@@ -102,6 +104,7 @@ func to_game_dictionary() -> Dictionary:
 		"manual_ultimate": manual_ultimate,
 		"cast_type": cast_type,
 		"animation_key": animation_key,
+		"evolution_animation_keys": evolution_animation_keys,
 		"animation_duration": animation_duration,
 		"animation_sequence": animation_sequence,
 		"impact_delay": impact_delay,

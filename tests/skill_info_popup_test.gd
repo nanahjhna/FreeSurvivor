@@ -79,15 +79,15 @@ func _run() -> void:
 	var saved_profile: Dictionary = GameData.character_profiles.get(profile_id, {})
 	var state: Dictionary = saved_profile.get("state", {})
 	var loadout: Dictionary = state.get("skill_loadout", {})
-	var previous_f := str(loadout.get("f", ""))
-	loadout["f"] = ""
+	var previous_e := str(loadout.get("e", ""))
+	loadout["e"] = ""
 	state["skill_loadout"] = loadout
 	saved_profile["state"] = state
 	GameData.character_profiles[profile_id] = saved_profile
 	select.call("_fill_skill_row", row)
-	var empty_card := row.get_node_or_null("SkillCard_F") as Control
+	var empty_card := row.get_node_or_null("SkillCard_E") as Control
 	_check(empty_card != null and empty_card.get_node_or_null("InfoButton") == null, "empty slot received an info button")
-	loadout["f"] = previous_f
+	loadout["e"] = previous_e
 	state["skill_loadout"] = loadout
 	saved_profile["state"] = state
 	GameData.character_profiles[profile_id] = saved_profile

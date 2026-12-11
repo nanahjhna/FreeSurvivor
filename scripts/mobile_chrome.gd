@@ -71,6 +71,64 @@ static func _bind_banner_inset(column: Control, host: Node) -> void:
 	refresh.call()
 
 
+static func _bind_safe_margins(
+	margin: MarginContainer,
+	top_base: int,
+	bottom_base: int,
+	include_top_safe: bool,
+	include_bottom_safe: bool,
+	host: Node = null,
+	footer_root: Control = null
+) -> void:
+	var refresh := func() -> void:
+		if not is_instance_valid(margin):
+			return
+		var safe := UiStyle.safe_insets(margin.get_viewport())
+		apply_margins_for_safe_area(
+			margin,
+			safe,
+			top_base,
+			bottom_base,
+			include_top_safe,
+			include_bottom_safe
+		)
+		if is_instance_valid(footer_root):
+			footer_root.custom_minimum_size.y = 74 + safe.w
+	var viewport := margin.get_viewport()
+	if viewport != null:
+		viewport.size_changed.connect(refresh)
+	var service := UiStyle.ad_service()
+	if service != null and service.has_signal("banner_inset_changed"):
+		service.banner_inset_changed.connect(refresh)
+	if is_instance_valid(host) and host.has_signal("visibility_changed"):
+		host.visibility_changed.connect(refresh)
+	margin.tree_exiting.connect(func() -> void:
+		if is_instance_valid(viewport) and viewport.size_changed.is_connected(refresh):
+			viewport.size_changed.disconnect(refresh)
+		if is_instance_valid(service) and service.has_signal("banner_inset_changed") and service.banner_inset_changed.is_connected(refresh):
+			service.banner_inset_changed.disconnect(refresh)
+		if is_instance_valid(host) and host.has_signal("visibility_changed") and host.visibility_changed.is_connected(refresh):
+			host.visibility_changed.disconnect(refresh)
+	, CONNECT_ONE_SHOT)
+	refresh.call()
+
+
+static func apply_margins_for_safe_area(
+	margin: MarginContainer,
+	safe: Vector4,
+	top_base: int,
+	bottom_base: int,
+	include_top_safe: bool,
+	include_bottom_safe: bool
+) -> void:
+	if not is_instance_valid(margin):
+		return
+	margin.add_theme_constant_override("margin_left", 14 + ceili(safe.x))
+	margin.add_theme_constant_override("margin_right", 14 + ceili(safe.z))
+	margin.add_theme_constant_override("margin_top", top_base + (ceili(safe.y) if include_top_safe else 0))
+	margin.add_theme_constant_override("margin_bottom", bottom_base + (ceili(safe.w) if include_bottom_safe else 0))
+
+
 static func _screen_background() -> GradientTexture2D:
 	if _screen_background_texture != null:
 		return _screen_background_texture
@@ -96,16 +154,12 @@ static func add_hud(column: VBoxContainer, nav_text: String, nav_action: Callabl
 	hud.name = "Hud"
 	hud.add_theme_constant_override("separation", 8)
 	hud.custom_minimum_size.y = 49
-	var safe := UiStyle.safe_insets(column.get_viewport())
 	hud.add_theme_constant_override("separation", 8)
 	var pad := MarginContainer.new()
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pad.add_theme_constant_override("margin_left", 14 + ceili(safe.x))
-	pad.add_theme_constant_override("margin_right", 14 + ceili(safe.z))
-	pad.add_theme_constant_override("margin_top", 6 + ceili(safe.y))
-	pad.add_theme_constant_override("margin_bottom", 2)
 	pad.add_child(hud)
 	column.add_child(pad)
+	_bind_safe_margins(pad, 6, 2, true, false)
 	if not nav_text.is_empty():
 		var nav_kind := "home" if nav_text in ["홈", "타이틀 화면"] else "back"
 		var nav := screen_nav_button(nav_text, nav_kind)
@@ -117,7 +171,7 @@ static func add_hud(column: VBoxContainer, nav_text: String, nav_action: Callabl
 	return hud
 
 
-static func add_body(column: VBoxContainer) -> VBoxContainer:
+static func add_body(column: VBoxContainer, include_top_safe: bool = false, host: Node = null) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -129,12 +183,8 @@ static func add_body(column: VBoxContainer) -> VBoxContainer:
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var safe := UiStyle.safe_insets(column.get_viewport())
-	margin.add_theme_constant_override("margin_left", 14 + ceili(safe.x))
-	margin.add_theme_constant_override("margin_right", 14 + ceili(safe.z))
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 12)
 	scroll.add_child(margin)
+	_bind_safe_margins(margin, 10, 12, include_top_safe, false, host)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -146,11 +196,10 @@ static func add_body(column: VBoxContainer) -> VBoxContainer:
 static func add_footer(column: VBoxContainer) -> HBoxContainer:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 8)
-	var safe := UiStyle.safe_insets(column.get_viewport())
 	var footer_root := Control.new()
 	footer_root.name = "ScreenActions"
 	footer_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer_root.custom_minimum_size.y = 74 + safe.w
+	footer_root.custom_minimum_size.y = 74
 	footer_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shade := TextureRect.new()
 	shade.texture = UiStyle.tint_gradient(Color(UiStyle.ASPHALT, 0.0), UiStyle.ASPHALT)
@@ -161,13 +210,10 @@ static func add_footer(column: VBoxContainer) -> HBoxContainer:
 	footer_root.add_child(shade)
 	var pad := MarginContainer.new()
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pad.add_theme_constant_override("margin_left", 14 + ceili(safe.x))
-	pad.add_theme_constant_override("margin_right", 14 + ceili(safe.z))
-	pad.add_theme_constant_override("margin_top", 8)
-	pad.add_theme_constant_override("margin_bottom", 14 + ceili(safe.w))
 	pad.add_child(footer)
 	footer_root.add_child(pad)
 	column.add_child(footer_root)
+	_bind_safe_margins(pad, 8, 14, false, true, null, footer_root)
 	return footer
 
 

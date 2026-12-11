@@ -1,9 +1,9 @@
 class_name CharacterSkillDatabase
 extends RefCounted
 
-## Single source of truth for active combat slots. Slots 5 and 6 are available
-## but start empty; characters fill them through their own skill data.
-const COMBAT_SLOTS := ["q", "w", "e", "r", "d", "f"]
+## Single source of truth for active combat slots. The combat system exposes
+## exactly four skills; old D/F values remain readable only for save migration.
+const COMBAT_SLOTS := ["q", "w", "e", "r"]
 
 ## Saved IDs replaced when the character's default loadout changed. Entries are
 ## slot-aware because the same legacy clip name can mean different skills in
@@ -40,6 +40,44 @@ static func get_runtime_skill_id(character: CharacterData, skill: SkillData, ind
 	return "%s_%s" % [character.legacy_id if not character.legacy_id.is_empty() else character.id, skill_key]
 
 
+static func _is_active_runtime_skill(character: CharacterData, skill: SkillData) -> bool:
+	if skill == null or not skill.implemented:
+		return false
+	if skill.cast_type == "passive":
+		return true
+	if skill.slot_key in COMBAT_SLOTS:
+		return true
+	# Legacy character resources keep their slot assignments in skill_loadout
+	# while SkillData itself has no slot_key. Only Q/W/E/R references count.
+	for slot in COMBAT_SLOTS:
+		var assigned := str(character.skill_loadout.get(slot, ""))
+		if assigned in [skill.id, skill.legacy_id]:
+			return true
+	return false
+
+
+## Returns the stable resource ID for a skill. Runtime loadouts may still use
+## legacy IDs for save compatibility, but run-only systems such as the main
+## skill must not depend on a mutable slot or legacy alias.
+static func get_canonical_skill_id(character_class_id: String, skill_id: String) -> String:
+	var candidate := str(skill_id)
+	if candidate.is_empty():
+		return ""
+	var character := _get_character(character_class_id)
+	if character != null:
+		for index in range(character.skills.size()):
+			var skill := character.skills[index]
+			if skill == null:
+				continue
+			var runtime_id := get_runtime_skill_id(character, skill, index)
+			if candidate in [skill.id, skill.legacy_id, runtime_id]:
+				return skill.id if not skill.id.is_empty() else runtime_id
+	var registered := SkillRegistry.get_by_id(candidate)
+	if registered != null:
+		return registered.id if not registered.id.is_empty() else candidate
+	return candidate
+
+
 static func get_skill_ids(character_class_id: String) -> Array:
 	var character := _get_character(character_class_id)
 	var result: Array = []
@@ -48,12 +86,12 @@ static func get_skill_ids(character_class_id: String) -> Array:
 	if not character.skills.is_empty():
 		for index in range(character.skills.size()):
 			var skill := character.skills[index]
-			if skill != null and skill.implemented:
+			if _is_active_runtime_skill(character, skill):
 				result.append(get_runtime_skill_id(character, skill, index))
 		return result
 	for canonical_id in character.skill_ids:
 		var skill := SkillRegistry.get_by_id(canonical_id)
-		if skill == null or not skill.implemented:
+		if not _is_active_runtime_skill(character, skill):
 			continue
 		result.append(skill.legacy_id if not skill.legacy_id.is_empty() else skill.id)
 	return result
@@ -91,7 +129,7 @@ static func get_skill_set(character_class_id: String) -> Dictionary:
 	if not character.skills.is_empty():
 		for index in range(character.skills.size()):
 			var skill := character.skills[index]
-			if skill != null and skill.implemented:
+			if _is_active_runtime_skill(character, skill):
 				var key := get_runtime_skill_id(character, skill, index)
 				skills[key] = skill.to_game_dictionary()
 		return skills
@@ -135,15 +173,9 @@ static func get_default_loadout(character_class_id: String) -> Dictionary:
 	return result
 
 
-## Combat slots that are granted when a hero profile is created. D/F remain
-## visible through the full default loadout so the detail screen can preview
-## their data, but they are intentionally empty until the profile purchases
-## the slot unlock.
+## Combat slots granted when a hero profile is created.
 static func get_starting_loadout(character_class_id: String) -> Dictionary:
-	var result: Dictionary = get_default_loadout(character_class_id)
-	result["d"] = ""
-	result["f"] = ""
-	return result
+	return get_default_loadout(character_class_id)
 
 
 static func normalize_saved_skill_id(character_class_id: String, slot: String, skill_id: String) -> String:

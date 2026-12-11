@@ -314,7 +314,7 @@ func _open_hud_layout_editor() -> void:
 	var title := UiStyle.make_label("가로 HUD 버튼 배치 편집", 16, UiStyle.IVORY)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
-	var hint := UiStyle.make_label("평타·Q/W/E/R/D/F 버튼을 드래그하세요.", 12, UiStyle.MUTED)
+	var hint := UiStyle.make_label("평타·Q/W/E/R 버튼을 드래그하세요.", 12, UiStyle.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(hint)
 	var actions := HBoxContainer.new()

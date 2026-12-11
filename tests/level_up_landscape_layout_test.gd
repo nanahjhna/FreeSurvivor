@@ -32,6 +32,12 @@ func _run() -> void:
 	var long_description := "성소를 발동하면 최대 체력에 비례하는 보호막을 얻습니다. ".repeat(9)
 	sample_cards[0]["description"] = long_description
 	panel.current_upgrades = sample_cards
+	GameData.party_slots.assign(["char01"])
+	GameData.leader_index = 0
+	GameData._set_character_skill_set("char01")
+	GameData.skill_loadout = CharacterSkillDatabase.get_starting_loadout("char01")
+	GameData.begin_survival_run()
+	GameData.player_level = 7
 	var first_offers := SurvivalCardDatabase.draw_offers(3, {})
 	var manager := preload("res://scenes/skills/skill_manager.gd").new()
 	var previous_counts := GameData.survival_card_counts
@@ -40,13 +46,13 @@ func _run() -> void:
 	_check(manager._augment_count({"cast_type": "buff"}) == 0, "offensive cards do not advance defensive visuals")
 	GameData.survival_card_counts = previous_counts
 	manager.free()
-	_check(first_offers.size() == 3 and first_offers[0].id == "001" and first_offers[1].id == "022" and first_offers[2].id == "091", "first offer includes attack, defense, and growth")
+	_check(first_offers.size() == 3 and first_offers.all(func(card: Dictionary) -> bool: return card.type == "skill_branch_evolution"), "first offer only includes skill augments")
 	for attempt in range(12):
 		var offers := SurvivalCardDatabase.draw_offers(3, {"001": 1})
 		var effects := {}
 		for offer in offers:
-			effects[offer.stat] = true
-		_check(offers.size() == 3 and effects.size() == 3, "later offer has three distinct effects")
+			effects[offer.id] = true
+		_check(offers.size() == 3 and effects.size() == 3 and offers.all(func(card: Dictionary) -> bool: return card.type == "skill_branch_evolution"), "later offer has unique skill augments only")
 
 	var cases := [
 		{"size": Vector2i(1280, 720), "columns": 3},

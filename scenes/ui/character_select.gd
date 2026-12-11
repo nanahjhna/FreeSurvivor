@@ -302,7 +302,7 @@ func _show_intro() -> void:
 	detail_skill_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	skills_heading.add_child(detail_skill_count_label)
 	var skills := GridContainer.new()
-	skills.columns = 3
+	skills.columns = 2
 	skills.add_theme_constant_override("h_separation", 5)
 	skills.add_theme_constant_override("v_separation", 5)
 	skills.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -371,10 +371,8 @@ func _fill_skill_row(row: GridContainer) -> void:
 		var slot := str(slot_key)
 		var equipped_skill_id := str(loadout.get(slot, ""))
 		var preview_skill_id := equipped_skill_id
-		if preview_skill_id.is_empty() and slot in ["d", "f"]:
-			preview_skill_id = str(default_loadout.get(slot, ""))
 		var skill: SkillData = skill_map.get(preview_skill_id) as SkillData
-		var locked := skill != null and equipped_skill_id.is_empty() and slot in ["d", "f"]
+		var locked := false
 		var tooltip := "%s 슬롯 · 비어 있습니다. 스킬 화면에서 장착할 수 있습니다." % slot.to_upper()
 		var skill_name := "비어 있음"
 		if skill != null:

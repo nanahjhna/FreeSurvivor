@@ -82,6 +82,7 @@ var _hud_progress_tweens: Dictionary = {}
 var _last_hp_value: float = -1.0
 var _last_exp_value: float = -1.0
 var _last_kill_value: int = -1
+var _last_level_value: int = -1
 var _last_cooldowns: Dictionary = {}
 var _last_ultimate_ready := false
 var _damage_edge_controls: Array[ColorRect] = []
@@ -653,9 +654,7 @@ func _default_landscape_layout_positions() -> Dictionary:
 		"q": Vector2(0.14, 0.32),
 		"w": Vector2(0.45, 0.12),
 		"e": Vector2(0.76, 0.08),
-		"r": Vector2(0.12, 0.68),
-		"d": Vector2(0.37, 0.70),
-		"f": Vector2(0.70, 0.38)
+		"r": Vector2(0.12, 0.68)
 	}
 
 func _load_landscape_layout() -> void:
@@ -701,7 +700,7 @@ func _apply_landscape_button_positions(cluster_size: Vector2, skill_side: float,
 		return
 	landscape_skill_grid.size = cluster_size
 	var skill_size := Vector2(skill_side, skill_side)
-	for key in ["q", "w", "e", "r", "d", "f"]:
+	for key in CharacterSkillDatabase.COMBAT_SLOTS:
 		var panel := _skill_panels.get(key) as Control
 		if panel == null:
 			continue
@@ -750,7 +749,7 @@ func _set_landscape_action_styles(landscape: bool) -> void:
 	basic_attack_button.add_theme_stylebox_override("hover", basic_hover)
 	basic_attack_button.add_theme_stylebox_override("pressed", basic_pressed)
 	basic_attack_button.add_theme_stylebox_override("disabled", basic_disabled)
-	for key in ["q", "w", "e", "r", "d", "f"]:
+	for key in CharacterSkillDatabase.COMBAT_SLOTS:
 		var panel := _skill_panels.get(key) as Panel
 		if panel == null:
 			continue
@@ -783,7 +782,7 @@ func _layout_skill_card_contents(panel: Control, scale: float, damage_font_size:
 
 func _bind_layout_edit_controls() -> void:
 	var controls: Dictionary = {"basic_attack": basic_attack_button}
-	for key in ["q", "w", "e", "r", "d", "f"]:
+	for key in CharacterSkillDatabase.COMBAT_SLOTS:
 		controls[key] = _skill_panels.get(key) as Control
 	for key in controls.keys():
 		var control := controls[key] as Control
@@ -918,10 +917,14 @@ func _style_action_panels():
 		"q": $BottomCenter/SkillContainer/SkillQ,
 		"w": $BottomCenter/SkillContainer/SkillW,
 		"e": $BottomCenter/SkillContainer/SkillE,
-		"r": $BottomCenter/SkillContainer/SkillR,
-		"d": $BottomCenter/SkillContainer/SkillD,
-		"f": $BottomCenter/SkillContainer/SkillF
+		"r": $BottomCenter/SkillContainer/SkillR
 	}
+	# D/F nodes remain in the scene only so old layouts/resources can load, but
+	# they are not part of the four-slot combat UI.
+	for legacy_name in ["SkillD", "SkillF"]:
+		var legacy_panel := $BottomCenter/SkillContainer.get_node_or_null(legacy_name) as Control
+		if legacy_panel:
+			legacy_panel.visible = false
 	_ultimate_style_normal = UiStyle.hud_panel(UiStyle.RUST, Vector2.ZERO, 0.93)
 	_ultimate_style_ready = _flat_style(HUD_SKILL_SURFACE, UiStyle.EVENT, 2, 9)
 	_ultimate_style_queued_on = _flat_style(HUD_SKILL_SURFACE, UiStyle.AMBER, 2, 9)
@@ -1343,6 +1346,20 @@ func _build_top_stack() -> void:
 	battle_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	battle_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status_row.add_child(battle_title_label)
+	var tree_points := UiStyle.make_label("", 14, UiStyle.GOLD_BRIGHT)
+	tree_points.name = "SkillPointsBadge"
+	tree_points.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tree_points.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_row.add_child(tree_points)
+	var update_tree_points := func(points: int):
+		tree_points.visible = points > 0
+		tree_points.text = "스킬 포인트 %d" % points
+	GameData.skill_points_changed.connect(update_tree_points)
+	tree_points.tree_exiting.connect(func(): GameData.skill_points_changed.disconnect(update_tree_points))
+	update_tree_points.call(GameData.run_skill_points)
+	var skill_tree := preload("res://scenes/ui/skill_tree_panel.gd").new()
+	skill_tree.name = "BattleSkillTree"
+	add_child(skill_tree)
 	boss_health = ProgressBar.new()
 	boss_health.name = "BossHealth"
 	boss_health.custom_minimum_size = Vector2(0.0, 20.0)
@@ -1785,7 +1802,7 @@ func _open_battle_settings() -> void:
 
 func _on_action_requested(action_id: String):
 	match action_id:
-		"skill_q", "skill_w", "skill_e", "skill_r", "skill_d", "skill_f":
+		"skill_q", "skill_w", "skill_e", "skill_r":
 			_cast_skill(action_id.trim_prefix("skill_"))
 		"basic_attack":
 			_try_basic_attack()
@@ -1810,7 +1827,7 @@ func _skill_tooltip(key: String) -> Dictionary:
 	if str(meta.get("cast_type", "")) != "heal" and str(meta.get("cast_type", "")) != "passive":
 		body += " · 피해 계수 x%.2f · 범위 %.1f" % [dmg, float(meta.get("range", 0.0))]
 	if not GameData.is_survival_skill_unlocked(skill_id):
-		body += " · 서바이벌 Lv.%d에 습득" % int(meta.unlock_level)
+		body += " · 서바이벌 Lv.%d에 습득" % GameData.get_skill_unlock_level(skill_id)
 	var current := 0.0
 	if skill_manager and is_instance_valid(skill_manager):
 		current = float(skill_manager.call("get_cooldown", key))
@@ -1845,7 +1862,9 @@ func _update_skill_slot_labels():
 			if skill_id.is_empty():
 				key_label.text = "—"
 			elif not GameData.is_survival_skill_unlocked(skill_id):
-				key_label.text = "Lv.%d" % int(meta.get("unlock_level", 1))
+				key_label.text = "Lv.%d" % GameData.get_skill_unlock_level(skill_id)
+			elif GameData.get_skill_evolution_level(skill_id) >= 3:
+				key_label.text = "MAX" if str(slot) != "r" else "R · MAX"
 			elif str(slot) == "r":
 				key_label.text = "필살 R"
 			else:
@@ -1987,6 +2006,20 @@ func _on_leveled_up(lvl: int):
 	level_label.text = "Lv." + str(lvl)
 	_pulse_hud(level_label, UiStyle.GOLD_BRIGHT, 0.48)
 	_update_skill_slot_labels()
+	var first_sync := _last_level_value < 0
+	_last_level_value = lvl
+	if first_sync:
+		return
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		if GameData.get_skill_unlock_level_for_slot(slot) != lvl:
+			continue
+		var skill_id := GameData.get_equipped_skill(slot)
+		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
+		var skill_name := str(meta.get("name", slot.to_upper()))
+		var panel := _skill_panels.get(slot) as Control
+		if panel:
+			_pulse_hud(panel, UiStyle.GOLD_BRIGHT, 0.52)
+		UiFeedback.show_info("%s 스킬 해금 · %s" % [slot.to_upper(), skill_name])
 
 func _on_time_updated(time_sec: float):
 	var mins := int(time_sec / 60.0)

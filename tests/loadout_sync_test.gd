@@ -82,17 +82,13 @@ func _run() -> void:
 		"q": "Great_Sword_Kick_Attack",
 		"w": "Two_Hand_Sword_Combo",
 		"e": "Sword_Dash_RM",
-		"r": "Sword_Attack_Air_Vertical",
-		"d": "Sword_And_Shield_Attack",
-		"f": "Sword_And_Shield_Casting",
+		"r": "Sword_Attack_Air_Vertical"
 	}
 	var expected_second := {
 		"q": "Great_Sword_Kick_Attack",
 		"w": "Two_Hand_Sword_Combo",
 		"e": "Sword_Dash_RM",
-		"r": "Sword_Attack_Air_Vertical",
-		"d": "",
-		"f": "",
+		"r": "Sword_Attack_Air_Vertical"
 	}
 	var defaults := CharacterSkillDatabase.get_default_loadout("char01")
 	_check(str(defaults.get("e", "")) == "Sword_Dash_RM" and str(defaults.get("r", "")) == "Sword_Attack_Air_Vertical",
@@ -106,8 +102,8 @@ func _run() -> void:
 	_check(GameData.activate_character_profile(second_id), "activate second")
 	_check_loadout(GameData.skill_loadout, expected_second, "runtime second")
 	_check(GameData.get_equipped_skill("w") == "Two_Hand_Sword_Combo", "second battle W")
-	_check(GameData.get_equipped_skill("d").is_empty(), "second battle D empty")
-	_check(GameData.get_equipped_skill("f").is_empty(), "second battle F empty")
+	_check(GameData.get_equipped_skill("d").is_empty(), "second battle D removed")
+	_check(GameData.get_equipped_skill("f").is_empty(), "second battle F removed")
 	_check_loadout(GameData.get_profile_skill_loadout(second_id), expected_second, "detail second")
 
 	_check(GameData.activate_character_profile(first_id), "reactivate first")
@@ -126,8 +122,8 @@ func _run() -> void:
 	var preview_script = load("res://scripts/augment_preview.gd")
 	var damage_card := SurvivalCardDatabase.get_card("001")
 	var preview_text: String = preview_script.describe(damage_card)
-	_check(preview_text.split("\n").size() == 4, "start card preview keeps all six slots: " + preview_text)
-	_check(preview_text.contains("D ") and preview_text.contains("F "), "start card preview includes D/F")
+	_check(preview_text.split("\n").size() == 4, "start card preview keeps four slots: " + preview_text)
+	_check(not preview_text.contains("D ") and not preview_text.contains("F "), "start card preview excludes D/F")
 	_check(int(SurvivalCardDatabase.get_recommendation(SurvivalCardDatabase.get_card("002"), "char01").get("score", 0)) >= 4, "char01 physical card is recommended")
 
 	var panel_scene := load("res://scenes/ui/level_up_panel.tscn") as PackedScene

@@ -30,16 +30,19 @@ var cooldowns: Dictionary = {
 	"q": 0.0,
 	"w": 0.0,
 	"e": 0.0,
-	"r": 0.0,
-	"d": 0.0,
-	"f": 0.0
+	"r": 0.0
 }
+
+const REINA_BRANCHES := preload("res://scripts/reina_skill_branches.gd")
+const REINA_BRANCH_HIT := preload("res://scenes/skills/reina_branch_hit.gd")
+const MARIA_BRANCHES := preload("res://scripts/maria_skill_branches.gd")
+const MARIA_BRANCH_HIT := preload("res://scenes/skills/maria_branch_hit.gd")
 
 var player: Node3D = null
 var auto_battle_enabled: bool = true
 ## Per-slot switches are intentionally runtime-only; the global auto switch still gates all of them.
 var skill_auto_enabled: Dictionary = {
-	"q": true, "w": true, "e": true, "r": true, "d": true, "f": true
+	"q": true, "w": true, "e": true, "r": true
 }
 var _auto_battle_timer: float = 0.0
 var ultimate_charge: float = 0.0
@@ -156,7 +159,7 @@ func press_skill(key: String):
 	if key == ULTIMATE_SLOT and not _is_manual_ultimate(GameData.skill_meta[skill]):
 		return
 	if not GameData.is_survival_skill_unlocked(skill):
-		UiFeedback.show_info("서바이벌 Lv.%d에 해금됩니다." % GameData.skill_meta[skill].unlock_level)
+		UiFeedback.show_info("서바이벌 Lv.%d에 해금됩니다." % GameData.get_skill_unlock_level(skill))
 		return
 	var result := cast_skill(key, null, false)
 	if result not in [CastResult.SUCCESS, CastResult.QUEUED]:
@@ -226,7 +229,7 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 			if not _can_auto_cast_damage_skill(skill_key, meta, auto_role, situation):
 				return CastResult.INSUFFICIENT_TARGETS
 		elif auto_role not in ["heal", "defense"]:
-			var live_target := _get_auto_attack_target(target, _get_skill_effect_range(meta))
+			var live_target := _get_auto_attack_target(target, _get_skill_effect_range(meta, ability_id))
 			if live_target == null:
 				return CastResult.OUT_OF_RANGE
 			target = live_target
@@ -237,7 +240,7 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 		return CastResult.BUSY
 	if skill_key == ULTIMATE_SLOT:
 		# Refresh the informational target count for the HUD after the final gate.
-		var ultimate_reach := _get_skill_effect_range(meta)
+		var ultimate_reach := _get_skill_effect_range(meta, ability_id)
 		var live_targets := _count_live_nearby_enemies(ultimate_reach)
 		_ultimate_target_count_cache = live_targets
 		_ultimate_target_count_cached_at = Time.get_ticks_msec()
@@ -270,14 +273,14 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary, target: Node3D, playback_rate: float) -> void:
 	var definition := _prepare_skill_definition(ability_id, meta)
 	var damage_multiplier := _get_skill_total_multiplier(ability_id, definition)
-	var impact_times := PackedFloat32Array(meta.get("effect_sequence_delays", PackedFloat32Array()))
+	var impact_times := PackedFloat32Array(definition.get("effect_sequence_delays", PackedFloat32Array()))
 	var impacts: Array[Dictionary] = []
 	if impact_times.is_empty():
-		impact_times.append(maxf(0.0, float(meta.get("impact_delay", 0.0))))
+		impact_times.append(maxf(0.0, float(definition.get("impact_delay", 0.0))))
 		impacts.append(definition)
 	else:
-		var ratios := PackedFloat32Array(meta.get("effect_sequence_damage_ratios", PackedFloat32Array()))
-		var base_ratio := maxf(0.001, float(meta.get("base_dmg_ratio", 1.0)))
+		var ratios := PackedFloat32Array(definition.get("effect_sequence_damage_ratios", PackedFloat32Array()))
+		var base_ratio := maxf(0.001, float(definition.get("base_dmg_ratio", 1.0)))
 		for index in impact_times.size():
 			var impact := definition.duplicate()
 			impact["effect_sequence_index"] = index
@@ -285,36 +288,41 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 				impact["resolved_damage"] = float(definition["resolved_damage"]) * ratios[index] / base_ratio
 			impacts.append(impact)
 
-	var directional := str(meta.get("cast_type", "")) in ["wave", "volley", "flame", "burst", "projectile"]
+	var directional := str(definition.get("cast_type", "")) in ["wave", "volley", "flame", "burst", "projectile"]
 	var reach := float(definition["effect_range"])
 	if directional and not is_instance_valid(target):
 		target = _nearest_enemy(reach)
 	var direction := _get_cast_direction(target)
-	var dash_distance := maxf(0.0, float(meta.get("dash_distance", 0.0)))
-	var dash_duration := maxf(0.0, float(meta.get("dash_duration", 0.0)))
+	var dash_distance := maxf(0.0, float(definition.get("dash_distance", 0.0)))
+	var dash_duration := maxf(0.0, float(definition.get("dash_duration", 0.0)))
+	if definition.get("reina_branch") == "entry" and is_instance_valid(target):
+		var target_distance := (target.global_position - player.global_position).slide(Vector3.UP).length()
+		dash_distance = minf(dash_distance, maxf(0.0, target_distance - 0.8))
 	if dash_distance > 0.0 and dash_duration > 0.0:
 		impact_times[0] = maxf(impact_times[0], dash_duration)
 		# Match the animation clock so the hit lands at the dash destination.
 		player.start_skill_dash(direction, dash_distance, maxf(0.01, dash_duration / maxf(0.01, playback_rate)))
-	var shield_ratio := maxf(0.0, float(meta.get("shield_magic_ratio", 0.0)))
-	var shield_duration := maxf(0.0, float(meta.get("shield_duration", 0.0)))
+	var shield_ratio := maxf(0.0, float(definition.get("shield_magic_ratio", 0.0)))
+	var shield_duration := maxf(0.0, float(definition.get("shield_duration", 0.0)))
 	if shield_ratio > 0.0 and shield_duration > 0.0 and player.has_method("grant_skill_shield"):
 		var magic_power := _get_skill_attack_power(definition)
 		player.grant_skill_shield(magic_power * shield_ratio, shield_duration)
-	var defense_buff_ratio := maxf(0.0, float(meta.get("defense_buff_ratio", 0.0)))
-	var defense_buff_duration := maxf(0.0, float(meta.get("defense_buff_duration", 0.0)))
+	var defense_buff_ratio := maxf(0.0, float(definition.get("defense_buff_ratio", 0.0)))
+	var defense_buff_duration := maxf(0.0, float(definition.get("defense_buff_duration", 0.0)))
 	if defense_buff_ratio > 0.0 and defense_buff_duration > 0.0 and player.has_method("grant_defense_buff"):
 		player.grant_defense_buff(defense_buff_ratio, defense_buff_duration)
 	var facing := direction if directional else Vector3.ZERO
 	var aim := {
 		"target": weakref(target) if is_instance_valid(target) else null,
 		"direction": direction,
+		"origin": player.global_position,
+		"hits": {},
 	}
 	var on_impact := _release_skill_impact.bind(ability_id, impacts, aim, damage_multiplier)
-	if player.play_skill_animation(skill_key, ability_id, impact_times, on_impact, playback_rate, facing):
+	if player.play_skill_animation(skill_key, ability_id, impact_times, on_impact, playback_rate, facing, definition):
 		MARTIAL_VFX.start(player, player.character_model, player.model_animation_player,
-			str(meta.get("motion_vfx", "")), meta.get("motion_vfx_times", PackedFloat32Array()),
-			Color.from_string(str(meta.get("visual_color", "")), Color.WHITE), int(definition["visual_tier"]), direction, str(meta.get("cast_type", "")) in ["wave", "flame"], impact_times)
+			str(definition.get("motion_vfx", "")), definition.get("motion_vfx_times", PackedFloat32Array()),
+			Color.from_string(str(definition.get("visual_color", "")), Color.WHITE), int(definition["visual_tier"]), direction, str(definition.get("cast_type", "")) in ["wave", "flame"], impact_times)
 		return
 	# Allow data-only skills or missing model clips to keep their registered effects.
 	for index in impact_times.size():
@@ -326,18 +334,77 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 
 
 func _prepare_skill_definition(skill_id: String, definition: Dictionary) -> Dictionary:
-	var prepared := definition.duplicate(true)
+	var prepared := _apply_skill_evolution(definition, skill_id)
 	prepared["skill_id"] = skill_id
-	prepared["augment_count"] = _augment_count(definition)
+	prepared["augment_count"] = _augment_count(definition, skill_id)
 	prepared["visual_tier"] = mini(2, int(prepared["augment_count"]))
 	prepared["resolved_damage"] = _get_skill_attack_power(prepared) * GameData.get_skill_damage_multiplier(skill_id) * GameData.attack_damage_mult * _get_survival_skill_multiplier(skill_id, prepared)
-	prepared["range_multiplier"] = _get_skill_range_multiplier(prepared)
+	prepared["range_multiplier"] = _get_skill_range_multiplier(prepared, skill_id)
 	prepared["effect_range"] = maxf(0.1, float(prepared.get("range", 1.0))) * float(prepared["range_multiplier"])
 	return prepared
 
 
-func _augment_count(definition: Dictionary) -> int:
-	var stats := ["damage", "skill_damage", "damage_reckless"]
+func _apply_skill_evolution(definition: Dictionary, skill_id: String) -> Dictionary:
+	var evolved := definition.duplicate(true)
+	var branch := GameData.get_skill_evolution_branch(skill_id)
+	var stage := GameData.get_skill_evolution_level(skill_id)
+	var canonical_id := CharacterSkillDatabase.get_canonical_skill_id(GameData.get_leader_id(), skill_id)
+	if SurvivalCardDatabase.uses_linear_skill_levels():
+		preload("res://scripts/reina_skill_levels.gd").configure(evolved, canonical_id, clampi(SurvivalCardDatabase.get_reina_skill_rank(skill_id), 1, 3))
+		return evolved
+	if branch.is_empty() or stage <= 0:
+		return evolved
+	if branch == "base":
+		return evolved
+	var alternate := int(GameData.skill_evolution_specializations.get(skill_id, 0)) == 2
+	var effect_stage := 2 if stage == 3 and not alternate else 1
+	evolved["skill_branch"] = branch
+	evolved["skill_alternate"] = alternate
+	evolved["skill_evolution_stage"] = effect_stage
+	var maria_paths: Dictionary = MARIA_BRANCHES.BRANCHES.get(canonical_id, {})
+	if maria_paths.has(branch):
+		evolved["maria_branch"] = branch
+		MARIA_BRANCHES.configure_hit_beats(evolved, branch, effect_stage)
+		return evolved
+	var reina_paths: Dictionary = REINA_BRANCHES.BRANCHES.get(canonical_id, {})
+	if reina_paths.has(branch):
+		evolved["reina_branch"] = branch
+		REINA_BRANCHES.configure_hit_beats(evolved, branch, 2 if alternate and branch == "chase" else effect_stage)
+		return evolved
+	var evolution_animation_keys: Dictionary = evolved.get("evolution_animation_keys", {})
+	var branch_animation_key := str(evolution_animation_keys.get(branch, ""))
+	if not branch_animation_key.is_empty():
+		evolved["animation_key"] = branch_animation_key
+		evolved["animation_sequence"] = PackedStringArray()
+	match branch:
+		"piercing":
+			# Reuse the registered travelling wave effect, but make the branch a
+			# longer, narrower attack that can push enemies at stage 2.
+			evolved["effect_scene"] = "res://scenes/skills/sword_wave.tscn"
+			evolved["cast_type"] = "wave"
+			evolved["range"] = float(evolved.get("range", 8.0)) * (1.12 if stage == 1 else 1.24)
+			evolved["hitbox_range_multiplier"] = float(evolved.get("hitbox_range_multiplier", 1.0)) * (1.18 if stage == 1 else 1.32)
+			evolved["hitbox_width_multiplier"] = float(evolved.get("hitbox_width_multiplier", 1.0)) * (0.92 if stage == 1 else 1.02)
+			evolved["wave_width_multiplier"] = 1.12 if stage == 1 else 1.28
+			if stage >= 2:
+				evolved["knockback_distance"] = 1.6
+				evolved["knockback_duration"] = 0.20
+		"burst":
+			# Reuse the registered explosion effect and convert the branch into a
+			# close-range area attack. Stage 2 adds a delayed second shockwave.
+			evolved["effect_scene"] = "res://scenes/skills/explosion.tscn"
+			evolved["cast_type"] = "burst"
+			evolved["bonus_type"] = "area"
+			evolved["range"] = float(evolved.get("range", 8.0)) * (0.92 if stage == 1 else 1.08)
+			evolved["hitbox_range_multiplier"] = float(evolved.get("hitbox_range_multiplier", 1.0)) * (1.12 if stage == 1 else 1.30)
+			if stage >= 2:
+				evolved["effect_sequence_delays"] = PackedFloat32Array([0.0, 0.28])
+				evolved["effect_sequence_damage_ratios"] = PackedFloat32Array([1.0, 0.55])
+	return evolved
+
+
+func _augment_count(definition: Dictionary, skill_id: String = "") -> int:
+	var stats := ["damage", "skill_damage", "damage_reckless", "skill_evolution"]
 	stats.append("magic_damage" if definition.get("uses_magic_power", false) else "physical_damage")
 	if definition.get("bonus_type", "") in ["fire", "area"]:
 		stats.append(str(definition["bonus_type"]) + "_damage")
@@ -346,8 +413,17 @@ func _augment_count(definition: Dictionary) -> int:
 	if definition.get("cast_type", "") == "buff":
 		stats = ["damage_reduction", "magic_reduction", "low_hp_reduction", "shield_regen"]
 	var total := 0
+	var skill_slot := ""
+	if not skill_id.is_empty():
+		for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+			if GameData.get_equipped_skill(slot) == skill_id:
+				skill_slot = slot
+				break
 	for id in GameData.survival_card_counts:
-		if SurvivalCardDatabase.get_card(str(id)).get("stat", "") in stats:
+		var card := SurvivalCardDatabase.get_card(str(id))
+		if card.get("stat", "") == "skill_evolution" and str(card.get("slot", "")) != skill_slot:
+			continue
+		if card.get("stat", "") in stats:
 			total += int(GameData.survival_card_counts[id])
 	return total
 
@@ -367,17 +443,21 @@ func _get_skill_total_multiplier(_skill_id: String, definition: Dictionary) -> f
 	return resolved_damage / attack_power
 
 
-func _get_skill_range_multiplier(definition: Dictionary) -> float:
+func _get_skill_range_multiplier(definition: Dictionary, skill_id: String = "") -> float:
 	# All active skills get the requested base range increase. Existing run
 	# bonuses still multiply on top of it.
 	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if SKILL_RANGE.supports_range_upgrade(definition) else 0.0
-	return SKILL_RANGE.multiplier(attack_range_bonus, _get_skill_damage_bonus(definition))
+	if SKILL_RANGE.supports_range_upgrade(definition) and not skill_id.is_empty():
+		attack_range_bonus += GameData.get_survival_bonus("skill_%s_range" % skill_id)
+	return SKILL_RANGE.multiplier(attack_range_bonus, _get_skill_damage_bonus(definition, skill_id))
 
 
-func _get_skill_damage_bonus(definition: Dictionary) -> float:
+func _get_skill_damage_bonus(definition: Dictionary, skill_id: String = "") -> float:
 	var bonus := GameData.get_survival_bonus("damage")
 	bonus += GameData.get_survival_bonus("damage_reckless")
 	bonus += GameData.get_survival_bonus("skill_damage")
+	if not skill_id.is_empty():
+		bonus += GameData.get_survival_bonus("skill_%s_damage" % skill_id)
 	var uses_magic: bool = (not not (definition.get("uses_magic_power", false)))
 	bonus += GameData.get_survival_bonus("magic_damage") if uses_magic else GameData.get_survival_bonus("physical_damage")
 	if str(definition.get("bonus_type", "")) == "fire":
@@ -415,6 +495,18 @@ func _release_skill_impact(
 		if is_instance_valid(target):
 			aim["target"] = weakref(target)
 	var direction: Vector3 = aim["direction"]
+	if definition.has("reina_branch") or definition.has("maria_branch"):
+		var strike: SkillEffectBase = MARIA_BRANCH_HIT.new() if definition.has("maria_branch") else REINA_BRANCH_HIT.new()
+		strike.damage_source = skill_id
+		strike.collision_layer = 0
+		strike.collision_mask = 0
+		strike.monitoring = false
+		strike.monitorable = false
+		var world := player.get_parent()
+		world.add_child(strike)
+		strike.call("strike", player, direction.slide(Vector3.UP).normalized(), definition, aim)
+		strike.get_tree().create_timer(0.25, false).timeout.connect(strike.queue_free)
+		return
 	_spawn_registered_effect(skill_id, definition, target, direction, damage_multiplier)
 
 
@@ -464,12 +556,16 @@ func _play_character_skill_sound(skill_key: String, meta: Dictionary, playback_r
 		if stream != null:
 			streams.append(stream)
 	var voice_slot := character.skill_voice_layer_slot
-	if not voice_slot.is_empty() and voice_slot != skill_key.to_lower():
-		var voice_path := CHARACTER_SKILL_AUDIO.get_sound_path(character, voice_slot)
-		if not voice_path.is_empty() and voice_path != sound_path:
-			var voice_stream := _get_skill_sound_stream(voice_path)
-			if voice_stream != null:
-				streams.append(voice_stream)
+	var voice_path := character.skill_voice_layer_path
+	var voice_slots := character.skill_voice_layer_slots
+	var normalized_skill_key := skill_key.to_lower()
+	var voice_allowed := voice_slots.is_empty() or voice_slots.has(normalized_skill_key)
+	if voice_allowed and voice_path.is_empty() and not voice_slot.is_empty() and voice_slot != normalized_skill_key:
+		voice_path = CHARACTER_SKILL_AUDIO.get_sound_path(character, voice_slot)
+	if voice_allowed and not voice_path.is_empty() and voice_path != sound_path:
+		var voice_stream := _get_skill_sound_stream(voice_path)
+		if voice_stream != null:
+			streams.append(voice_stream)
 	if streams.is_empty():
 		return
 	var delay := CHARACTER_SKILL_AUDIO.get_meta_delay(skill_key, meta, playback_rate, character)
@@ -719,7 +815,7 @@ func _build_combat_situation() -> Dictionary:
 func _evaluate_auto_candidate(key: String, ability_id: String, meta: Dictionary, situation: Dictionary) -> Dictionary:
 	var role := _get_auto_role(key, meta)
 	var priority := CastPriority.NORMAL_ATTACK
-	var reach := _get_skill_effect_range(meta)
+	var reach := _get_skill_effect_range(meta, ability_id)
 	var target := _select_auto_target(situation, reach)
 	var nearby_count := _count_situation_targets(situation, reach)
 	var hp_ratio := float(situation.get("player_hp_ratio", 1.0))
@@ -755,19 +851,21 @@ func _evaluate_auto_candidate(key: String, ability_id: String, meta: Dictionary,
 
 
 func _get_auto_role(skill_key: String, meta: Dictionary) -> String:
-	var configured := str(meta.get("auto_role", "")).strip_edges()
+	var ability_id := GameData.get_equipped_skill(skill_key)
+	var effective_meta := _apply_skill_evolution(meta, ability_id) if not ability_id.is_empty() else meta
+	var configured := str(effective_meta.get("auto_role", "")).strip_edges()
 	if not configured.is_empty():
 		return configured
-	var cast_type := str(meta.get("cast_type", ""))
+	var cast_type := str(effective_meta.get("cast_type", ""))
 	if cast_type == "heal":
 		return "heal"
 	if cast_type == "buff" or float(meta.get("defense_buff_ratio", 0.0)) > 0.0 or float(meta.get("shield_duration", 0.0)) > 0.0:
 		return "defense"
 	if skill_key == ULTIMATE_SLOT:
 		return "ultimate"
-	if float(meta.get("dash_distance", 0.0)) > 0.0:
+	if float(effective_meta.get("dash_distance", 0.0)) > 0.0:
 		return "escape"
-	if _is_area_skill(meta):
+	if _is_area_skill(effective_meta):
 		return "area"
 	return "filler"
 
@@ -798,7 +896,7 @@ func _can_auto_cast_defense(meta: Dictionary, situation: Dictionary) -> bool:
 
 
 func _can_auto_cast_damage_skill(skill_key: String, meta: Dictionary, role: String, situation: Dictionary) -> bool:
-	var reach := _get_skill_effect_range(meta)
+	var reach := _get_skill_effect_range(meta, GameData.get_equipped_skill(skill_key))
 	var nearby_count := _count_situation_targets(situation, reach)
 	var close_count := int(situation.get("close_count", 0))
 	var boss_nearby := _has_boss_in_situation(situation, reach)
@@ -1026,7 +1124,7 @@ func _can_auto_cast_ultimate(meta: Dictionary, situation: Dictionary = {}) -> bo
 		return false
 	if situation.is_empty():
 		situation = _build_combat_situation()
-	var reach := _get_skill_effect_range(meta)
+	var reach := _get_skill_effect_range(meta, GameData.get_equipped_skill(ULTIMATE_SLOT))
 	var nearby_count := _count_situation_targets(situation, reach)
 	_ultimate_target_count_cache = nearby_count
 	_ultimate_target_count_cached_at = Time.get_ticks_msec()
@@ -1149,8 +1247,9 @@ func _count_enemies_in_radius(enemies: Array, radius: float, limit: int = 0) -> 
 	return count
 
 
-func _get_skill_effect_range(meta: Dictionary) -> float:
-	return maxf(0.1, float(meta.get("range", 8.0))) * _get_skill_range_multiplier(meta)
+func _get_skill_effect_range(meta: Dictionary, skill_id: String = "") -> float:
+	var effective_meta := _apply_skill_evolution(meta, skill_id) if not skill_id.is_empty() else meta
+	return maxf(0.1, float(effective_meta.get("range", 8.0))) * _get_skill_range_multiplier(effective_meta, skill_id)
 
 
 func _clear_skill_queue() -> void:
@@ -1203,7 +1302,7 @@ func get_ultimate_target_count() -> int:
 	var meta: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(ULTIMATE_SLOT), {})
 	if meta.is_empty():
 		return 0
-	var count := _count_nearby_enemies(_get_skill_effect_range(meta), ULTIMATE_AUTO_MIN_TARGETS)
+	var count := _count_nearby_enemies(_get_skill_effect_range(meta, GameData.get_equipped_skill(ULTIMATE_SLOT)), ULTIMATE_AUTO_MIN_TARGETS)
 	_ultimate_target_count_cache = count
 	_ultimate_target_count_cached_at = now
 	return count
@@ -1382,6 +1481,8 @@ func _get_magic_power_multiplier() -> float:
 
 func _get_survival_skill_multiplier(skill_id: String = "", definition: Dictionary = {}) -> float:
 	var multiplier := 1.0 + GameData.get_survival_bonus("damage") + GameData.get_survival_bonus("damage_reckless") + GameData.get_survival_bonus("skill_damage")
+	if not skill_id.is_empty():
+		multiplier += GameData.get_survival_bonus("skill_%s_damage" % skill_id)
 	var skill_meta: Dictionary = definition if not definition.is_empty() else GameData.skill_meta.get(skill_id, {})
 	var bonus_type := str(skill_meta.get("bonus_type", ""))
 	if (not not (skill_meta.get("uses_magic_power", false))):

@@ -1,6 +1,8 @@
 extends CanvasLayer
 
 var body: VBoxContainer
+var body_scroll: ScrollContainer
+var footer_margin: MarginContainer
 var legacy_layout: Control
 var character_select_button: Button
 var growth_button: Button
@@ -16,21 +18,18 @@ func _ready() -> void:
 	var chrome_root := MobileChrome.mount(self)
 	legacy_layout = chrome_root
 	var column := MobileChrome.column_of(chrome_root)
-	body = MobileChrome.add_body(column)
+	body = MobileChrome.add_body(column, true, self)
+	var body_margin := body.get_parent() as MarginContainer
+	if body_margin != null:
+		body_scroll = body_margin.get_parent() as ScrollContainer
 	body.add_child(MobileChrome.heading("전투 결과"))
-	var margin := MarginContainer.new()
-	column.add_child(margin)
-	var fit := func() -> void:
-		var safe := UiStyle.safe_insets(get_viewport())
-		margin.add_theme_constant_override("margin_left", 14 + ceili(safe.x))
-		margin.add_theme_constant_override("margin_right", 14 + ceili(safe.z))
-		margin.add_theme_constant_override("margin_top", 6)
-		margin.add_theme_constant_override("margin_bottom", 10 + ceili(safe.w))
-	get_viewport().size_changed.connect(fit)
-	fit.call()
+	footer_margin = MarginContainer.new()
+	column.add_child(footer_margin)
+	_fit_footer_margin()
+	get_viewport().size_changed.connect(_on_viewport_resized)
 	var actions := VBoxContainer.new()
 	actions.add_theme_constant_override("separation", 6)
-	margin.add_child(actions)
+	footer_margin.add_child(actions)
 	retry_info = UiStyle.make_label("", 13, UiStyle.IVORY)
 	retry_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	retry_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -79,11 +78,31 @@ func _result_state() -> int:
 	return GameManager.GameState.GAME_OVER
 
 
+func _on_viewport_resized() -> void:
+	_fit_footer_margin()
+	if visible and is_instance_valid(body_scroll):
+		body_scroll.scroll_vertical = 0
+
+
+func _fit_footer_margin() -> void:
+	if not is_instance_valid(footer_margin):
+		return
+	var safe := UiStyle.safe_insets(get_viewport())
+	footer_margin.add_theme_constant_override("margin_left", 14 + ceili(safe.x))
+	footer_margin.add_theme_constant_override("margin_right", 14 + ceili(safe.z))
+	footer_margin.add_theme_constant_override("margin_top", 6)
+	footer_margin.add_theme_constant_override("margin_bottom", 10 + ceili(safe.w))
+
+
 func _on_state_changed(state: int) -> void:
 	visible = state == _result_state()
 	if visible:
 		retry_refresh_remaining = 0.0
+		if is_instance_valid(body_scroll):
+			body_scroll.scroll_vertical = 0
 		_render_result(GameData.last_battle_result)
+		if is_instance_valid(body_scroll):
+			body_scroll.set_deferred("scroll_vertical", 0)
 		UiStyle.polish_screen_in(legacy_layout)
 
 

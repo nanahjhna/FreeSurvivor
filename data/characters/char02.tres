@@ -28,6 +28,7 @@ range = 9.0
 unlock_level = 1
 cast_type = "wave"
 animation_key = "FlyingKick"
+evolution_animation_keys = {"piercing": "FlyingKick", "burst": "FlyingKick"}
 motion_vfx = "flying_kick"
 motion_vfx_times = PackedFloat32Array(0.46)
 impact_delay = 0.46
@@ -59,9 +60,10 @@ damage_ratio = 2.1
 cooldown_step = 0.18
 damage_step = 0.28
 range = 6.0
-unlock_level = 1
+unlock_level = 3
 cast_type = "spin"
 animation_key = "HurricaneKick"
+evolution_animation_keys = {"piercing": "HurricaneKick", "burst": "HurricaneKick"}
 motion_vfx = "hurricane"
 motion_vfx_times = PackedFloat32Array(0.12, 0.58, 1.04, 1.5)
 impact_delay = 0.58
@@ -80,7 +82,7 @@ id = "char02_inside_crescent"
 legacy_id = "char02_arcane_burst"
 champion_id = "char02"
 champion_name = "레이나"
-slot_key = "d"
+slot_key = "e"
 reference_name = "인사이드 크레센트"
 reference_description = "안쪽으로 크게 휘어지는 발차기로 전방을 쓸어냅니다."
 icon = "🌙"
@@ -91,9 +93,10 @@ damage_ratio = 2.5
 cooldown_step = 0.22
 damage_step = 0.32
 range = 8.0
-unlock_level = 1
+unlock_level = 5
 cast_type = "wave"
 animation_key = "InsideCrescent"
+evolution_animation_keys = {"piercing": "InsideCrescent", "burst": "InsideCrescent"}
 motion_vfx = "crescent"
 motion_vfx_times = PackedFloat32Array(1.37)
 impact_delay = 1.37
@@ -126,10 +129,11 @@ damage_ratio = 4.2
 cooldown_step = 0.5
 damage_step = 0.55
 range = 9.0
-unlock_level = 1
+unlock_level = 7
 manual_ultimate = true
 cast_type = "burst"
 animation_key = "FlyingKneePunch"
+evolution_animation_keys = {"piercing": "FlyingKneePunch", "burst": "FlyingKneePunch"}
 motion_vfx = "knee_punch"
 motion_vfx_times = PackedFloat32Array(0.6, 0.8, 1.43)
 impact_delay = 0.8
@@ -150,7 +154,7 @@ id = "char02_punch_combo"
 legacy_id = "char02_mana_recovery"
 champion_id = "char02"
 champion_name = "레이나"
-slot_key = "e"
+slot_key = "d"
 reference_name = "펀치 콤보"
 reference_description = "짧고 빠른 펀치를 연속으로 몰아칩니다."
 icon = "👊"
@@ -164,6 +168,7 @@ range = 7.0
 unlock_level = 1
 cast_type = "wave"
 animation_key = "PunchCombo"
+evolution_animation_keys = {"piercing": "PunchCombo", "burst": "PunchCombo"}
 motion_vfx = "punch_combo"
 motion_vfx_times = PackedFloat32Array(0.6, 0.83, 1.07, 1.33)
 impact_delay = 0.6
@@ -198,6 +203,7 @@ range = 7.0
 unlock_level = 1
 cast_type = "wave"
 animation_key = "PunchElbow"
+evolution_animation_keys = {"piercing": "PunchElbow", "burst": "PunchElbow"}
 motion_vfx = "punch_elbow"
 motion_vfx_times = PackedFloat32Array(0.57, 1.9, 2.1, 2.3, 2.5, 2.87, 3.5, 3.9, 4.33)
 impact_delay = 0.57
@@ -333,13 +339,15 @@ base_spd = 7.4
 skills = Array[SkillData]([SubResource("SkillData_char02_q"), SubResource("SkillData_char02_w"), SubResource("SkillData_char02_e"), SubResource("SkillData_char02_r"), SubResource("SkillData_char02_d"), SubResource("SkillData_char02_f")])
 skill_sounds = {
 "q": "res://assets/audio/char02/q_floraphonic-punch-6-166699.mp3",
-"w": "res://assets/audio/char02/w_u_xg7ssi08yr-kick-362036.mp3",
-"e": "res://assets/audio/char02/e_u_68csiaifb5-bulletimpact2-442718.mp3",
-"r": "res://assets/audio/char02/r_phatphrogstudio-female-fighter-voice-heavy-attack-grunt-544351.mp3",
-"d": "res://assets/audio/char02/d_freesound_community-punches1-90814.mp3",
+"w": "res://assets/audio/char02/w_freesound_gamestudio-rpg-sword-attack-combo-31-388958.mp3",
+"e": "res://assets/audio/char02/d_djartmusic-double-whoosh_3-304240.mp3",
+"r": "res://assets/audio/char02/r_khoamthanh-am-bich-1-500033.mp3",
+"d": "res://assets/audio/char02/e_sword_combo_42_short.wav",
 "f": "res://assets/audio/char02/f_freesound_community-punching-bag-38481.mp3"
 }
-skill_sound_delays = {"q": 0.46, "w": 0.12, "e": 1.37, "r": 0.38, "d": 0.60, "f": 0.57}
+skill_sound_delays = {"q": 0.46, "w": 0.12, "e": 0.5, "r": 0.38, "d": 0.87, "f": 0.57}
+skill_voice_layer_path = "res://assets/audio/char02/phatphrogstudio-female-fighter-voice-heavy-attack-grunt-544351.mp3"
+skill_voice_layer_slots = PackedStringArray("q", "w", "r")
 signature_skill = "허리케인 발차기"
 weapon_name = "없음"
 attack_style = "melee"

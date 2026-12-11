@@ -67,9 +67,10 @@ func show_upgrades():
 	visible = true
 	var learned := PackedStringArray()
 	for level in range(last_level + 1, GameData.player_level + 1):
-		for skill in GameData.skill_meta.values():
-			if int(skill.unlock_level) == level:
-				learned.append(str(skill.name))
+		for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+			var skill_id := GameData.get_equipped_skill(slot)
+			if not skill_id.is_empty() and GameData.get_skill_unlock_level(skill_id) == level:
+				learned.append(str(GameData.skill_meta.get(skill_id, {}).get("name", skill_id)))
 	last_level = GameData.player_level
 	title_label.text = "증강 선택"
 	subtitle.text = "카드 한 장을 고르세요"
@@ -97,7 +98,11 @@ func _render_cards():
 	var recommendations: Array[Dictionary] = []
 	var best_index := -1
 	var best_score := 0.0
+	var branch_choices_by_slot := {}
 	for upgrade in current_upgrades:
+		if str(upgrade.get("type", "")) == "skill_branch_evolution" and int(upgrade.get("stage", 1)) >= 2:
+			var slot := str(upgrade.get("slot", ""))
+			branch_choices_by_slot[slot] = int(branch_choices_by_slot.get(slot, 0)) + 1
 		var evaluation := AUGMENT_PREVIEW.recommendation(upgrade, hp_ratio)
 		var score := float(evaluation["score"])
 		if score > best_score:
@@ -110,7 +115,8 @@ func _render_cards():
 		display_order.push_front(best_index)
 	for i in display_order:
 		var up = current_upgrades[i]
-		var card = _create_card(up, i, i == best_index, str(recommendations[i]["reason"]))
+		var is_branch_choice := int(branch_choices_by_slot.get(str(up.get("slot", "")), 0)) >= 2 and str(up.get("type", "")) == "skill_branch_evolution" and int(up.get("stage", 1)) >= 2
+		var card = _create_card(up, i, i == best_index or is_branch_choice, str(recommendations[i]["reason"]))
 		cards_container.add_child(card)
 		card.modulate.a = 0.0
 		card.scale = Vector2(0.94, 0.94)
@@ -144,11 +150,11 @@ func _create_card(upgrade_data: Dictionary, index: int, recommended: bool, recom
 	var landscape := viewport_size.x > viewport_size.y
 	var base_card_height := 150.0 if landscape else 122.0
 	var recommended_card_height := 176.0 if landscape else 148.0
-	var title_size := 28 if landscape else 25
-	var desc_size := 20 if landscape else 18
-	var application_size := 22 if landscape else 20
-	var badge_size := 18 if landscape else 16
-	var grade_size := 16 if landscape else 15
+	var title_size := 28 if landscape else 23
+	var desc_size := 20 if landscape else 17
+	var application_size := 22 if landscape else 18
+	var badge_size := 18 if landscape else 15
+	var grade_size := 16 if landscape else 14
 	var icon_size := 56.0 if landscape else 48.0
 	var card_padding := 14 if landscape else 12
 
@@ -185,7 +191,10 @@ func _create_card(upgrade_data: Dictionary, index: int, recommended: bool, recom
 		banner_style.content_margin_top = 6 if landscape else 5
 		banner_style.content_margin_bottom = 6 if landscape else 5
 		recommendation_banner.add_theme_stylebox_override("panel", banner_style)
-		var banner_label := UiStyle.make_label("★ 추천\n%s" % recommendation_reason, badge_size, Color("#22170a"))
+		var banner_title := "★ 추천"
+		if str(upgrade_data.get("type", "")) == "skill_branch_evolution" and int(upgrade_data.get("stage", 1)) >= 2:
+			banner_title = "★ 분기 선택"
+		var banner_label := UiStyle.make_label("%s\n%s" % [banner_title, recommendation_reason], badge_size, Color("#22170a"))
 		banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

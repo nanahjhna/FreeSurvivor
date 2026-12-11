@@ -35,7 +35,6 @@ var chrome_wallet: HBoxContainer
 var stage_buttons: Dictionary = {}
 var play_coin_label: Label
 var action_margin: MarginContainer
-var rewarded_coin_button: Button
 var growth_button: Button
 var _wallet_refresh_elapsed := 0.0
 var standalone_mode := false
@@ -157,7 +156,7 @@ func _build_legacy_layout() -> void:
 	start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
 	start_button.pressed.connect(_on_start_battle_pressed)
-	_build_play_coin_controls(layout, false)
+	_build_play_coin_controls(layout)
 
 
 func _build_standalone_layout() -> void:
@@ -239,7 +238,7 @@ func _build_standalone_layout() -> void:
 	growth_button.pressed.connect(_on_growth_pressed)
 	start_button = MobileChrome.screen_primary_button("던전 입장", Vector2(0, 52))
 	start_button.pressed.connect(_on_start_battle_pressed)
-	_build_play_coin_controls(action_margin, true)
+	_build_play_coin_controls(action_margin)
 
 
 func _on_growth_pressed() -> void:
@@ -429,7 +428,7 @@ func _refresh_growth_attention() -> void:
 		return
 	MobileChrome.update_hero_growth_attention(growth_button, GameData.get_leader_id())
 
-func _build_play_coin_controls(parent: Control, mobile_style: bool) -> void:
+func _build_play_coin_controls(parent: Control) -> void:
 	var wallet := VBoxContainer.new()
 	wallet.add_theme_constant_override("separation", 6)
 	parent.add_child(wallet)
@@ -445,10 +444,6 @@ func _build_play_coin_controls(parent: Control, mobile_style: bool) -> void:
 		actions.add_child(start_button)
 	else:
 		wallet.add_child(start_button)
-	var caption := "광고로 코인 +3 충전"
-	rewarded_coin_button = MobileChrome.screen_secondary_button(caption, Vector2(0, 44)) if mobile_style else UiStyle.make_button(caption, Vector2(0, 44))
-	rewarded_coin_button.pressed.connect(_on_rewarded_coin_pressed)
-	wallet.add_child(rewarded_coin_button)
 
 
 func _refresh_play_coin_panel() -> void:
@@ -456,16 +451,19 @@ func _refresh_play_coin_panel() -> void:
 	var balance := int(wallet["balance"])
 	var cap := int(wallet["cap"])
 	var stage_unlocked := GameData.is_stage_unlocked(current_stage_id)
-	var provider_available := RewardedAdService.supports_rewarded_ads()
 	var service_busy := RewardedAdService.is_busy()
 	play_coin_label.text = "플레이 코인 %d/%d" % [balance, cap]
 	if balance < cap:
 		play_coin_label.text += " · 다음 코인까지 %s" % _format_countdown(int(wallet["seconds_to_next"]))
-	rewarded_coin_button.visible = stage_unlocked and balance == 0 and provider_available
-	rewarded_coin_button.disabled = service_busy
-	rewarded_coin_button.text = "광고 진행 중…" if service_busy else "광고로 코인 +3 충전"
-	start_button.disabled = not stage_unlocked or balance == 0 or _awaiting_rewarded_ad
-	start_button.text = "던전 입장 · 코인 1개" if stage_unlocked else "잠긴 던전"
+	start_button.disabled = not stage_unlocked or _awaiting_rewarded_ad or (balance == 0 and service_busy)
+	if not stage_unlocked:
+		start_button.text = "잠긴 던전"
+	elif _awaiting_rewarded_ad:
+		start_button.text = "광고 진행 중…"
+	elif balance == 0:
+		start_button.text = "광고 시청"
+	else:
+		start_button.text = "던전 입장 · 코인 1개"
 
 func _format_countdown(total_seconds: int) -> String:
 	var minutes := int(total_seconds / 60)
@@ -473,12 +471,15 @@ func _format_countdown(total_seconds: int) -> String:
 	return "%02d:%02d" % [minutes, seconds]
 
 func _on_rewarded_coin_pressed() -> void:
-	if RewardedAdService.request_rewarded_ad("play_coin"):
-		_awaiting_rewarded_ad = true
+	if _awaiting_rewarded_ad or RewardedAdService.is_busy():
+		return
+	_awaiting_rewarded_ad = true
+	if not RewardedAdService.request_rewarded_ad("play_coin"):
+		_awaiting_rewarded_ad = false
 	_refresh_play_coin_panel()
 
 func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
-	if not _awaiting_rewarded_ad:
+	if not _awaiting_rewarded_ad or reward_type != "play_coin":
 		return
 	_awaiting_rewarded_ad = false
 	if not GameData.grant_rewarded_ad_reward(reward_type, request_id):
@@ -556,7 +557,10 @@ func _select_stage(stage_id: String) -> void:
 func _on_start_battle_pressed() -> void:
 	if not GameData.is_stage_unlocked(current_stage_id):
 		return
-	if start_button.disabled or not GameData.can_enter_dungeon():
+	if start_button.disabled:
+		return
+	if not GameData.can_enter_dungeon():
+		_on_rewarded_coin_pressed()
 		return
 	GameManager.go_to_battle(current_stage_id)
 	_refresh_play_coin_panel()

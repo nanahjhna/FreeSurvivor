@@ -110,9 +110,245 @@ static func get_card(card_id: String) -> Dictionary:
 	for row in CARD_ROWS:
 		if str(row[0]) == card_id:
 			return {"id": row[0], "name": row[1], "grade": row[2], "description": row[3], "type": "survival_bonus", "stat": row[4], "value": row[5]}
+	if card_id.begins_with("skill_"):
+		var parts := card_id.split("_")
+		if parts.size() == 5 and parts[3] == "3":
+			return _build_skill_branch_card(parts[1], parts[2], 3, int(parts[4]))
+		if parts.size() == 4:
+			if parts[2] == "linear":
+				return _build_linear_upgrade(parts[1], int(parts[3]))
+			if parts[2] == "evo":
+				return _build_skill_evolution_card(parts[1], int(parts[3]))
+			return _build_skill_branch_card(parts[1], parts[2], int(parts[3]))
 	return {}
 
+static func _branch_info(branch: String) -> Dictionary:
+	match branch:
+		"piercing":
+			return {"label": "관통 경로", "behavior": "직선으로 적을 관통하고 전방 압박을 강화합니다."}
+		"burst":
+			return {"label": "폭발 경로", "behavior": "착지 지점에 광역 폭발을 만들어 무리를 쓸어냅니다."}
+	return {"label": "기본 경로", "behavior": "스킬의 기본 공격 방식을 강화합니다."}
+
+static func _build_skill_branch_card(slot: String, branch: String, stage: int, specialization: int = 1) -> Dictionary:
+	var skill_id := GameData.get_equipped_skill(slot)
+	var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
+	if meta.is_empty() or str(meta.get("cast_type", "")) in ["heal", "passive", "unassigned"]:
+		return {}
+	var paths := _get_character_skill_paths(skill_id)
+	var label := "기본 강화"
+	var behavior := "스킬의 기본 공격 방식을 강화합니다."
+	var tree_step := "1"
+	if stage > 1:
+		if not paths.has(branch):
+			return {}
+		var path: Array = paths[branch]
+		tree_step = "1-%d" % (paths.keys().find(branch) + 1)
+		if stage == 2:
+			label = str(path[0])
+			behavior = str(path[1])
+		else:
+			tree_step += "-%d" % specialization
+			var ending: Array = preload("res://scripts/skill_specializations.gd").get_specialization(branch, specialization)
+			# Specialization 1 keeps the original ending from branch data for compatibility.
+			if specialization == 1 and path.size() >= 4:
+				ending = [path[2], path[3]]
+			label = str(ending[0])
+			behavior = str(ending[1])
+	var bonus := 0.12 if stage == 1 else 0.0
+	var range_bonus := 0.08 if stage == 1 else 0.0
+	var id_suffix := ""
+	if stage == 3 and specialization > 1:
+		id_suffix = "_%d" % specialization
+	return {
+		"id": "skill_%s_%s_%d%s" % [slot, branch, stage, id_suffix],
+		"name": "%s · %s" % [meta.get("name", slot.to_upper()), label],
+		"grade": ["일반", "희귀", "영웅"][stage - 1],
+		"description": "%s · %s · %s%s" % [slot.to_upper(), tree_step, behavior, " · 피해 +12% · 범위 +8%" if stage == 1 else ""],
+		"type": "skill_branch_evolution",
+		"stat": "skill_evolution",
+		"value": 1.0,
+		"slot": slot,
+		"skill_id": skill_id,
+		"branch": branch,
+		"branch_label": label,
+		"branch_behavior": behavior,
+		"tree_step": tree_step,
+		"specialization": specialization,
+		"stage": stage,
+		"skill_damage_bonus": bonus,
+		"range_bonus": range_bonus,
+		"total_skill_damage_bonus": 0.12,
+		"total_range_bonus": 0.08,
+		"cooldown_reduction": 0.0,
+	}
+
+static func _get_character_skill_paths(skill_id: String) -> Dictionary:
+	var canonical_id := CharacterSkillDatabase.get_canonical_skill_id(GameData.get_leader_id(), skill_id)
+	var maria_paths: Dictionary = preload("res://scripts/maria_skill_branches.gd").BRANCHES.get(canonical_id, {})
+	if not maria_paths.is_empty():
+		return maria_paths
+	return preload("res://scripts/reina_skill_branches.gd").BRANCHES.get(canonical_id, {})
+
+
+static func uses_linear_skill_levels() -> bool:
+	# Kept as a compatibility hook for older callers. All current heroes use
+	# the same 1 -> 3 -> 2 branch tree.
+	return false
+
+static func get_reina_skill_rank(skill_id: String) -> int:
+	if skill_id.is_empty():
+		return 0
+	if not GameData.is_survival_skill_unlocked(skill_id):
+		return 0
+	return GameData.get_skill_evolution_level(skill_id)
+
+
+static func get_reina_missing_requirements(skill_id: String) -> PackedStringArray:
+	var missing := PackedStringArray()
+	if skill_id.is_empty() or GameData.is_survival_skill_unlocked(skill_id):
+		return missing
+	var slot := ""
+	for candidate in CharacterSkillDatabase.COMBAT_SLOTS:
+		if GameData.get_equipped_skill(candidate) == skill_id:
+			slot = candidate
+			break
+	if not slot.is_empty():
+		missing.append("전투 Lv.%d 해금" % GameData.get_skill_unlock_level_for_slot(slot))
+	return missing
+
+
+static func _build_linear_upgrade(slot: String, stage: int) -> Dictionary:
+	var skill_id := GameData.get_equipped_skill(slot)
+	var canonical_id := CharacterSkillDatabase.get_canonical_skill_id(GameData.get_leader_id(), skill_id)
+	var descriptions: Array = preload("res://scripts/reina_skill_levels.gd").EFFECTS.get(canonical_id, [])
+	var advanced: bool = preload("res://scripts/reina_skill_levels.gd").REQUIREMENTS.has(canonical_id)
+	var next_rank := stage + (0 if advanced else 1)
+	if descriptions.is_empty() or stage < 1 or next_rank > 3:
+		return {}
+	var name := str(GameData.skill_meta.get(skill_id, {}).get("name", slot.to_upper()))
+	var description := "%s의 기본 기술을 배웁니다." % name if next_rank == 1 else str(descriptions[next_rank - 2])
+	return {"id": "skill_%s_linear_%d" % [slot, stage], "type": "skill_branch_evolution",
+		"slot": slot, "skill_id": skill_id, "branch": "linear", "stage": stage, "value": 1.0,
+		"name": name, "branch_label": "배우기" if next_rank == 1 else "Lv.%d" % next_rank, "branch_behavior": description,
+		"description": description, "tree_step": str(stage), "stat": "skill_evolution",
+		"grade": "영웅" if next_rank == 3 else "일반"}
+
+
+static func get_skill_tree_nodes(slot: String, preview_branch: String = "") -> Dictionary:
+	var skill_id := GameData.get_equipped_skill(slot)
+	var paths := _get_character_skill_paths(skill_id)
+	if paths.is_empty():
+		return {}
+	var root := _build_skill_branch_card(slot, "base", 1)
+	var nodes := {"1": root}
+	var branch_index := 0
+	for branch in paths:
+		var style := _build_skill_branch_card(slot, branch, 2)
+		style.tree_step = "1-%d" % (branch_index + 1)
+		nodes[style.tree_step] = style
+		branch_index += 1
+	var selected_branch := GameData.get_skill_evolution_branch(skill_id)
+	if selected_branch == "base":
+		selected_branch = preview_branch
+	if selected_branch.is_empty() or not paths.has(selected_branch):
+		return nodes
+	var selected_index := paths.keys().find(selected_branch) + 1
+	for specialization in [1, 2]:
+		var ending := _build_skill_branch_card(slot, selected_branch, 3, specialization)
+		if ending.is_empty():
+			continue
+		ending.tree_step = "1-%d-%d" % [selected_index, specialization]
+		nodes[ending.tree_step] = ending
+	return nodes
+
+static func _build_skill_evolution_card(slot: String, stage: int) -> Dictionary:
+	var skill_id := GameData.get_equipped_skill(slot)
+	if skill_id.is_empty():
+		return {}
+	var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
+	if meta.is_empty() or str(meta.get("cast_type", "")) in ["heal", "passive", "unassigned"]:
+		return {}
+	var skill_name := str(meta.get("name", slot.to_upper() + " 스킬"))
+	var safe_stage := clampi(stage, 1, 2)
+	var damage_bonus := 0.12
+	var range_bonus := 0.08 if safe_stage == 1 else 0.07
+	var total_damage_bonus := 0.12 if safe_stage == 1 else 0.24
+	var total_range_bonus := 0.08 if safe_stage == 1 else 0.15
+	var cooldown_reduction := 0.0 if safe_stage == 1 else 0.10
+	var stage_name := "핵심 연계" if safe_stage == 1 else "스킬 진화"
+	var description := "%s %s 누적 피해 +%d%% · 누적 범위 +%d%%" % [slot.to_upper(), skill_name, roundi(total_damage_bonus * 100.0), roundi(total_range_bonus * 100.0)]
+	if cooldown_reduction > 0.0:
+		description += " · 재사용 대기시간 -%d%%" % roundi(cooldown_reduction * 100.0)
+	return {
+		"id": "skill_%s_evo_%d" % [slot, safe_stage],
+		"name": "%s · %s" % [skill_name, stage_name],
+		"grade": "일반" if safe_stage == 1 else "희귀",
+		"description": description,
+		"type": "skill_evolution",
+		"stat": "skill_evolution",
+		"value": 1.0,
+		"slot": slot,
+		"skill_id": skill_id,
+		"stage": safe_stage,
+		"skill_damage_bonus": damage_bonus,
+		"range_bonus": range_bonus,
+		"total_skill_damage_bonus": total_damage_bonus,
+		"total_range_bonus": total_range_bonus,
+		"cooldown_reduction": cooldown_reduction,
+	}
+
+static func _get_skill_evolution_offers(count: int = 3) -> Array[Dictionary]:
+	var candidates: Array[Array] = []
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		var offers := _get_slot_evolution_offers(slot)
+		if not offers.is_empty():
+			candidates.append(offers)
+	candidates.shuffle()
+	var result: Array[Dictionary] = []
+	for offers in candidates:
+		if offers.size() <= count - result.size():
+			result.append_array(offers)
+		if result.size() >= count:
+			break
+	if result.is_empty() and count > 0 and not candidates.is_empty():
+		result.append(candidates[0][0])
+	return result
+
+static func has_skill_evolution_offers() -> bool:
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		if not _get_slot_evolution_offers(slot).is_empty():
+			return true
+	return false
+
+static func _get_slot_evolution_offers(slot: String) -> Array[Dictionary]:
+	var skill_id := GameData.get_equipped_skill(slot)
+	var branch := GameData.get_skill_evolution_branch(skill_id)
+	var offers: Array[Dictionary] = []
+	var level := GameData.get_skill_evolution_level(skill_id)
+	if skill_id.is_empty() or level >= 3 or not GameData.is_survival_skill_unlocked(skill_id):
+		return offers
+	var skill_paths := _get_character_skill_paths(skill_id)
+	if skill_paths.is_empty():
+		return offers
+	match level:
+		0:
+			var base := _build_skill_branch_card(slot, "base", 1)
+			if not base.is_empty():
+				offers.append(base)
+		1:
+			for branch_id in skill_paths:
+				offers.append(_build_skill_branch_card(slot, branch_id, 2))
+		2:
+			for ending in [1, 2]:
+				var offer := _build_skill_branch_card(slot, branch, 3, ending)
+				if not offer.is_empty():
+					offers.append(offer)
+	return offers
+
 static func get_category(stat: String) -> String:
+	if stat == "skill_evolution":
+		return "attack"
 	if stat in ["max_hp_percent", "damage_reduction", "magic_reduction", "low_hp_reduction", "shield_regen", "shrine_shield", "last_stand", "revive"]:
 		return "defense"
 	if stat in ["hp_regen", "kill_heal", "lifesteal"]:
@@ -130,6 +366,11 @@ static func get_category_name(stat: String) -> String:
 
 static func get_recommendation(card: Dictionary, _class_id: String = "") -> Dictionary:
 	var stat := str(card.get("stat", ""))
+	if stat == "skill_evolution":
+		var slot := str(card.get("slot", "")).to_upper()
+		var stage := int(card.get("stage", 1))
+		var branch_label := str(card.get("branch_label", "진화"))
+		return {"score": 2.0 + float(stage) * 0.35, "reason": "%s · %s 경로 선택 · %d단계" % [slot, branch_label, stage]}
 	var affected := PackedStringArray()
 	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
 		var meta: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(slot), {})
@@ -147,59 +388,5 @@ static func get_recommendation(card: Dictionary, _class_id: String = "") -> Dict
 		return {"score": affected.size(), "reason": "적용 · " + " · ".join(affected)}
 	return {"score": 0, "reason": get_category_name(stat)}
 
-static func draw_offers(count: int, picked: Dictionary, rare_bonus: float = 0.0) -> Array[Dictionary]:
-	if picked.is_empty() and count == 3:
-		return [get_card("001"), get_card("022"), get_card("091")]
-	var available: Array[Dictionary] = []
-	for row in CARD_ROWS:
-		var id := str(row[0])
-		if INACTIVE_ACTIVE_COMBAT_CARD_IDS.has(id):
-			continue
-		var card := get_card(id)
-		if not applies_to_loadout(card):
-			continue
-		var cap := int(MAX_PICKS.get(str(row[2]), 1))
-		if int(picked.get(id, 0)) < cap:
-			available.append(card)
-	var result: Array[Dictionary] = []
-	var compatible := available.filter(func(card: Dictionary) -> bool: return get_recommendation(card).score > 0)
-	if picked.size() <= 2:
-		var skill_progress := compatible.filter(func(card: Dictionary) -> bool:
-			return card.stat in ["attack_range", "skill_damage"]
-		)
-		if not skill_progress.is_empty():
-			compatible = skill_progress
-	if count > 0 and not compatible.is_empty():
-		var grade := _roll_grade(rare_bonus)
-		var matching := compatible.filter(func(card: Dictionary) -> bool: return card.grade == grade)
-		var first: Dictionary = (compatible if matching.is_empty() else matching).pick_random()
-		result.append(first)
-		available = available.filter(func(card: Dictionary) -> bool: return card.stat != first.stat)
-	while result.size() < count and not available.is_empty():
-		var grade := _roll_grade(rare_bonus)
-		var grade_pool: Array[Dictionary] = []
-		for card in available:
-			if str(card.grade) == grade:
-				grade_pool.append(card)
-		if grade_pool.is_empty():
-			grade_pool = available
-		var chosen: Dictionary = grade_pool.pick_random()
-		result.append(chosen)
-		available = available.filter(func(card: Dictionary) -> bool: return card.stat != chosen.stat)
-	return result
-
-static func applies_to_loadout(card: Dictionary) -> bool:
-	if card.stat not in ["physical_damage", "magic_damage", "fire_damage", "area_damage"]:
-		return true
-	return get_recommendation(card).score > 0
-
-static func _roll_grade(rare_bonus: float) -> String:
-	var roll := randi_range(1, 100)
-	var common_cutoff := 55 - int(rare_bonus * 100.0)
-	if roll <= common_cutoff:
-		return "일반"
-	if roll <= 85:
-		return "희귀"
-	if roll <= 97:
-		return "영웅"
-	return "전설"
+static func draw_offers(count: int, _picked: Dictionary, _rare_bonus: float = 0.0) -> Array[Dictionary]:
+	return _get_skill_evolution_offers(count)

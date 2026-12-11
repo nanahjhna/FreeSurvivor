@@ -760,7 +760,7 @@ func gain_xp(amount: int):
 		return
 	current_xp += amount
 	var gained_level = false
-	var new_card_picks := 0
+	var new_skill_points := 0
 	while current_xp >= xp_to_next_level:
 		current_xp -= xp_to_next_level
 		level += 1
@@ -771,18 +771,28 @@ func gain_xp(amount: int):
 			var subtitle_text := "Lv.%d · HP +%d 회복" % [level, roundi(restored_hp)] if restored_hp > 0.0 else "Lv.%d · HP 가득 참" % level
 			show_combat_subtitle(subtitle_text, Color(0.25, 1.0, 0.42))
 		else:
-			new_card_picks += 1
+			new_skill_points += 1
 	GameData.player_level = level
 	GameData.player_current_xp = current_xp
 	GameData.player_xp_to_next = xp_to_next_level
 	if gained_level:
 		GameAudio.play_assigned_feedback()
+		var unlocked_slot := ""
+		for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+			if GameData.get_skill_unlock_level_for_slot(slot) == level:
+				unlocked_slot = slot
+				break
+		if unlocked_slot != "":
+			var unlocked_skill_id := GameData.get_equipped_skill(unlocked_slot)
+			var unlocked_name := str(GameData.skill_meta.get(unlocked_skill_id, {}).get("name", unlocked_slot.to_upper()))
+			show_combat_subtitle("%s ?? ?? ? %s" % [unlocked_slot.to_upper(), unlocked_name], Color("#ebc47a"))
 		emit_signal("leveled_up", level)
-	if new_card_picks > 0:
-		GameManager.level_card_picks += new_card_picks
-		GameManager.show_tutorial_hint("first_card", "card_shop", Color(1.0, 0.82, 0.22))
-		if GameManager.current_state == GameManager.GameState.PLAYING:
-			GameManager.enter_level_up()
+	if new_skill_points > 0:
+		var granted := GameData.grant_run_skill_points(new_skill_points)
+		if granted > 0 and GameManager.current_location == GameManager.Location.BATTLE and SurvivalCardDatabase.has_skill_evolution_offers():
+			var skill_tree := get_tree().get_first_node_in_group("battle_skill_tree")
+			if is_instance_valid(skill_tree):
+				skill_tree.open_level_reward(granted)
 	
 	emit_signal("exp_changed", current_xp, xp_to_next_level)
 
@@ -1254,11 +1264,12 @@ func set_skill_facing_direction(direction: Vector3) -> void:
 
 func play_skill_animation(
 	skill_key: String, skill_id: String, impact_times: PackedFloat32Array,
-	on_impact: Callable, playback_rate: float, facing_direction: Vector3
+	on_impact: Callable, playback_rate: float, facing_direction: Vector3,
+	animation_override: Dictionary = {}
 ) -> bool:
 	if is_dead or is_skill_animation_busy() or not is_instance_valid(model_animation_player):
 		return false
-	var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
+	var meta: Dictionary = animation_override if not animation_override.is_empty() else GameData.skill_meta.get(skill_id, {})
 	var sequence_value: Variant = meta.get("animation_sequence", PackedStringArray())
 	var sequence := PackedStringArray()
 	if sequence_value is PackedStringArray or sequence_value is Array:
@@ -1266,7 +1277,8 @@ func play_skill_animation(
 			if not str(clip).is_empty():
 				sequence.append(str(clip))
 	if sequence.is_empty():
-		sequence.append(PlayerManager.get_skill_animation_key(skill_id, skill_key))
+		var animation_key := str(meta.get("animation_key", ""))
+		sequence.append(animation_key if not animation_key.is_empty() else PlayerManager.get_skill_animation_key(skill_id, skill_key))
 	for clip_key in sequence:
 		if not model_clips.has(clip_key):
 			return false

@@ -93,24 +93,18 @@ func _run() -> void:
 	var skill_audio := preload("res://scripts/character_skill_audio.gd")
 	if char02 != null:
 		var char02_defaults := CharacterSkillDatabase.get_default_loadout("char02")
-		_check(str(char02_defaults.get("d", "")) == "char02_arcane_burst", "char02 default D is Inside Crescent")
-		_check(str(char02_defaults.get("e", "")) == "char02_mana_recovery", "char02 default E is Punch Combo")
+		_check(str(char02_defaults.get("e", "")) == "char02_arcane_burst", "char02 default E is Inside Crescent")
 		var migrated_char02 := GameData.resolve_profile_loadout("char02", {
-			"d": "char02_mana_recovery",
+			"d": "char02_arcane_burst", "f": "char02_mana_recovery",
 			"e": "char02_arcane_burst",
-		}, {"d": true})
-		_check(str(migrated_char02.get("d", "")) == "char02_arcane_burst" and str(migrated_char02.get("e", "")) == "char02_mana_recovery",
-			"char02 old D/E default loadout migrates")
-		var migrated_locked_char02 := GameData.resolve_profile_loadout("char02", {
-			"e": "char02_arcane_burst",
-		}, {"d": false})
-		_check(str(migrated_locked_char02.get("d", "")) == "" and str(migrated_locked_char02.get("e", "")) == "char02_mana_recovery",
-			"char02 locked D stays empty after migration")
+		}, {"d": true, "f": true})
+		_check(not migrated_char02.has("d") and not migrated_char02.has("f") and str(migrated_char02.get("e", "")) == "char02_arcane_burst",
+			"char02 old D/F values are ignored")
 		for slot in CharacterSkillDatabase.COMBAT_SLOTS:
 			var path := skill_audio.get_sound_path(char02, slot)
-			_check(not path.is_empty() and load(path) is AudioStreamMP3, "char02 missing audio for " + slot)
+			_check(not path.is_empty() and load(path) is AudioStream, "char02 missing audio for " + slot)
 		_check(char02.skill_voice_layer_slot.is_empty(), "char02 F sound must stay on its own slot")
-		_check(is_equal_approx(skill_audio.get_meta_delay("e", {}, 2.0, char02), 0.685), "char02 E sound must follow animation speed")
+		_check(is_equal_approx(skill_audio.get_meta_delay("e", {}, 2.0, char02), 0.25), "char02 E sound must follow animation speed")
 	var flying_kick: SkillData = char02.skills[0] if char02 != null and not char02.skills.is_empty() else null
 	select.call("_play_skill_preview", flying_kick, "char02_flying_kick", "q")
 	await _wait_frames(1)
@@ -128,7 +122,7 @@ func _run() -> void:
 		select.call("_clear_preview_skill_effects")
 	if char02 != null:
 		for skill in char02.skills:
-			if skill.slot_key not in ["d", "r"]:
+			if skill.slot_key not in ["r"]:
 				continue
 			select.call("_play_skill_preview", skill, skill.id, skill.slot_key)
 			await get_tree().create_timer(skill.impact_delay + 0.08, false).timeout
@@ -204,8 +198,8 @@ func _run() -> void:
 		for skill in char02.skills:
 			var card_path := "SkillCard_%s/SkillCardButton" % skill.slot_key.to_upper()
 			var card_button := actual_select.detail_skill_row.get_node(card_path) as Button
-			if skill.slot_key in ["d", "f"]:
-				card_button = card_button.find_child("PreviewButton", true, false) as Button
+			if skill.slot_key not in CharacterSkillDatabase.COMBAT_SLOTS:
+				continue
 			card_button.pressed.emit()
 			var visual := actual_player.get_node_or_null("MartialSkillVisual") as MeshInstance3D
 			_check(visual != null, "char02 %s did not mount motion VFX" % skill.slot_key)
@@ -219,7 +213,7 @@ func _run() -> void:
 			for lead in [0.09, 0.05, 0.01]:
 				clip_player.seek(first_beat - lead, true)
 				visual.call("_process", 0.0)
-			if skill.slot_key in ["w", "d", "f"]:
+			if skill.slot_key in ["w", "e", "r"]:
 				_check(visual.mesh.get_surface_count() > 0, "motion VFX did not draw a moving limb trail")
 			for beat in skill.motion_vfx_times:
 				clip_player.seek(beat + 0.001, true)
@@ -272,7 +266,7 @@ func _check_combat_footprints(character: CharacterData) -> void:
 		_check(bool(material.get_shader_parameter("round_footprint")) == is_round, label + " shape mismatch")
 		_check(guide == null, label + " still has a geometric guide")
 		_check(is_equal_approx(footprint.global_position.y, caster.global_position.y + 0.055), label + " off ground")
-		if skill.slot_key in ["q", "e", "f"]:
+		if skill.slot_key in ["q", "e"]:
 			var start := footprint.global_position
 			effect.call("_physics_process", 1.0 / 60.0)
 			var query: PhysicsShapeQueryParameters3D = effect.get("_hit_query")

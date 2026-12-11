@@ -42,7 +42,7 @@ func _run():
 	_check(GameData.delete_character_profile(second_id), "개별 캐릭터 삭제 실패")
 	_check(GameData.character_profiles.has(first_id), "다른 캐릭터 삭제 시 첫 캐릭터 데이터 손상")
 	_check_legacy_slots()
-	_check_six_skill_slots()
+	_check_four_skill_slots()
 
 	if failures.is_empty():
 		print("SMOKE_TEST_OK: profiles, migration, growth, augment picks and survival rewards")
@@ -68,59 +68,51 @@ func _check_legacy_slots():
 	_check(GameData.save_to_disk(), "새 스키마 저장 실패")
 	_check(GameData.load_from_disk() and GameData.get_character_slot_count() == CharacterSlotManager.DEFAULT_SLOTS, "새 스키마 복원 실패")
 
-func _check_six_skill_slots():
+func _check_four_skill_slots():
 	var slots: Array = CharacterSkillDatabase.COMBAT_SLOTS
-	_check(slots == ["q", "w", "e", "r", "d", "f"], "전투 스킬 슬롯 구성이 6개가 아님")
+	_check(slots == ["q", "w", "e", "r"], "전투 스킬 슬롯 구성이 Q/W/E/R 4개가 아님")
 	var defaults: Dictionary = CharacterSkillDatabase.get_default_loadout(GameData.FIGHTER_ID)
 	for key in slots:
 		_check(defaults.has(str(key)), "기본 장착에 슬롯 누락: %s" % str(key))
 	_check(str(defaults.get("q", "x")) == "Great_Sword_Kick_Attack" and str(defaults.get("e", "x")) == "Sword_Dash_RM"
 		and str(defaults.get("r", "x")) == "Sword_Attack_Air_Vertical", "char01 기본 Q/E/R 스킬이 아님")
-	_check(str(defaults.get("d", "x")) == "Sword_And_Shield_Attack" and str(defaults.get("f", "x")) == "Sword_And_Shield_Casting", "char01 기본 D/F 스킬이 아님")
+	_check(not defaults.has("d") and not defaults.has("f"), "char01 기본 장착에 D/F가 남아 있음")
 	var saved := {
 		"q": "One_Hand_Club_Combo", "w": "Great_Sword_Kick",
 		"e": "Sword_Attack_Air_Vertical", "r": "Sword_Regular_A_Rec",
 		"a": "legacy_a_slot", "s": "legacy_s_slot"
 	}
 	GameData._migrate_skill_loadout(saved)
-	_check(GameData.skill_loadout.has("d") and GameData.skill_loadout.has("f"), "이전 저장 마이그레이션에서 5·6번 슬롯 누락")
-	_check(str(GameData.skill_loadout.get("d", "x")) == "" and str(GameData.skill_loadout.get("f", "x")) == "", "이전 저장의 5·6번 슬롯이 비어 있지 않음")
+	_check(not GameData.skill_loadout.has("d") and not GameData.skill_loadout.has("f"), "이전 저장의 D/F 슬롯이 런타임에 남아 있음")
 	_check(not GameData.skill_loadout.has("a") and not GameData.skill_loadout.has("s"), "예전 A/S 슬롯이 부활함")
 	var movable_id := str(GameData.skill_loadout.get("q", ""))
 	if not movable_id.is_empty():
-		_check(GameData.equip_skill("d", movable_id), "D 슬롯 장착 실패")
-		_check(GameData.get_equipped_skill("d") == movable_id and GameData.get_equipped_skill("q") == "", "D 슬롯 장착 시 기존 슬롯 교체 실패")
-		_check(GameData.equip_skill("f", movable_id), "F 슬롯 장착 실패")
-		_check(GameData.get_equipped_skill("f") == movable_id and GameData.get_equipped_skill("d") == "", "F 슬롯 장착 시 기존 슬롯 교체 실패")
+		_check(not GameData.equip_skill("d", movable_id), "삭제된 D 슬롯에 스킬이 장착됨")
+		_check(not GameData.equip_skill("f", movable_id), "삭제된 F 슬롯에 스킬이 장착됨")
 	GameData._migrate_skill_loadout(defaults)
 	var profile_id := GameData.active_character_id
 	if not GameData.get_character_profile(profile_id).is_empty():
 		var profile_loadout := GameData.get_profile_skill_loadout(profile_id)
-		_check(profile_loadout.size() == slots.size(), "프로필 장착 조회 슬롯 수가 6개가 아님")
+		_check(profile_loadout.size() == slots.size(), "프로필 장착 조회 슬롯 수가 4개가 아님")
 		for key in slots:
 			_check(profile_loadout.has(str(key)), "프로필 장착 조회에 슬롯 누락: %s" % str(key))
 		_check(not profile_loadout.has("a") and not profile_loadout.has("s"), "프로필 장착 조회에 예전 A/S 슬롯 포함")
 
 func _check_survival_run(first_id: String, second_id: String):
 	GameManager._prepare_battle("stage_1")
-	GameManager.starting_draft_picks = 0
 	var stage = preload("res://scenes/stages/stage_grassland.tscn").instantiate()
 	add_child(stage)
 	var player = stage.get_node("Player")
-	var panel = stage.get_node("LevelUpPanel")
+	var panel = stage.get_node("HUD/BattleSkillTree")
 	player.gain_xp(player.xp_to_next_level)
-	_check(not panel.visible and player.level == 2, "전투 Lv.2에서 증강 선택이 발생함")
+	_check(not panel.visible and player.level == 2 and GameData.run_skill_points == 0, "Lv.2에서 스킬 포인트가 지급됨")
 	while player.level < 5:
 		player.gain_xp(player.xp_to_next_level)
-	_check(panel.visible and panel.current_upgrades.size() == 3, "전투 Lv.5에서 증강 3장 제시 실패")
-	var seen := {}
-	for choice in panel.current_upgrades:
-		_check(not SurvivalCardDatabase.get_card(choice.id).is_empty() and not seen.has(choice.id), "미등록 또는 중복 증강 제시")
-		seen[choice.id] = true
-	var chosen_id: String = panel.current_upgrades[0].id
-	panel._apply_upgrade_at(0)
-	_check(not panel.visible, "증강 선택 후 선택 화면이 닫히지 않음")
-	_check(GameData.survival_card_counts.get(chosen_id, 0) == 1, "선택한 증강 적용 누락")
+		if player.level % 2 == 1:
+			_check(panel.visible and GameData.run_skill_points == 1, "홀수 레벨에서 스킬 트리가 자동으로 열리지 않음")
+			panel._buttons[panel._selected][0].pressed.emit()
+			panel._confirm.pressed.emit()
+			_check(not panel.visible and not get_tree().paused, "투자 후 자동 복귀 실패")
 	GameManager.add_dungeon_gold(25)
 	var gold_before := GameData.player_gold
 	GameManager.game_over()

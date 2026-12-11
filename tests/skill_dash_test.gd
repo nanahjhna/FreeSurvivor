@@ -116,7 +116,7 @@ func _run() -> void:
 	_check(int(manager.call("_register_skill_queue", "r", true, 30)) == -1, "queue denies R replacing emergency heal")
 	manager.call("_clear_skill_queue")
 	_check(int(manager.call("_register_skill_queue", "w", true, 40)) == 1, "queue registers emergency heal")
-	_check(int(manager.call("_register_skill_queue", "d", false, 50)) == 1, "queue lets valid manual input replace emergency heal")
+	_check(int(manager.call("_register_skill_queue", "e", false, 50)) == 1, "queue lets valid manual input replace emergency heal")
 	_check(int(manager.call("_register_skill_queue", "q", true, 10)) == -1, "queue denies automatic input replacing manual input")
 	manager.call("_clear_skill_queue")
 	_check(int(manager.call("_register_skill_queue", "r", true, 30)) == 1, "queue registers automatic R")

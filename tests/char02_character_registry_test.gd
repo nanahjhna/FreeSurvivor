@@ -24,16 +24,15 @@ func _run() -> void:
 	_check(registry.get_by_id("mage") == character, "char02 legacy_id 별칭 mage가 끊겼습니다.")
 	_check(character.display_name == "레이나", "char02 표시 이름이 레이나가 아닙니다.")
 	_check(character.model_scene != null, "char02 모델 씬이 비어 있습니다.")
-	_check(character.skills.size() == 6, "char02 Q/W/E/R/D/F 스킬 6개가 등록되지 않았습니다.")
+	_check(CharacterSkillDatabase.get_skill_ids("char02").size() == 4, "char02 전투 스킬이 Q/W/E/R 4개가 아닙니다.")
 	_check(not registry.validate_refs().has("char02: 모델 씬 누락"), "char02 모델 참조 검증에 실패했습니다.")
 	var slot_names: Dictionary = {}
 	for skill in character.skills:
 		slot_names[str(skill.slot_key)] = str(skill.display_name)
-	_check(str(slot_names.get("d", "")) == "인사이드 크레센트", "char02 D가 인사이드 크레센트가 아닙니다.")
-	_check(str(slot_names.get("e", "")) == "펀치 콤보", "char02 E가 펀치 콤보가 아닙니다.")
+	_check(str(slot_names.get("e", "")) == "인사이드 크레센트", "char02 E가 인사이드 크레센트가 아닙니다.")
 	var char02_defaults := CharacterSkillDatabase.get_default_loadout("char02")
-	_check(str(char02_defaults.get("d", "")) == "char02_arcane_burst", "char02 D 기본 ID가 인사이드 크레센트가 아닙니다.")
-	_check(str(char02_defaults.get("e", "")) == "char02_mana_recovery", "char02 E 기본 ID가 펀치 콤보가 아닙니다.")
+	_check(str(char02_defaults.get("e", "")) == "char02_arcane_burst", "char02 E 기본 ID가 인사이드 크레센트가 아닙니다.")
+	_check(not char02_defaults.has("d") and not char02_defaults.has("f"), "char02 기본 장착에 D/F가 남아 있습니다.")
 
 	var loader := preload("res://scripts/character_animation_source.gd")
 	var source = loader.get_source_library(character.animation_source_path)

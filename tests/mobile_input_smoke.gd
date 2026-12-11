@@ -187,26 +187,9 @@ func _check_battle() -> void:
 	if camera != null:
 		_check(camera.get_view_mode() == "shoulder", "title shoulder selection was not applied to the battle camera")
 		_check(bool(camera.get("back_view_enabled")) and not bool(camera.get("quarter_view_enabled")), "battle camera rig is not shoulder view")
-	var cards := stage.get_node("LevelUpPanel")
-	if not _check(cards.has_method("show_upgrades"), "start card panel failed to load"):
-		return
-	for picks in range(10, 0, -1):
-		if not _check(manager.starting_draft_picks == picks and cards.visible, "start cards did not advance by one"):
-			break
-		_check(paused and manager.current_state == manager.GameState.LEVEL_UP and is_zero_approx(manager.battle_time), "combat advanced during start card selection")
-		_check(cards.title_label.text == "시작 카드 · %d / 10" % (11 - picks), "start card title did not show the current pick")
-		if not _check(cards.cards_container.get_child_count() >= 3, "start card choices were not shown"):
-			break
-		var recommendation_badges := 0
-		for card_node in cards.cards_container.get_children():
-			for label in card_node.find_children("*", "Label", true, false):
-				if (label as Label).text == "추천":
-					recommendation_badges += 1
-		_check(recommendation_badges >= 1, "start card recommendation badge missing")
-		await _tap(cards.cards_container.get_child(0) as Button)
-	if not _check(not paused and not cards.visible and manager.starting_draft_picks == 0 and manager.current_state == manager.GameState.PLAYING, "combat did not start after the draft"):
-		return
 	var hud := stage.get_node("HUD")
+	var tree_panel := hud.get_node("BattleSkillTree")
+	_check(not tree_panel.visible and manager.current_state == manager.GameState.PLAYING, "combat must start with the tree closed")
 	await _tap(hud.pause_button)
 	_check(manager.current_state == manager.GameState.PAUSED, "combat pause tap did not work")
 	var pause_menu := stage.get_node("PauseMenu")
@@ -239,18 +222,17 @@ func _check_battle() -> void:
 	_check(skills.get_cooldown("q") > 0, "tap did not cast Q")
 
 	var data := root.get_node("GameData")
-	var card_database_script := load("res://scripts/survival_card_database.gd") as Script
-	_check(card_database_script != null, "survival card database script did not load")
-	if card_database_script == null:
-		return
-	var card_rows: Array = card_database_script.get_script_constant_map().get("CARD_ROWS", [])
-	for row in card_rows:
-		data.survival_card_counts[str(row[0])] = 10000
-	manager.level_card_picks = 1
-	manager.enter_level_up()
-	await process_frame
-	await process_frame
-	_check(not paused and not cards.visible, "exhausted augment pool trapped the player in a paused screen")
+	data.grant_run_skill_points(1)
+	await _tap(hud.pause_button)
+	await _tap(pause_menu.skill_tree_button)
+	_check(paused and tree_panel.visible, "skill tree did not open from HUD")
+	await _tap(tree_panel._tabs["q"])
+	_check(tree_panel._buttons.size() == 4, "Q tab did not show the base and three style nodes")
+	await _tap(tree_panel._buttons["1"][0])
+	await _tap(tree_panel._confirm)
+	_check(data.run_skill_points == 0, "skill tree tap did not use one point")
+	_check(paused and not tree_panel.visible, "skill tree did not return to the pause menu")
+	await _tap(_find_button(pause_menu, "전투 계속"))
 	manager.game_over()
 	await process_frame
 	var result := stage.get_node("GameOverScreen")

@@ -33,14 +33,6 @@ const ACTIONS := {
 		"label": "R 스킬", "icon": "💥", "key": KEY_R, "input_action": "skill_r",
 		"context": "battle", "rebindable": true, "desc": "R 슬롯에 장착한 스킬을 사용합니다."
 	},
-	"skill_d": {
-		"label": "D 스킬", "icon": "✨", "key": KEY_D, "input_action": "skill_d",
-		"context": "battle", "rebindable": true, "desc": "5번 스킬 슬롯 D에 장착한 스킬을 사용합니다."
-	},
-	"skill_f": {
-		"label": "F 스킬", "icon": "🌟", "key": KEY_F, "input_action": "skill_f",
-		"context": "battle", "rebindable": true, "desc": "6번 스킬 슬롯 F에 장착한 스킬을 사용합니다."
-	},
 	"basic_attack": {
 		"label": "평타", "icon": "⚔️", "key": KEY_SPACE, "input_action": "basic_attack",
 		"context": "battle", "rebindable": true, "desc": "가로모드에서 순서대로 평타 콤보를 사용합니다."

@@ -3,7 +3,7 @@ extends RefCounted
 ## Shared skill-audio rules used by stage combat and hero-detail previews.
 ## Keeping the slot map, impact timing and level consistent prevents previews
 ## from drifting away from the sound heard during an actual cast.
-const IMPACT_SLOTS := ["q", "e", "d", "r"]
+const IMPACT_SLOTS := ["q", "w", "e", "r"]
 const BUS_NAME := "SkillSFX"
 const VOLUME_DB := -9.0
 const HIGH_CUTOFF_HZ := 6000.0

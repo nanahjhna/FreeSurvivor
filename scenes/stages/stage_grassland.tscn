@@ -5,7 +5,6 @@
 [ext_resource type="Script" uid="uid://c6bqs8quvlm7n" path="res://scenes/skills/skill_manager.gd" id="3_skills"]
 [ext_resource type="PackedScene" path="res://scenes/monsters/monster_spawner.tscn" id="4_spawner"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="5_hud"]
-[ext_resource type="PackedScene" path="res://scenes/ui/level_up_panel.tscn" id="6_lvl"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="7_pause"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_over_screen.tscn" id="8_over"]
 [ext_resource type="PackedScene" path="res://scenes/ui/victory_screen.tscn" id="9_vic"]
@@ -108,7 +107,6 @@ script = ExtResource("12_xp_pickups")
 
 [node name="HUD" parent="." unique_id=179035746 instance=ExtResource("5_hud")]
 
-[node name="LevelUpPanel" parent="." unique_id=1025212984 instance=ExtResource("6_lvl")]
 
 [node name="PauseMenu" parent="." unique_id=498743958 instance=ExtResource("7_pause")]
 

@@ -3,6 +3,10 @@ extends RefCounted
 static func recommendation(upgrade: Dictionary, hp_ratio: float) -> Dictionary:
 	var stat := str(upgrade.get("stat", ""))
 	var value := float(upgrade.get("value", 0.0))
+	if stat == "skill_evolution":
+		var slot := str(upgrade.get("slot", "")).to_upper()
+		var stage := int(upgrade.get("stage", 1))
+		return {"score": 2.0 + float(stage) * 0.35, "reason": "%s 스킬 행동 변화 · %d단계" % [slot, stage]}
 	var before := 0.0
 	var after := 0.0
 	var changes := skill_damage_changes(upgrade)
@@ -47,6 +51,18 @@ static func recommendation(upgrade: Dictionary, hp_ratio: float) -> Dictionary:
 static func describe(upgrade: Dictionary) -> String:
 	var stat := str(upgrade.get("stat", ""))
 	var value := float(upgrade.get("value", 0.0))
+	if stat == "skill_evolution":
+		var slot := str(upgrade.get("slot", "")).to_upper()
+		var stage := int(upgrade.get("stage", 1))
+		var skill_name := str(upgrade.get("name", "%s 스킬" % slot)).split(" · ")[0]
+		var damage := roundi(float(upgrade.get("total_skill_damage_bonus", upgrade.get("skill_damage_bonus", 0.0))) * 100.0)
+		var range_bonus := roundi(float(upgrade.get("total_range_bonus", upgrade.get("range_bonus", 0.0))) * 100.0)
+		var cooldown := roundi(float(upgrade.get("cooldown_reduction", 0.0)) * 100.0)
+		var branch_behavior := str(upgrade.get("branch_behavior", "스킬 공격 방식 변화"))
+		var text := "%s %s · %d단계\n%s\n누적 피해 +%d%% · 누적 범위 +%d%%" % [slot, skill_name, stage, branch_behavior, damage, range_bonus]
+		if cooldown > 0:
+			text += " · 재사용 대기시간 -%d%%" % cooldown
+		return text
 	var current := GameData.get_survival_bonus(stat)
 	match stat:
 		"damage_reduction":

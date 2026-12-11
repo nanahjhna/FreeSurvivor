@@ -12,6 +12,7 @@ signal party_updated()
 signal save_status_changed(status: String)
 signal xp_magnet_range_changed(radius: float)
 signal survival_modifiers_changed()
+signal skill_points_changed(points: int)
 
 const SAVE_FILE_PATH = "user://freesurvivor_save.json"
 const SAVE_TEMP_PATH = "user://freesurvivor_save.tmp"
@@ -36,6 +37,7 @@ const DAILY_LOGIN_REWARD_PLAY_COINS := 1
 const DAILY_LOGIN_REWARD_DIAMONDS := 20
 const KST_UTC_OFFSET_SECONDS := 9 * 60 * 60
 const CHARACTER_SKILL_DATABASE = preload("res://scripts/character_skill_database.gd")
+const COMBAT_SKILL_UNLOCK_LEVELS := {"q": 1, "w": 3, "e": 5, "r": 7}
 const CHARACTER_NAME_MAX_LENGTH = 20
 const DEFAULT_CHARACTER_STATS := {
 	"char01": {"base_hp": 165.0, "base_atk": 29.0, "base_def": 15.0}
@@ -111,6 +113,15 @@ var _shop_combat_skills: Dictionary = {}
 var player_current_hp: float = 100.0
 var survival_bonuses: Dictionary = {}
 var survival_card_counts: Dictionary = {}
+## Run-only canonical SkillData.id selected as the build's main skill.
+## This intentionally never stores Q/W/E/R or a legacy alias.
+var main_skill_id: String = ""
+## Run-only skill evolution state. Keys are runtime skill IDs; values are the
+## selected branch and its current stage.
+var skill_evolution_branches: Dictionary = {}
+var skill_evolution_levels: Dictionary = {}
+var run_skill_points := 0
+var skill_evolution_specializations: Dictionary = {}
 var survival_kills: int = 0
 var battle_damage_by_source: Dictionary = {}
 var shrine_buffs: Dictionary = {}
@@ -172,9 +183,7 @@ var skill_cooldowns: Dictionary = {
 	"q": 2.5,
 	"w": 4.5,
 	"e": 3.5,
-	"r": 8.0,
-	"d": 1.0,
-	"f": 1.0
+	"r": 8.0
 }
 
 # --- Skill Progression ---
@@ -182,9 +191,7 @@ var skill_levels: Dictionary = {
 	"q": 1,
 	"w": 1,
 	"e": 1,
-	"r": 1,
-	"d": 1,
-	"f": 1
+	"r": 1
 }
 var skill_loadout: Dictionary = CHARACTER_SKILL_DATABASE.get_starting_loadout(FIGHTER_ID)
 var skill_meta: Dictionary = CHARACTER_SKILL_DATABASE.get_skill_set(FIGHTER_ID)
@@ -1545,18 +1552,24 @@ func get_equipped_skill(slot: String) -> String:
 func is_combat_skill_owned(skill_id: String) -> bool:
 	if _starting_combat_skills.has(skill_id):
 		return true
-	var character_class_id := get_leader_id()
-	var character: Dictionary = characters.get(character_class_id, {})
-	var unlocks: Dictionary = character.get("skill_slot_unlocks", {})
-	var defaults: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(character_class_id)
-	for slot in ["d", "f"]:
-		if str(defaults.get(slot, "")) == skill_id:
-			return (not not (unlocks.get(slot, false)))
 	var clip := str(_shop_combat_skills.get(skill_id, ""))
 	return not clip.is_empty() and owns_skill_motion(clip)
 
 func is_survival_skill_unlocked(skill_id: String) -> bool:
-	return is_combat_skill_owned(skill_id) and player_level >= int(skill_meta[skill_id].unlock_level)
+	if not is_combat_skill_owned(skill_id) or not skill_meta.has(skill_id):
+		return false
+	return player_level >= get_skill_unlock_level(skill_id)
+
+
+func get_skill_unlock_level(skill_id: String) -> int:
+	for slot in CHARACTER_SKILL_DATABASE.COMBAT_SLOTS:
+		if get_equipped_skill(slot) == skill_id:
+			return get_skill_unlock_level_for_slot(slot)
+	return int(skill_meta.get(skill_id, {}).get("unlock_level", 1))
+
+
+func get_skill_unlock_level_for_slot(slot: String) -> int:
+	return int(COMBAT_SKILL_UNLOCK_LEVELS.get(str(slot).to_lower(), 1))
 
 func equip_skill(slot: String, skill_id: String) -> bool:
 	var slots: Array = CHARACTER_SKILL_DATABASE.COMBAT_SLOTS
@@ -1596,17 +1609,6 @@ func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictiona
 		if saved_e == "Sword_Attack_Air_Vertical" and saved_r == "Sword_Dash_RM":
 			source["e"] = "Sword_Dash_RM"
 			source["r"] = "Sword_Attack_Air_Vertical"
-	# char02's default D/E assignments were swapped: D is now Inside Crescent
-	# and E is Punch Combo. Convert only the old default combination so a custom
-	# loadout is not silently rearranged.
-	if character_class_id in ["char02", "mage"]:
-		var saved_d := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
-			character_class_id, "d", str(source.get("d", "")))
-		var saved_e := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
-			character_class_id, "e", str(source.get("e", "")))
-		if saved_e == "char02_arcane_burst" and saved_d in ["", "char02_mana_recovery"]:
-			source["e"] = "char02_mana_recovery"
-			source["d"] = "char02_arcane_burst" if saved_d == "char02_mana_recovery" else ""
 	var result: Dictionary = {}
 	var assigned: Dictionary = {}
 	for slot in slots:
@@ -1615,25 +1617,12 @@ func resolve_profile_loadout(character_class_id: String, saved_loadout: Dictiona
 		var key := str(slot)
 		var normalized := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
 			character_class_id, key, str(source.get(key, "")))
-		var is_unlocked_character_slot: bool = key in ["d", "f"] and (not not (unlocked_slots.get(key, false))) and normalized == str(defaults.get(key, ""))
-		if (_is_skill_equippable_for_class(character_class_id, normalized, class_skill_set) or is_unlocked_character_slot) and not assigned.has(normalized):
+		if _is_skill_equippable_for_class(character_class_id, normalized, class_skill_set) and not assigned.has(normalized):
 			result[key] = normalized
 			assigned[normalized] = true
 	for slot in slots:
 		var key := str(slot)
 		if not result[key].is_empty():
-			continue
-		# D/F were introduced after the old saves. Keep them empty unless the
-		# profile explicitly saved a skill for them. A purchased slot also gets
-		# its canonical default back if an older save omitted the loadout key.
-		if key in ["d", "f"]:
-			if (not not (unlocked_slots.get(key, false))):
-				var unlocked_default := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
-					character_class_id, key, str(defaults.get(key, "")))
-				if not unlocked_default.is_empty() and (_is_skill_equippable_for_class(character_class_id, unlocked_default, class_skill_set) or str(defaults.get(key, "")) == unlocked_default):
-					if not assigned.has(unlocked_default):
-						result[key] = unlocked_default
-						assigned[unlocked_default] = true
 			continue
 		var default_skill := CHARACTER_SKILL_DATABASE.normalize_saved_skill_id(
 			character_class_id, key, str(defaults.get(key, "")))
@@ -1997,6 +1986,12 @@ func begin_survival_run():
 	max_hp_bonus = 0.0
 	survival_bonuses.clear()
 	survival_card_counts.clear()
+	main_skill_id = ""
+	skill_evolution_branches.clear()
+	skill_evolution_levels.clear()
+	run_skill_points = 0
+	skill_points_changed.emit(run_skill_points)
+	skill_evolution_specializations.clear()
 	shrine_buffs.clear()
 	_shrine_bonus_totals.clear()
 	_intro_xp_magnet_range = 0.0
@@ -2036,6 +2031,73 @@ func get_random_upgrades(count: int = 3, run_deck: Array = []) -> Array[Dictiona
 	var offer_count := count + int(get_survival_bonus("extra_offer"))
 	return SurvivalCardDatabase.draw_offers(offer_count, survival_card_counts, get_survival_bonus("rare_weight"))
 
+
+## Selects the run's main skill by slot, runtime ID, legacy ID, or canonical ID.
+## Only a currently equipped combat skill can become the main skill.
+func set_main_skill(skill_or_slot: String) -> bool:
+	var candidate := str(skill_or_slot).to_lower()
+	if CharacterSkillDatabase.COMBAT_SLOTS.has(candidate):
+		candidate = get_equipped_skill(candidate)
+	if candidate.is_empty():
+		return false
+	var canonical := CharacterSkillDatabase.get_canonical_skill_id(get_leader_id(), candidate)
+	if canonical.is_empty():
+		return false
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		var equipped := get_equipped_skill(slot)
+		if equipped.is_empty():
+			continue
+		if CharacterSkillDatabase.get_canonical_skill_id(get_leader_id(), equipped) == canonical:
+			main_skill_id = canonical
+			survival_modifiers_changed.emit()
+			return true
+	return false
+
+
+func get_main_skill_id() -> String:
+	return main_skill_id
+
+
+func is_main_skill(skill_id: String) -> bool:
+	if main_skill_id.is_empty():
+		return false
+	return CharacterSkillDatabase.get_canonical_skill_id(get_leader_id(), skill_id) == main_skill_id
+
+func get_skill_evolution_branch(skill_id: String) -> String:
+	return str(skill_evolution_branches.get(skill_id, ""))
+
+func get_skill_evolution_level(skill_id: String) -> int:
+	return int(skill_evolution_levels.get(skill_id, 0))
+
+
+func grant_run_skill_points(amount: int) -> int:
+	var remaining := 0
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		var skill_id := get_equipped_skill(slot)
+		if not skill_id.is_empty():
+			remaining += 3 - get_skill_evolution_level(skill_id)
+	var next := mini(remaining, run_skill_points + maxi(0, amount))
+	var granted := maxi(0, next - run_skill_points)
+	if granted > 0:
+		run_skill_points = next
+		skill_points_changed.emit(run_skill_points)
+	return granted
+
+
+func invest_run_skill_point(slot: String, node_id: String) -> bool:
+	if run_skill_points <= 0 or GameManager.current_state != GameManager.GameState.LEVEL_UP:
+		return false
+	if not CharacterSkillDatabase.COMBAT_SLOTS.has(slot):
+		return false
+	for upgrade in SurvivalCardDatabase._get_slot_evolution_offers(slot):
+		if upgrade.id != node_id:
+			continue
+		run_skill_points -= 1
+		apply_upgrade(upgrade)
+		skill_points_changed.emit(run_skill_points)
+		return true
+	return false
+
 func get_survival_bonus(stat: String) -> float:
 	var temporary := _intro_xp_magnet_range if stat == "xp_magnet_range" else 0.0
 	return float(survival_bonuses.get(stat, 0.0)) + _shrine_bonus_totals.get(stat, 0.0) + temporary
@@ -2058,6 +2120,55 @@ func _rebuild_shrine_bonus_totals() -> void:
 func apply_upgrade(upgrade: Dictionary):
 	var player = get_tree().get_first_node_in_group("player")
 	match upgrade.get("type", ""):
+		"skill_branch_evolution":
+			var evolution_id := str(upgrade.get("id", ""))
+			var slot := str(upgrade.get("slot", "")).to_lower()
+			var skill_id := str(upgrade.get("skill_id", ""))
+			var branch := str(upgrade.get("branch", ""))
+			var stage := int(upgrade.get("stage", 1))
+			if skill_id.is_empty() and not slot.is_empty():
+				skill_id = get_equipped_skill(slot)
+			if evolution_id.is_empty() or skill_id.is_empty() or branch.is_empty():
+				return
+			var current_branch := get_skill_evolution_branch(skill_id)
+			if stage != get_skill_evolution_level(skill_id) + 1 or stage > 3:
+				return
+			if not is_survival_skill_unlocked(skill_id):
+				return
+			if stage == 1 and branch != "base":
+				return
+			if stage == 2 and current_branch != "base":
+				return
+			if stage == 3 and current_branch != branch:
+				return
+			if stage == 3:
+				skill_evolution_specializations[skill_id] = int(upgrade.get("specialization", 1))
+			skill_evolution_branches[skill_id] = branch
+			skill_evolution_levels[skill_id] = maxi(get_skill_evolution_level(skill_id), stage)
+			survival_card_counts[evolution_id] = int(survival_card_counts.get(evolution_id, 0)) + 1
+			var damage_key := "skill_%s_damage" % skill_id
+			var range_key := "skill_%s_range" % skill_id
+			survival_bonuses[damage_key] = float(survival_bonuses.get(damage_key, 0.0)) + float(upgrade.get("skill_damage_bonus", 0.0))
+			survival_bonuses[range_key] = float(survival_bonuses.get(range_key, 0.0)) + float(upgrade.get("range_bonus", 0.0))
+			var cooldown_reduction := float(upgrade.get("cooldown_reduction", 0.0))
+			if cooldown_reduction > 0.0 and skill_cooldowns.has(skill_id):
+				skill_cooldowns[skill_id] = maxf(0.5, float(skill_cooldowns[skill_id]) * (1.0 - cooldown_reduction))
+		"skill_evolution":
+			var evolution_id := str(upgrade.get("id", ""))
+			var slot := str(upgrade.get("slot", "")).to_lower()
+			var skill_id := str(upgrade.get("skill_id", ""))
+			if skill_id.is_empty() and not slot.is_empty():
+				skill_id = get_equipped_skill(slot)
+			if evolution_id.is_empty() or skill_id.is_empty():
+				return
+			survival_card_counts[evolution_id] = int(survival_card_counts.get(evolution_id, 0)) + 1
+			var damage_key := "skill_%s_damage" % skill_id
+			var range_key := "skill_%s_range" % skill_id
+			survival_bonuses[damage_key] = float(survival_bonuses.get(damage_key, 0.0)) + float(upgrade.get("skill_damage_bonus", 0.0))
+			survival_bonuses[range_key] = float(survival_bonuses.get(range_key, 0.0)) + float(upgrade.get("range_bonus", 0.0))
+			var cooldown_reduction := float(upgrade.get("cooldown_reduction", 0.0))
+			if cooldown_reduction > 0.0 and skill_cooldowns.has(skill_id):
+				skill_cooldowns[skill_id] = maxf(0.5, float(skill_cooldowns[skill_id]) * (1.0 - cooldown_reduction))
 		"survival_bonus":
 			var id := str(upgrade.get("id", ""))
 			var stat := str(upgrade.get("stat", "damage"))
@@ -2520,7 +2631,8 @@ func get_character_profile(character_id: String) -> Dictionary:
 
 ## Read-only view of a profile's combat loadout. Unlike skill_loadout, this does
 ## not depend on which character is currently active, so detail screens can show
-## the correct six slots for any saved profile.
+## the correct four active slots for any saved profile. Legacy D/F values are
+## ignored while resolving the runtime loadout.
 func get_profile_skill_loadout(profile_id: String) -> Dictionary:
 	var profile := get_character_profile(profile_id)
 	var class_id := str(profile.get("class_id", FIGHTER_ID))
@@ -2530,20 +2642,16 @@ func get_profile_skill_loadout(profile_id: String) -> Dictionary:
 	var state_characters: Dictionary = state.get("characters", {})
 	var character_state: Dictionary = state_characters.get(class_id, {})
 	var unlocked_slots: Dictionary = character_state.get("skill_slot_unlocks", {})
-	if not character_state.has("skill_slot_unlocks"):
-		var legacy_defaults: Dictionary = CHARACTER_SKILL_DATABASE.get_default_loadout(class_id)
-		for slot in ["d", "f"]:
-			unlocked_slots[slot] = not str(saved_loadout.get(slot, "")).is_empty() and str(saved_loadout.get(slot, "")) == str(legacy_defaults.get(slot, ""))
 	return resolve_profile_loadout(class_id, saved_loadout, unlocked_slots)
 
 
-## Purchase the D/F skill slot for a specific hero profile. The skill itself is
-## the character's canonical D/F assignment; purchasing never changes the
-## shared skill shop and keeps the slot previewable before unlock.
+## Kept as a compatibility shim for old UI/scripts. D/F slot purchases are no
+## longer available now that the combat system has four active slots.
 func buy_character_skill_slot(profile_id: String, slot: String) -> String:
 	var key := str(slot).to_lower()
-	if key not in ["d", "f"]:
-		return "이 슬롯은 구매할 수 없습니다."
+	if key in ["d", "f"]:
+		return "D/F 스킬 슬롯은 더 이상 사용하지 않습니다."
+	return "이 슬롯은 구매할 수 없습니다."
 	var profile := get_character_profile(profile_id)
 	if profile.is_empty():
 		return "영웅 프로필을 찾을 수 없습니다."

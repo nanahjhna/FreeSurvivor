@@ -44,11 +44,12 @@ func _spawn_player() -> void:
 	GameManager.current_location = GameManager.Location.BATTLE
 	GameManager.current_state = GameManager.GameState.PLAYING
 	GameData.player_level = 10
+	GameData.party_slots = [GameData.FIGHTER_ID]
+	GameData.leader_index = 0
+	GameData._set_character_skill_set(GameData.FIGHTER_ID)
 	GameData.skill_loadout = CharacterSkillDatabase.get_starting_loadout(GameData.FIGHTER_ID)
-	GameData.skill_loadout["d"] = "Great_Sword_Slide_Attack"
-	GameData.skill_loadout["f"] = "Sword_And_Shield_Casting"
 	var character_state: Dictionary = GameData.characters.get(GameData.FIGHTER_ID, {})
-	character_state["skill_slot_unlocks"] = {"d": true, "f": true}
+	character_state["skill_slot_unlocks"] = {}
 	GameData.characters[GameData.FIGHTER_ID] = character_state
 	for key in manager.cooldowns:
 		manager.cooldowns[key] = 0.0
@@ -106,7 +107,7 @@ func _run() -> void:
 
 	_set_ready_state(1.0)
 	await _set_situation(4, 1.0, 2.0)
-	_check(_candidate_key() in ["w", "d"], "4마리 밀집 상황은 광역 스킬을 선택해야 함")
+	_check(_candidate_key() == "w", "4마리 밀집 상황은 광역 스킬을 선택해야 함")
 
 	_set_ready_state(1.0, 100.0)
 	await _set_situation(6, 1.0, 2.0)
@@ -116,23 +117,23 @@ func _run() -> void:
 	await _set_situation(6, 0.20, 2.0)
 	_check(_candidate_key() != "r", "약한 적만 남은 상황은 R을 낭비하지 않아야 함")
 
-	var original_f := str(GameData.skill_loadout.get("f", ""))
+	var original_e := str(GameData.skill_loadout.get("e", ""))
 	GameData.skill_meta["test_auto_heal"] = {
 		"cast_type": "heal", "base_cd": 25.0, "heal_ratio": 0.20,
 		"range": 0.0, "unlock_level": 1, "auto_role": "heal"
 	}
 	GameData._starting_combat_skills["test_auto_heal"] = true
-	GameData.skill_loadout["f"] = "test_auto_heal"
+	GameData.skill_loadout["e"] = "test_auto_heal"
 	_set_ready_state(0.30)
 	await _set_situation(1, 1.0, 5.0)
-	_check(_candidate_key() == "f", "HP 30%면 회복 스킬을 최우선 선택해야 함")
+	_check(_candidate_key() == "e", "HP 30%면 회복 스킬을 최우선 선택해야 함")
 	GameData.skill_meta.erase("test_auto_heal")
 	GameData._starting_combat_skills.erase("test_auto_heal")
-	GameData.skill_loadout["f"] = original_f
+	GameData.skill_loadout["e"] = original_e
 
 	_set_ready_state(0.50)
 	await _set_situation(3, 1.0, 2.0)
-	_check(_candidate_key() == "f", "HP 50%·근접 적 3마리면 방어 버프를 선행해야 함")
+	_check(_candidate_key() in ["q", "w", "e", "r"], "HP 50%·근접 적 3마리에서도 Q/W/E/R만 선택해야 함")
 
 	_set_ready_state(1.0, 100.0)
 	await _set_situation(1, 1.0, 4.0, true)

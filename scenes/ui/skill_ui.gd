@@ -227,7 +227,7 @@ func _build_loadout_controls():
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title)
 	var slots := GridContainer.new()
-	slots.columns = CharacterSkillDatabase.COMBAT_SLOTS.size()
+	slots.columns = 2
 	slots.add_theme_constant_override("h_separation", 8)
 	slots.add_theme_constant_override("v_separation", 8)
 	row.add_child(slots)
@@ -348,7 +348,7 @@ func _create_skill_card(key: String, meta: Dictionary, lvl: int) -> PanelContain
 	UiStyle.make_margin(formula, 8).add_child(damage_summary)
 	vbox.add_child(formula)
 	UiStyle.divider(vbox)
-	var unlock_level := int(meta.get("unlock_level", 1))
+	var unlock_level := GameData.get_skill_unlock_level(key)
 	var unlock_label := Label.new()
 	unlock_label.text = "스테이지 시작 시 습득" if unlock_level == 1 else "서바이벌 Lv.%d에 습득" % unlock_level
 	unlock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -55,6 +55,10 @@ extends Resource
 @export var skill_sound_delays: Dictionary = {}
 ## Optional voice slot layered over the other attack sounds in combat.
 @export var skill_voice_layer_slot: String = ""
+## Optional independent voice clip played alongside each equipped skill sound.
+@export_file("*.mp3", "*.wav", "*.ogg") var skill_voice_layer_path: String = ""
+## Optional slots that receive the voice layer. Empty keeps the legacy all-slot behavior.
+@export var skill_voice_layer_slots: PackedStringArray = PackedStringArray()
 @export var signature_skill: String = ""
 @export var weapon_name: String = ""
 @export_enum("melee", "ranged") var attack_style: String = "melee"
