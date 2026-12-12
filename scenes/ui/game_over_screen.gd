@@ -5,7 +5,6 @@ var body_scroll: ScrollContainer
 var footer_margin: MarginContainer
 var legacy_layout: Control
 var character_select_button: Button
-var growth_button: Button
 var retry_button: Button
 var retry_info: Label
 var retry_refresh_remaining := 0.0
@@ -40,9 +39,6 @@ func _ready() -> void:
 	character_select_button = MobileChrome.screen_secondary_button("영웅 선택", Vector2(0, 52))
 	character_select_button.pressed.connect(GameManager.go_to_character_select)
 	footer.add_child(character_select_button)
-	growth_button = MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
-	growth_button.pressed.connect(func(): GameManager.go_to_growth("result"))
-	footer.add_child(growth_button)
 	retry_button = MobileChrome.screen_primary_button("다시 도전", Vector2(0, 52))
 	retry_button.pressed.connect(GameManager.restart)
 	footer.add_child(retry_button)
@@ -60,16 +56,12 @@ func _process(delta: float) -> void:
 
 
 func _refresh_result_actions() -> void:
-	MobileChrome.update_hero_growth_attention(growth_button, GameData.get_leader_id())
 	var wallet := GameData.get_play_coin_wallet_info()
 	var balance := int(wallet["balance"])
 	var cap := int(wallet["cap"])
-	var free_retry := GameManager.is_intro_retry_free()
-	retry_button.text = "무료 재도전" if free_retry else "다시 도전"
-	retry_button.disabled = not free_retry and balance == 0
-	retry_info.text = "플레이 코인 %d/%d" % [balance, cap]
-	if not free_retry:
-		retry_info.text += " · 비용 1개"
+	retry_button.text = "다시 도전 (🪙 1)"
+	retry_button.disabled = balance == 0
+	retry_info.text = "플레이 코인 %d/%d · 비용 1개" % [balance, cap]
 	if balance < cap:
 		retry_info.text += " · 다음 코인 %s" % UiStyle.format_time(float(wallet["seconds_to_next"]))
 

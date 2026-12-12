@@ -16,6 +16,22 @@ func _check(condition: bool, message: String) -> void:
 func _run() -> void:
 	var data := root.get_node("GameData")
 	var saved: Dictionary = data._serialize_runtime_state()
+	data.camera_view_mode = "quarter"
+	data.camera_elevation_degrees = 24.0
+	data.camera_azimuth_degrees = 35.0
+	data.camera_distance = 12.0
+	data.reset_camera_view_settings()
+	_check(is_equal_approx(data.camera_elevation_degrees, data.DEFAULT_CAMERA_ELEVATION_DEGREES), "quarter elevation reset preset mismatch")
+	_check(is_equal_approx(data.camera_azimuth_degrees, data.DEFAULT_CAMERA_AZIMUTH_DEGREES), "quarter azimuth reset preset mismatch")
+	_check(is_equal_approx(data.camera_distance, data.DEFAULT_CAMERA_DISTANCE), "quarter distance reset preset mismatch")
+	data.camera_view_mode = "shoulder"
+	data.camera_shoulder_elevation_degrees = 44.0
+	data.camera_shoulder_azimuth_degrees = 25.0
+	data.camera_shoulder_distance = 8.0
+	data.reset_camera_view_settings()
+	_check(is_equal_approx(data.camera_shoulder_elevation_degrees, data.DEFAULT_CAMERA_SHOULDER_ELEVATION_DEGREES), "shoulder elevation reset preset mismatch")
+	_check(is_equal_approx(data.camera_shoulder_azimuth_degrees, data.DEFAULT_CAMERA_SHOULDER_AZIMUTH_DEGREES), "shoulder azimuth reset preset mismatch")
+	_check(is_equal_approx(data.camera_shoulder_distance, data.DEFAULT_CAMERA_SHOULDER_DISTANCE), "shoulder distance reset preset mismatch")
 	data.camera_view_mode = "shoulder"
 	data.camera_shoulder_elevation_degrees = 31.0
 	data.camera_shoulder_azimuth_degrees = -12.0

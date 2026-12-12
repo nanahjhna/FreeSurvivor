@@ -75,6 +75,16 @@ var shield_overlay: ColorRect
 var _shield_value: float = 0.0
 var _hp_maximum_value: float = 0.0
 
+func _augment_branch_tint(branch: String) -> Color:
+	match branch:
+		"area": return Color("#ffbe64")
+		"focus": return Color("#82caff")
+		"utility": return Color("#8ae2a5")
+	return Color.WHITE
+
+func _augment_branch_title(branch: String) -> String:
+	return str({"area": "광역형", "focus": "집중형", "utility": "유틸형"}.get(branch, ""))
+
 # HTML v6의 presentation-only HUD 이벤트 상태입니다. 실제 전투·저장 데이터는
 # 읽기만 하고, 숫자 보간·펄스·상태 전환 연출만 여기서 관리합니다.
 var _hud_pulse_tweens: Dictionary = {}
@@ -163,6 +173,7 @@ func _connect_signals():
 	GameManager.kill_count_changed.connect(_on_kill_count_changed)
 	GameData.data_updated.connect(_update_skill_slot_labels)
 	GameData.survival_modifiers_changed.connect(_on_survival_modifiers_changed)
+	GameData.augment_changed.connect(_on_augment_changed)
 
 	player_node = get_tree().get_first_node_in_group("player")
 	if player_node:
@@ -1360,6 +1371,9 @@ func _build_top_stack() -> void:
 	var skill_tree := preload("res://scenes/ui/skill_tree_panel.gd").new()
 	skill_tree.name = "BattleSkillTree"
 	add_child(skill_tree)
+	var augment_cards := preload("res://scenes/ui/level_up_panel.tscn").instantiate()
+	augment_cards.name = "BattleAugmentCards"
+	add_child(augment_cards)
 	boss_health = ProgressBar.new()
 	boss_health.name = "BossHealth"
 	boss_health.custom_minimum_size = Vector2(0.0, 20.0)
@@ -1481,6 +1495,18 @@ func _make_buff_status_row(buff_id: String, definition: Dictionary) -> Dictionar
 func _on_survival_modifiers_changed() -> void:
 	_update_skill_damage_labels()
 	_update_buff_status()
+
+
+func _on_augment_changed(slot: String, tier: int) -> void:
+	_update_skill_slot_labels()
+	if GameData.augment_run.awakened:
+		_on_leveled_up(GameData.player_level)
+	var panel := _skill_panels.get(slot) as Control
+	if panel != null:
+		var icon := panel.find_child("Icon", true, false) as Label
+		var state: Dictionary = GameData.augment_run.get_state(GameData.get_equipped_skill(slot))
+		if icon != null:
+			_pulse_hud(icon, _augment_branch_tint(str(state.get("branch", ""))), 0.32 if tier >= 4 else 0.20)
 
 func _refresh_buff_panel_layout() -> void:
 	if buff_status_panel.visible:
@@ -1821,9 +1847,13 @@ func _skill_tooltip(key: String) -> Dictionary:
 	if meta.is_empty():
 		return {"title": "빈 스킬 슬롯", "body": ""}
 	var level := int(GameData.skill_levels.get(skill_id, 1))
-	var cd := float(GameData.skill_cooldowns.get(skill_id, meta.get("base_cd", 1.0)))
+	var cd := GameData.get_effective_skill_cooldown(key)
 	var dmg := float(meta.get("base_dmg_ratio", 1.0)) + float(meta.get("dmg_step", 0.0)) * (level - 1)
 	var body := "%s · 쿨타임 %.1f초" % [str(meta.get("desc", "")), cd]
+	var evolution: Dictionary = GameData.augment_run.get_state(skill_id)
+	if int(evolution.get("tier", 0)) > 0:
+		var max_tier := 3 if GameData.augment_run.battle_level_cap() > 0 else 4
+		body = "%s %d/%d · %s · 쿨타임 %s초 · %s" % [_augment_branch_title(str(evolution["branch"])), evolution["tier"], max_tier, evolution["name"], String.num(cd, 1), evolution["description"]]
 	if str(meta.get("cast_type", "")) != "heal" and str(meta.get("cast_type", "")) != "passive":
 		body += " · 피해 계수 x%.2f · 범위 %.1f" % [dmg, float(meta.get("range", 0.0))]
 	if not GameData.is_survival_skill_unlocked(skill_id):
@@ -1850,19 +1880,33 @@ func _skill_tooltip(key: String) -> Dictionary:
 	return {"title": "%s %s" % [meta.name, GameActions.get_shortcut_text("skill_" + key)], "body": body}
 
 func _update_skill_slot_labels():
+	var max_tier := 3 if GameData.augment_run.battle_level_cap() > 0 else 4
 	for slot in _skill_panels:
 		var panel: Control = _skill_panels[slot]
 		var skill_id := GameData.get_equipped_skill(str(slot))
 		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
+		var evolution: Dictionary = GameData.augment_run.get_state(skill_id)
+		var tier := int(evolution.get("tier", 0))
+		var tint := _augment_branch_tint(str(evolution.get("branch", "")))
 		var icon := panel.find_child("Icon", true, false) as Label
 		if icon:
 			icon.text = str(meta.get("icon", "—"))
+			if tier > 0:
+				icon.add_theme_color_override("font_color", tint)
+			else:
+				icon.remove_theme_color_override("font_color")
 		var key_label := panel.find_child("KeyLabel", true, false) as Label
 		if key_label:
+			if tier > 0:
+				key_label.add_theme_color_override("font_color", tint)
+			else:
+				key_label.remove_theme_color_override("font_color")
 			if skill_id.is_empty():
 				key_label.text = "—"
 			elif not GameData.is_survival_skill_unlocked(skill_id):
 				key_label.text = "Lv.%d" % GameData.get_skill_unlock_level(skill_id)
+			elif tier > 0:
+				key_label.text = "✦ MAX" if GameData.augment_run.awakened else ("MAX" if tier == max_tier else "%d/%d" % [tier, max_tier])
 			elif GameData.get_skill_evolution_level(skill_id) >= 3:
 				key_label.text = "MAX" if str(slot) != "r" else "R · MAX"
 			elif str(slot) == "r":
@@ -2003,7 +2047,7 @@ func _on_exp_changed(curr: int, needed: int):
 		_pulse_hud(exp_bar, UiStyle.RECOVERY, 0.24)
 
 func _on_leveled_up(lvl: int):
-	level_label.text = "Lv." + str(lvl)
+	level_label.text = "Lv.%d%s" % [lvl, " ✦" if GameData.augment_run.awakened else ""]
 	_pulse_hud(level_label, UiStyle.GOLD_BRIGHT, 0.48)
 	_update_skill_slot_labels()
 	var first_sync := _last_level_value < 0

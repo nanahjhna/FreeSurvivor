@@ -10,6 +10,9 @@ extends Resource
 @export var icon: String = "⚔️"
 @export var color: Color = Color.WHITE
 @export var unlocked: bool = true
+## Diamonds required to unlock this character. Zero means the character is
+## always available and does not use the character shop.
+@export var unlock_cost_gems: int = 0
 @export var model_scene: PackedScene
 @export var model_scale: Vector3 = Vector3.ONE
 @export var roster_preview_scale: Vector3 = Vector3.ONE
@@ -45,6 +48,7 @@ extends Resource
 ## Character-owned skill definitions. These are embedded subresources in this
 ## .tres file so the character's effects and animation choices stay together.
 @export var skills: Array[SkillData] = []
+@export_file("*.tres") var augment_card_pack_path: String = ""
 # Legacy migration fields. New characters should fill `skills` instead.
 @export_storage var skill_ids: Array[String] = []
 @export_storage var skill_loadout: Dictionary = {}
@@ -120,6 +124,7 @@ func to_legacy_dictionary() -> Dictionary:
 		"icon": icon,
 		"color": color,
 		"unlocked": unlocked,
+		"unlock_cost_gems": unlock_cost_gems,
 		"model_scene": model_scene.resource_path if model_scene != null else "",
 		"model_scale": model_scale,
 		"roster_preview_scale": roster_preview_scale,

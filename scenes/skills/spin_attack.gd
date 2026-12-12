@@ -8,6 +8,7 @@ var duration: float = 0.45
 var player_ref: Node3D = null
 var _hit_flashes_remaining := 0
 var _footprint_ground_y := 0.0
+var _slot_scale := 1.0
 
 @onready var mesh: MeshInstance3D = $MeshInstance3D
 @onready var hitbox: CollisionShape3D = $CollisionShape3D
@@ -18,7 +19,17 @@ func cast(caster: Node3D, _target: Node3D, _direction: Vector3, damage_multiplie
 	if str(definition.get("cast_pattern", "")) == "ground_impact":
 		player_ref = null
 	var world := get_parent_node_3d()
-	if str(definition.get("effect_visual", "")) == "sword_impact" and world:
+	var visual := str(definition.get("effect_visual", ""))
+	if visual == MARIA_VISUAL.SLAM and world:
+		mesh.hide()
+		var radius := (hitbox.shape as CylinderShape3D).radius
+		var preview := bool(definition.get("visual_only", false))
+		var host := self if preview else world
+		_motion_hit_color = MARIA_VISUAL.COLORS[visual]
+		_motion_hit_flashes = 5
+		MARIA_VISUAL.landing(host, caster, _direction, radius, _motion_hit_color,
+			duration if preview else 0.66, 1.73, not preview)
+	elif visual == "sword_impact" and world:
 		mesh.hide()
 		var radius := (hitbox.shape as CylinderShape3D).radius
 		preload("res://scenes/skills/skill_accent.gd").play(world, caster.global_position, _direction, "ground", int(definition.get("visual_tier", 0)), 0.70)
@@ -26,6 +37,10 @@ func cast(caster: Node3D, _target: Node3D, _direction: Vector3, damage_multiplie
 		_hit_flashes_remaining = 3
 	else:
 		apply_definition_visual(definition)
+		if _motion_style == "hurricane":
+			var radius := (hitbox.shape as CylinderShape3D).radius
+			REINA_VISUAL.attached(self, Vector3.DOWN * 0.73, REINA_VISUAL.Shape.SPIN,
+				Vector2.ONE * radius, _motion_hit_color, duration, 1.62)
 	project_damage_footprint(hitbox.shape, hitbox.global_transform, _footprint_ground_y)
 
 func setup(player: Node3D, dmg_mult: float):
@@ -40,12 +55,14 @@ func _ready():
 	
 	var effect_range := maxf(0.1, float(get_meta("effect_range", 4.2)))
 	var size_multiplier := effect_range / 4.2
+	var slot_scale := slot_hitbox_scale({"skill_slot": str(get_meta("skill_slot", ""))})
 	var shape := hitbox.shape.duplicate() as CylinderShape3D
-	shape.radius = effect_range * HITBOX_RANGE_SCALE
+	shape.radius = effect_range * HITBOX_RANGE_SCALE * slot_scale
 	hitbox.shape = shape
-	mesh.scale = Vector3(0.2 * size_multiplier, 1.0, 0.2 * size_multiplier)
+	var visual_scale := HITBOX_VISUAL_SCALE
+	mesh.scale = Vector3(0.2 * size_multiplier, 1.0, 0.2 * size_multiplier) * visual_scale * slot_scale
 	var tween = create_tween()
-	tween.tween_property(mesh, "scale", Vector3(size_multiplier, 1.0, size_multiplier), duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(mesh, "scale", Vector3(size_multiplier, 1.0, size_multiplier) * visual_scale * slot_scale, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(queue_free)
 
 func _physics_process(delta: float):

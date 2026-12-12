@@ -49,7 +49,8 @@ extends Resource
 @export var effect_scene: PackedScene
 @export var effect_color: Color = Color.WHITE
 ## Presentation preset for the registered effect scene.
-@export_enum("legacy", "sword_cut", "sword_sweep", "sword_impact", "sword_combo") var effect_visual: String = "legacy"
+@export_enum("legacy", "sword_cut", "sword_sweep", "sword_impact", "sword_combo",
+	"maria_kick", "maria_combo", "maria_dash", "maria_slam") var effect_visual: String = "legacy"
 ## Limb-mounted presentation and cue times in seconds on the source clip.
 @export var motion_vfx: String = ""
 @export var motion_vfx_times: PackedFloat32Array = []

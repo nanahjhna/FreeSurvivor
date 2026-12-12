@@ -43,6 +43,7 @@ var detail_skill_row: GridContainer
 var detail_skill_count_label: Label
 var detail_progress: Label
 var detail_progress_block: VBoxContainer
+var detail_lock_label: Label
 var feedback_label: Label
 var wallet_label: Label
 var growth_button: Button
@@ -84,6 +85,8 @@ var _player_scene: PackedScene
 var _player_scene_load_attempted := false
 var _awaiting_skill_slot_ad := false
 var _skill_slot_ad_slot := ""
+var _awaiting_character_unlock_ad := false
+var _character_unlock_ad_id := ""
 
 
 func _ready():
@@ -99,6 +102,14 @@ func _ready():
 			RewardedAdService.request_failed.connect(_on_skill_slot_ad_failed)
 		if not RewardedAdService.state_changed.is_connected(_on_skill_slot_ad_state_changed):
 			RewardedAdService.state_changed.connect(_on_skill_slot_ad_state_changed)
+		if not RewardedAdService.reward_completed.is_connected(_on_character_unlock_ad_completed):
+			RewardedAdService.reward_completed.connect(_on_character_unlock_ad_completed)
+		if not RewardedAdService.reward_cancelled.is_connected(_on_character_unlock_ad_cancelled):
+			RewardedAdService.reward_cancelled.connect(_on_character_unlock_ad_cancelled)
+		if not RewardedAdService.request_failed.is_connected(_on_character_unlock_ad_failed):
+			RewardedAdService.request_failed.connect(_on_character_unlock_ad_failed)
+		if not RewardedAdService.state_changed.is_connected(_on_character_unlock_ad_state_changed):
+			RewardedAdService.state_changed.connect(_on_character_unlock_ad_state_changed)
 	GameData.currency_changed.connect(_on_currency_changed)
 	if not GameData.data_updated.is_connected(_on_data_updated):
 		GameData.data_updated.connect(_on_data_updated)
@@ -116,9 +127,14 @@ func _ready():
 
 func _on_currency_changed(_gold: int, _gems: int) -> void:
 	_refresh_wallet()
-	if screen_mode == "intro" and is_instance_valid(growth_button):
-		var profile := GameData.get_character_profile(selected_character_id)
-		MobileChrome.update_hero_growth_attention(growth_button, str(profile.get("class_id", "")))
+	if screen_mode == "intro":
+		# Only refresh the purchase CTA and lock label. Rebuilding the whole
+		# profile would recreate the preview actor and skill cards for a single
+		# wallet change, which is both expensive and visually disruptive.
+		_refresh_selected_unlock_actions()
+		if is_instance_valid(growth_button):
+			var profile := GameData.get_character_profile(selected_character_id)
+			MobileChrome.update_hero_growth_attention(growth_button, str(profile.get("class_id", "")))
 
 func _on_play_coin_wallet_changed() -> void:
 	_refresh_wallet()
@@ -950,6 +966,9 @@ func _spawn_preview_skill_effect(skill: SkillData, sequence_index: int, token: i
 		effect.set_meta("resolved_damage", 0.0)
 		effect.set_meta("range_multiplier", 1.0)
 		effect.set_meta("effect_range", maxf(0.1, skill.range))
+		effect.set_meta("hitbox_width_multiplier", skill.hitbox_width_multiplier)
+		effect.set_meta("hitbox_range_multiplier", skill.hitbox_range_multiplier)
+		effect.configure_footprint(definition)
 		preview_player.add_child(effect)
 		# SkillEffectBase is intentionally visual-only in the detail preview. Some
 		# concrete effects set their collision properties in _ready(), so apply
@@ -1104,6 +1123,7 @@ func _clear_screen():
 	detail_skill_row = null
 	detail_skill_count_label = null
 	detail_combat_summary = null
+	detail_lock_label = null
 	_dragging = false
 	if is_instance_valid(screen_root):
 		remove_child(screen_root)
@@ -1210,12 +1230,133 @@ func _create_growth_button() -> Button:
 func _create_deploy_button() -> Button:
 	var button := MobileChrome.screen_primary_button("스테이지 선택", Vector2(0, 52))
 	button.tooltip_text = "선택한 영웅의 던전 출격 준비 화면으로 이동합니다."
-	button.pressed.connect(_enter_selected_character)
+	button.pressed.connect(_on_primary_action_pressed)
 	return button
+
+
+func _on_primary_action_pressed() -> void:
+	if selected_character_id.is_empty():
+		return
+	var profile := GameData.get_character_profile(selected_character_id)
+	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID))
+	if not GameData.is_character_unlocked(class_id):
+		_request_buy_selected_character(class_id)
+		return
+	_enter_selected_character()
+
+
+func _request_buy_selected_character(class_id: String) -> void:
+	if _awaiting_character_unlock_ad:
+		return
+	var character := CharacterRegistry.get_by_id(class_id)
+	if character == null:
+		UiFeedback.show_error("캐릭터 정보를 찾을 수 없습니다.")
+		return
+	var cost := GameData.get_character_unlock_cost(class_id)
+	var error_text := GameData.get_character_purchase_error(class_id)
+	if not error_text.is_empty():
+		if GameData.player_gems < cost:
+			UiFeedback.confirm_with_buttons(
+				"다이아 부족",
+				"%s을(를) 구매하려면 다이아 %d개가 필요합니다. 현재 보유: 다이아 %d개\n광고를 시청하고 다이아 %d개를 받으시겠습니까?"
+				% [character.display_name, cost, GameData.player_gems, GameData.CHARACTER_UNLOCK_AD_GEM_REWARD],
+				"광고 보기",
+				"닫기",
+				Callable(self, "_request_character_unlock_ad").bind(class_id)
+			)
+		else:
+			UiFeedback.show_error(error_text)
+		return
+	UiFeedback.confirm_with_buttons(
+		"캐릭터 구매",
+		"%s을(를) 다이아 %d개로 구매하시겠습니까?\n현재 보유: 다이아 %d개"
+		% [character.display_name, cost, GameData.player_gems],
+		"다이아로 구매",
+		"취소",
+		Callable(self, "_confirm_buy_selected_character").bind(class_id)
+	)
+
+
+func _confirm_buy_selected_character(class_id: String) -> void:
+	var character := CharacterRegistry.get_by_id(class_id)
+	var error_text := GameData.buy_character(class_id)
+	if not error_text.is_empty():
+		UiFeedback.show_error(error_text)
+		if feedback_label:
+			feedback_label.text = error_text
+			feedback_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+		return
+	_refresh_wallet()
+	_update_selected_profile()
+	var display_name := character.display_name if character != null else class_id
+	UiFeedback.show_success("%s을(를) 구매했습니다. 이제 출격할 수 있습니다." % display_name)
+	if feedback_label:
+		feedback_label.text = "%s 구매 완료" % display_name
+		feedback_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+
+
+func _request_character_unlock_ad(class_id: String) -> void:
+	if _awaiting_character_unlock_ad or class_id.is_empty():
+		return
+	_character_unlock_ad_id = class_id
+	if RewardedAdService.request_rewarded_ad("character_unlock_diamonds", class_id):
+		_awaiting_character_unlock_ad = true
+		if is_instance_valid(feedback_label):
+			feedback_label.text = "광고 준비 중 · 준비되면 자동 재생됩니다."
+		return
+	_character_unlock_ad_id = ""
+	UiFeedback.show_error("광고를 준비할 수 없습니다. 잠시 후 다시 시도해 주세요.")
+
+
+func _on_character_unlock_ad_completed(reward_type: String, request_id: int) -> void:
+	if reward_type != "character_unlock_diamonds" or not _awaiting_character_unlock_ad:
+		return
+	_awaiting_character_unlock_ad = false
+	var class_id := _character_unlock_ad_id
+	_character_unlock_ad_id = ""
+	if not GameData.grant_rewarded_ad_reward(reward_type, request_id):
+		UiFeedback.show_error("광고 보상을 저장하지 못했습니다. 다시 시도해 주세요.")
+		return
+	UiFeedback.show_reward("광고 보상 획득!", ["다이아 +%d" % GameData.CHARACTER_UNLOCK_AD_GEM_REWARD])
+	_refresh_wallet()
+	_refresh_selected_unlock_actions()
+	# 광고 시청만으로 구매를 확정하지 않고, 보상 후 같은 구매 확인을
+	# 다시 보여 주어 다이아 차감에 대한 사용자의 확인을 유지합니다.
+	_request_buy_selected_character(class_id)
+
+
+func _on_character_unlock_ad_cancelled(_request_id: int) -> void:
+	if not _awaiting_character_unlock_ad:
+		return
+	_awaiting_character_unlock_ad = false
+	_character_unlock_ad_id = ""
+	UiFeedback.show_info("광고 시청을 취소했습니다.")
+
+
+func _on_character_unlock_ad_failed(message: String) -> void:
+	if not _awaiting_character_unlock_ad:
+		return
+	_awaiting_character_unlock_ad = false
+	_character_unlock_ad_id = ""
+	UiFeedback.show_error(message)
+
+
+func _on_character_unlock_ad_state_changed(state: String) -> void:
+	if not _awaiting_character_unlock_ad or not is_instance_valid(feedback_label):
+		return
+	if state == "showing":
+		feedback_label.text = "광고 재생 중..."
+	elif state == "loading" or state == "initializing":
+		feedback_label.text = "광고 준비 중 · 준비되면 자동 재생됩니다."
 
 
 func _open_growth() -> void:
 	if selected_character_id.is_empty():
+		return
+	var profile := GameData.get_character_profile(selected_character_id)
+	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID))
+	if not GameData.is_character_unlocked(class_id):
+		UiFeedback.show_info("잠긴 캐릭터입니다. 먼저 캐릭터를 구매해 주세요.")
 		return
 	if not GameData.activate_character_profile(selected_character_id):
 		feedback_label.text = "선택한 영웅을 활성화하지 못했습니다."
@@ -1263,6 +1404,12 @@ func _build_detail_panel(panel: VBoxContainer, include_stats: bool = true):
 	detail_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	detail_name_row.add_child(detail_name)
 	detail_name_row.add_child(detail_subtitle)
+	detail_lock_label = UiStyle.make_label("", 13 if portrait else 15, Color("#f2c46d"))
+	detail_lock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	detail_lock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_lock_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_lock_label.visible = false
+	panel.add_child(detail_lock_label)
 	if include_stats:
 		UiStyle.divider(panel)
 		var stats_grid := GridContainer.new()
@@ -1415,7 +1562,8 @@ func _populate_characters() -> void:
 	var visible_characters: Array = []
 	for character in CharacterRegistry.all():
 		var id := character.id
-		if roster_filter == "OWNED" and GameData.get_character_profile(id).is_empty():
+		var unlocked := GameData.is_character_unlocked(id)
+		if roster_filter == "OWNED" and not unlocked:
 			continue
 		if roster_filter == "MELEE" and character.attack_style != "melee":
 			continue
@@ -1439,9 +1587,15 @@ func _populate_characters() -> void:
 		var character: CharacterData = visible_characters[index] as CharacterData
 		var id := character.id
 		var display_name := character.display_name if not character.display_name.is_empty() else character.id
+		var unlocked := GameData.is_character_unlocked(id)
 		var subtitle := ""
-		var button := _build_character_card(character, character.icon, display_name, _character_level(id), subtitle, id == selected_character_id)
-		button.tooltip_text = "고정 영웅 %s" % display_name
+		if not unlocked:
+			subtitle = "🔒 잠금 · 💎 %d" % GameData.get_character_unlock_cost(id)
+		var button := _build_character_card(character, character.icon, display_name, _character_level(id), subtitle, id == selected_character_id, not unlocked)
+		if unlocked:
+			button.tooltip_text = "고정 영웅 %s" % display_name
+		else:
+			button.tooltip_text = "%s · 잠금 · 다이아 %d개로 구매" % [display_name, GameData.get_character_unlock_cost(id)]
 		button.pressed.connect(_on_fixed_character_pressed.bind(id))
 		character_list.add_child(button)
 		# 카드 3D 모델과 GLB 애니메이션 리소스를 함께 로드하면
@@ -1473,7 +1627,7 @@ func _build_roster_placeholder_card() -> Button:
 	return button
 
 
-func _build_character_card(character: CharacterData, icon: String, display_name: String, level: int, subtitle: String, selected: bool) -> Button:
+func _build_character_card(character: CharacterData, icon: String, display_name: String, level: int, subtitle: String, selected: bool, locked: bool = false) -> Button:
 	var button := MobileChrome.hero_card("", "", "", selected)
 	button.text = ""
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1493,32 +1647,37 @@ func _build_character_card(character: CharacterData, icon: String, display_name:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_theme_constant_override("separation", 3)
 	content.add_child(stack)
-	stack.add_child(_build_card_model_slot())
-	var name_label := UiStyle.make_label("%s LV.%d  %s" % [icon, level, display_name], 13, MobileChrome.TEXT)
+	stack.add_child(_build_card_model_slot(84.0 if not subtitle.is_empty() else 36.0))
+	var name_label := UiStyle.make_label("%s LV.%d  %s" % [icon, level, display_name], 13, UiStyle.MUTED if locked else MobileChrome.TEXT)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_label.max_lines_visible = 2
+	# Locked cards add a price line under the name. Keep the name to one line
+	# so the diamond price always fits inside the card instead of spilling over
+	# the portrait area and being hidden by the next card.
+	name_label.max_lines_visible = 1 if not subtitle.is_empty() else 2
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(name_label)
 	if not subtitle.is_empty():
-		var role_label := UiStyle.make_label(subtitle, 12, MobileChrome.MUTED)
+		var role_label := UiStyle.make_label(subtitle, 12, Color("#f2c46d") if locked else MobileChrome.MUTED)
 		role_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		role_label.max_lines_visible = 2
 		role_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		role_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stack.add_child(role_label)
+	if locked:
+		button.modulate = Color(0.88, 0.9, 0.97, 1.0)
 	return button
 
 
-func _build_card_model_slot() -> SubViewportContainer:
+func _build_card_model_slot(reserved_height: float = 36.0) -> SubViewportContainer:
 	var host := SubViewportContainer.new()
 	host.name = "CardModel"
 	host.stretch = true
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var model_height := maxf(138.0, _roster_card_height() - 36.0)
+	var model_height := maxf(84.0, _roster_card_height() - reserved_height)
 	host.custom_minimum_size.y = model_height
 	if OS.has_feature("android"):
 		host.stretch_shrink = 2
@@ -1664,6 +1823,10 @@ func _on_fixed_character_pressed(id: String) -> void:
 			feedback_label.text = "캐릭터 선택을 저장하지 못했습니다."
 			return
 	_open_intro_for_selected()
+	var profile := GameData.get_character_profile(selected_character_id)
+	var class_id := str(profile.get("class_id", id))
+	if not GameData.is_character_unlocked(class_id):
+		_request_buy_selected_character(class_id)
 
 
 func _open_intro_for_selected() -> void:
@@ -1678,17 +1841,58 @@ func _open_intro_for_selected() -> void:
 	_show_intro()
 
 
+func _refresh_selected_unlock_actions() -> void:
+	var profile := GameData.get_character_profile(selected_character_id)
+	var exists := not profile.is_empty()
+	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID)) if exists else ""
+	var unlocked := exists and GameData.is_character_unlocked(class_id)
+	var unlock_cost := GameData.get_character_unlock_cost(class_id) if exists else 0
+	_refresh_unlock_actions(exists, unlocked, unlock_cost)
+
+
+func _refresh_unlock_actions(exists: bool, unlocked: bool, unlock_cost: int) -> void:
+	var affordable := GameData.player_gems >= unlock_cost
+	if is_instance_valid(deploy_button):
+		deploy_button.visible = true
+		if not exists:
+			deploy_button.disabled = true
+			deploy_button.text = "스테이지 선택"
+			deploy_button.tooltip_text = "선택한 영웅의 던전 출격 준비 화면으로 이동합니다."
+		elif unlocked:
+			deploy_button.disabled = false
+			deploy_button.text = "스테이지 선택"
+			deploy_button.tooltip_text = "선택한 영웅의 던전 출격 준비 화면으로 이동합니다."
+		else:
+			# A locked hero opens the same purchase dialog from the detail CTA.
+			# When diamonds are short, the dialog's primary action becomes an ad.
+			deploy_button.disabled = false
+			if affordable:
+				deploy_button.text = "💎 %d 캐릭터 구매" % unlock_cost
+				deploy_button.tooltip_text = "다이아 %d개로 선택한 캐릭터를 구매합니다. 현재 보유: 다이아 %d개" % [unlock_cost, GameData.player_gems]
+			else:
+				deploy_button.text = "📺 광고 보고 구매"
+				deploy_button.tooltip_text = "다이아가 부족합니다. 광고를 시청해 다이아를 받고 구매를 계속합니다."
+	if is_instance_valid(detail_lock_label):
+		detail_lock_label.visible = exists and not unlocked
+		if exists and not unlocked:
+			var suffix := " (다이아 부족)" if not affordable else ""
+			detail_lock_label.text = "🔒 잠금 · 💎 %d · 보유 %d%s" % [unlock_cost, GameData.player_gems, suffix]
+		else:
+			detail_lock_label.text = ""
+
+
 func _update_selected_profile():
 	var profile := GameData.get_character_profile(selected_character_id)
 	var exists := not profile.is_empty()
+	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID)) if exists else ""
+	var unlocked := exists and GameData.is_character_unlocked(class_id)
+	var unlock_cost := GameData.get_character_unlock_cost(class_id) if exists else 0
 	if is_instance_valid(preview_visual):
 		preview_visual.visible = exists
 	if is_instance_valid(growth_button):
-		growth_button.disabled = not exists
-		MobileChrome.update_hero_growth_attention(growth_button, str(profile.get("class_id", "")))
-	if is_instance_valid(deploy_button):
-		deploy_button.visible = true
-		deploy_button.disabled = not exists
+		growth_button.disabled = not exists or not unlocked
+		MobileChrome.update_hero_growth_attention(growth_button, class_id if unlocked else "")
+	_refresh_unlock_actions(exists, unlocked, unlock_cost)
 	if not exists:
 		detail_name.text = "저장된 캐릭터 없음"
 		detail_class_icon.text = ""
@@ -1707,7 +1911,6 @@ func _update_selected_profile():
 		_refresh_detail_skill_row()
 		_set_preview_class(GameData.FIGHTER_ID, {})
 		return
-	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID))
 	var class_data := GameData.get_profile_class_data(profile)
 	var stats := GameData.get_profile_stat_manager(profile)
 	var state: Dictionary = profile.get("state", {})
@@ -1809,6 +2012,10 @@ func _enter_selected_character():
 	if profile.is_empty():
 		if feedback_label:
 			feedback_label.text = "캐릭터 데이터를 찾을 수 없습니다."
+		return
+	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID))
+	if not GameData.is_character_unlocked(class_id):
+		UiFeedback.show_info("잠긴 캐릭터입니다. 먼저 캐릭터를 구매해 주세요.")
 		return
 	if not GameData.activate_character_profile(selected_character_id):
 		if feedback_label:

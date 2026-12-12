@@ -610,6 +610,12 @@ func confirm_yes_no(title: String, body: String, on_yes: Callable, on_no: Callab
 	_confirm_cancel_button.text = "아니오"
 	_confirm_accept_button.text = "예"
 
+
+func confirm_with_buttons(title: String, body: String, accept_text: String, cancel_text: String, on_accept: Callable, on_cancel: Callable = Callable()):
+	confirm_with_cancel(title, body, on_accept, on_cancel)
+	_confirm_cancel_button.text = cancel_text
+	_confirm_accept_button.text = accept_text
+
 ## Handles the highest-priority transient modal for a system back request.
 ## Returning true prevents the request from changing the underlying game state.
 func handle_back_request() -> bool:

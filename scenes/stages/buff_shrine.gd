@@ -4,6 +4,7 @@ class_name BuffShrine
 const SHRINE_MODEL_PATHS := {
 	"attack": "res://assets/MadeByJawns_ItchIO_GameItems_v1_0_1/fbx/MadeByJawns_ItchIO_GameItems_v1_0_1_Lightning.fbx",
 	"speed": "res://assets/MadeByJawns_ItchIO_GameItems_v1_0_1/fbx/MadeByJawns_ItchIO_GameItems_v1_0_1_Star.fbx",
+	"xp_magnet": "res://assets/MadeByJawns_ItchIO_GameItems_v1_0_1/fbx/MadeByJawns_ItchIO_GameItems_v1_0_1_Orb.fbx",
 	"defense": "res://assets/MadeByJawns_ItchIO_GameItems_v1_0_1/fbx/MadeByJawns_ItchIO_GameItems_v1_0_1_Orb.fbx",
 	"heal": "res://assets/MadeByJawns_ItchIO_GameItems_v1_0_1/fbx/MadeByJawns_ItchIO_GameItems_v1_0_1_Orb.fbx",
 }

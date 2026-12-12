@@ -104,6 +104,19 @@ func _run() -> void:
 	_set_ready_state(1.0)
 	await _set_situation(1, 1.0, 5.0)
 	_check(_candidate_key() == "q", "단일 적은 짧은 쿨타임 기본 스킬을 선택해야 함")
+	var q_result: int = manager.cast_skill("q", enemies[0], true)
+	_check(int(q_result) in [0, 1], "Q 자동 시전이 실제 cast_skill 단계에서 실패함: %s" % q_result)
+	GameData.start_augment_run()
+	var q_id := GameData.get_equipped_skill("q")
+	var q_state: Dictionary = GameData.augment_run.get_state(q_id)
+	q_state["tier"] = 1
+	q_state["branch"] = "utility"
+	q_state["effects"] = {}
+	var q_meta: Dictionary = GameData.skill_meta.get(q_id, {})
+	var q_situation: Dictionary = manager.call("_build_combat_situation")
+	var utility_target: Node3D = manager.call("_pick_augment_target", q_id, q_meta, q_situation) as Node3D
+	_check(utility_target != null, "Q 유틸형 증강이 적을 자동 타깃으로 선택하지 못함")
+	GameData.reset_augment_run()
 
 	_set_ready_state(1.0)
 	await _set_situation(4, 1.0, 2.0)

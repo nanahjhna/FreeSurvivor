@@ -7,7 +7,7 @@
 script = ExtResource("1_skill")
 id = "Great_Sword_Kick_Attack"
 display_name = "대검 킥"
-description = "대검으로 강하게 차 전방의 적을 밀어냅니다."
+description = "전방에 발차기 충격파를 날려 적을 밀어냅니다."
 icon = "🦵"
 cooldown = 3.0
 damage_ratio = 1.5
@@ -17,7 +17,7 @@ animation_key = "Great_Sword_Kick"
 impact_delay = 0.45
 bonus_type = "area"
 effect_scene = ExtResource("2_effect")
-effect_visual = "sword_impact"
+effect_visual = "maria_kick"
 wave_width_multiplier = 0.35
 hitbox_width_multiplier = 2.0
 hitbox_range_multiplier = 1.3

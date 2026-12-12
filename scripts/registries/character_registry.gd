@@ -32,7 +32,7 @@ func _scan_folder() -> void:
 	var files: Array = file_set.keys()
 	files.sort()
 	for file_name in files:
-		if file_name.get_extension().to_lower() != "tres":
+		if file_name.get_extension().to_lower() != "tres" or str(file_name).ends_with("_augments.tres"):
 			continue
 		var path := CHARACTER_FOLDER.path_join(file_name)
 		if path == CHARACTER_MANIFEST_PATH:

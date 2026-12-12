@@ -35,6 +35,7 @@ var cooldowns: Dictionary = {
 
 const REINA_BRANCHES := preload("res://scripts/reina_skill_branches.gd")
 const REINA_BRANCH_HIT := preload("res://scenes/skills/reina_branch_hit.gd")
+const MARIA_VISUAL := preload("res://scenes/skills/maria_skill_visual.gd")
 const MARIA_BRANCHES := preload("res://scripts/maria_skill_branches.gd")
 const MARIA_BRANCH_HIT := preload("res://scenes/skills/maria_branch_hit.gd")
 
@@ -84,6 +85,7 @@ const AUTO_PACK_TARGETS := 4
 const AUTO_ULTIMATE_PACK_TARGETS := 6
 const ENEMY_SCAN_INTERVAL := 0.10
 const SKILL_RANGE := preload("res://scripts/skill_range.gd")
+const SKILL_EFFECT_BASE := preload("res://scenes/skills/skill_effect_base.gd")
 ## Damage augments also make the impact volume read larger in combat.
 
 var _enemy_scan_timer := 0.0
@@ -94,9 +96,24 @@ var _missing_skill_sounds: Dictionary = {}
 ## These slots sound better at the moment of impact. W/F use the cast start.
 const CHARACTER_SKILL_AUDIO := preload("res://scripts/character_skill_audio.gd")
 const MARTIAL_VFX := preload("res://scenes/skills/martial_skill_visual.gd")
+const AUGMENT_COMBAT := preload("res://scenes/skills/augment_combat.gd")
+var _augment_combat: AUGMENT_COMBAT
+var _augment_cast_id := 0
+var _maria_dash_context: Dictionary = {}
+var _slot_cast_ids: Dictionary = {}
+
+func _augment_branch_tint(branch: String) -> Color:
+	match branch:
+		"area": return Color("#ffbe64")
+		"focus": return Color("#82caff")
+		"utility": return Color("#8ae2a5")
+	return Color.WHITE
 
 func _ready():
 	player = get_parent() as Node3D
+	_augment_combat = AUGMENT_COMBAT.new()
+	_augment_combat.manager = self
+	add_child(_augment_combat)
 	if GameManager.has_signal("kill_count_changed"):
 		GameManager.kill_count_changed.connect(_on_kill_count_changed)
 	if GameManager.has_signal("state_changed"):
@@ -118,12 +135,15 @@ func _process(delta: float):
 	if player.is_dead:
 		return
 	if ultimate_charge < ULTIMATE_CHARGE_MAX:
-		ultimate_charge = minf(ULTIMATE_CHARGE_MAX, ultimate_charge + ULTIMATE_CHARGE_PER_SECOND * delta)
+		add_augment_ultimate_charge(ULTIMATE_CHARGE_PER_SECOND * delta * _ultimate_gain_multiplier())
 	_ultimate_ui_timer += delta
 	if _ultimate_ui_timer >= 0.10:
 		_ultimate_ui_timer = 0.0
 		emit_signal("ultimate_charge_updated", ultimate_charge, ULTIMATE_CHARGE_MAX)
 	_refresh_enemy_snapshot(delta)
+	_augment_combat.advance(delta)
+	if GameManager.current_state != GameManager.GameState.PLAYING:
+		return
 	_manual_priority_timer = maxf(0.0, _manual_priority_timer - delta)
 	# Manual grace starts after the manual action ends, not at keypress time.
 	if _manual_action_active:
@@ -215,6 +235,11 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 		# their existing behavior and intentionally bypass these safety gates.
 		var situation := _build_combat_situation()
 		var auto_role := _get_auto_role(skill_key, meta)
+		var branch := str(GameData.augment_run.get_state(ability_id).get("branch", ""))
+		if not branch.is_empty():
+			target = _pick_augment_target(ability_id, meta, situation)
+			if target == null:
+				return CastResult.INSUFFICIENT_TARGETS
 		if auto_role == "heal":
 			if not _can_auto_cast_heal(situation):
 				return CastResult.INSUFFICIENT_TARGETS
@@ -233,7 +258,7 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 			if live_target == null:
 				return CastResult.OUT_OF_RANGE
 			target = live_target
-	if player.is_skill_animation_busy():
+	if player.is_skill_animation_busy() or _augment_combat.reina.q_followup_pending:
 		var priority := _get_cast_priority(skill_key, meta, is_automatic)
 		if _register_skill_queue(skill_key, is_automatic, priority) >= 0:
 			return CastResult.QUEUED
@@ -245,7 +270,10 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 		_ultimate_target_count_cache = live_targets
 		_ultimate_target_count_cached_at = Time.get_ticks_msec()
 	_clear_skill_queue()
-	cooldowns[skill_key] = float(GameData.skill_cooldowns.get(ability_id, meta.get("base_cd", 1.0)))
+	_augment_cast_id += 1
+	_maria_dash_context = {}
+	_slot_cast_ids[skill_key] = _augment_cast_id
+	cooldowns[skill_key] = get_max_cooldown(skill_key)
 	emit_signal("skill_cooldown_updated", skill_key, cooldowns[skill_key], get_max_cooldown(skill_key))
 	if skill_key == ULTIMATE_SLOT:
 		ultimate_charge = 0.0
@@ -255,23 +283,29 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 	if not is_automatic:
 		_manual_action_active = true
 	var playback_rate: float = player.get_skill_playback_rate()
+	var effects: Dictionary = GameData.augment_run.combat_effects(ability_id)
+	playback_rate *= float(effects.get("speed", 1.0))
 	if cast_type == "heal":
-		player.play_skill_animation(skill_key, ability_id, PackedFloat32Array(), Callable(), playback_rate, Vector3.ZERO)
+		player.play_skill_animation(skill_key, ability_id, PackedFloat32Array(), Callable(), playback_rate, Vector3.ZERO, {}, skill_key == ULTIMATE_SLOT)
 		player.heal(player.max_hp * float(meta.get("heal_ratio", 0.2)))
 		if is_automatic:
 			_auto_cast_counts[skill_key] = int(_auto_cast_counts.get(skill_key, 0)) + 1
 			skill_auto_cast.emit(skill_key)
 		return CastResult.SUCCESS
 	_play_character_skill_sound(skill_key, meta, playback_rate)
-	_play_attack_skill(skill_key, ability_id, meta, target, playback_rate)
+	_play_attack_skill(skill_key, ability_id, meta, target, playback_rate, is_automatic)
 	if is_automatic:
 		_auto_cast_counts[skill_key] = int(_auto_cast_counts.get(skill_key, 0)) + 1
 		skill_auto_cast.emit(skill_key)
 	return CastResult.SUCCESS
 
 
-func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary, target: Node3D, playback_rate: float) -> void:
+func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary, target: Node3D, playback_rate: float, automatic := false) -> void:
 	var definition := _prepare_skill_definition(ability_id, meta)
+	var maria := bool(definition.get("maria_branching", false))
+	var reina := bool(definition.get("reina_branching", false))
+	if reina:
+		playback_rate = AUGMENT_COMBAT.REINA_COMBAT.configure_animation(player, definition, playback_rate)
 	var damage_multiplier := _get_skill_total_multiplier(ability_id, definition)
 	var impact_times := PackedFloat32Array(definition.get("effect_sequence_delays", PackedFloat32Array()))
 	var impacts: Array[Dictionary] = []
@@ -289,7 +323,17 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 			impacts.append(impact)
 
 	var directional := str(definition.get("cast_type", "")) in ["wave", "volley", "flame", "burst", "projectile"]
+	var run_effects: Dictionary = definition.get("run_augment", {})
+	directional = directional or run_effects.has("quake_distance")
 	var reach := float(definition["effect_range"])
+	if maria:
+		reach = AUGMENT_COMBAT.maria_target_reach(definition, reach)
+	elif reina:
+		reach = AUGMENT_COMBAT.REINA_COMBAT.reach_for(definition, reach)
+	else:
+		reach *= SKILL_EFFECT_BASE.slot_hitbox_scale(definition)
+	if definition.get("augment_branch", "") == "focus" and not is_instance_valid(target):
+		target = _select_auto_target(_build_combat_situation(), _get_skill_effect_range(meta, ability_id))
 	if directional and not is_instance_valid(target):
 		target = _nearest_enemy(reach)
 	var direction := _get_cast_direction(target)
@@ -298,10 +342,16 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	if definition.get("reina_branch") == "entry" and is_instance_valid(target):
 		var target_distance := (target.global_position - player.global_position).slide(Vector3.UP).length()
 		dash_distance = minf(dash_distance, maxf(0.0, target_distance - 0.8))
+	elif definition.has("run_augment") and is_instance_valid(target) and (not maria or automatic):
+		dash_distance = minf(dash_distance, maxf(0.0, (target.global_position - player.global_position).slide(Vector3.UP).length() - 0.85))
 	if dash_distance > 0.0 and dash_duration > 0.0:
 		impact_times[0] = maxf(impact_times[0], dash_duration)
 		# Match the animation clock so the hit lands at the dash destination.
-		player.start_skill_dash(direction, dash_distance, maxf(0.01, dash_duration / maxf(0.01, playback_rate)))
+		var duration := maxf(0.01, dash_duration / maxf(0.01, playback_rate))
+		var started: bool = player.start_skill_dash(direction, dash_distance, duration, false,
+			(0.22 if skill_key == "q" else 0.12) if reina else 0.0)
+		if started and definition.get("effect_visual", "") == MARIA_VISUAL.DASH:
+			MARIA_VISUAL.dash_wake(player, direction, duration + 0.12)
 	var shield_ratio := maxf(0.0, float(definition.get("shield_magic_ratio", 0.0)))
 	var shield_duration := maxf(0.0, float(definition.get("shield_duration", 0.0)))
 	if shield_ratio > 0.0 and shield_duration > 0.0 and player.has_method("grant_skill_shield"):
@@ -318,16 +368,54 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 		"origin": player.global_position,
 		"hits": {},
 	}
+	var on_finished := Callable()
+	if definition.has("run_augment"):
+		var branch := str(definition["augment_branch"])
+		var context := {
+			"fx": definition["run_augment"], "slot": skill_key, "skill_id": ability_id,
+			"cast_id": _augment_cast_id, "branch": branch, "color": _augment_branch_tint(branch),
+			"visual_style": str(definition.get("motion_vfx", "")),
+			"maria_visual": str(definition.get("effect_visual", "")),
+			"visual_color": Color.from_string(str(definition.get("visual_color", "")), Color.WHITE),
+			"visual_tier": int(definition.get("augment_tier", 0)),
+			"playback_rate": playback_rate,
+			"reina_branching": reina,
+			"direction": direction,
+			"full_damage": definition["resolved_damage"], "origin": player.global_position,
+			"cooldown": get_max_cooldown(skill_key),
+			"damage_ratios": definition["augment_damage_ratios"],
+			"reach": reach, "healed": 0.0, "sparks": 0,
+			"push": definition.get("knockback_distance", 0.0), "push_time": definition.get("knockback_duration", 0.22)
+		}
+		aim["augment_context"] = context
+		if skill_key == "e" and maria:
+			context["dash_route"] = PackedVector3Array([player.global_position])
+			context["dash_hits"] = {}
+			_maria_dash_context = context
+		on_finished = _augment_combat.finish_cast.bind(context)
+		player.augment_cast_protection = context["fx"].duplicate()
+		if skill_key == "e" and context["fx"].has("dash_immune"):
+			player.augment_cast_protection["cast_id"] = _augment_cast_id
 	var on_impact := _release_skill_impact.bind(ability_id, impacts, aim, damage_multiplier)
-	if player.play_skill_animation(skill_key, ability_id, impact_times, on_impact, playback_rate, facing, definition):
+	var lock_movement := skill_key == ULTIMATE_SLOT or (reina and bool(run_effects.get("rooted", false)))
+	if player.play_skill_animation(skill_key, ability_id, impact_times, on_impact, playback_rate, facing, definition, lock_movement, on_finished):
+		if aim.has("augment_context"):
+			_augment_combat.begin_cast(aim["augment_context"])
+		var visual_times := PackedFloat32Array(definition.get("motion_vfx_times", PackedFloat32Array()))
 		MARTIAL_VFX.start(player, player.character_model, player.model_animation_player,
-			str(definition.get("motion_vfx", "")), definition.get("motion_vfx_times", PackedFloat32Array()),
+			str(definition.get("motion_vfx", "")), visual_times,
 			Color.from_string(str(definition.get("visual_color", "")), Color.WHITE), int(definition["visual_tier"]), direction, str(definition.get("cast_type", "")) in ["wave", "flame"], impact_times)
 		return
+	if aim.has("augment_context"):
+		_augment_combat.begin_cast(aim["augment_context"])
+		var fallback_duration := maxf(0.05, impact_times[-1] / playback_rate + 0.02)
+		_augment_combat._later(fallback_duration, _finish_fallback_augment.bind(_augment_cast_id, on_finished))
 	# Allow data-only skills or missing model clips to keep their registered effects.
 	for index in impact_times.size():
 		var delay := maxf(0.0, impact_times[index]) / playback_rate
-		if delay > 0.0:
+		if aim.has("augment_context") and delay > 0.0:
+			_augment_combat._later(delay, on_impact.bind(index))
+		elif delay > 0.0:
 			get_tree().create_timer(delay, false).timeout.connect(on_impact.bind(index))
 		else:
 			on_impact.call(index)
@@ -336,7 +424,8 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 func _prepare_skill_definition(skill_id: String, definition: Dictionary) -> Dictionary:
 	var prepared := _apply_skill_evolution(definition, skill_id)
 	prepared["skill_id"] = skill_id
-	prepared["augment_count"] = _augment_count(definition, skill_id)
+	prepared["skill_slot"] = _get_skill_slot_for_id(skill_id)
+	prepared["augment_count"] = int(prepared.get("augment_tier", _augment_count(definition, skill_id)))
 	prepared["visual_tier"] = mini(2, int(prepared["augment_count"]))
 	prepared["resolved_damage"] = _get_skill_attack_power(prepared) * GameData.get_skill_damage_multiplier(skill_id) * GameData.attack_damage_mult * _get_survival_skill_multiplier(skill_id, prepared)
 	prepared["range_multiplier"] = _get_skill_range_multiplier(prepared, skill_id)
@@ -345,6 +434,8 @@ func _prepare_skill_definition(skill_id: String, definition: Dictionary) -> Dict
 
 
 func _apply_skill_evolution(definition: Dictionary, skill_id: String) -> Dictionary:
+	if GameData.has_augment_pack():
+		return GameData.augment_run.definition(skill_id, definition).duplicate()
 	var evolved := definition.duplicate(true)
 	var branch := GameData.get_skill_evolution_branch(skill_id)
 	var stage := GameData.get_skill_evolution_level(skill_id)
@@ -449,7 +540,9 @@ func _get_skill_range_multiplier(definition: Dictionary, skill_id: String = "") 
 	var attack_range_bonus := GameData.get_survival_bonus("attack_range") if SKILL_RANGE.supports_range_upgrade(definition) else 0.0
 	if SKILL_RANGE.supports_range_upgrade(definition) and not skill_id.is_empty():
 		attack_range_bonus += GameData.get_survival_bonus("skill_%s_range" % skill_id)
-	return SKILL_RANGE.multiplier(attack_range_bonus, _get_skill_damage_bonus(definition, skill_id))
+	var fixed_range := bool(definition.get("maria_branching", false)) or bool(definition.get("reina_branching", false))
+	var damage_bonus := 0.0 if fixed_range else _get_skill_damage_bonus(definition, skill_id)
+	return SKILL_RANGE.multiplier(attack_range_bonus, damage_bonus)
 
 
 func _get_skill_damage_bonus(definition: Dictionary, skill_id: String = "") -> float:
@@ -495,6 +588,14 @@ func _release_skill_impact(
 		if is_instance_valid(target):
 			aim["target"] = weakref(target)
 	var direction: Vector3 = aim["direction"]
+	if definition.get("effect_visual", "") == MARIA_VISUAL.DASH and not definition.get("maria_branching", false):
+		var effects: Dictionary = definition.get("run_augment", {})
+		if not effects.has("trail"):
+			MARIA_VISUAL.line(player.get_parent_node_3d(), aim["origin"], player.global_position,
+				0.92, MARIA_VISUAL.COLORS[MARIA_VISUAL.DASH], 0.46, 1.50)
+	if aim.has("augment_context"):
+		_augment_combat.impact(definition, aim["augment_context"], target, direction, index, index == impacts.size() - 1)
+		return
 	if definition.has("reina_branch") or definition.has("maria_branch"):
 		var strike: SkillEffectBase = MARIA_BRANCH_HIT.new() if definition.has("maria_branch") else REINA_BRANCH_HIT.new()
 		strike.damage_source = skill_id
@@ -542,6 +643,7 @@ func _spawn_registered_effect(
 		effect.set_meta("effect_range", float(definition.get("effect_range", 0.0)))
 		effect.set_meta("hitbox_width_multiplier", float(definition.get("hitbox_width_multiplier", 1.0)))
 		effect.set_meta("hitbox_range_multiplier", float(definition.get("hitbox_range_multiplier", 1.0)))
+		effect.set_meta("skill_slot", str(definition.get("skill_slot", "")))
 		get_tree().current_scene.add_child(effect)
 		effect.cast(player, target, direction.rotated(Vector3.UP, angle), damage_multiplier, definition)
 
@@ -587,12 +689,22 @@ func _get_active_character_data() -> CharacterData:
 		return null
 	return CharacterRegistry.get_by_id(character_id)
 
-func _spawn_skill_sound(stream: AudioStream) -> void:
+func play_reina_followup_sound(slot: String, index: int) -> void:
+	var character := _get_active_character_data()
+	if character == null:
+		return
+	var path := CHARACTER_SKILL_AUDIO.get_sound_path(character, slot)
+	if not path.is_empty():
+		_spawn_skill_sound(_get_skill_sound_stream(path), 1.1 + 0.12 * float(index), -5.0)
+
+
+func _spawn_skill_sound(stream: AudioStream, pitch := 1.0, volume_offset := 0.0) -> void:
 	if stream == null or not is_inside_tree():
 		return
 	var audio := AudioStreamPlayer.new()
 	audio.stream = stream
-	audio.volume_db = CHARACTER_SKILL_AUDIO.VOLUME_DB
+	audio.volume_db = CHARACTER_SKILL_AUDIO.VOLUME_DB + volume_offset
+	audio.pitch_scale = pitch
 	audio.bus = CHARACTER_SKILL_AUDIO.get_bus_name()
 	add_child(audio)
 	audio.finished.connect(audio.queue_free)
@@ -634,8 +746,83 @@ func get_passive_regen_amount(elapsed: float) -> float:
 	return total
 
 func get_max_cooldown(skill_key: String) -> float:
-	var ability_id := GameData.get_equipped_skill(skill_key)
-	return float(GameData.skill_cooldowns.get(ability_id, 1.0))
+	return GameData.get_effective_skill_cooldown(skill_key)
+
+
+func rescale_augment_cooldown(slot: String, old_max: float) -> void:
+	var next := get_max_cooldown(slot)
+	cooldowns[slot] = float(cooldowns.get(slot, 0.0)) * next / maxf(old_max, 0.01)
+	skill_cooldown_updated.emit(slot, cooldowns[slot], next)
+
+
+func refund_augment_cooldown(slot: String, fraction: float, cast_id: int) -> bool:
+	if _slot_cast_ids.get(slot, -1) != cast_id:
+		return false
+	var before := float(cooldowns[slot])
+	cooldowns[slot] = before * (1.0 - clampf(fraction, 0.0, 1.0))
+	if is_equal_approx(before, float(cooldowns[slot])):
+		return false
+	skill_cooldown_updated.emit(slot, cooldowns[slot], get_max_cooldown(slot))
+	return true
+
+
+func on_augment_dash_blocked() -> void:
+	var protection: Dictionary = player.augment_cast_protection
+	if not protection.has("evade_refund") or not protection.has("cast_id"):
+		return
+	if refund_augment_cooldown("e", float(protection["evade_refund"]), int(protection["cast_id"])):
+		protection.erase("evade_refund")
+		MARIA_VISUAL.cooldown_refund(player)
+
+
+func on_maria_dash_moved(from: Vector3, to: Vector3) -> void:
+	if _maria_dash_context.is_empty() or from.is_equal_approx(to):
+		return
+	var ctx := _maria_dash_context
+	var route: PackedVector3Array = ctx["dash_route"]
+	var travel := (to - from).slide(Vector3.UP)
+	if travel.is_zero_approx():
+		return
+	var last := route.size() - 1
+	if last >= 1 and route[last].is_equal_approx(from) and (from - route[last - 1]).slide(Vector3.UP).normalized().dot(travel.normalized()) > 0.9999:
+		route[last] = to
+	else:
+		if not route[last].is_equal_approx(from):
+			route.append(from)
+		route.append(to)
+	ctx["dash_route"] = route
+	var fx: Dictionary = ctx["fx"]
+	if fx.has("trail"):
+		_augment_combat._projectile_segment(from, to, float(ctx["full_damage"]) * float(fx["trail"]),
+			ctx, ctx["dash_hits"], float(fx.get("trail_width", 1.1)))
+
+
+func add_augment_ultimate_charge(amount: float) -> void:
+	ultimate_charge = minf(ULTIMATE_CHARGE_MAX, ultimate_charge + amount)
+
+
+func _ultimate_gain_multiplier() -> float:
+	var id := GameData.get_equipped_skill(ULTIMATE_SLOT)
+	var effects: Dictionary = GameData.augment_run.get_state(id).get("effects", {})
+	return 1.0 + float(effects.get("charge_gain", 0.0))
+
+
+func is_augment_cast_current(cast_id: int) -> bool:
+	return _augment_cast_id == cast_id
+
+
+func on_reina_immune_blocked() -> void:
+	_augment_combat.reina.blocked()
+
+
+func _finish_fallback_augment(cast_id: int, on_finished: Callable) -> void:
+	if is_augment_cast_current(cast_id):
+		player.augment_cast_protection = {}
+		on_finished.call()
+
+
+func get_augment_enemy_snapshot() -> Array[Node3D]:
+	return _enemy_snapshot
 
 func set_auto_battle(enabled: bool):
 	auto_battle_enabled = enabled
@@ -678,7 +865,7 @@ func _on_kill_count_changed(count: int) -> void:
 	if count <= 0:
 		ultimate_charge = 0.0
 	elif ultimate_charge < ULTIMATE_CHARGE_MAX:
-		ultimate_charge = minf(ULTIMATE_CHARGE_MAX, ultimate_charge + ULTIMATE_CHARGE_PER_KILL)
+		add_augment_ultimate_charge(ULTIMATE_CHARGE_PER_KILL * _ultimate_gain_multiplier())
 	emit_signal("ultimate_charge_updated", ultimate_charge, ULTIMATE_CHARGE_MAX)
 
 func _run_auto_battle(delta: float):
@@ -817,6 +1004,10 @@ func _evaluate_auto_candidate(key: String, ability_id: String, meta: Dictionary,
 	var priority := CastPriority.NORMAL_ATTACK
 	var reach := _get_skill_effect_range(meta, ability_id)
 	var target := _select_auto_target(situation, reach)
+	if int(GameData.augment_run.get_state(ability_id).get("tier", 0)) > 0:
+		target = _pick_augment_target(ability_id, meta, situation)
+		if target == null:
+			return {}
 	var nearby_count := _count_situation_targets(situation, reach)
 	var hp_ratio := float(situation.get("player_hp_ratio", 1.0))
 	if role == "heal":
@@ -853,6 +1044,19 @@ func _evaluate_auto_candidate(key: String, ability_id: String, meta: Dictionary,
 func _get_auto_role(skill_key: String, meta: Dictionary) -> String:
 	var ability_id := GameData.get_equipped_skill(skill_key)
 	var effective_meta := _apply_skill_evolution(meta, ability_id) if not ability_id.is_empty() else meta
+	if effective_meta.get("reina_branching", false):
+		match skill_key:
+			"q": return "filler"
+			"w": return "area"
+			"e": return "burst" if effective_meta["run_augment"].has("blades") else "filler"
+			"r": return "ultimate"
+	if effective_meta.has("run_augment"):
+		if skill_key == ULTIMATE_SLOT:
+			return "ultimate"
+		match str(effective_meta["augment_branch"]):
+			"area": return "area"
+			"focus": return "filler"
+			"utility": return "escape"
 	var configured := str(effective_meta.get("auto_role", "")).strip_edges()
 	if not configured.is_empty():
 		return configured
@@ -901,10 +1105,20 @@ func _can_auto_cast_damage_skill(skill_key: String, meta: Dictionary, role: Stri
 	var close_count := int(situation.get("close_count", 0))
 	var boss_nearby := _has_boss_in_situation(situation, reach)
 	var elite_nearby := _has_elite_in_situation(situation, reach)
+	var effective := _apply_skill_evolution(meta, GameData.get_equipped_skill(skill_key))
+	if effective.get("reina_branching", false):
+		return nearby_count > 0 if skill_key == "w" else nearby_count >= 2 or boss_nearby or elite_nearby
 	var critical := bool(situation.get("critical", false))
+	var branch := str(GameData.augment_run.get_state(GameData.get_equipped_skill(skill_key)).get("branch", ""))
+	if branch == "focus":
+		return nearby_count > 0
+	if branch == "utility":
+		return nearby_count > 0 and (close_count > 0 or boss_nearby or float(situation.get("player_hp_ratio", 1.0)) <= AUTO_PLAYER_GUARD_HP_RATIO)
 	if role == "escape":
 		return close_count >= 2 or elite_nearby or boss_nearby or (critical and nearby_count >= 1)
 	var minimum_targets := _get_auto_area_min_targets(skill_key, meta)
+	if branch == "area":
+		minimum_targets = maxi(2, minimum_targets)
 	if boss_nearby or (elite_nearby and nearby_count >= 2):
 		return true
 	if critical and nearby_count >= 1:
@@ -1130,6 +1344,21 @@ func _can_auto_cast_ultimate(meta: Dictionary, situation: Dictionary = {}) -> bo
 	_ultimate_target_count_cached_at = Time.get_ticks_msec()
 	if _has_boss_in_situation(situation, reach):
 		return true
+	var branch := str(GameData.augment_run.get_state(GameData.get_equipped_skill(ULTIMATE_SLOT)).get("branch", ""))
+	if _apply_skill_evolution(meta, GameData.get_equipped_skill(ULTIMATE_SLOT)).get("reina_branching", false):
+		match branch:
+			"focus":
+				return nearby_count > 0
+			"utility":
+				var surrounded := int(situation.get("close_count", 0)) >= 2
+				var low_hp := float(situation.get("player_hp_ratio", 1.0)) <= AUTO_PLAYER_GUARD_HP_RATIO
+				return nearby_count >= 1 and (surrounded or low_hp)
+			"area":
+				return nearby_count >= 3 or _has_elite_in_situation(situation, reach)
+	if branch == "focus":
+		return nearby_count >= 1
+	if branch == "utility":
+		return nearby_count >= 2 or (nearby_count >= 1 and float(situation.get("player_hp_ratio", 1.0)) <= AUTO_PLAYER_GUARD_HP_RATIO)
 	if _has_elite_in_situation(situation, reach) and nearby_count >= 2:
 		return true
 	if nearby_count >= maxi(ULTIMATE_AUTO_MIN_TARGETS, int(meta.get("auto_min_targets", 0))) \
@@ -1249,7 +1478,116 @@ func _count_enemies_in_radius(enemies: Array, radius: float, limit: int = 0) -> 
 
 func _get_skill_effect_range(meta: Dictionary, skill_id: String = "") -> float:
 	var effective_meta := _apply_skill_evolution(meta, skill_id) if not skill_id.is_empty() else meta
-	return maxf(0.1, float(effective_meta.get("range", 8.0))) * _get_skill_range_multiplier(effective_meta, skill_id)
+	if not skill_id.is_empty():
+		effective_meta["skill_slot"] = _get_skill_slot_for_id(skill_id)
+	var reach := maxf(0.1, float(effective_meta.get("range", 8.0))) * _get_skill_range_multiplier(effective_meta, skill_id)
+	if effective_meta.get("maria_branching", false):
+		return AUGMENT_COMBAT.maria_target_reach(effective_meta, reach)
+	if effective_meta.get("reina_branching", false):
+		return AUGMENT_COMBAT.REINA_COMBAT.reach_for(effective_meta, reach)
+	reach *= SKILL_EFFECT_BASE.slot_hitbox_scale(effective_meta)
+	match str(effective_meta.get("augment_shape", "")):
+		"circle": reach *= SKILL_EFFECT_BASE.HITBOX_RANGE_SCALE
+		# Preserve the legacy card pack's auto-targeting allowance.
+		"line": reach *= SKILL_EFFECT_BASE.HITBOX_RANGE_SCALE * float(effective_meta.get("hitbox_range_multiplier", 1.0))
+	var fx: Dictionary = effective_meta.get("run_augment", {})
+	if fx.has("quake_distance"):
+		reach *= 2.65 * float(fx["quake_distance"]) + 0.88 * float(fx.get("quake_final_size", 1.0))
+	return reach + float(effective_meta.get("dash_distance", 0.0)) if effective_meta.has("run_augment") else reach
+
+
+func _get_skill_slot_for_id(skill_id: String) -> String:
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		if GameData.get_equipped_skill(slot) == skill_id:
+			return slot
+	return ""
+
+
+func _pick_augment_target(ability_id: String, meta: Dictionary, situation: Dictionary) -> Node3D:
+	var reach := _get_skill_effect_range(meta, ability_id)
+	var effective := _apply_skill_evolution(meta, ability_id)
+	if effective.get("reina_branching", false):
+		var fx: Dictionary = effective["run_augment"]
+		if fx.has("blades"):
+			return _pick_reina_blade_target(reach, fx)
+		if fx.has("combo_blast") or fx.has("leaps"):
+			var center := get_augment_dense_target(player.global_position, reach, 3.8)
+			if is_instance_valid(center):
+				return center
+		if not (fx.has("armor") or fx.has("rapid") or fx.has("repeat")):
+			return _nearest_enemy(reach)
+		return _select_auto_target(situation, reach)
+	var branch := str(GameData.augment_run.get_state(ability_id).get("branch", ""))
+	if branch == "area":
+		var area_target := get_augment_dense_target(player.global_position, reach, maxf(1.2, reach * 0.43))
+		if is_instance_valid(area_target):
+			return area_target
+	if branch == "utility":
+		var target := _nearest_enemy(reach)
+		var dash := float(effective.get("dash_distance", 0.0))
+		# The target itself is expected to occupy the dash path. Calling
+		# CharacterBody3D.test_move() here treats that enemy collision as an
+		# obstacle and returns null, which silently blocks automatic Q utility
+		# casts. Obstacle handling remains in the dash movement code, while the
+		# auto planner keeps the valid enemy target.
+		if is_instance_valid(target) and dash > 0.0:
+			return target
+		return target
+	return _select_auto_target(situation, reach)
+
+
+func _pick_reina_blade_target(reach: float, fx: Dictionary) -> Node3D:
+	var origin := player.global_position
+	var combat_targets := _augment_combat._near(origin, reach)
+	var winner: BaseMonster
+	var best := -INF
+	var probes := mini(combat_targets.size(), 24)
+	for index in probes:
+		var target := combat_targets[floori(float(index * combat_targets.size()) / float(probes))]
+		var heading := (target.global_position - origin).slide(Vector3.UP).normalized()
+		var score := -origin.distance_to(target.global_position) * 0.025
+		for enemy in combat_targets:
+			var offset := (enemy.global_position - origin).slide(Vector3.UP)
+			var forward := offset.dot(heading)
+			if forward <= 0.0:
+				continue
+			var in_cone := offset.normalized().dot(heading) >= cos(float(fx.get("fan_angle", 0.0)) + 0.08)
+			if (fx.has("fan_angle") and in_cone) or (not fx.has("fan_angle") and offset.slide(heading).length() <= 0.85):
+				score += 1.0 + (1.0 if _is_enemy_boss(enemy) else 0.0)
+		if score > best:
+			best = score
+			winner = target
+	return winner
+
+
+func get_augment_dense_target(origin: Vector3, reach: float, cluster_radius: float) -> Node3D:
+	var best: Node3D
+	var best_score := -INF
+	var candidates: Array[Node3D] = []
+	var neighbors: Array[Node3D] = []
+	for enemy in _enemy_snapshot:
+		if _is_enemy_dead(enemy):
+			continue
+		var point := enemy.global_position
+		if absf(point.y - origin.y) > 2.5:
+			continue
+		if origin.distance_squared_to(point) <= pow(reach + cluster_radius, 2):
+			neighbors.append(enemy)
+		if origin.distance_squared_to(point) <= reach * reach:
+			candidates.append(enemy)
+	candidates.sort_custom(func(a: Node3D, b: Node3D): return origin.distance_squared_to(a.global_position) < origin.distance_squared_to(b.global_position))
+	var radius_squared := cluster_radius * cluster_radius
+	for index in range(mini(16, candidates.size())):
+		var enemy := candidates[index]
+		var point := enemy.global_position
+		var score := -origin.distance_to(point) * 0.1
+		for neighbor in neighbors:
+			if neighbor.global_position.distance_squared_to(point) <= radius_squared:
+				score += 1.0
+		if score > best_score:
+			best_score = score
+			best = enemy
+	return best
 
 
 func _clear_skill_queue() -> void:
@@ -1385,6 +1723,8 @@ func _debug_log(message: String) -> void:
 func _on_game_state_changed(new_state) -> void:
 	if new_state != GameManager.GameState.PLAYING:
 		_clear_skill_queue()
+	if new_state in [GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY] and is_instance_valid(_augment_combat):
+		_augment_combat.clear()
 
 
 func _on_location_changed(_new_location) -> void:
@@ -1400,7 +1740,7 @@ func _process_queued_skill() -> bool:
 		_debug_log("QUEUE_CANCELLED: R (CONDITIONS_LOST)")
 		_clear_skill_queue()
 		return false
-	if player.is_skill_animation_busy():
+	if player.is_skill_animation_busy() or _augment_combat.reina.q_followup_pending:
 		return false
 	var key := _queued_skill_key
 	var was_auto := _queued_skill_is_auto

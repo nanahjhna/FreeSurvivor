@@ -41,6 +41,9 @@ var hit_flash_cooldown: float = 0.0
 var hit_burst_cooldown: float = 0.0
 var knockback_velocity := Vector3.ZERO
 var knockback_remaining := 0.0
+var _knockback_during_stun := false
+var augment_debuffs: Dictionary = {}
+var augment_launch_speed := 0.0
 var _model_animator: AnimationPlayer
 var _animator_process_mode: Node.ProcessMode
 var _visual_visibility: VisibleOnScreenNotifier3D
@@ -58,6 +61,15 @@ func _ready():
 func _physics_process(delta: float):
 	if is_dead:
 		return
+	for kind in augment_debuffs.keys():
+		var sources: Dictionary = augment_debuffs[kind]
+		for source in sources.keys():
+			var status: Dictionary = sources[source]
+			status["time"] -= delta
+			if status["time"] <= 0.0:
+				sources.erase(source)
+		if sources.is_empty():
+			augment_debuffs.erase(kind)
 	damage_popup_cooldown = maxf(0.0, damage_popup_cooldown - delta)
 	hit_flash_cooldown = maxf(0.0, hit_flash_cooldown - delta)
 	hit_burst_cooldown = maxf(0.0, hit_burst_cooldown - delta)
@@ -67,12 +79,45 @@ func _physics_process(delta: float):
 			return
 	
 	if not can_attack:
-		attack_cooldown_timer -= delta
+		attack_cooldown_timer -= delta * (1.0 - get_augment_debuff("attack_slow"))
 		if attack_cooldown_timer <= 0.0:
 			can_attack = true
 	
 	_find_target()
+	if get_augment_debuff("stun") > 0.0:
+		if _knockback_during_stun and knockback_remaining > 0.0:
+			knockback_remaining = maxf(0.0, knockback_remaining - delta)
+			velocity.x = knockback_velocity.x
+			velocity.z = knockback_velocity.z
+		else:
+			velocity.x = 0.0
+			velocity.z = 0.0
+		_move_with_gravity(delta)
+		return
 	_update_movement(delta)
+
+
+func grant_augment_debuff(kind: String, source: String, amount: float, duration: float) -> void:
+	if amount <= 0.0 or duration <= 0.0:
+		return
+	var statuses: Dictionary = augment_debuffs.get_or_add(kind, {})
+	statuses[source] = {"amount": amount, "time": duration}
+
+
+func get_augment_debuff(kind: String) -> float:
+	var value := 0.0
+	for status in augment_debuffs.get(kind, {}).values():
+		if kind in ["armor", "vulnerable"]:
+			value += float(status["amount"])
+		else:
+			value = maxf(value, float(status["amount"]))
+	return minf(value, 0.5) if kind in ["armor", "vulnerable"] else value
+
+
+func augment_armor() -> float:
+	# Normalize against the old damage so a target without an augment debuff
+	# takes the same amount. Monsters without armor data use a reference of 20.
+	return 20.0 * (1.0 - get_augment_debuff("armor"))
 
 func apply_card_status(status: String, damage: float):
 	var effect: Dictionary = card_statuses.get(status, {"until_tick": 1.0})
@@ -137,12 +182,19 @@ func _update_movement(delta: float):
 	_move_with_gravity(delta)
 
 func _move_with_gravity(delta: float) -> void:
-	if is_on_floor():
+	if augment_launch_speed > 0.0:
+		velocity.y = augment_launch_speed
+		augment_launch_speed = 0.0
+	elif is_on_floor():
 		velocity.y = 0.0
 		if velocity.is_zero_approx() and get_platform_velocity().is_zero_approx():
 			return
 	else:
 		velocity.y -= 19.6 * delta
+	if knockback_remaining <= 0.0 and augment_debuffs.has("slow"):
+		var slow_factor := 1.0 - get_augment_debuff("slow")
+		velocity.x *= slow_factor
+		velocity.z *= slow_factor
 	move_and_slide()
 
 func _track_model_visibility(animator: AnimationPlayer) -> void:
@@ -166,7 +218,7 @@ func _resume_model_animation() -> void:
 	if is_instance_valid(_model_animator) and _model_animator.process_mode != _animator_process_mode:
 		_model_animator.process_mode = _animator_process_mode
 
-func apply_knockback(direction: Vector3, distance: float, duration: float) -> void:
+func apply_knockback(direction: Vector3, distance: float, duration: float, during_stun := false) -> void:
 	if is_dead or distance <= 0.0 or duration <= 0.0:
 		return
 	var flat := direction
@@ -175,6 +227,7 @@ func apply_knockback(direction: Vector3, distance: float, duration: float) -> vo
 		return
 	knockback_velocity = flat.normalized() * (distance / duration)
 	knockback_remaining = duration
+	_knockback_during_stun = during_stun
 
 func perform_attack():
 	can_attack = false
@@ -194,6 +247,9 @@ func perform_attack():
 func take_damage(amount: float, is_crit: bool = false, source: String = "other"):
 	if is_dead:
 		return
+	if augment_debuffs.has("armor"):
+		amount *= 120.0 / (100.0 + augment_armor())
+	amount *= 1.0 + get_augment_debuff("vulnerable")
 
 	if GameManager.current_location == GameManager.Location.BATTLE and amount > 0.0:
 		var totals := GameData.battle_damage_by_source

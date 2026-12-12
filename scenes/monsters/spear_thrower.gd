@@ -115,7 +115,7 @@ func perform_attack() -> void:
 
 func _release_throw() -> void:
 	_throw_pending = false
-	if is_dead or target == null or not is_instance_valid(target):
+	if is_dead or get_augment_debuff("stun") > 0.0 or target == null or not is_instance_valid(target):
 		return
 	var scene := get_tree().current_scene
 	if scene == null:

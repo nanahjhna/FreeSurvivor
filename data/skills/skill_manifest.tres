@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillManifest" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/skill_manifest.gd" id="0_manifest"]
+[ext_resource type="Resource" path="res://data/skills/animation_great_sword_kick_attack.tres" id="1_kick"]
+[ext_resource type="Resource" path="res://data/skills/animation_two_hand_sword_combo.tres" id="2_combo"]
+[ext_resource type="Resource" path="res://data/skills/animation_sword_dash_rm.tres" id="3_dash"]
+[ext_resource type="Resource" path="res://data/skills/animation_great_sword_jump_attack.tres" id="4_jump"]
+[ext_resource type="Resource" path="res://data/skills/animation_great_sword_slide_attack.tres" id="5_slide"]
+[ext_resource type="Resource" path="res://data/skills/animation_sword_and_shield_casting.tres" id="6_cast"]
+
+[resource]
+script = ExtResource("0_manifest")
+skills = Array[SkillData]([ExtResource("1_kick"), ExtResource("2_combo"), ExtResource("3_dash"), ExtResource("4_jump"), ExtResource("5_slide"), ExtResource("6_cast")])

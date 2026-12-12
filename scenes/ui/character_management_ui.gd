@@ -208,12 +208,12 @@ func _build_growth_actions(parent: Control, standalone: bool) -> void:
 	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(actions)
 	if standalone:
-		chrome_ad_button = MobileChrome.screen_secondary_button("광고 +1 레벨", Vector2(0, 52))
-		chrome_gold_button = MobileChrome.screen_primary_button("골드 +1 레벨", Vector2(0, 52))
+		chrome_ad_button = MobileChrome.screen_secondary_button("광고 EXP", Vector2(0, 52))
+		chrome_gold_button = MobileChrome.screen_primary_button("골드 EXP", Vector2(0, 52))
 	else:
-		experience_ad_button = UiStyle.make_button("광고 +1 레벨", Vector2(0, 54), true)
+		experience_ad_button = UiStyle.make_button("광고 EXP", Vector2(0, 54), true)
 		experience_ad_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
-		experience_gold_button = UiStyle.make_button("골드 +1 레벨", Vector2(0, 54))
+		experience_gold_button = UiStyle.make_button("골드 EXP", Vector2(0, 54))
 		experience_gold_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	var ad_button: Button = chrome_ad_button if standalone else experience_ad_button
 	var gold_button: Button = chrome_gold_button if standalone else experience_gold_button
@@ -223,7 +223,7 @@ func _build_growth_actions(parent: Control, standalone: bool) -> void:
 	gold_button.pressed.connect(_on_purchase_experience)
 	actions.add_child(ad_button)
 	actions.add_child(gold_button)
-	var hint := UiStyle.make_label("한 번에 영웅 레벨 +1 · 광고/골드 중 선택", 11, UiStyle.MUTED)
+	var hint := UiStyle.make_label("현재 레벨의 전체 필요 EXP를 지급 · 광고/골드 중 선택", 11, UiStyle.MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(hint)
@@ -418,15 +418,17 @@ func _refresh_ui() -> void:
 	growth_footer.visible = growth_enabled
 	var ad_info := GameData.get_character_experience_ad_info()
 	var ad_remaining := int(ad_info.get("ads_remaining", 0))
+	var xp_reward := GameData.get_character_experience_upgrade_xp(selected_char_id)
 	var gold_cost := GameData.get_character_experience_purchase_cost(selected_char_id)
 	experience_ad_button.visible = growth_enabled
 	experience_ad_button.disabled = growth_animation_running or _awaiting_experience_ad or not growth_enabled or ad_remaining <= 0 or RewardedAdService.is_busy()
 	if _awaiting_experience_ad:
 		experience_ad_button.text = "광고 재생 중..." if RewardedAdService.get_state() == "showing" else "광고 준비 중..."
 	elif not RewardedAdService.is_rewarded_ad_ready("character_experience"):
-		experience_ad_button.text = "광고 준비 중..."
+		experience_ad_button.text = "광고 준비 중 · +%s EXP" % String.num_int64(xp_reward)
 	else:
-		experience_ad_button.text = "광고 +1 레벨 · %d/%d" % [
+		experience_ad_button.text = "광고 +%s EXP · %d/%d" % [
+		String.num_int64(xp_reward),
 			int(ad_info.get("ads_used", 0)),
 			int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
 		] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
@@ -434,19 +436,19 @@ func _refresh_ui() -> void:
 		experience_ad_button,
 		growth_enabled and not experience_ad_button.disabled,
 		"!",
-		"광고를 보면 영웅 레벨이 1 오릅니다."
+		"현재 레벨의 전체 필요 EXP %s를 지급합니다." % String.num_int64(xp_reward)
 	)
 	if experience_gold_button != null:
 		experience_gold_button.visible = growth_enabled
 		experience_gold_button.disabled = growth_animation_running or _awaiting_experience_ad or not growth_enabled or gold_cost <= 0 or GameData.player_gold < gold_cost
-		experience_gold_button.text = "골드 +1 레벨 · %sG" % String.num_int64(gold_cost)
+		experience_gold_button.text = "골드 +%s EXP · %sG" % [String.num_int64(xp_reward), String.num_int64(gold_cost)]
 		UiStyle.set_attention(
 			experience_gold_button,
 			growth_enabled and not experience_gold_button.disabled,
 			"!",
-			"골드를 사용해 영웅 레벨을 1 올립니다."
+			"골드로 현재 레벨의 전체 필요 EXP %s를 지급합니다." % String.num_int64(xp_reward)
 		)
-	_set_growth_action_hint(growth_action_hint, ad_info, gold_cost)
+	_set_growth_action_hint(growth_action_hint, ad_info, gold_cost, xp_reward)
 	_refresh_growth_detail_sections(stats, _projected_stats_for_ad(selected_char_id, stats))
 
 
@@ -459,7 +461,8 @@ func _refresh_chrome_ui() -> void:
 	var xp_to_next := GameData.get_character_xp_to_next(selected_char_id)
 	var ad_info := GameData.get_character_experience_ad_info()
 	var ad_remaining := int(ad_info.get("ads_remaining", 0))
-	var xp_gain := GameData.get_character_experience_ad_xp(selected_char_id) if ad_remaining > 0 else 0
+	var xp_reward := GameData.get_character_experience_upgrade_xp(selected_char_id)
+	var xp_gain := xp_reward if ad_remaining > 0 else 0
 	var gold_cost := GameData.get_character_experience_purchase_cost(selected_char_id)
 	chrome_level_label.text = "성장 Lv.%d" % total_level
 	chrome_exp_label.text = "%d / %d EXP" % [current_xp, xp_to_next]
@@ -469,9 +472,10 @@ func _refresh_chrome_ui() -> void:
 	if _awaiting_experience_ad:
 		chrome_ad_button.text = "광고 재생 중..." if RewardedAdService.get_state() == "showing" else "광고 준비 중..."
 	elif not RewardedAdService.is_rewarded_ad_ready("character_experience"):
-		chrome_ad_button.text = "광고 준비 중..."
+		chrome_ad_button.text = "광고 준비 중 · +%s EXP" % String.num_int64(xp_reward)
 	else:
-		chrome_ad_button.text = "광고 +1 레벨 · %d/%d" % [
+		chrome_ad_button.text = "광고 +%s EXP · %d/%d" % [
+			String.num_int64(xp_reward),
 			int(ad_info.get("ads_used", 0)),
 			int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT))
 		] if ad_remaining > 0 else "오늘 광고 강화 한도 소진"
@@ -480,18 +484,18 @@ func _refresh_chrome_ui() -> void:
 		chrome_ad_button,
 		not chrome_ad_button.disabled,
 		"!",
-		"광고를 보면 영웅 레벨이 1 오릅니다."
+		"현재 레벨의 전체 필요 EXP %s를 지급합니다." % String.num_int64(xp_reward)
 	)
 	if chrome_gold_button != null:
 		chrome_gold_button.disabled = growth_animation_running or _awaiting_experience_ad or gold_cost <= 0 or GameData.player_gold < gold_cost
-		chrome_gold_button.text = "골드 +1 레벨 · %sG" % String.num_int64(gold_cost)
+		chrome_gold_button.text = "골드 +%s EXP · %sG" % [String.num_int64(xp_reward), String.num_int64(gold_cost)]
 		UiStyle.set_attention(
 			chrome_gold_button,
 			not chrome_gold_button.disabled,
 			"!",
-			"골드를 사용해 영웅 레벨을 1 올립니다."
+			"골드로 현재 레벨의 전체 필요 EXP %s를 지급합니다." % String.num_int64(xp_reward)
 		)
-	_set_growth_action_hint(chrome_action_hint, ad_info, gold_cost)
+	_set_growth_action_hint(chrome_action_hint, ad_info, gold_cost, xp_reward)
 
 	var current_stats := GameData.get_character_stat_manager(selected_char_id)
 	var projected := GameData.get_character_stat_manager(selected_char_id)
@@ -525,10 +529,11 @@ func _refresh_chrome_ui() -> void:
 	_refresh_growth_detail_sections(current_stats, projected)
 
 
-func _set_growth_action_hint(hint: Label, ad_info: Dictionary, gold_cost: int) -> void:
+func _set_growth_action_hint(hint: Label, ad_info: Dictionary, gold_cost: int, xp_reward: int) -> void:
 	if hint == null:
 		return
-	hint.text = "광고 %d/%d회 사용 · 골드 비용 %sG" % [
+	hint.text = "현재 레벨 필요 EXP %s 지급 · 광고 %d/%d회 사용 · 골드 비용 %sG" % [
+		String.num_int64(xp_reward),
 		int(ad_info.get("ads_used", 0)),
 		int(ad_info.get("ads_limit", GameData.CHARACTER_EXPERIENCE_AD_DAILY_LIMIT)),
 		String.num_int64(gold_cost)
@@ -772,17 +777,13 @@ func _on_purchase_experience() -> void:
 	var before_level := GameData.get_character_total_level(class_id)
 	var before_xp := GameData.get_character_current_xp(class_id)
 	var before_need := GameData.get_character_xp_to_next(class_id)
+	var xp_reward := GameData.get_character_experience_upgrade_xp(class_id)
 	if not GameData.purchase_character_experience(class_id):
 		UiFeedback.show_error("골드 구매에 실패했습니다.")
 		_refresh_ui()
 		return
-	var segments: Array[Dictionary] = [{
-		"level": before_level,
-		"from": before_xp,
-		"to": before_need,
-		"need": before_need
-	}]
-	_set_growth_feedback("골드로 영웅 레벨 +1")
+	var segments := _growth_segments_for_award(before_level, before_xp, before_need, xp_reward)
+	_set_growth_feedback("골드로 영웅 EXP +%s 지급" % String.num_int64(xp_reward))
 	growth_animation_running = true
 	_animate_growth_segments(segments)
 
@@ -817,7 +818,7 @@ func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
 	_experience_ad_char_id = ""
 	var result: Dictionary = GameData.last_character_ad_result.duplicate(true)
 	var levels_gained := maxi(1, int(result.get("level_ups", 0)))
-	UiFeedback.show_reward("광고 보상 획득!", ["영웅 레벨 +%d" % levels_gained])
+	UiFeedback.show_reward("광고 보상 획득!", ["영웅 EXP +%s · 레벨 +%d" % [String.num_int64(int(result.get("xp_earned", 0))), levels_gained]])
 	growth_animation_running = true
 	_animate_growth_segments(_growth_segments_from_result(result))
 
@@ -841,11 +842,20 @@ func _on_rewarded_ad_failed(message: String) -> void:
 
 
 func _growth_segments_from_result(result: Dictionary) -> Array[Dictionary]:
+	return _growth_segments_for_award(
+		maxi(1, int(result.get("level_before", 1))),
+		maxi(0, int(result.get("xp_before", 0))),
+		maxi(1, int(result.get("xp_to_next_before", 1))),
+		maxi(0, int(result.get("xp_earned", 0)))
+	)
+
+
+func _growth_segments_for_award(level: int, xp: int, need: int, amount: int) -> Array[Dictionary]:
 	var segments: Array[Dictionary] = []
-	var remaining := maxi(0, int(result.get("xp_earned", 0)))
-	var segment_level := maxi(1, int(result.get("level_before", 1)))
-	var segment_xp := maxi(0, int(result.get("xp_before", 0)))
-	var segment_need := maxi(1, int(result.get("xp_to_next_before", 1)))
+	var remaining := maxi(0, amount)
+	var segment_level := maxi(1, level)
+	var segment_xp := maxi(0, xp)
+	var segment_need := maxi(1, need)
 	while remaining > 0:
 		var applied: int = mini(remaining, maxi(1, segment_need - segment_xp))
 		segments.append({"level": segment_level, "from": segment_xp, "to": segment_xp + applied, "need": segment_need})

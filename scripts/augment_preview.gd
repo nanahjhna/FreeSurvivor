@@ -1,6 +1,11 @@
 extends RefCounted
 
 static func recommendation(upgrade: Dictionary, hp_ratio: float) -> Dictionary:
+	if str(upgrade.get("type", "")) == "skill_augment":
+		var skill_name := str(upgrade.get("skill_name", upgrade.get("name", "스킬")))
+		if str(upgrade.get("effect_kind", "")) == "branch":
+			return {"score": 3.2, "reason": "%s 공격 방식·이펙트 변화" % skill_name}
+		return {"score": 1.35, "reason": "%s에 직접 적용" % skill_name}
 	var stat := str(upgrade.get("stat", ""))
 	var value := float(upgrade.get("value", 0.0))
 	if stat == "skill_evolution":
@@ -49,6 +54,11 @@ static func recommendation(upgrade: Dictionary, hp_ratio: float) -> Dictionary:
 
 ## Display estimates from the active character and the proposed card.
 static func describe(upgrade: Dictionary) -> String:
+	if str(upgrade.get("type", "")) == "skill_augment":
+		var skill_name := str(upgrade.get("skill_name", upgrade.get("name", "스킬")))
+		if str(upgrade.get("effect_kind", "")) == "branch":
+			return "%s\n%s\n실제 타격 방식과 이펙트가 바뀝니다." % [skill_name, str(upgrade.get("branch_behavior", upgrade.get("description", "")))]
+		return str(upgrade.get("description", "%s 전용 강화" % skill_name))
 	var stat := str(upgrade.get("stat", ""))
 	var value := float(upgrade.get("value", 0.0))
 	if stat == "skill_evolution":

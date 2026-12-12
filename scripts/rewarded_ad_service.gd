@@ -15,6 +15,9 @@ const REWARDED_AD_UNIT_IDS := {
 	# Skill-slot recovery uses the same placement but has a larger in-game
 	# reward, handled by GameData's dedicated reward type.
 	"skill_slot_diamonds": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
+	# Character unlocks use the same diamond placement and a larger reward so
+	# the player can continue to the purchase confirmation after the ad.
+	"character_unlock_diamonds": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
 	"play_coin": ANDROID_PLAY_COIN_REWARDED_UNIT_ID,
 	# Reuse the existing rewarded placement until a dedicated permanent-growth
 	# placement is configured in the AdMob console.

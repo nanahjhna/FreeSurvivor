@@ -315,6 +315,8 @@ func _on_growth_overlay_closed(overlay: CanvasLayer) -> void:
 
 
 func _set_playing_location(location: Location) -> void:
+	if current_location == Location.BATTLE and location != Location.BATTLE:
+		GameData.reset_augment_run()
 	current_location = location
 	current_state = GameState.PLAYING
 	_apply_battle_screen_mode()
@@ -359,6 +361,7 @@ func _prepare_battle(stage_id: String) -> void:
 	GameData.current_selected_stage_id = normalized_stage_id
 	var stage_info: Dictionary = GameData.stages.get(normalized_stage_id, GameData.stages["stage_1"])
 	GameData.begin_survival_run()
+	GameData.start_augment_run()
 	level_card_picks = 0
 	dungeon_gold = 0
 	run_settled = false
@@ -432,16 +435,18 @@ func game_over():
 	get_tree().paused = true
 	_apply_battle_screen_mode()
 	settle_dungeon(false)
+	GameData.reset_augment_run()
 	state_changed.emit(current_state)
 
-func victory():
+func victory(collected_gold: int = -1):
 	if current_state == GameState.GAME_OVER or current_state == GameState.VICTORY:
 		return
 	current_state = GameState.VICTORY
 	get_tree().paused = true
 	_apply_battle_screen_mode()
 	# Calculate and record result
-	GameData.record_battle_result(true, battle_time, kill_count)
+	GameData.record_battle_result(true, battle_time, kill_count, collected_gold)
+	GameData.reset_augment_run()
 	state_changed.emit(current_state)
 
 func add_dungeon_gold(amount: int):
@@ -464,6 +469,9 @@ func register_boss_defeat():
 	if _is_battle_player_dead():
 		return
 	boss_defeated_count += 1
+	if GameData.has_augment_pack():
+		victory(dungeon_gold)
+		return
 	var stage_id := GameData.normalize_stage_id(GameData.current_selected_stage_id)
 	if GameData.stages.has(stage_id) and not (not not (GameData.stages[stage_id].get("cleared", false))):
 		# A stage is cleared by defeating its first boss. The run can still
@@ -533,27 +541,18 @@ func confirm_return_to_town():
 	get_tree().paused = true
 	_apply_battle_screen_mode()
 	settle_dungeon(true)
+	GameData.reset_augment_run()
 	state_changed.emit(current_state)
 
 func _is_battle_player_dead() -> bool:
 	var player := get_tree().get_first_node_in_group("player") as PlayerCharacter
 	return player != null and player.is_dead
 
-func is_intro_retry_free() -> bool:
-	return (
-		current_location == Location.BATTLE and current_state == GameState.GAME_OVER
-		and GameData.current_selected_stage_id == "stage_1" and battle_time < 60.0
-	)
-
-
 func restart():
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
 	if SceneTransition.is_transitioning or not _pending_battle_entry_id.is_empty():
-		return
-	if is_intro_retry_free():
-		SceneTransition.change_scene(scene.scene_file_path, _prepare_battle.bind("stage_1"))
 		return
 	if not GameData.can_enter_dungeon():
 		UiFeedback.show_error("플레이 코인이 부족합니다. 코인 회복을 기다리거나 광고로 충전해 주세요.")

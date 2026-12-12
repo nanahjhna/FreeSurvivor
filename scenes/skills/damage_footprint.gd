@@ -21,6 +21,7 @@ func configure(style: String, color: Color, stacks := 0) -> void:
 	mesh = _plane
 	_material = ShaderMaterial.new()
 	_material.shader = FOOTPRINT_SHADER
+	_material.set_shader_parameter("flow_map", preload("res://scenes/skills/skill_flow.png"))
 	_material.set_shader_parameter("tint", color)
 	_material.set_shader_parameter("stacks", stacks)
 	_material.set_shader_parameter("motif", int(MOTIFS.get(style, 0)))

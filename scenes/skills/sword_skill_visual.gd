@@ -3,6 +3,7 @@ extends Node3D
 ## Mesh ribbons are cached. Only material uniforms and transforms animate per cast.
 
 const RIBBON_SHADER := preload("res://scenes/skills/sword_ribbon.gdshader")
+const FLOW_MAP := preload("res://scenes/skills/skill_flow.png")
 const SPARK_SHADER := preload("res://scenes/skills/sword_spark.gdshader")
 const MARTIAL_GLOW_SHADER := preload("res://scenes/skills/martial_glow.gdshader")
 const COLORS := {
@@ -23,7 +24,7 @@ var _materials: Array[ShaderMaterial] = []
 var _stretch := 0.0
 
 
-static func wave(host: Node3D, style: String, step: int, dimensions: Vector3, duration: float) -> void:
+static func wave(host: Node3D, style: String, step: int, dimensions: Vector3, duration: float, clear_edge := false) -> void:
 	var effect := _mount(host, Vector3.ZERO, duration)
 	var final_strike := style == "sword_combo" and step == 2
 	var volume_boost := 1.28 if final_strike else 1.14
@@ -34,7 +35,10 @@ static func wave(host: Node3D, style: String, step: int, dimensions: Vector3, du
 	var key := "%s_%d" % [style, step]
 	if not _ribbon_meshes.has(key):
 		_ribbon_meshes[key] = _wave_mesh(style, step)
-	effect._renderer(_ribbon_meshes[key], color)
+	var ribbon := effect._renderer(_ribbon_meshes[key], color)
+	if clear_edge:
+		ribbon.material_override.set_shader_parameter("clear_edge", 1.0)
+		ribbon.material_override.render_priority = 4
 	effect._particles(34 if final_strike else 17, color, Vector3.FORWARD + Vector3.UP * 0.35, 7.2 if final_strike else 6.1, 2.8, 0.36 if final_strike else 0.31, 0.050 if final_strike else 0.040)
 	if final_strike and not OS.has_feature("android"):
 		effect._particles(18, color.lightened(0.35), Vector3(0.0, 0.55, -0.35), 8.4, 2.0, 0.42, 0.042)
@@ -107,6 +111,68 @@ static func colored_ring(host: Node3D, world_point: Vector3, color: Color) -> vo
 	effect.create_tween().tween_property(ring, "scale", Vector3(2.25, 1.0, 2.25), 0.30).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
+static func augment_ring(host: Node3D, point: Vector3, radius: float, color: Color, duration: float, destination := Vector3.INF) -> void:
+	var effect := _mount(host, host.to_local(point + Vector3.UP * 0.06), duration)
+	if not _ribbon_meshes.has("ring"):
+		_ribbon_meshes["ring"] = _ring_mesh()
+	var ring := effect._renderer(_ribbon_meshes["ring"], color)
+	ring.scale = Vector3(radius * 0.42, 1.0, radius * 0.42)
+	var tween := effect.create_tween().set_parallel()
+	tween.tween_property(ring, "scale", Vector3(radius, 1.0, radius), minf(duration * 0.7, 0.34))
+	if destination.is_finite():
+		tween.tween_property(effect, "global_position", destination + Vector3.UP * 0.06, duration)
+
+
+static func augment_blade(host: Node3D, origin: Vector3, destination: Vector3, width: float, color: Color, duration: float) -> void:
+	var direction := (destination - origin).slide(Vector3.UP)
+	if direction.is_zero_approx():
+		return
+	var effect := _mount(host, host.to_local(origin + Vector3.UP * 0.12), duration)
+	effect.rotation.y = atan2(-direction.x, -direction.z)
+	var blade := effect._renderer(augment_blade_mesh(), color)
+	blade.scale = Vector3(width, 0.7, direction.length())
+
+
+static func augment_blade_mesh() -> Mesh:
+	if not _ribbon_meshes.has("sword_cut_0"):
+		_ribbon_meshes["sword_cut_0"] = _wave_mesh("sword_cut", 0)
+	return _ribbon_meshes["sword_cut_0"]
+
+
+static func augment_crescent_mesh() -> Mesh:
+	if not _ribbon_meshes.has("reina_crescent"):
+		var mesh := SurfaceTool.new()
+		mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for layer in range(3):
+			var points := PackedVector3Array()
+			var edges := PackedVector3Array()
+			for index in range(SEGMENTS + 1):
+				var t := float(index) / SEGMENTS
+				var taper := pow(maxf(0.0, sin(PI * t)), 0.72)
+				var span := (t * 2.0 - 1.0) * (1.0 - layer * 0.12)
+				points.append(Vector3(span, 0.10 + 0.32 * taper + layer * 0.13,
+					-taper * 0.80 + layer * 0.31))
+				edges.append(Vector3(0.0, -0.28, 1.0) * maxf(0.002, taper * (0.32 - layer * 0.08)))
+			_ribbon(mesh, points, edges, 1.0 - layer * 0.22)
+		_ribbon_meshes["reina_crescent"] = mesh.commit()
+	return _ribbon_meshes["reina_crescent"]
+
+
+static func augment_vortex(host: Node3D, origin: Vector3, destination: Vector3, radius: float, color: Color, duration: float) -> void:
+	var effect := _mount(host, host.to_local(origin + Vector3.UP * 0.12), duration)
+	if not _ribbon_meshes.has("sword_sweep_0"):
+		_ribbon_meshes["sword_sweep_0"] = _wave_mesh("sword_sweep", 0)
+	for level in range(3):
+		var ribbon := effect._renderer(_ribbon_meshes["sword_sweep_0"], color.lightened(0.15 * level))
+		var width := radius * (0.55 + 0.25 * level)
+		ribbon.scale = Vector3(width, 0.38, width)
+		ribbon.position.y = 0.32 * level
+		ribbon.rotation.y = level * 1.9
+	var tween := effect.create_tween().set_parallel()
+	tween.tween_property(effect, "rotation:y", TAU * 1.8, duration)
+	tween.tween_property(effect, "global_position", destination + Vector3.UP * 0.12, duration)
+
+
 static func _mount(host: Node3D, offset: Vector3, duration: float) -> SwordSkillVisual:
 	var effect := SwordSkillVisual.new()
 	effect.name = "SwordSkillVisual"
@@ -122,6 +188,7 @@ func _renderer(mesh: Mesh, color: Color) -> MeshInstance3D:
 	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material := ShaderMaterial.new()
 	material.shader = RIBBON_SHADER
+	material.set_shader_parameter("flow_map", FLOW_MAP)
 	material.set_shader_parameter("edge_color", color)
 	material.set_shader_parameter("core_color", color.lightened(0.86))
 	mesh_instance.material_override = material

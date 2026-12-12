@@ -62,6 +62,16 @@ func strike(caster: Node3D, direction: Vector3, definition: Dictionary, chain: D
 				if alternate:
 					radius *= 1.28
 				color = Color("#e7c0ff") if beat == 1 else Color("#ffd68b")
+	var route_uses_actual_distance := branch in ["trailcut", "piercedash"]
+	var slot_scale := slot_hitbox_scale(definition)
+	var width_scale := slot_width_scale(definition)
+	if not route_uses_actual_distance:
+		reach *= HITBOX_VISUAL_SCALE * slot_scale
+		width *= HITBOX_WIDTH_SCALE * width_scale
+		radius *= HITBOX_VISUAL_SCALE * slot_scale
+		inner *= HITBOX_VISUAL_SCALE * slot_scale
+	else:
+		width *= HITBOX_WIDTH_SCALE * width_scale
 	_show_hit(origin, direction, reach, width, radius, inner, color, stage)
 	_motion_hit_color = color
 	_motion_hit_flashes = 6

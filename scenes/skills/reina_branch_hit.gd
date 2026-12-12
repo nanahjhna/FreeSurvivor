@@ -66,6 +66,11 @@ func strike(caster: Node3D, direction: Vector3, definition: Dictionary, chain: D
 		"clearway":
 			width = 2.2 if stage == 2 else 1.45
 			color = Color("#ffe17b")
+	var slot_scale := slot_hitbox_scale(definition)
+	var width_scale := slot_width_scale(definition)
+	reach *= HITBOX_VISUAL_SCALE * slot_scale
+	width *= HITBOX_WIDTH_SCALE * width_scale
+	radius *= HITBOX_VISUAL_SCALE * slot_scale
 	var single_target := branch in ["chase", "ambush", "focus"] or (branch == "levelpunch" and not final_punch)
 	if (single_target or branch == "levelkick") and beat > 0:
 		var locked := chain.get("locked") as WeakRef

@@ -26,6 +26,7 @@ var _camera_distance_slider: HSlider
 var _camera_angle_value: Label
 var _camera_direction_value: Label
 var _camera_distance_value: Label
+var _camera_reset_button: Button
 var _camera_settings_changed := false
 var _updating_camera_controls := false
 var _hud_layout_button: Button
@@ -379,7 +380,16 @@ func _build_camera_section():
 	_camera_box = VBoxContainer.new()
 	_camera_box.add_theme_constant_override("separation", 8)
 	content_box.add_child(_camera_box)
-	_camera_box.add_child(UiStyle.make_label("🎥 카메라 시점", 16, UiStyle.IVORY))
+	var camera_header := HBoxContainer.new()
+	camera_header.add_theme_constant_override("separation", 8)
+	_camera_box.add_child(camera_header)
+	var camera_title := UiStyle.make_label("🎥 카메라 시점", 16, UiStyle.IVORY)
+	camera_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	camera_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	camera_header.add_child(camera_title)
+	_camera_reset_button = UiStyle.make_button("초기화", Vector2(78, 34))
+	_camera_reset_button.pressed.connect(_on_camera_reset_pressed)
+	camera_header.add_child(_camera_reset_button)
 	var mode_row := HBoxContainer.new()
 	_camera_box.add_child(mode_row)
 	mode_row.add_child(UiStyle.make_label("시점 방식", 14))
@@ -446,6 +456,12 @@ func _on_camera_slider_changed(_value: float):
 		return
 	_update_camera_value_labels()
 	_apply_camera_settings()
+
+func _on_camera_reset_pressed() -> void:
+	GameData.reset_camera_view_settings()
+	_sync_camera_controls()
+	_apply_camera_settings()
+	UiFeedback.show_success("카메라 시점을 기본값으로 되돌렸습니다.")
 
 func _sync_camera_controls():
 	var shoulder_view := GameData.camera_view_mode == "shoulder"
@@ -631,7 +647,7 @@ func _on_master_slider_value_changed(value: float):
 func _on_reset_save_pressed():
 	UiFeedback.confirm(
 		"저장 데이터 초기화",
-		"모든 캐릭터 성장, 장비, 재화, 퀘스트와 스테이지 진행이 삭제됩니다. 이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?",
+		"모든 캐릭터 성장, 장비, 재화, 퀘스트와 스테이지 진행이 삭제됩니다. 초기화 후에는 골드 1,500·다이아 100·플레이 코인 5개로 다시 시작합니다. 이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?",
 		func():
 			if not GameData.reset_save():
 				UiFeedback.show_error("저장 데이터를 초기화하지 못했습니다.")

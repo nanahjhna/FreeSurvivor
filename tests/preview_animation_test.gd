@@ -196,10 +196,10 @@ func _run() -> void:
 		var preview_audio := actual_select.get("_preview_skill_audio") as AudioStreamPlayer
 		_check(preview_audio != null and preview_audio.stream.resource_path == skill_audio.get_sound_path(char02, "q"), "char02 detail did not trigger Q audio")
 		for skill in char02.skills:
-			var card_path := "SkillCard_%s/SkillCardButton" % skill.slot_key.to_upper()
-			var card_button := actual_select.detail_skill_row.get_node(card_path) as Button
 			if skill.slot_key not in CharacterSkillDatabase.COMBAT_SLOTS:
 				continue
+			var card_path := "SkillCard_%s/SkillCardButton" % skill.slot_key.to_upper()
+			var card_button := actual_select.detail_skill_row.get_node(card_path) as Button
 			card_button.pressed.emit()
 			var visual := actual_player.get_node_or_null("MartialSkillVisual") as MeshInstance3D
 			_check(visual != null, "char02 %s did not mount motion VFX" % skill.slot_key)
@@ -228,7 +228,7 @@ func _run() -> void:
 		_check_combat_footprints(char02)
 		await _check_char02_manual_ultimate()
 
-	print("PREVIEW_ANIMATION_TEST_OK" if _failures.is_empty() else "PREVIEW_ANIMATION_TEST_FAILED: %s" % _failures)
+	print("PREVIEW_ANIMATION_TEST_OK" if _failures.is_empty() else "PREVIEW_ANIMATION_TEST_FAILED: %s" % [_failures])
 	get_tree().quit(0 if _failures.is_empty() else 1)
 
 
@@ -248,12 +248,34 @@ func _check_combat_footprints(character: CharacterData) -> void:
 	var caster := Node3D.new()
 	caster.position = Vector3(3.0, 0.7, -2.0)
 	world.add_child(caster)
+	const REINA_VISUAL := preload("res://scenes/skills/reina_skill_visual.gd")
+	var patterns := {"q": REINA_VISUAL.Shape.DASH, "w": REINA_VISUAL.Shape.SPIN,
+		"e": REINA_VISUAL.Shape.CRESCENT, "r": REINA_VISUAL.Shape.AIR_RING}
 	for skill in character.skills:
 		var effect := skill.effect_scene.instantiate() as SkillEffectBase
+		var definition := skill.to_game_dictionary()
+		if skill.slot_key == "r":
+			_check(is_equal_approx(skill.impact_delay, skill.motion_vfx_times[-1]),
+				"char02 R pressure wave is out of sync with the finishing punch")
+		effect.configure_footprint(definition)
 		effect.set_meta("effect_range", skill.range)
 		effect.set_meta("range_multiplier", 1.2)
 		world.add_child(effect)
-		effect.cast(caster, null, Vector3.RIGHT, 1.0, skill.to_game_dictionary())
+		effect.cast(caster, null, Vector3.RIGHT, 1.0, definition)
+		if patterns.has(skill.slot_key):
+			var accent := effect.get_node_or_null("ReinaSkillVisual")
+			_check(accent != null, "char02 %s missing dedicated cast VFX" % skill.slot_key)
+			if accent != null:
+				var quad := accent.get_child(0) as MeshInstance3D
+				var shader := quad.material_override as ShaderMaterial
+				_check(shader.get_shader_parameter("pattern") == patterns[skill.slot_key],
+					"char02 %s cast VFX pattern mismatch" % skill.slot_key)
+				if skill.slot_key == "r":
+					_check(accent.global_basis.get_scale().is_equal_approx(Vector3.ONE),
+						"char02 R inherited the explosion collider's startup scale")
+					_check(is_equal_approx(quad.scale.x, skill.range * SkillEffectBase.HITBOX_VISUAL_SCALE)
+						and accent.global_position.y > caster.global_position.y,
+						"char02 R pressure wave is not at the world-space attack radius")
 		var footprint := effect.get_node_or_null("DamageFootprint") as MeshInstance3D
 		var guide := effect.get_node_or_null("DamageFootprintGuide") as MeshInstance3D
 		var label := "char02 %s footprint" % skill.slot_key
@@ -266,7 +288,7 @@ func _check_combat_footprints(character: CharacterData) -> void:
 		_check(bool(material.get_shader_parameter("round_footprint")) == is_round, label + " shape mismatch")
 		_check(guide == null, label + " still has a geometric guide")
 		_check(is_equal_approx(footprint.global_position.y, caster.global_position.y + 0.055), label + " off ground")
-		if skill.slot_key in ["q", "e"]:
+		if skill.slot_key in ["q", "d", "f"]:
 			var start := footprint.global_position
 			effect.call("_physics_process", 1.0 / 60.0)
 			var query: PhysicsShapeQueryParameters3D = effect.get("_hit_query")
@@ -288,7 +310,7 @@ func _check_combat_footprints(character: CharacterData) -> void:
 func _check_char02_manual_ultimate() -> void:
 	GameData.party_slots.assign(["char02"])
 	GameData.call("_set_character_skill_set", "char02")
-	GameData.player_level = 1
+	GameData.player_level = GameData.get_skill_unlock_level_for_slot("r")
 	GameManager.current_location = GameManager.Location.BATTLE
 	GameManager.current_state = GameManager.GameState.PLAYING
 	var actor := preload("res://scenes/player/player.tscn").instantiate() as PlayerCharacter
@@ -303,7 +325,7 @@ func _check_char02_manual_ultimate() -> void:
 	actor.add_child(manager)
 	manager.auto_battle_enabled = false
 	var skill_id := GameData.get_equipped_skill("r")
-	_check(GameData.is_survival_skill_unlocked(skill_id), "char02 ultimate unavailable at combat Lv.1")
+	_check(GameData.is_survival_skill_unlocked(skill_id), "char02 ultimate unavailable at unlock level")
 	manager.ultimate_charge = 99.0
 	_check(not manager.try_cast("r"), "char02 ultimate cast before full gauge")
 	manager.ultimate_charge = manager.get_ultimate_charge_max()

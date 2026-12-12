@@ -7,6 +7,7 @@
 [resource]
 script = ExtResource("1_g6opw")
 id = "char01"
+augment_card_pack_path = "res://data/characters/char01_augments.tres"
 legacy_id = "archer"
 display_name = "마리아"
 title = "황야의 마리아"

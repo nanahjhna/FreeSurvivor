@@ -177,6 +177,9 @@ func _spawn_boss():
 	)
 	if boss == null:
 		return
+	var stage_root := get_tree().current_scene
+	if stage_root != null and stage_root.has_method("_start_boss_arena"):
+		stage_root.call("_start_boss_arena", boss)
 	var boss_sfx := get_tree().root.get_node_or_null("SfxManager")
 	if boss_sfx and boss_sfx.has_method("play_3d"):
 		boss_sfx.play_3d("boss_spawn", spawn_pos, -2.0, 10.0)
@@ -213,6 +216,9 @@ func _spawn_elite() -> void:
 	elite_spawn_count += 1
 func _on_boss_died(_boss: BaseMonster):
 	boss_spawned = false
+	var stage_root := get_tree().current_scene
+	if stage_root != null and stage_root.has_method("_stop_boss_arena"):
+		stage_root.call("_stop_boss_arena")
 	var stage := _stage_config()
 	var director: Dictionary = stage.get("director", {})
 	_relief_until = GameManager.battle_time + float(director.get("post_boss_relief_seconds", 20.0))

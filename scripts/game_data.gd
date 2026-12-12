@@ -13,6 +13,7 @@ signal save_status_changed(status: String)
 signal xp_magnet_range_changed(radius: float)
 signal survival_modifiers_changed()
 signal skill_points_changed(points: int)
+signal augment_changed(slot: String, tier: int)
 
 const SAVE_FILE_PATH = "user://freesurvivor_save.json"
 const SAVE_TEMP_PATH = "user://freesurvivor_save.tmp"
@@ -24,12 +25,16 @@ const SKILL_LOADOUT_VERSION = 2
 const DEFAULT_CAMERA_SHOULDER_ELEVATION_DEGREES := 28.0
 const DEFAULT_CAMERA_SHOULDER_AZIMUTH_DEGREES := 0.0
 const DEFAULT_CAMERA_SHOULDER_DISTANCE := 4.6
+const DEFAULT_CAMERA_ELEVATION_DEGREES := 40.0
+const DEFAULT_CAMERA_AZIMUTH_DEGREES := -5.0
+const DEFAULT_CAMERA_DISTANCE := 24.0
 const FIGHTER_ID := "char01"
 const PLAY_COIN_CAP := 5
 const PLAY_COIN_REGEN_SECONDS := 1800
 const REWARDED_AD_COIN_REWARD := 3
 const REWARDED_AD_GEM_REWARD := 5
 const SKILL_SLOT_AD_GEM_REWARD := 100
+const CHARACTER_UNLOCK_AD_GEM_REWARD := 100
 const CHARACTER_EXPERIENCE_AD_DAILY_LIMIT := 5
 const CHARACTER_SKILL_SLOT_PRICE := 150
 const CURRENCY_MIGRATION_VERSION := 1
@@ -37,6 +42,7 @@ const DAILY_LOGIN_REWARD_PLAY_COINS := 1
 const DAILY_LOGIN_REWARD_DIAMONDS := 20
 const KST_UTC_OFFSET_SECONDS := 9 * 60 * 60
 const CHARACTER_SKILL_DATABASE = preload("res://scripts/character_skill_database.gd")
+const AUGMENT_RUN_PATH := "res://scripts/augment_run.gd"
 const COMBAT_SKILL_UNLOCK_LEVELS := {"q": 1, "w": 3, "e": 5, "r": 7}
 const CHARACTER_NAME_MAX_LENGTH = 20
 const DEFAULT_CHARACTER_STATS := {
@@ -92,8 +98,8 @@ var run_hero_stats_before: Dictionary = {}
 var run_hero_skills_before: Dictionary = {}
 var player_current_xp: int = 0
 var player_xp_to_next: int = SURVIVAL_XP_THRESHOLDS[0]
-var player_gold: int = 3000
-var player_gems: int = 300
+var player_gold: int = 1500
+var player_gems: int = 100
 var play_coins: int = PLAY_COIN_CAP
 var play_coin_last_regen_at: int = 0
 var rewarded_ad_day_key: String = ""
@@ -120,6 +126,9 @@ var main_skill_id: String = ""
 ## selected branch and its current stage.
 var skill_evolution_branches: Dictionary = {}
 var skill_evolution_levels: Dictionary = {}
+## Runtime-only augment state. Loaded dynamically so an editor class-cache refresh
+## cannot break the GameData autoload parser.
+var augment_run
 var run_skill_points := 0
 var skill_evolution_specializations: Dictionary = {}
 var survival_kills: int = 0
@@ -127,6 +136,13 @@ var battle_damage_by_source: Dictionary = {}
 var shrine_buffs: Dictionary = {}
 var _shrine_bonus_totals: Dictionary[String, float] = {}
 var _intro_xp_magnet_range: float = 0.0
+
+func _init() -> void:
+	augment_run = _new_augment_run()
+
+func _new_augment_run():
+	var script: Script = load(AUGMENT_RUN_PATH) as Script
+	return script.new() if script != null else null
 
 # --- UI / Tutorial / Meta state ---
 var input_mode: String = "auto" # auto, pc, mobile
@@ -136,6 +152,17 @@ var screen_orientation_mode: String = "portrait" # portrait, landscape
 
 func get_screen_orientation_mode() -> String:
 	return "landscape" if screen_orientation_mode == "landscape" else "portrait"
+
+
+func reset_camera_view_settings() -> void:
+	if camera_view_mode == "shoulder":
+		camera_shoulder_elevation_degrees = DEFAULT_CAMERA_SHOULDER_ELEVATION_DEGREES
+		camera_shoulder_azimuth_degrees = DEFAULT_CAMERA_SHOULDER_AZIMUTH_DEGREES
+		camera_shoulder_distance = DEFAULT_CAMERA_SHOULDER_DISTANCE
+	else:
+		camera_elevation_degrees = DEFAULT_CAMERA_ELEVATION_DEGREES
+		camera_azimuth_degrees = DEFAULT_CAMERA_AZIMUTH_DEGREES
+		camera_distance = DEFAULT_CAMERA_DISTANCE
 
 
 func _apply_screen_orientation(mode: String) -> void:
@@ -151,9 +178,9 @@ func apply_screen_orientation_for_stage() -> void:
 
 func apply_screen_orientation_for_title() -> void:
 	_apply_screen_orientation("portrait")
-var camera_elevation_degrees: float = 35.0
-var camera_azimuth_degrees: float = 0.0
-var camera_distance: float = 18.0
+var camera_elevation_degrees: float = DEFAULT_CAMERA_ELEVATION_DEGREES
+var camera_azimuth_degrees: float = DEFAULT_CAMERA_AZIMUTH_DEGREES
+var camera_distance: float = DEFAULT_CAMERA_DISTANCE
 var camera_shoulder_elevation_degrees: float = DEFAULT_CAMERA_SHOULDER_ELEVATION_DEGREES
 var camera_shoulder_azimuth_degrees: float = DEFAULT_CAMERA_SHOULDER_AZIMUTH_DEGREES
 var camera_shoulder_distance: float = DEFAULT_CAMERA_SHOULDER_DISTANCE
@@ -237,6 +264,14 @@ const SHRINE_BUFF_DEFINITIONS: Dictionary = {
 		"value": 0.25,
 		"duration": 30.0,
 		"color": Color(0.22, 0.78, 1.0)
+	},
+	"xp_magnet": {
+		"name": "자석 성소",
+		"effect_text": "주변 경험치 보석 흡수 · 25초",
+		"stat": "xp_magnet_range",
+		"value": 18.0,
+		"duration": 25.0,
+		"color": Color(0.34, 0.94, 1.0)
 	},
 	"defense": {
 		"name": "수호의 성소",
@@ -1038,6 +1073,9 @@ var last_battle_result: Dictionary = {
 # not crash; it is not serialized or restored in the new save schema.
 var character_slot_manager: CharacterSlotManager = CharacterSlotManager.new()
 var character_profiles: Dictionary = {}
+## Account-wide character ownership. Values are true for purchased characters.
+## CharacterData.unlocked remains the default/free roster state.
+var _unlocked_characters: Dictionary = {}
 var last_selected_character_id: String = ""
 var active_character_id: String = ""
 var _default_runtime_template: Dictionary = {}
@@ -1047,6 +1085,7 @@ var _primary_save_valid := false
 var _economy_migration_pending := false
 var _char01_stats_migration_pending := false
 var _character_xp_curve_migration_pending := false
+var _character_unlock_migration_pending := false
 var _processed_rewarded_ad_requests: Dictionary = {}
 var _pending_rewarded_ad_requests: Dictionary = {}
 var _pending_rewarded_ad_contexts: Dictionary = {}
@@ -1075,7 +1114,7 @@ func _ready():
 		_refresh_hero_base_combat()
 	_migrate_skill_loadout(skill_loadout)
 	recalculate_party_stats()
-	if loaded_existing_save and (_economy_migration_pending or _char01_stats_migration_pending or _character_xp_curve_migration_pending):
+	if loaded_existing_save and (_economy_migration_pending or _char01_stats_migration_pending or _character_xp_curve_migration_pending or _character_unlock_migration_pending):
 		call_deferred("save_to_disk")
 
 func _process(delta: float):
@@ -1325,18 +1364,25 @@ func get_character_xp_to_next(char_id: String = "") -> int:
 		return maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next))
 	return maxi(1, int(characters[target_id].get("character_xp_to_next", EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next)))
 
-func get_character_experience_ad_xp(char_id: String = "") -> int:
-	# Ad reward is +1 hero level: grant exactly the remaining XP to the next level.
+func get_character_experience_upgrade_xp(char_id: String = "") -> int:
+	# Hero enhancement grants the complete EXP requirement for the current
+	# level. It is intentionally not reduced by the EXP already on the bar.
 	var target_id := char_id if not char_id.is_empty() else get_leader_id()
 	if not characters.has(target_id):
 		return maxi(1, int(EXPERIENCE_PURCHASE_CONFIG.base_xp_to_next))
-	return maxi(1, get_character_xp_to_next(target_id) - get_character_current_xp(target_id))
+	return maxi(1, get_character_xp_to_next(target_id))
+
+
+func get_character_experience_ad_xp(char_id: String = "") -> int:
+	# Keep the public ad-reward API name for save/UI compatibility while using
+	# the same complete current-level EXP amount as the gold purchase.
+	return get_character_experience_upgrade_xp(char_id)
 
 ## Permanent character growth purchases use the same progression path as
 ## result/ad XP.  Keeping the amount and price here prevents the growth popup
 ## from displaying a value that is different from the committed profile data.
 func get_character_xp_per_purchase() -> int:
-	return 25
+	return get_character_experience_upgrade_xp()
 
 func get_character_experience_purchase_cost(char_id: String = "") -> int:
 	var target_id := char_id if not char_id.is_empty() else get_leader_id()
@@ -1350,7 +1396,7 @@ func purchase_character_experience(char_id: String = "") -> bool:
 	if not characters.has(target_id):
 		return false
 	var cost: int = get_character_experience_purchase_cost(target_id)
-	var amount: int = maxi(1, get_character_xp_to_next(target_id) - get_character_current_xp(target_id))
+	var amount: int = get_character_experience_upgrade_xp(target_id)
 	if cost <= 0 or amount <= 0 or player_gold < cost:
 		return false
 	var previous_gold: int = player_gold
@@ -1494,7 +1540,7 @@ func has_claimable_quest() -> bool:
 
 func create_selected_character(char_id: String, character_name: String) -> bool:
 	var clean_name := character_name.strip_edges()
-	if not characters.has(char_id) or not characters[char_id].get("unlocked", false):
+	if not characters.has(char_id) or not is_character_unlocked(char_id):
 		return false
 	if not PlayerManager.has_model_definition(char_id) or not CHARACTER_SKILL_DATABASE.has_skill_assignment(char_id):
 		return false
@@ -1667,13 +1713,15 @@ func get_skill_damage_multiplier(skill_key: String) -> float:
 # BATTLE RESULT & REWARDS
 # -------------------------------------------------------------
 
-func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
+func record_battle_result(won: bool, time_sec: float, kills: int, collected_gold: int = -1) -> Dictionary:
 	var new_stage_record := time_sec > get_stage_best_survival(current_selected_stage_id)
 	var completed_stage_id := normalize_stage_id(current_selected_stage_id)
 	var stage: Dictionary = stages.get(completed_stage_id, stages["stage_1"])
 	var first_clear: bool = won and not (not not (stage.get("first_clear_rewarded", false)))
 
 	var base_gold = int(round((kills * 12 + int(time_sec * 3.0)) * (1.0 + get_survival_bonus("gold"))))
+	if collected_gold >= 0:
+		base_gold = collected_gold
 	var hero_id := get_leader_id()
 	var xp_settlement := calculate_battle_experience(kills, time_sec, completed_stage_id, won, first_clear)
 	var hero_progress := grant_character_experience(hero_id, int(xp_settlement.get("total", 0)))
@@ -1731,7 +1779,7 @@ func record_battle_result(won: bool, time_sec: float, kills: int) -> Dictionary:
 		"hero_xp_after": int(hero_progress.get("xp_after", 0)),
 		"hero_xp_to_next_after": int(hero_progress.get("xp_to_next_after", 1)),
 		"hero_level_ups": int(hero_progress.get("level_ups", 0)),
-		"cards_earned": [],
+		"cards_earned": augment_run.history.duplicate(),
 		"stage_name": stage.name,
 		"difficulty": stage.get("difficulty", ""),
 		"damage_by_source": battle_damage_by_source.duplicate(),
@@ -1788,7 +1836,7 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 		"hero_xp_cap": int(xp_settlement.get("cap", 0)),
 		"hero_xp_clear_bonus": 0,
 		"hero_xp_first_clear": false,
-		"cards_earned": [], "stage_name": stage.get("name", "무한 던전"),
+		"cards_earned": augment_run.history.duplicate(), "stage_name": stage.get("name", "무한 던전"),
 		"difficulty": stage.get("difficulty", ""),
 		"damage_by_source": battle_damage_by_source.duplicate(),
 		"new_stage_record": new_stage_record,
@@ -1974,6 +2022,7 @@ func is_bestiary_unlocked(monster_id: String) -> bool:
 # -------------------------------------------------------------
 
 func begin_survival_run():
+	reset_augment_run()
 	battle_damage_by_source.clear()
 	_capture_run_hero_snapshot()
 	player_level = 1
@@ -2023,13 +2072,34 @@ func end_survival_run():
 	begin_survival_run()
 	player_current_hp = get_max_player_hp()
 
+
+func reset_augment_run() -> void:
+	augment_run = _new_augment_run()
+
+
+func start_augment_run() -> void:
+	augment_run.start(CharacterRegistry.get_by_id(get_leader_id()), skill_loadout)
+	augment_run.queue_level(1)
+
+func has_augment_pack() -> bool:
+	return augment_run != null and augment_run.get("pack") != null
+
+
+func get_augment_offers() -> Array[Dictionary]:
+	return augment_run.offers(skill_loadout, COMBAT_SKILL_UNLOCK_LEVELS, skill_meta)
+
+
+func get_effective_skill_cooldown(slot: String) -> float:
+	var id := get_equipped_skill(slot)
+	return augment_run.cooldown(id, float(skill_cooldowns.get(id, 1.0)), slot)
+
 func reset_data():
 	# Compatibility entry point used by older scenes.
 	begin_survival_run()
 
 func get_random_upgrades(count: int = 3, run_deck: Array = []) -> Array[Dictionary]:
 	var offer_count := count + int(get_survival_bonus("extra_offer"))
-	return SurvivalCardDatabase.draw_offers(offer_count, survival_card_counts, get_survival_bonus("rare_weight"))
+	return SurvivalCardDatabase.draw_augment_offers(offer_count, survival_card_counts, get_survival_bonus("rare_weight"))
 
 
 ## Selects the run's main skill by slot, runtime ID, legacy ID, or canonical ID.
@@ -2111,15 +2181,45 @@ func set_intro_xp_magnet_range(radius: float) -> void:
 	survival_modifiers_changed.emit()
 
 func _rebuild_shrine_bonus_totals() -> void:
+	var previous_xp_magnet_range := get_survival_bonus("xp_magnet_range")
 	_shrine_bonus_totals.clear()
 	for buff_id in shrine_buffs:
 		var entry: Dictionary = shrine_buffs[buff_id]
 		var stat := str(entry.get("stat", ""))
 		_shrine_bonus_totals[stat] = _shrine_bonus_totals.get(stat, 0.0) + float(entry.get("value", 0.0))
+	var next_xp_magnet_range := get_survival_bonus("xp_magnet_range")
+	if not is_equal_approx(previous_xp_magnet_range, next_xp_magnet_range):
+		xp_magnet_range_changed.emit(next_xp_magnet_range)
 
 func apply_upgrade(upgrade: Dictionary):
 	var player = get_tree().get_first_node_in_group("player")
 	match upgrade.get("type", ""):
+		"skill_augment":
+			var augment_id := str(upgrade.get("id", ""))
+			var augment_skill_id := str(upgrade.get("skill_id", ""))
+			var effect_kind := str(upgrade.get("effect_kind", ""))
+			if augment_id.is_empty() or augment_skill_id.is_empty():
+				return
+			if int(survival_card_counts.get(augment_id, 0)) >= (1 if effect_kind == "branch" else 3):
+				return
+			if effect_kind == "branch":
+				var augment_branch := str(upgrade.get("branch", ""))
+				var current_augment_branch := get_skill_evolution_branch(augment_skill_id)
+				if augment_branch.is_empty() or (not current_augment_branch.is_empty() and current_augment_branch != augment_branch):
+					return
+				skill_evolution_branches[augment_skill_id] = augment_branch
+				skill_evolution_levels[augment_skill_id] = 3
+				skill_evolution_specializations[augment_skill_id] = 1
+			elif effect_kind == "damage":
+				var damage_key := "skill_%s_damage" % augment_skill_id
+				survival_bonuses[damage_key] = float(survival_bonuses.get(damage_key, 0.0)) + float(upgrade.get("value", 0.0))
+			elif effect_kind == "range":
+				var range_key := "skill_%s_range" % augment_skill_id
+				survival_bonuses[range_key] = float(survival_bonuses.get(range_key, 0.0)) + float(upgrade.get("value", 0.0))
+			elif effect_kind == "cooldown":
+				if skill_cooldowns.has(augment_skill_id):
+					skill_cooldowns[augment_skill_id] = maxf(0.5, float(skill_cooldowns[augment_skill_id]) * (1.0 - float(upgrade.get("value", 0.0))))
+			survival_card_counts[augment_id] = int(survival_card_counts.get(augment_id, 0)) + 1
 		"skill_branch_evolution":
 			var evolution_id := str(upgrade.get("id", ""))
 			var slot := str(upgrade.get("slot", "")).to_lower()
@@ -2404,7 +2504,7 @@ func reserve_rewarded_ad_reward(reward_type: String, request_id: int, context_id
 		return false
 	if _pending_rewarded_ad_requests.has(request_id):
 		return false
-	if reward_type not in ["play_coin", "diamonds", "skill_slot_diamonds", "character_experience"]:
+	if reward_type not in ["play_coin", "diamonds", "skill_slot_diamonds", "character_unlock_diamonds", "character_experience"]:
 		return false
 	if reward_type == "play_coin" and play_coins >= PLAY_COIN_CAP:
 		return false
@@ -2460,6 +2560,8 @@ func grant_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
 		player_gems += REWARDED_AD_GEM_REWARD
 	elif reward_type == "skill_slot_diamonds":
 		player_gems += SKILL_SLOT_AD_GEM_REWARD
+	elif reward_type == "character_unlock_diamonds":
+		player_gems += CHARACTER_UNLOCK_AD_GEM_REWARD
 	elif reward_type == "character_experience":
 		if character_id.is_empty() or not characters.has(character_id) or character_ad_views_today >= CHARACTER_EXPERIENCE_AD_DAILY_LIMIT:
 			return false
@@ -2473,7 +2575,7 @@ func grant_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
 		character_ad_views_today += 1
 	_processed_rewarded_ad_requests[request_id] = true
 	play_coin_wallet_changed.emit()
-	if reward_type in ["diamonds", "skill_slot_diamonds"]:
+	if reward_type in ["diamonds", "skill_slot_diamonds", "character_unlock_diamonds"]:
 		currency_changed.emit(player_gold, player_gems)
 	if reward_type == "character_experience":
 		data_updated.emit()
@@ -2596,9 +2698,9 @@ func _apply_runtime_state(data: Dictionary):
 	screen_orientation_mode = str(data.get("screen_orientation_mode", "portrait"))
 	if screen_orientation_mode != "landscape":
 		screen_orientation_mode = "portrait"
-	camera_elevation_degrees = clampf(float(data.get("camera_elevation_degrees", camera_elevation_degrees)), 20.0, 75.0)
-	camera_azimuth_degrees = wrapf(float(data.get("camera_azimuth_degrees", camera_azimuth_degrees)), -180.0, 180.0)
-	camera_distance = clampf(float(data.get("camera_distance", camera_distance)), 8.0, 24.0)
+	camera_elevation_degrees = clampf(float(data.get("camera_elevation_degrees", DEFAULT_CAMERA_ELEVATION_DEGREES)), 20.0, 75.0)
+	camera_azimuth_degrees = wrapf(float(data.get("camera_azimuth_degrees", DEFAULT_CAMERA_AZIMUTH_DEGREES)), -180.0, 180.0)
+	camera_distance = clampf(float(data.get("camera_distance", DEFAULT_CAMERA_DISTANCE)), 8.0, 24.0)
 	camera_shoulder_elevation_degrees = clampf(
 		float(data.get("camera_shoulder_elevation_degrees", DEFAULT_CAMERA_SHOULDER_ELEVATION_DEGREES)),
 		25.0,
@@ -2674,7 +2776,7 @@ func buy_character_skill_slot(profile_id: String, slot: String) -> String:
 	var previous_gems := player_gems
 	player_gems -= CHARACTER_SKILL_SLOT_PRICE
 	var previous_unlocks: Dictionary = unlocks.duplicate(true)
-	
+
 	# Keep the selected profile's serialized state independent from the active
 	# runtime snapshot. If it is active, update both so the new skill is usable
 	# immediately in the next screen.
@@ -2773,12 +2875,78 @@ func get_character_name_error(candidate: String, _ignored_character_id: String =
 	return ""
 
 func get_character_class_error(class_id: String) -> String:
-	if not characters.has(class_id) or not (not not (characters[class_id].get("unlocked", false))):
+	if not characters.has(class_id) or not is_character_unlocked(class_id):
 		return "선택할 수 없는 직업입니다."
 	if not PlayerManager.has_model_definition(class_id):
 		return "캐릭터 모델을 불러올 수 없습니다."
 	if not CHARACTER_SKILL_DATABASE.has_skill_assignment(class_id):
 		return "캐릭터 스킬을 불러올 수 없습니다."
+	return ""
+
+
+func is_character_unlocked(character_id: String) -> bool:
+	var character := CharacterRegistry.get_by_id(character_id)
+	if character == null:
+		return false
+	if _unlocked_characters.has(character.id):
+		return (not not _unlocked_characters.get(character.id, false))
+	return character.unlocked
+
+
+func is_character_purchasable(character_id: String) -> bool:
+	var character := CharacterRegistry.get_by_id(character_id)
+	return character != null and not is_character_unlocked(character.id) and character.unlock_cost_gems > 0
+
+
+func get_character_unlock_cost(character_id: String) -> int:
+	var character := CharacterRegistry.get_by_id(character_id)
+	if character == null or is_character_unlocked(character.id):
+		return 0
+	return maxi(0, character.unlock_cost_gems)
+
+
+func get_character_purchase_error(character_id: String) -> String:
+	var character := CharacterRegistry.get_by_id(character_id)
+	if character == null:
+		return "캐릭터를 찾을 수 없습니다."
+	if is_character_unlocked(character.id):
+		return "이미 보유한 캐릭터입니다."
+	if character.unlock_cost_gems <= 0:
+		return "구매할 수 없는 캐릭터입니다."
+	if player_gems < character.unlock_cost_gems:
+		return "다이아가 부족합니다. (필요: %d 💎)" % character.unlock_cost_gems
+	return ""
+
+
+func buy_character(character_id: String) -> String:
+	var character := CharacterRegistry.get_by_id(character_id)
+	if character == null:
+		return "캐릭터를 찾을 수 없습니다."
+	var blocked := get_character_purchase_error(character.id)
+	if not blocked.is_empty():
+		return blocked
+	var previous_gems := player_gems
+	var previous_unlocked := bool(_unlocked_characters.get(character.id, false))
+	var previous_character_unlocked := false
+	if characters.has(character.id):
+		previous_character_unlocked = (not not characters[character.id].get("unlocked", false))
+
+	player_gems -= character.unlock_cost_gems
+	_unlocked_characters[character.id] = true
+	if characters.has(character.id):
+		characters[character.id]["unlocked"] = true
+
+	if not save_to_disk():
+		player_gems = previous_gems
+		if previous_unlocked:
+			_unlocked_characters[character.id] = true
+		else:
+			_unlocked_characters.erase(character.id)
+		if characters.has(character.id):
+			characters[character.id]["unlocked"] = previous_character_unlocked
+		return "구매 내용을 저장하지 못했습니다."
+	currency_changed.emit(player_gold, player_gems)
+	data_updated.emit()
 	return ""
 
 
@@ -2856,6 +3024,9 @@ func select_character_profile(character_id: String) -> bool:
 
 func activate_character_profile(character_id: String) -> bool:
 	if not character_profiles.has(character_id):
+		return false
+	var profile_class_id := str(character_profiles[character_id].get("class_id", FIGHTER_ID))
+	if not is_character_unlocked(profile_class_id):
 		return false
 	var shared_gold := player_gold
 	var shared_gems := player_gems
@@ -3036,6 +3207,7 @@ func save_to_disk() -> bool:
 	save_dict["schema_version"] = SAVE_SCHEMA_VERSION
 	save_dict["character_profiles"] = character_profiles
 	save_dict["last_selected_character_id"] = last_selected_character_id
+	save_dict["character_unlocks"] = _unlocked_characters
 	save_dict["skill_shop"] = {"coins": skill_coins, "owned_motions": _owned_skill_motions}
 	save_dict["account_economy"] = {
 		"player_gold": player_gold,
@@ -3059,6 +3231,7 @@ func save_to_disk() -> bool:
 		save_status_changed.emit("failed")
 		return false
 	_primary_save_valid = true
+	_character_unlock_migration_pending = false
 	save_status_changed.emit("saved")
 	return true
 
@@ -3168,6 +3341,16 @@ func load_from_disk() -> bool:
 	skill_coins = maxi(0, int(shop_state.get("coins", 0))) if shop_state is Dictionary else 0
 	var owned: Variant = shop_state.get("owned_motions", {}) if shop_state is Dictionary else {}
 	_owned_skill_motions = owned.duplicate() if owned is Dictionary else {}
+	var saved_unlocks: Variant = save_data.get("character_unlocks", null)
+	if saved_unlocks is Dictionary:
+		_unlocked_characters = saved_unlocks.duplicate()
+		_character_unlock_migration_pending = false
+	else:
+		# Saves created before the character shop existed let every registered
+		# character be used. Preserve that access for current saves; new games
+		# and resets start from CharacterData.unlocked instead.
+		_unlocked_characters.clear()
+		_character_unlock_migration_pending = true
 
 	character_profiles.clear()
 	if loaded_schema_version >= 2 and save_data.get("character_profiles", {}) is Dictionary:
@@ -3231,7 +3414,32 @@ func load_from_disk() -> bool:
 		active_character_id = legacy_id
 		last_selected_character_id = legacy_id
 	_economy_migration_pending = _load_account_economy(save_data, loaded_schema_version)
+	_migrate_character_unlocks()
 	return true
+
+
+func _migrate_character_unlocks() -> void:
+	if not _character_unlock_migration_pending:
+		return
+	# During load the active runtime state has already been applied and every
+	# profile is available. Treat any character that the old save marked as
+	# unlocked as permanently owned by this account.
+	for character_id in characters:
+		if characters[character_id] is Dictionary and characters[character_id].get("unlocked", false):
+			_unlocked_characters[str(character_id)] = true
+	for profile_value in character_profiles.values():
+		if not profile_value is Dictionary:
+			continue
+		var state_value: Variant = profile_value.get("state", {})
+		if not state_value is Dictionary:
+			continue
+		var state_characters_value: Variant = state_value.get("characters", {})
+		if not state_characters_value is Dictionary:
+			continue
+		for character_id in state_characters_value:
+			var saved_character: Variant = state_characters_value[character_id]
+			if saved_character is Dictionary and saved_character.get("unlocked", false):
+				_unlocked_characters[str(character_id)] = true
 
 func _migrate_to_fighter(state: Dictionary, old_class: String, saved_name: String):
 	var old_hero: Dictionary = state.get("characters", {}).get(old_class, {})
@@ -3296,8 +3504,8 @@ func reset_save() -> bool:
 	player_level = 1
 	player_current_xp = 0
 	player_xp_to_next = get_survival_xp_to_next_level(player_level)
-	player_gold = 3000
-	player_gems = 300
+	player_gold = 1500
+	player_gems = 100
 	play_coins = PLAY_COIN_CAP
 	play_coin_last_regen_at = _now_unix()
 	rewarded_ad_day_key = _get_kst_day_key(play_coin_last_regen_at)
@@ -3331,7 +3539,11 @@ func reset_save() -> bool:
 	leader_index = 0
 	_set_character_skill_set(get_leader_id())
 	skill_loadout = CHARACTER_SKILL_DATABASE.get_starting_loadout(get_leader_id())
+	_unlocked_characters.clear()
+	_character_unlock_migration_pending = false
 	for char_id in characters:
+		var registered_character := CharacterRegistry.get_by_id(str(char_id))
+		characters[char_id]["unlocked"] = registered_character.unlocked if registered_character != null else true
 		characters[char_id]["level"] = 1
 		characters[char_id].merge(DEFAULT_CHARACTER_STATS.get(char_id, {}), true)
 		characters[char_id]["name"] = DEFAULT_CHARACTER_NAMES.get(char_id, characters[char_id].get("name", str(char_id)))
@@ -3354,9 +3566,9 @@ func reset_save() -> bool:
 	input_mode = "auto"
 	camera_view_mode = "quarter"
 	screen_orientation_mode = "portrait"
-	camera_elevation_degrees = 35.0
-	camera_azimuth_degrees = 0.0
-	camera_distance = 18.0
+	camera_elevation_degrees = DEFAULT_CAMERA_ELEVATION_DEGREES
+	camera_azimuth_degrees = DEFAULT_CAMERA_AZIMUTH_DEGREES
+	camera_distance = DEFAULT_CAMERA_DISTANCE
 	camera_shoulder_elevation_degrees = DEFAULT_CAMERA_SHOULDER_ELEVATION_DEGREES
 	camera_shoulder_azimuth_degrees = DEFAULT_CAMERA_SHOULDER_AZIMUTH_DEGREES
 	camera_shoulder_distance = DEFAULT_CAMERA_SHOULDER_DISTANCE

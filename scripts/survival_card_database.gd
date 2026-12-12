@@ -111,6 +111,9 @@ static func get_card(card_id: String) -> Dictionary:
 		if str(row[0]) == card_id:
 			return {"id": row[0], "name": row[1], "grade": row[2], "description": row[3], "type": "survival_bonus", "stat": row[4], "value": row[5]}
 	if card_id.begins_with("skill_"):
+		for augment in get_skill_augment_pool():
+			if str(augment.get("id", "")) == card_id:
+				return augment
 		var parts := card_id.split("_")
 		if parts.size() == 5 and parts[3] == "3":
 			return _build_skill_branch_card(parts[1], parts[2], 3, int(parts[4]))
@@ -120,6 +123,10 @@ static func get_card(card_id: String) -> Dictionary:
 			if parts[2] == "evo":
 				return _build_skill_evolution_card(parts[1], int(parts[3]))
 			return _build_skill_branch_card(parts[1], parts[2], int(parts[3]))
+	if card_id.begins_with("augment_global_"):
+		for augment in _universal_augment_cards():
+			if str(augment.get("id", "")) == card_id:
+				return augment
 	return {}
 
 static func _branch_info(branch: String) -> Dictionary:
@@ -365,6 +372,11 @@ static func get_category_name(stat: String) -> String:
 	return "공격"
 
 static func get_recommendation(card: Dictionary, _class_id: String = "") -> Dictionary:
+	if str(card.get("type", "")) == "skill_augment":
+		var skill_name := str(card.get("skill_name", card.get("name", "스킬")))
+		if str(card.get("effect_kind", "")) == "branch":
+			return {"score": 3.2, "reason": "%s 공격 방식과 이펙트를 바꾸는 카드" % skill_name}
+		return {"score": 1.35, "reason": "%s에 직접 적용" % skill_name}
 	var stat := str(card.get("stat", ""))
 	if stat == "skill_evolution":
 		var slot := str(card.get("slot", "")).to_upper()
@@ -390,3 +402,145 @@ static func get_recommendation(card: Dictionary, _class_id: String = "") -> Dict
 
 static func draw_offers(count: int, _picked: Dictionary, _rare_bonus: float = 0.0) -> Array[Dictionary]:
 	return _get_skill_evolution_offers(count)
+
+
+## Vampire-survivors-like run deck. Each equipped Q/W/E/R skill contributes
+## three behavior cards plus three focused stat cards. Non-skill global cards
+## remain readable for old save/history data but are excluded from new offers.
+static func _universal_augment_cards() -> Array[Dictionary]:
+	return [
+		{"id": "augment_global_power", "name": "전투 본능", "grade": "일반", "description": "모든 피해 +8%", "type": "survival_bonus", "stat": "damage", "value": 0.08},
+		{"id": "augment_global_cadence", "name": "마력 순환", "grade": "일반", "description": "모든 스킬 재사용 대기시간 -7%", "type": "survival_bonus", "stat": "cooldown", "value": 0.07},
+		{"id": "augment_global_reach", "name": "넓은 전장", "grade": "일반", "description": "공격 스킬 범위 +10%", "type": "survival_bonus", "stat": "attack_range", "value": 0.10},
+		{"id": "augment_global_guard", "name": "단단한 피부", "grade": "일반", "description": "받는 피해 -8%", "type": "survival_bonus", "stat": "damage_reduction", "value": 0.08},
+		{"id": "augment_global_stride", "name": "가벼운 발걸음", "grade": "일반", "description": "이동 속도 +10%", "type": "survival_bonus", "stat": "move_speed", "value": 0.10},
+		{"id": "augment_global_wisdom", "name": "경험의 지혜", "grade": "일반", "description": "획득 경험치 +12%", "type": "survival_bonus", "stat": "xp", "value": 0.12},
+	]
+
+
+static func _build_skill_augment_card(slot: String, skill_id: String, effect_kind: String, branch: String = "") -> Dictionary:
+	var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
+	if meta.is_empty():
+		return {}
+	var skill_name := str(meta.get("name", slot.to_upper() + " 스킬"))
+	var prefix := "%s %s" % [slot.to_upper(), skill_name]
+	if effect_kind == "branch":
+		var paths := _get_character_skill_paths(skill_id)
+		if not paths.has(branch):
+			return {}
+		var path: Array = paths[branch]
+		return {
+			"id": "skill_aug_%s_branch_%s" % [skill_id, branch],
+			"name": "%s · %s" % [skill_name, str(path[0])],
+			"grade": "희귀",
+			"description": "%s · %s" % [prefix, str(path[1])],
+			"type": "skill_augment",
+			"stat": "skill_evolution",
+			"value": 1.0,
+			"slot": slot,
+			"skill_id": skill_id,
+			"skill_name": skill_name,
+			"effect_kind": effect_kind,
+			"branch": branch,
+			"branch_label": str(path[0]),
+			"branch_behavior": str(path[1]),
+			"stage": 3,
+			"specialization": 1,
+			"skill_damage_bonus": 0.0,
+			"range_bonus": 0.0,
+		}
+	var stat := "skill_damage" if effect_kind == "damage" else ("attack_range" if effect_kind == "range" else "cooldown")
+	var copy := _focused_augment_copy(skill_id, skill_name, effect_kind)
+	var suffix := str(copy.get("name", "강타 연마"))
+	var description := "%s · %s" % [prefix, str(copy.get("effect", "피해 +12%"))]
+	var value := 0.12 if effect_kind == "damage" else (0.14 if effect_kind == "range" else 0.08)
+	return {
+		"id": "skill_aug_%s_%s" % [skill_id, effect_kind],
+		"name": "%s · %s" % [skill_name, suffix],
+		"grade": "일반",
+		"description": description,
+		"type": "skill_augment",
+		"stat": stat,
+		"value": value,
+		"slot": slot,
+		"skill_id": skill_id,
+		"skill_name": skill_name,
+		"effect_kind": effect_kind,
+	}
+
+
+static func _focused_augment_copy(skill_id: String, _skill_name: String, effect_kind: String) -> Dictionary:
+	# Give the three repeatable stat cards a skill-specific fantasy instead of
+	# presenting the same generic "damage/range/cooldown" wording four times.
+	var presets := {
+		"char02_flying_kick": {
+			"damage": ["연쇄 발차기", "발차기 피해 +12%"], "range": ["돌입 거리", "돌입 범위 +14%"], "cooldown": ["재돌입", "재사용 대기시간 -8%"]},
+		"char02_hurricane_kick": {
+			"damage": ["회전의 무게", "회전 타격 피해 +12%"], "range": ["회오리 반경", "회전 범위 +14%"], "cooldown": ["회전 가속", "재사용 대기시간 -8%"]},
+		"char02_inside_crescent": {
+			"damage": ["초승달 날", "초승달 피해 +12%"], "range": ["곡선 확장", "초승달 범위 +14%"], "cooldown": ["연속 베기", "재사용 대기시간 -8%"]},
+		"char02_flying_knee_punch": {
+			"damage": ["필살 연타", "무릎·주먹 피해 +12%"], "range": ["착지 범위", "착지 폭발 범위 +14%"], "cooldown": ["재점화", "재사용 대기시간 -8%"]},
+		"Great_Sword_Kick_Attack": {
+			"damage": ["묵직한 발끝", "대검 킥 피해 +12%"], "range": ["발차기 선", "대검 킥 범위 +14%"], "cooldown": ["발놀림", "재사용 대기시간 -8%"]},
+		"Two_Hand_Sword_Combo": {
+			"damage": ["검격 압력", "연속 검격 피해 +12%"], "range": ["검무 폭", "연속 검격 범위 +14%"], "cooldown": ["연격 준비", "재사용 대기시간 -8%"]},
+		"Sword_Dash_RM": {
+			"damage": ["돌진 절개", "돌진 참격 피해 +12%"], "range": ["돌진 궤적", "돌진 참격 범위 +14%"], "cooldown": ["재돌진", "재사용 대기시간 -8%"]},
+		"Great_Sword_Jump_Attack": {
+			"damage": ["낙하 중량", "도약 참격 피해 +12%"], "range": ["지면 균열", "착지 충격 범위 +14%"], "cooldown": ["도약 준비", "재사용 대기시간 -8%"]},
+	}
+	var skill_copy: Dictionary = presets.get(skill_id, {})
+	var values: Array = skill_copy.get(effect_kind, [])
+	if values.size() == 2:
+		return {"name": values[0], "effect": values[1]}
+	match effect_kind:
+		"damage": return {"name": "강타 연마", "effect": "피해 +12%"}
+		"range": return {"name": "넓은 궤적", "effect": "범위 +14%"}
+	return {"name": "짧은 호흡", "effect": "재사용 대기시간 -8%"}
+
+
+static func get_skill_augment_pool() -> Array[Dictionary]:
+	var pool: Array[Dictionary] = []
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		var skill_id := GameData.get_equipped_skill(slot)
+		if skill_id.is_empty() or not GameData.is_survival_skill_unlocked(skill_id):
+			continue
+		var paths := _get_character_skill_paths(skill_id)
+		for branch in paths:
+			var branch_card := _build_skill_augment_card(slot, skill_id, "branch", str(branch))
+			if not branch_card.is_empty():
+				pool.append(branch_card)
+		for effect_kind in ["damage", "range", "cooldown"]:
+			var stat_card := _build_skill_augment_card(slot, skill_id, effect_kind)
+			if not stat_card.is_empty():
+				pool.append(stat_card)
+	return pool
+
+
+static func _is_augment_available(card: Dictionary, picked: Dictionary) -> bool:
+	var id := str(card.get("id", ""))
+	var count := int(picked.get(id, 0))
+	var max_picks := 1 if str(card.get("effect_kind", "")) == "branch" else 3
+	if count >= max_picks:
+		return false
+	if str(card.get("effect_kind", "")) == "branch":
+		var skill_id := str(card.get("skill_id", ""))
+		var selected_branch := GameData.get_skill_evolution_branch(skill_id)
+		if not selected_branch.is_empty() and selected_branch != str(card.get("branch", "")):
+			return false
+	return true
+
+
+static func draw_augment_offers(count: int, picked: Dictionary, _rare_bonus: float = 0.0) -> Array[Dictionary]:
+	var candidates: Array[Dictionary] = []
+	for card in get_skill_augment_pool():
+		if _is_augment_available(card, picked):
+			candidates.append(card)
+	candidates.shuffle()
+	var result: Array[Dictionary] = []
+	while result.size() < count and not candidates.is_empty():
+		var index := randi_range(0, candidates.size() - 1)
+		result.append(candidates[index])
+		candidates.remove_at(index)
+	return result

@@ -30,7 +30,7 @@ func _style_buttons():
 		else:
 			MobileChrome.style_screen_secondary_action(button)
 	resume_button.text = "전투 계속"
-	restart_button.text = "다시 시작"
+	restart_button.text = "다시 시작 (🪙 1)"
 	settings_button.text = "환경 설정"
 	character_button.text = "영웅 선택"
 	UiStyle.button_icon(resume_button, "play", 27)
@@ -95,6 +95,10 @@ func _build_skill_tree_button() -> void:
 	skill_tree_button.pressed.connect(_open_skill_tree)
 	pause_content.add_child(skill_tree_button)
 	pause_content.move_child(skill_tree_button, orientation_hint.get_index() + 1)
+	# Run growth now uses survivor-like augment cards during level-up. Keep the
+	# legacy tree node available for old saves/tests, but do not expose a tree
+	# entry in the live pause menu.
+	skill_tree_button.visible = false
 	GameData.skill_points_changed.connect(_update_skill_tree_button)
 	_update_skill_tree_button(GameData.run_skill_points)
 
@@ -124,9 +128,13 @@ func _on_resume_button_pressed():
 	GameManager.resume_game()
 
 func _on_restart_button_pressed():
+	if not GameData.can_enter_dungeon():
+		UiFeedback.show_error("플레이 코인이 부족합니다. 코인 회복을 기다리거나 광고로 충전해 주세요.")
+		return
+	var balance := int(GameData.get_play_coin_wallet_info()["balance"])
 	UiFeedback.confirm(
-		"다시 시작",
-		"현재 전투를 처음부터 다시 시작합니다. 진행 중인 보상은 사라집니다.",
+		"다시 시작 (🪙 1)",
+		"현재 전투를 처음부터 다시 시작합니다. 플레이 코인 1개를 사용하며 진행 중인 보상은 사라집니다.\n현재 보유: 플레이 코인 %d개" % balance,
 		func(): GameManager.restart()
 	)
 

@@ -1,8 +1,9 @@
 extends Node3D
 
 const SHRINE_SCENE: PackedScene = preload("res://scenes/stages/buff_shrine.tscn")
-const PLAYABLE_HALF_SIZE := 64.0
-const PLACEMENT_MARGIN := 10.0
+## Shrines use a central 50m × 50m square. It remains inside the 89.6m map
+## after the global 70% map scale adjustment.
+const SHRINE_ZONE_HALF_SIZE := 25.0
 const MIN_START_DISTANCE := 11.0
 const MIN_SHRINE_SPACING := 8.0
 const MAX_POSITION_ATTEMPTS := 90
@@ -48,7 +49,7 @@ func build_for_stage(stage_id: String) -> void:
 	_spawned_count = 0
 	_elapsed = 0.0
 	_placed_positions.clear()
-	_buff_pool = ["attack", "speed", "defense", "heal"]
+	_buff_pool = ["attack", "speed", "xp_magnet", "defense", "heal"]
 	_shuffle(_buff_pool)
 	_stage_one_first_shrine = normalized_stage_id == "stage_1"
 	_next_spawn_at = STAGE_ONE_FIRST_SHRINE_TIME if _stage_one_first_shrine else _rng.randf_range(FIRST_SPAWN_DELAY_MIN, FIRST_SPAWN_DELAY_MAX)
@@ -80,9 +81,9 @@ func _spawn_next_shrine() -> void:
 func _find_position(placed: Array[Vector3]) -> Vector3:
 	for _attempt in range(MAX_POSITION_ATTEMPTS):
 		var candidate := Vector3(
-			_rng.randf_range(-PLAYABLE_HALF_SIZE + PLACEMENT_MARGIN, PLAYABLE_HALF_SIZE - PLACEMENT_MARGIN),
+			_rng.randf_range(-SHRINE_ZONE_HALF_SIZE, SHRINE_ZONE_HALF_SIZE),
 			0.0,
-			_rng.randf_range(-PLAYABLE_HALF_SIZE + PLACEMENT_MARGIN, PLAYABLE_HALF_SIZE - PLACEMENT_MARGIN)
+			_rng.randf_range(-SHRINE_ZONE_HALF_SIZE, SHRINE_ZONE_HALF_SIZE)
 		)
 		if candidate.length() < MIN_START_DISTANCE:
 			continue
@@ -94,9 +95,9 @@ func _find_position(placed: Array[Vector3]) -> Vector3:
 		if valid:
 			return candidate
 	return Vector3(
-		_rng.randf_range(-PLAYABLE_HALF_SIZE + PLACEMENT_MARGIN, PLAYABLE_HALF_SIZE - PLACEMENT_MARGIN),
+		_rng.randf_range(-SHRINE_ZONE_HALF_SIZE, SHRINE_ZONE_HALF_SIZE),
 		0.0,
-		_rng.randf_range(-PLAYABLE_HALF_SIZE + PLACEMENT_MARGIN, PLAYABLE_HALF_SIZE - PLACEMENT_MARGIN)
+		_rng.randf_range(-SHRINE_ZONE_HALF_SIZE, SHRINE_ZONE_HALF_SIZE)
 	)
 
 func _find_first_position() -> Vector3:
@@ -106,12 +107,18 @@ func _find_first_position() -> Vector3:
 		var radius := _rng.randf_range(10.0, STAGE_ONE_FIRST_SHRINE_MAX_DISTANCE)
 		var angle := _rng.randf_range(0.0, TAU)
 		var candidate := origin + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		candidate.x = clampf(candidate.x, -SHRINE_ZONE_HALF_SIZE, SHRINE_ZONE_HALF_SIZE)
+		candidate.z = clampf(candidate.z, -SHRINE_ZONE_HALF_SIZE, SHRINE_ZONE_HALF_SIZE)
 		var stage := get_tree().current_scene
 		if stage != null and stage.has_method("constrain_spawn_position"):
 			candidate = stage.call("constrain_spawn_position", candidate)
 		if candidate.distance_to(origin) <= STAGE_ONE_FIRST_SHRINE_MAX_DISTANCE:
 			return candidate
-	return origin + Vector3(0.0, 0.0, 16.0)
+	return Vector3(
+		clampf(origin.x, -SHRINE_ZONE_HALF_SIZE, SHRINE_ZONE_HALF_SIZE),
+		0.0,
+		clampf(origin.z + 16.0, -SHRINE_ZONE_HALF_SIZE, SHRINE_ZONE_HALF_SIZE)
+	)
 
 
 func _shuffle(values: Array[String]) -> void:

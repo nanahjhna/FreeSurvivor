@@ -1,7 +1,6 @@
 extends CanvasLayer
 
 const AUGMENT_PREVIEW := preload("res://scripts/augment_preview.gd")
-
 @onready var cards_container: GridContainer = $CenterContainer/VBoxContainer/CardsContainer
 @onready var title_label: Label = $CenterContainer/VBoxContainer/TitleLabel
 
@@ -14,6 +13,19 @@ var current_upgrades: Array[Dictionary] = []
 var last_level: int = 1
 var rerolls_left: int = 0
 var reroll_button: Button
+var next_card_page: Button
+var card_page := 0
+var card_page_level := 0
+
+func _augment_branch_tint(branch: String) -> Color:
+	match branch:
+		"area": return Color("#ffbe64")
+		"focus": return Color("#82caff")
+		"utility": return Color("#8ae2a5")
+	return Color.WHITE
+
+func _augment_branch_title(branch: String) -> String:
+	return str({"area": "광역형", "focus": "집중형", "utility": "유틸형"}.get(branch, ""))
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -53,6 +65,14 @@ func _ready():
 	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	action_row.add_theme_constant_override("separation", 8)
 	action_row.add_child(reroll_button)
+	next_card_page = Button.new()
+	next_card_page.custom_minimum_size.y = 42.0
+	UiStyle.apply_button(next_card_page)
+	next_card_page.hide()
+	next_card_page.pressed.connect(func():
+		card_page += 1
+		_show_pack_offers())
+	action_row.add_child(next_card_page)
 	$CenterContainer/VBoxContainer.add_child(action_row)
 	GameManager.state_changed.connect(_on_game_state_changed)
 	_apply_layout()
@@ -64,7 +84,11 @@ func _on_game_state_changed(new_state):
 		visible = false
 
 func show_upgrades():
+	if GameData.has_augment_pack():
+		_show_pack_offers()
+		return
 	visible = true
+	next_card_page.hide()
 	var learned := PackedStringArray()
 	for level in range(last_level + 1, GameData.player_level + 1):
 		for slot in CharacterSkillDatabase.COMBAT_SLOTS:
@@ -87,6 +111,93 @@ func show_upgrades():
 		return
 	_render_cards()
 
+func _show_pack_offers() -> void:
+	current_upgrades = GameData.get_augment_offers()
+	if current_upgrades.is_empty():
+		_finish_without_upgrades()
+		return
+	visible = true
+	$ColorRect.show()
+	$ColorRect.color = Color(0.025, 0.035, 0.065, 0.80)
+	var first := current_upgrades[0]
+	var level := int(first["level"])
+	if card_page_level != level:
+		card_page_level = level
+		card_page = 0
+	var page_count := ceili(current_upgrades.size() / 3.0)
+	card_page %= page_count
+	reroll_button.hide()
+	reroll_button.get_parent().visible = page_count > 1
+	next_card_page.visible = page_count > 1
+	next_card_page.text = "다음 카드  ·  %d/%d" % [card_page + 1, page_count]
+	title_label.text = "Lv.%d · %s" % [first["level"], "계열 선택" if first["tier"] == 1 else "스킬 진화"]
+	subtitle.text = "%s %s" % [str(first["slot"]).to_upper(), first["skill_name"]] if first["tier"] == 1 else "카드 한 장을 고르세요"
+	for child in cards_container.get_children():
+		cards_container.remove_child(child)
+		child.queue_free()
+	_apply_layout()
+	for index in range(card_page * 3, mini(current_upgrades.size(), (card_page + 1) * 3)):
+		cards_container.add_child(_create_pack_card(current_upgrades[index]))
+	cards_scroll.scroll_vertical = 0
+	_fit_card_scroll.call_deferred()
+
+
+func _create_pack_card(card: Dictionary) -> Control:
+	var branch := str(card["branch"])
+	var color: Color = _augment_branch_tint(branch)
+	var frame := MarginContainer.new()
+	frame.custom_minimum_size = Vector2(card_width, 148)
+	var button := Button.new()
+	frame.add_child(button)
+	UiStyle.skin_button(button, UiStyle.INK_SOFT, color, UiStyle.IVORY)
+	var margin := UiStyle.make_margin(frame, 12)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var body := VBoxContainer.new()
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_theme_constant_override("separation", 4)
+	margin.add_child(body)
+	var tier := int(card["tier"])
+	var max_tier := int(card.get("max_tier", 4))
+	var progress := "%s%s  %d/%d" % ["■".repeat(tier), "□".repeat(max_tier - tier), tier, max_tier] if tier < 5 else "한계 돌파 %d/5" % card["overflow"]
+	_card_label(body, "%s  %s %s" % [card["icon"], str(card["slot"]).to_upper(), card["skill_name"]], 17, color)
+	var branch_label := str(card.get("branch_label", _augment_branch_title(branch)))
+	_card_label(body, progress if branch_label == card["name"] else "%s · %s" % [branch_label, progress], 15, color)
+	_card_label(body, card["name"], 23, UiStyle.IVORY)
+	_card_label(body, card["description"], 17, UiStyle.IVORY)
+	_card_label(body, "쿨타임 %s초 → %s초" % [String.num(float(card["before_cd"]), 1), String.num(float(card["cooldown"]), 1)], 15, UiStyle.MUTED)
+	frame.minimum_size_changed.connect(_fit_card_scroll, CONNECT_DEFERRED)
+	button.tooltip_text = card["description"]
+	button.accessibility_name = "%s · %s" % [card["name"], card["description"]]
+	button.pressed.connect(_choose_pack_card.bind(card))
+	return frame
+
+
+func _choose_pack_card(card: Dictionary) -> void:
+	if not visible or GameManager.current_state != GameManager.GameState.LEVEL_UP:
+		return
+	var run = GameData.augment_run
+	if run.pending_levels.is_empty() or run.pending_levels[0] != card["level"]:
+		return
+	if not run.choose(card["id"], GameData.skill_loadout):
+		return
+	var player := get_tree().get_first_node_in_group("player") as PlayerCharacter
+	if player != null:
+		var manager := player.get_node_or_null("SkillManager")
+		if manager != null:
+			manager.rescale_augment_cooldown(card["slot"], card["before_cd"])
+		player.show_combat_subtitle(card["name"], _augment_branch_tint(str(card["branch"])))
+		if run.all_evolved():
+			var gold := Color("#ffd378")
+			UiFeedback.show_augment_selection_fx("Q · W · E · R 진화 완료", gold)
+			player.show_combat_subtitle("모든 스킬 진화 완료", gold)
+			for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+				GameData.augment_changed.emit(slot, 3)
+			player.try_augment_awakening()
+	GameAudio.play_assigned_feedback()
+	GameData.augment_changed.emit(card["slot"], card["tier"])
+	show_upgrades()
+
+
 func _render_cards():
 	for child in cards_container.get_children():
 		cards_container.remove_child(child)
@@ -100,7 +211,7 @@ func _render_cards():
 	var best_score := 0.0
 	var branch_choices_by_slot := {}
 	for upgrade in current_upgrades:
-		if str(upgrade.get("type", "")) == "skill_branch_evolution" and int(upgrade.get("stage", 1)) >= 2:
+		if (str(upgrade.get("type", "")) == "skill_branch_evolution" and int(upgrade.get("stage", 1)) >= 2) or (str(upgrade.get("type", "")) == "skill_augment" and str(upgrade.get("effect_kind", "")) == "branch"):
 			var slot := str(upgrade.get("slot", ""))
 			branch_choices_by_slot[slot] = int(branch_choices_by_slot.get(slot, 0)) + 1
 		var evaluation := AUGMENT_PREVIEW.recommendation(upgrade, hp_ratio)
@@ -115,7 +226,7 @@ func _render_cards():
 		display_order.push_front(best_index)
 	for i in display_order:
 		var up = current_upgrades[i]
-		var is_branch_choice := int(branch_choices_by_slot.get(str(up.get("slot", "")), 0)) >= 2 and str(up.get("type", "")) == "skill_branch_evolution" and int(up.get("stage", 1)) >= 2
+		var is_branch_choice := int(branch_choices_by_slot.get(str(up.get("slot", "")), 0)) >= 2 and ((str(up.get("type", "")) == "skill_branch_evolution" and int(up.get("stage", 1)) >= 2) or (str(up.get("type", "")) == "skill_augment" and str(up.get("effect_kind", "")) == "branch"))
 		var card = _create_card(up, i, i == best_index or is_branch_choice, str(recommendations[i]["reason"]))
 		cards_container.add_child(card)
 		card.modulate.a = 0.0
@@ -192,7 +303,7 @@ func _create_card(upgrade_data: Dictionary, index: int, recommended: bool, recom
 		banner_style.content_margin_bottom = 6 if landscape else 5
 		recommendation_banner.add_theme_stylebox_override("panel", banner_style)
 		var banner_title := "★ 추천"
-		if str(upgrade_data.get("type", "")) == "skill_branch_evolution" and int(upgrade_data.get("stage", 1)) >= 2:
+		if (str(upgrade_data.get("type", "")) == "skill_branch_evolution" and int(upgrade_data.get("stage", 1)) >= 2) or (str(upgrade_data.get("type", "")) == "skill_augment" and str(upgrade_data.get("effect_kind", "")) == "branch"):
 			banner_title = "★ 분기 선택"
 		var banner_label := UiStyle.make_label("%s\n%s" % [banner_title, recommendation_reason], badge_size, Color("#22170a"))
 		banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -312,6 +423,6 @@ func _apply_upgrade_at(index: int):
 	if GameManager.level_card_picks > 0:
 		show_upgrades()
 		return
-	
+
 	visible = false
 	GameManager.exit_level_up()

@@ -1,0 +1,175 @@
+<div id="skill-vfx-design" class="viz-carousel" aria-label="스킬 이펙트 디자인 시안" data-previous-label="이전 시안" data-next-label="다음 시안">
+  <section data-variant="Impact Map" aria-label="Impact Map 이펙트 시안">
+    <div class="vfx-product">
+      <header class="vfx-header">
+        <div>
+          <p class="vfx-kicker">FREE SURVIVOR · VFX DIRECTION</p>
+          <h2>Impact Map</h2>
+          <p class="vfx-subtitle">기본 동작의 실루엣을 먼저 읽고, 증강은 타격 방식만 확장</p>
+        </div>
+        <div class="vfx-legend"><span class="legend-dot base"></span>기본 판정 <span class="legend-dot evolve"></span>증강 레이어</div>
+      </header>
+      <div class="vfx-toolbar">
+        <div class="hero-switch" role="tablist" aria-label="영웅 선택">
+          <button type="button" data-hero="reina" class="is-active">레이나</button>
+          <button type="button" data-hero="maria">마리아</button>
+        </div>
+        <div class="skill-switch" role="tablist" aria-label="스킬 선택">
+          <button type="button" data-skill="q" class="is-active">Q</button>
+          <button type="button" data-skill="w">W</button>
+          <button type="button" data-skill="e">E</button>
+          <button type="button" data-skill="r">R</button>
+        </div>
+      </div>
+      <main class="vfx-layout">
+        <div class="arena-panel" aria-label="선택 스킬 전투 연출 미리보기">
+          <div class="arena-grid"></div>
+          <div class="arena-origin"><span></span></div>
+          <div class="arena-enemy enemy-a"></div><div class="arena-enemy enemy-b"></div><div class="arena-enemy enemy-c"></div>
+          <div class="arena-fx fx-line"></div><div class="arena-fx fx-ring"></div><div class="arena-fx fx-arc"></div><div class="arena-fx fx-burst"></div>
+          <div class="arena-label">시전 시작 → 접촉 → 후속 판정</div>
+        </div>
+        <aside class="detail-panel">
+          <div class="skill-heading"><span class="skill-icon">🦵</span><div><p class="skill-slot">Q · 레이나</p><h3 class="skill-name">날아차기</h3></div></div>
+          <p class="skill-read">전방으로 뛰어들며 한 명을 밀어내는 직선형 돌진</p>
+          <div class="branch-list">
+            <button type="button" data-branch="base" class="branch-row is-active"><span class="branch-mark base-mark"></span><span><b>기본</b><small>한 번의 직선 타격 · 밀쳐내기</small></span></button>
+            <button type="button" data-branch="area" class="branch-row"><span class="branch-mark area-mark"></span><span><b>광역형</b><small>착지 지점에 연쇄 충격파</small></span></button>
+            <button type="button" data-branch="focus" class="branch-row"><span class="branch-mark focus-mark"></span><span><b>집중형</b><small>동일 대상 추가 발차기</small></span></button>
+            <button type="button" data-branch="utility" class="branch-row"><span class="branch-mark utility-mark"></span><span><b>유틸형</b><small>돌진 중 면역 · 종료 후 이동 강화</small></span></button>
+          </div>
+          <div class="readout"><span class="readout-label">선택 연출</span><strong class="branch-title">기본 판정</strong><p class="branch-desc">캐릭터의 다리 궤적과 접촉 순간의 짧은 금색 충격선만 사용합니다.</p></div>
+        </aside>
+      </main>
+    </div>
+  </section>
+
+  <section data-variant="Cast Timeline" aria-label="Cast Timeline 이펙트 시안" hidden>
+    <div class="vfx-product timeline-product">
+      <header class="vfx-header"><div><p class="vfx-kicker">FREE SURVIVOR · VFX DIRECTION</p><h2>Cast Timeline</h2><p class="vfx-subtitle">모션의 박자와 판정의 박자를 맞춰 타격감을 선명하게 표시</p></div><div class="timing-chip">START · CONTACT · AFTER</div></header>
+      <div class="timeline-hero-row"><div class="hero-switch" role="tablist" aria-label="영웅 선택"><button type="button" data-hero="reina" class="is-active">레이나</button><button type="button" data-hero="maria">마리아</button></div><div class="skill-switch" role="tablist" aria-label="스킬 선택"><button type="button" data-skill="q" class="is-active">Q</button><button type="button" data-skill="w">W</button><button type="button" data-skill="e">E</button><button type="button" data-skill="r">R</button></div></div>
+      <div class="timeline-body">
+        <div class="motion-strip"><div class="motion-character">✦</div><div class="motion-trail"></div><div class="motion-target"></div><div class="motion-impact"></div></div>
+        <div class="timeline-rows">
+          <div class="timeline-row"><span class="time-code">0.00s</span><span class="time-line"><i style="width:18%"></i></span><div><b>시전 시작</b><small>무기/발끝에 색을 먼저 켭니다</small></div></div>
+          <div class="timeline-row"><span class="time-code">0.46s</span><span class="time-line"><i style="width:52%"></i></span><div><b>주 판정</b><small>흰색 플래시 + 얇은 방향선으로 접촉을 고정</small></div></div>
+          <div class="timeline-row"><span class="time-code">0.80s</span><span class="time-line"><i style="width:86%"></i></span><div><b>증강 후속</b><small class="timeline-branch-text">추가 타격이 생길 때만 색을 한 단계 밝게 올립니다</small></div></div>
+        </div>
+      </div>
+      <div class="timeline-footer"><div class="branch-pills"><button type="button" data-branch="area">광역 · 외곽 충격</button><button type="button" data-branch="focus" class="is-active">집중 · 주 대상 플래시</button><button type="button" data-branch="utility">유틸 · 방어 잔상</button></div><div class="timeline-summary"><span class="skill-slot">Q · 레이나</span><strong class="skill-name">날아차기</strong><span class="skill-read">한 번의 명확한 접촉점</span></div></div>
+    </div>
+  </section>
+
+  <section data-variant="Evolution Stack" aria-label="Evolution Stack 이펙트 시안" hidden>
+    <div class="vfx-product stack-product">
+      <header class="vfx-header"><div><p class="vfx-kicker">FREE SURVIVOR · VFX DIRECTION</p><h2>Evolution Stack</h2><p class="vfx-subtitle">레벨이 오를수록 이펙트가 커지는 대신, 스킬의 정체성이 한 겹씩 쌓임</p></div><div class="stack-state"><span class="state-dot"></span>Lv.1 기본 → Lv.4 완성</div></header>
+      <div class="stack-top"><div class="hero-switch" role="tablist" aria-label="영웅 선택"><button type="button" data-hero="reina" class="is-active">레이나</button><button type="button" data-hero="maria">마리아</button></div><div class="skill-switch" role="tablist" aria-label="스킬 선택"><button type="button" data-skill="q" class="is-active">Q</button><button type="button" data-skill="w">W</button><button type="button" data-skill="e">E</button><button type="button" data-skill="r">R</button></div></div>
+      <div class="stack-grid">
+        <div class="stack-node node-base is-current"><span class="node-level">Lv.1</span><span class="node-glyph">◈</span><b>기본 모션</b><small class="node-name">날아차기</small><em>실루엣 고정</em></div>
+        <div class="stack-connector"></div>
+        <div class="stack-node node-branch"><span class="node-level">Lv.2</span><span class="node-glyph">✦</span><b>스타일 선택</b><small>광역 / 집중 / 유틸</small><em>판정 변화</em></div>
+        <div class="stack-connector"></div>
+        <div class="stack-node node-finish"><span class="node-level">Lv.3–4</span><span class="node-glyph">✹</span><b>완성 증강</b><small class="stack-finish-name">연쇄 도약</small><em>후속 타격 추가</em></div>
+      </div>
+      <div class="stack-preview"><div class="stack-preview-art"><div class="stack-wave"></div><div class="stack-spark spark-one"></div><div class="stack-spark spark-two"></div></div><div class="stack-copy"><span class="skill-slot">현재 선택</span><h3 class="skill-name">날아차기</h3><p class="skill-read">기본은 발차기 궤적을 읽히게 하고, 증강은 후속 판정이 생기는 위치만 강조합니다.</p><div class="stack-tokens"><span>모션 유지</span><span>타격 방식 변경</span><span>색상 단계 상승</span></div></div></div>
+    </div>
+  </section>
+</div>
+
+<style>
+#skill-vfx-design { --game-bg:#0b1016; --game-surface:#131b24; --game-surface-2:#1a2632; --game-line:#354452; --game-text:#f3ead6; --game-muted:#aab7bd; --game-gold:#f2b84b; --game-blue:#80cfff; --game-mint:#79e4bc; --game-red:#ff6c55; color:var(--game-text); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+#skill-vfx-design .vfx-product { width:min(100%, 720px); min-height:610px; box-sizing:border-box; padding:24px; border:1px solid var(--game-line); border-radius:18px; background:linear-gradient(150deg,#111a23 0%,var(--game-bg) 64%); box-shadow:0 20px 60px #0006; }
+#skill-vfx-design .vfx-header { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; border-bottom:1px solid #ffffff14; padding-bottom:16px; }
+#skill-vfx-design h2,#skill-vfx-design h3,#skill-vfx-design p { margin:0; }
+#skill-vfx-design h2 { font-size:27px; letter-spacing:-.03em; }
+#skill-vfx-design h3 { font-size:20px; }
+#skill-vfx-design .vfx-kicker { color:var(--game-gold); font-size:10px; letter-spacing:.16em; font-weight:700; margin-bottom:5px; }
+#skill-vfx-design .vfx-subtitle { color:var(--game-muted); font-size:12px; margin-top:5px; }
+#skill-vfx-design .vfx-legend,.timing-chip,.stack-state { color:var(--game-muted); font-size:11px; white-space:nowrap; }
+#skill-vfx-design .legend-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin:0 4px 0 10px; background:var(--game-gold); }
+#skill-vfx-design .legend-dot.evolve { background:var(--game-mint); }
+#skill-vfx-design .vfx-toolbar,.timeline-hero-row,.stack-top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:18px 0 14px; }
+#skill-vfx-design button { font:inherit; color:inherit; cursor:pointer; }
+#skill-vfx-design .hero-switch,#skill-vfx-design .skill-switch,.branch-pills { display:flex; gap:6px; flex-wrap:wrap; }
+#skill-vfx-design .hero-switch button,#skill-vfx-design .skill-switch button,.branch-pills button { border:1px solid var(--game-line); background:#ffffff08; border-radius:8px; padding:7px 12px; font-size:12px; color:var(--game-muted); }
+#skill-vfx-design .hero-switch button.is-active,#skill-vfx-design .skill-switch button.is-active,.branch-pills button.is-active { color:var(--game-bg); background:var(--game-gold); border-color:var(--game-gold); font-weight:700; }
+#skill-vfx-design .skill-switch button { min-width:37px; padding-inline:10px; }
+#skill-vfx-design .vfx-layout { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(230px,.8fr); gap:14px; }
+#skill-vfx-design .arena-panel { position:relative; min-height:400px; overflow:hidden; border:1px solid #ffffff1a; border-radius:14px; background:radial-gradient(circle at 50% 48%,#213a42 0 6%,transparent 7%),linear-gradient(145deg,#182c35,#0c151d 70%); }
+#skill-vfx-design .arena-grid { position:absolute; inset:0; opacity:.27; background:linear-gradient(#ffffff0d 1px,transparent 1px),linear-gradient(90deg,#ffffff0d 1px,transparent 1px); background-size:34px 34px; transform:perspective(280px) rotateX(52deg) scale(1.5); transform-origin:center bottom; }
+#skill-vfx-design .arena-origin { position:absolute; left:45%; top:56%; width:26px; height:26px; border:2px solid var(--game-gold); border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 22px #f2b84b99; }
+#skill-vfx-design .arena-origin span { position:absolute; inset:7px; border-radius:50%; background:var(--game-gold); }
+#skill-vfx-design .arena-enemy { position:absolute; width:16px; height:16px; border:1px solid #ff9b7c; border-radius:5px 5px 50% 50%; background:#a8322b; box-shadow:0 0 13px #ff6c5566; }
+#skill-vfx-design .enemy-a { left:71%; top:39%; }.enemy-b { left:78%; top:58%; }.enemy-c { left:60%; top:24%; }
+#skill-vfx-design .arena-fx { position:absolute; pointer-events:none; opacity:.9; }
+#skill-vfx-design .fx-line { left:44%; top:51%; width:33%; height:7px; transform:rotate(-14deg); transform-origin:left center; background:linear-gradient(90deg,transparent,var(--game-gold),#fff,var(--game-gold),transparent); filter:blur(.3px) drop-shadow(0 0 9px var(--game-gold)); }
+#skill-vfx-design .fx-ring { left:45%; top:43%; width:115px; height:115px; border:3px solid var(--game-blue); border-radius:50%; opacity:.65; box-shadow:0 0 20px #80cfff99,inset 0 0 18px #80cfff55; }
+#skill-vfx-design .fx-arc { left:51%; top:44%; width:100px; height:100px; border:5px solid var(--game-mint); border-left-color:transparent; border-bottom-color:transparent; border-radius:50%; transform:rotate(35deg); box-shadow:0 0 17px #79e4bc88; }
+#skill-vfx-design .fx-burst { left:43%; top:41%; width:135px; height:135px; border-radius:50%; background:radial-gradient(circle,#fff 0 3%,#ffb34b 4% 11%,#ff6c55 12% 20%,transparent 21%); filter:drop-shadow(0 0 20px #ff6c55); opacity:.7; }
+#skill-vfx-design .arena-label { position:absolute; left:14px; bottom:12px; color:#ffffff9c; font-size:11px; letter-spacing:.06em; }
+#skill-vfx-design .detail-panel { border:1px solid #ffffff1a; border-radius:14px; padding:16px; background:#111a23cc; }
+#skill-vfx-design .skill-heading { display:flex; gap:10px; align-items:center; padding-bottom:14px; border-bottom:1px solid #ffffff14; }
+#skill-vfx-design .skill-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:10px; background:#f2b84b18; font-size:23px; }
+#skill-vfx-design .skill-slot { color:var(--game-gold); font-size:11px; letter-spacing:.08em; }
+#skill-vfx-design .skill-read { color:var(--game-muted); font-size:12px; line-height:1.55; margin:12px 0; }
+#skill-vfx-design .branch-list { display:grid; gap:6px; }
+#skill-vfx-design .branch-row { display:grid; grid-template-columns:12px 1fr; gap:8px; text-align:left; padding:9px; border:1px solid transparent; border-radius:9px; background:#ffffff05; }
+#skill-vfx-design .branch-row.is-active { border-color:#f2b84b77; background:#f2b84b12; }
+#skill-vfx-design .branch-mark { width:9px; height:9px; margin-top:4px; border-radius:3px; background:var(--game-gold); }.area-mark{background:var(--game-red)}.focus-mark{background:var(--game-blue)}.utility-mark{background:var(--game-mint)}
+#skill-vfx-design .branch-row b { display:block; font-size:12px; }.branch-row small { display:block; margin-top:3px; color:var(--game-muted); font-size:11px; }
+#skill-vfx-design .readout { margin-top:13px; padding-top:12px; border-top:1px solid #ffffff14; }.readout-label { display:block; color:var(--game-muted); font-size:10px; text-transform:uppercase; letter-spacing:.12em; }.branch-title { display:block; margin-top:5px; font-size:14px; }.branch-desc { color:var(--game-muted); font-size:11px; line-height:1.5; margin-top:4px!important; }
+#skill-vfx-design .timeline-body { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:center; margin-top:24px; }
+#skill-vfx-design .motion-strip { position:relative; min-height:285px; overflow:hidden; border-radius:14px; border:1px solid #ffffff1a; background:radial-gradient(circle at 33% 63%,#f2b84b30 0 7%,transparent 8%),linear-gradient(145deg,#182c35,#0c151d 70%); }
+#skill-vfx-design .motion-character { position:absolute; left:30%; top:51%; color:var(--game-gold); font-size:52px; filter:drop-shadow(0 0 18px #f2b84b); }.motion-trail { position:absolute; left:35%; top:49%; width:44%; height:13px; transform:rotate(-16deg); background:linear-gradient(90deg,transparent,#f2b84b,#fff,transparent); filter:blur(2px); }.motion-target { position:absolute; right:15%; top:38%; width:24px; height:24px; border-radius:6px; background:#a8322b; box-shadow:0 0 15px #ff6c55; }.motion-impact { position:absolute; right:12%; top:32%; width:52px; height:52px; border:2px solid #fff6; border-radius:50%; box-shadow:0 0 26px #ffb34b; }
+#skill-vfx-design .timeline-rows { display:grid; gap:18px; }.timeline-row { display:grid; grid-template-columns:46px 1fr; column-gap:10px; align-items:center; }.time-code { color:var(--game-gold); font-size:11px; font-variant-numeric:tabular-nums; }.time-line { height:5px; border-radius:99px; background:#ffffff16; overflow:hidden; }.time-line i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,var(--game-gold),#fff); }.timeline-row div { grid-column:2; }.timeline-row b { display:block; font-size:13px; }.timeline-row small { display:block; color:var(--game-muted); font-size:11px; margin-top:3px; line-height:1.45; }.timeline-footer { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-top:24px; padding-top:15px; border-top:1px solid #ffffff14; }.branch-pills button { font-size:11px; padding:7px 9px; }.timeline-summary { text-align:right; }.timeline-summary .skill-name { display:block; margin:4px 0; }.timeline-summary .skill-read { margin:0; }
+#skill-vfx-design .stack-grid { display:grid; grid-template-columns:1fr 25px 1fr 25px 1fr; align-items:center; gap:8px; margin-top:28px; }.stack-node { min-height:170px; padding:14px; border:1px solid #ffffff1a; border-radius:14px; background:#ffffff06; }.stack-node.is-current { border-color:#f2b84b99; background:#f2b84b12; }.stack-node .node-level { display:block; color:var(--game-gold); font-size:11px; }.node-glyph { display:block; margin:12px 0 9px; color:var(--game-gold); font-size:30px; }.stack-node b { display:block; font-size:13px; }.stack-node small { display:block; color:var(--game-muted); margin-top:5px; font-size:11px; }.stack-node em { display:inline-block; margin-top:13px; padding:4px 7px; border-radius:6px; background:#ffffff0d; color:var(--game-muted); font-size:10px; font-style:normal; }.stack-connector { height:2px; background:linear-gradient(90deg,var(--game-gold),var(--game-mint)); }.stack-preview { display:grid; grid-template-columns:1.05fr .95fr; gap:18px; align-items:center; margin-top:22px; padding-top:18px; border-top:1px solid #ffffff14; }.stack-preview-art { position:relative; min-height:190px; overflow:hidden; border-radius:14px; background:radial-gradient(circle at 51% 51%,#f2b84b 0 4%,#f2b84b55 5% 10%,transparent 11%),linear-gradient(145deg,#20333b,#0c151d); }.stack-wave { position:absolute; width:165px; height:70px; left:29%; top:35%; border:7px solid var(--game-gold); border-left-color:transparent; border-radius:50%; transform:rotate(-21deg); filter:drop-shadow(0 0 12px var(--game-gold)); }.stack-spark { position:absolute; width:7px; height:7px; border-radius:50%; background:var(--game-mint); box-shadow:0 0 12px var(--game-mint); }.spark-one{left:67%;top:31%}.spark-two{left:74%;top:60%;background:var(--game-red);box-shadow:0 0 12px var(--game-red)}.stack-copy .skill-name { margin:5px 0; }.stack-copy .skill-read { margin:0 0 12px; }.stack-tokens { display:flex; flex-wrap:wrap; gap:6px; }.stack-tokens span { border:1px solid #ffffff1c; border-radius:7px; padding:5px 7px; color:var(--game-muted); font-size:10px; }
+@media (max-width:620px){#skill-vfx-design .vfx-product{padding:16px;min-height:680px}.vfx-header{display:block!important}.vfx-legend,.timing-chip,.stack-state{display:block;margin-top:10px}.vfx-toolbar,.timeline-hero-row,.stack-top,.timeline-footer{align-items:stretch;flex-direction:column}.vfx-layout,.timeline-body,.stack-preview{grid-template-columns:1fr}.arena-panel{min-height:310px}.detail-panel{padding:13px}.timeline-body{gap:12px}.motion-strip{min-height:220px}.timeline-footer{gap:12px}.timeline-summary{text-align:left}.stack-grid{grid-template-columns:1fr!important}.stack-connector{width:2px;height:18px;margin:auto}.stack-node{min-height:125px}.stack-preview-art{min-height:165px}}
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById('skill-vfx-design');
+  if (!root) return;
+  const data = {
+    reina: {
+      q: {name:'날아차기', icon:'🦵', read:'전방으로 뛰어들며 한 명을 밀어내는 직선형 돌진', base:'캐릭터의 다리 궤적과 접촉 순간의 짧은 금색 충격선만 사용합니다.', area:'착지 지점에 연쇄 충격파와 밝은 외곽 링을 추가합니다.', focus:'동일 대상 추가 발차기를 짧은 흰색 플래시로 분리합니다.', utility:'돌진 시작에 민트 잔상, 종료에 짧은 방어막 고리를 남깁니다.', finish:'연쇄 도약'},
+      w: {name:'허리케인 발차기', icon:'🌀', read:'몸을 회전시켜 주변을 연속으로 타격하는 원형 스킬', base:'발끝을 따라 얇은 청록 링이 한 바퀴만 회전합니다.', area:'회전 외곽에 작은 토네이도 2개가 분리되어 이동합니다.', focus:'중심부에 청백색 압축 링을 겹쳐 주 대상을 강조합니다.', utility:'회전 중 민트 방어막과 적을 끌어당기는 점선 궤적을 사용합니다.', finish:'쌍둥이 태풍'},
+      e: {name:'인사이드 크레센트', icon:'🌙', read:'안쪽으로 휘어지는 전방 초승달 판정', base:'발차기 궤적과 한 장의 초승달 검기만 표시합니다.', area:'검기가 전후좌우로 분리되며 각각 다른 잔상을 남깁니다.', focus:'주 대상에만 굵은 흰색 중심선과 방어 파쇄 틱을 표시합니다.', utility:'적 발밑에 느려짐 링, 시전자 뒤에 짧은 회피 잔상을 남깁니다.', finish:'돌아오는 초승달'},
+      r: {name:'플라잉 니 펀치', icon:'💥', read:'날아들어 무릎과 주먹을 연속으로 꽂는 필살기', base:'무릎 접촉과 마지막 주먹 폭발을 두 박자로 분리합니다.', area:'마지막 주먹에서 외곽 충격파가 세 번 퍼집니다.', focus:'주 대상에만 연속 흰색 히트 스톱과 붉은 코어를 사용합니다.', utility:'시전 중 붉은 방어막, 종료 후 필살 게이지 잔광을 남깁니다.', finish:'폭풍난무'}
+    },
+    maria: {
+      q: {name:'대검 킥', icon:'🦵', read:'대검의 손잡이와 발차기로 전방을 밀어내는 직선 타격', base:'검신보다 발차기 접촉과 넉백 방향을 강조합니다.', area:'밀려난 적이 충돌할 때 도미노 선과 작은 폭발을 연결합니다.', focus:'주 대상에만 갑주 균열과 짧은 금색 방어 파쇄선을 표시합니다.', utility:'시전 후 검 주위에 짧은 보호 고리와 경직 면역 잔상을 남깁니다.', finish:'대지 붕괴'},
+      w: {name:'양손 검 콤보', icon:'⚔️', read:'세 번의 검격이 같은 호흡으로 이어지는 전방 콤보', base:'검격마다 방향성 검선 하나씩만 남깁니다.', area:'세 검선이 부채꼴로 겹치며 외곽에 잔향 검기가 번집니다.', focus:'주 대상 뒤에 압축된 검선이 겹쳐 단일 타격의 밀도를 높입니다.', utility:'각 검격 사이에 방벽 파편이 잠깐 나타납니다.', finish:'무한 검무'},
+      e: {name:'검 대시', icon:'💨', read:'짧게 돌진하며 경로를 베어내는 이동형 직선 스킬', base:'이동 경로와 도착 지점에 얇은 금색 균열을 남깁니다.', area:'돌진 경로 양옆에 균열 라인이 추가로 갈라집니다.', focus:'도착 지점 주 대상에 붉은 조준선과 추가 참격을 겹칩니다.', utility:'돌진 중 푸른 면역 잔상, 도착 후 회피 궤적을 남깁니다.', finish:'파멸의 궤적'},
+      r: {name:'대검 도약 참격', icon:'⚡', read:'도약 후 착지 지점에 대검 충격을 만드는 필살기', base:'착지 원과 검신 낙하선을 먼저 보여 줍니다.', area:'착지 후 동심 충격파가 세 번 퍼지며 바닥 균열이 이어집니다.', focus:'착지 중심만 붉게 압축하고 주 대상 피해 숫자에 맞춰 코어가 점멸합니다.', utility:'도약 중 보호막, 착지 후 넓은 수호 장판을 남깁니다.', finish:'대지의 심판'}
+    }
+  };
+  const branchNames = {base:'기본 판정', area:'광역형', focus:'집중형', utility:'유틸형'};
+  const colors = {base:'#f2b84b', area:'#ff6c55', focus:'#80cfff', utility:'#79e4bc'};
+  root.querySelectorAll('[data-variant]').forEach((variant) => {
+    let hero = 'reina', skill = 'q', branch = 'base';
+    const render = () => {
+      const item = data[hero][skill];
+      variant.querySelectorAll('[data-hero]').forEach(b => b.classList.toggle('is-active', b.dataset.hero === hero));
+      variant.querySelectorAll('[data-skill]').forEach(b => b.classList.toggle('is-active', b.dataset.skill === skill));
+      variant.querySelectorAll('[data-branch]').forEach(b => b.classList.toggle('is-active', b.dataset.branch === branch));
+      variant.querySelectorAll('.skill-name').forEach(el => el.textContent = item.name);
+      variant.querySelectorAll('.skill-slot').forEach(el => el.textContent = `${skill.toUpperCase()} · ${hero === 'reina' ? '레이나' : '마리아'}`);
+      variant.querySelectorAll('.skill-icon').forEach(el => el.textContent = item.icon);
+      variant.querySelectorAll('.skill-read').forEach(el => el.textContent = item.read);
+      variant.querySelectorAll('.branch-title').forEach(el => el.textContent = branchNames[branch]);
+      variant.querySelectorAll('.branch-desc').forEach(el => el.textContent = item[branch]);
+      variant.querySelectorAll('.stack-finish-name').forEach(el => el.textContent = item.finish);
+      variant.querySelectorAll('.timeline-branch-text').forEach(el => el.textContent = item[branch]);
+      const tint = colors[branch];
+      variant.querySelectorAll('.arena-fx,.motion-impact,.stack-wave').forEach(el => el.style.setProperty('--vfx-current', tint));
+      variant.querySelectorAll('.arena-fx').forEach(el => el.style.opacity = branch === 'base' ? '.72' : '1');
+      variant.querySelectorAll('.stack-preview-art').forEach(el => el.style.boxShadow = `inset 0 0 38px ${tint}24`);
+    };
+    variant.querySelectorAll('[data-hero]').forEach(b => b.addEventListener('click', () => { hero = b.dataset.hero; render(); }));
+    variant.querySelectorAll('[data-skill]').forEach(b => b.addEventListener('click', () => { skill = b.dataset.skill; render(); }));
+    variant.querySelectorAll('[data-branch]').forEach(b => b.addEventListener('click', () => { branch = b.dataset.branch; render(); }));
+    render();
+  });
+})();
+</script>

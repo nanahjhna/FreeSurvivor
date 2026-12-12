@@ -51,6 +51,9 @@ var skill_shield: float = 0.0
 var skill_shield_timer: float = 0.0
 var defense_buff_ratio_active: float = 0.0
 var defense_buff_timer: float = 0.0
+var augment_cast_protection: Dictionary = {}
+var augment_timed_buffs: Dictionary = {}
+var _augment_cast_finished := Callable()
 var last_stand_used: bool = false
 var revive_used: bool = false
 
@@ -78,7 +81,9 @@ const BASIC_ATTACK_TIMINGS := {
 }
 var _basic_attack_serial := 0
 var _skill_animation_busy := false
+var _skill_movement_locked := false
 var _skill_animation_sequence := PackedStringArray()
+var _skill_animation_sections := PackedFloat32Array()
 var _skill_animation_sequence_index: int = -1
 var _skill_clip_start_time := 0.0
 var _skill_clip_duration := 0.0
@@ -90,6 +95,8 @@ var _skill_facing_direction := Vector3.ZERO
 var _skill_dash_direction := Vector3.ZERO
 var _skill_dash_speed := 0.0
 var _skill_dash_remaining := 0.0
+var _skill_dash_continues_after_cast := false
+var _skill_dash_restore_enemy_mask := false
 var _skill_gait_phase := 0.0
 var _hit_flash_tween: Tween
 var _ranged_attack_busy: bool = false
@@ -166,6 +173,11 @@ func _physics_process(delta: float):
 	_update_survival_shield(delta)
 	_update_skill_shield(delta)
 	_update_defense_buff(delta)
+	for kind in augment_timed_buffs.keys():
+		var buff: Dictionary = augment_timed_buffs[kind]
+		buff["time"] -= delta
+		if buff["time"] <= 0.0:
+			augment_timed_buffs.erase(kind)
 	GameData.tick_shrine_buffs(delta)
 	
 	# 전투 피해는 액티브 스킬을 통해서만 발생합니다. 기존 기본공격 자동 경로는 비활성화합니다.
@@ -217,6 +229,9 @@ func _handle_movement(delta: float):
 	if _skill_dash_remaining > 0.0:
 		_handle_skill_dash(delta)
 		return
+	if _skill_movement_locked:
+		_handle_locked_skill_movement(delta)
+		return
 	# Mobile joystick and PC arrow keys share the same camera-relative movement path.
 	var input_vec: Vector2 = touch_move_vector
 	if input_vec == Vector2.ZERO:
@@ -233,6 +248,7 @@ func _handle_movement(delta: float):
 		move_direction = right * input_vec.x + down * input_vec.y
 	_moving_by_input = move_direction.length_squared() > 0.0001
 	var effective_speed: float = base_move_speed * GameData.move_speed_mult * (1.0 + GameData.get_survival_bonus("move_speed"))
+	effective_speed *= 1.0 + get_augment_buff("move")
 	if Input.is_key_pressed(KEY_SHIFT) and _moving_by_input:
 		effective_speed *= 1.45
 	if _ranged_attack_busy:
@@ -281,15 +297,42 @@ func _handle_movement(delta: float):
 	var actual_velocity := get_real_velocity()
 	_animate_character(delta, Vector2(actual_velocity.x, actual_velocity.z).length())
 
+
+func _handle_locked_skill_movement(delta: float) -> void:
+	# R/ultimate owns the character until its final animation clip completes.
+	# Keep gravity and collision active, but ignore joystick, arrow keys, and
+	# auto-move so a held direction cannot slide the player out of the cast.
+	current_move_input = Vector2.ZERO
+	_moving_by_input = false
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if not is_on_floor():
+		velocity.y -= 19.6 * delta
+	else:
+		velocity.y = 0.0
+	move_and_slide()
+	if _skill_facing_direction.length_squared() > 0.0001:
+		var local_facing := global_basis.transposed() * _skill_facing_direction
+		var heading := atan2(local_facing.x, local_facing.z)
+		visual_root.rotation.y = rotate_toward(visual_root.rotation.y, heading, SKILL_TURN_SPEED * delta)
+	visual_root.rotation.z = lerpf(visual_root.rotation.z, 0.0, 1.0 - exp(-10.0 * delta))
+	var actual_velocity := get_real_velocity()
+	_animate_character(delta, Vector2(actual_velocity.x, actual_velocity.z).length())
+
 func _handle_skill_dash(delta: float) -> void:
 	_skill_dash_remaining = maxf(0.0, _skill_dash_remaining - delta)
-	if not is_on_floor():
+	if not is_on_floor() or velocity.y > 0.0:
 		velocity.y -= 19.6 * delta
 	else:
 		velocity.y = 0.0
 	velocity.x = _skill_dash_direction.x * _skill_dash_speed
 	velocity.z = _skill_dash_direction.z * _skill_dash_speed
+	var dash_start := global_position
 	move_and_slide()
+	if GameData.augment_run.battle_level_cap() > 0:
+		var manager := get_node_or_null("SkillManager")
+		if manager != null:
+			manager.on_maria_dash_moved(dash_start, global_position)
 
 	# The dash owns movement for its full duration; joystick and auto-move input
 	# are ignored until it finishes.
@@ -303,10 +346,19 @@ func _handle_skill_dash(delta: float) -> void:
 	_animate_character(delta, Vector2(actual_velocity.x, actual_velocity.z).length())
 	if _skill_dash_remaining <= 0.0:
 		_stop_skill_dash()
+		if augment_cast_protection.get("dash_immune", false):
+			if augment_cast_protection.get("immune_to_finish", false):
+				augment_cast_protection["immune"] = true
+			else:
+				grant_augment_buff("immune", 1.0, float(augment_cast_protection.get("post_immune_time", 0.0)))
 
 
 func _stop_skill_dash() -> void:
 	_skill_dash_remaining = 0.0
+	_skill_dash_continues_after_cast = false
+	if _skill_dash_restore_enemy_mask:
+		set_collision_mask_value(2, true)
+		_skill_dash_restore_enemy_mask = false
 	_skill_dash_speed = 0.0
 	_skill_dash_direction = Vector3.ZERO
 	velocity.x = 0.0
@@ -317,8 +369,9 @@ func is_skill_dashing() -> bool:
 	return _skill_dash_remaining > 0.0
 
 
-func start_skill_dash(direction: Vector3, distance: float, duration: float) -> bool:
-	if is_dead or preview_only or is_skill_animation_busy():
+func start_skill_dash(direction: Vector3, distance: float, duration: float, during_cast: bool = false,
+		arc_height := 0.0, continues_after_cast := false, pass_enemies := false) -> bool:
+	if is_dead or preview_only or (is_skill_animation_busy() and not during_cast):
 		return false
 	var flat_direction := direction.slide(Vector3.UP)
 	if flat_direction.is_zero_approx() or distance <= 0.0 or duration <= 0.0:
@@ -326,6 +379,12 @@ func start_skill_dash(direction: Vector3, distance: float, duration: float) -> b
 	_skill_dash_direction = flat_direction.normalized()
 	_skill_dash_speed = distance / duration
 	_skill_dash_remaining = duration
+	_skill_dash_continues_after_cast = continues_after_cast
+	if pass_enemies and get_collision_mask_value(2):
+		set_collision_mask_value(2, false)
+		_skill_dash_restore_enemy_mask = true
+	if arc_height > 0.0:
+		velocity.y = sqrt(2.0 * 19.6 * arc_height)
 	velocity.x = _skill_dash_direction.x * _skill_dash_speed
 	velocity.z = _skill_dash_direction.z * _skill_dash_speed
 	return true
@@ -758,6 +817,9 @@ func _show_basic_attack_footprint(reach: float) -> void:
 func gain_xp(amount: int):
 	if is_dead:
 		return
+	var level_cap: int = GameData.augment_run.battle_level_cap()
+	if level_cap > 0 and level >= level_cap:
+		return
 	current_xp += amount
 	var gained_level = false
 	var new_skill_points := 0
@@ -766,12 +828,16 @@ func gain_xp(amount: int):
 		level += 1
 		xp_to_next_level = GameData.get_survival_xp_to_next_level(level)
 		gained_level = true
+		if level_cap > 0 and level >= level_cap:
+			current_xp = xp_to_next_level
+			break
 		if level % 2 == 0:
 			var restored_hp := heal(max_hp * 0.12, false)
 			var subtitle_text := "Lv.%d · HP +%d 회복" % [level, roundi(restored_hp)] if restored_hp > 0.0 else "Lv.%d · HP 가득 참" % level
 			show_combat_subtitle(subtitle_text, Color(0.25, 1.0, 0.42))
 		else:
 			new_skill_points += 1
+			GameData.augment_run.queue_level(level)
 	GameData.player_level = level
 	GameData.player_current_xp = current_xp
 	GameData.player_xp_to_next = xp_to_next_level
@@ -787,14 +853,37 @@ func gain_xp(amount: int):
 			var unlocked_name := str(GameData.skill_meta.get(unlocked_skill_id, {}).get("name", unlocked_slot.to_upper()))
 			show_combat_subtitle("%s ?? ?? ? %s" % [unlocked_slot.to_upper(), unlocked_name], Color("#ebc47a"))
 		emit_signal("leveled_up", level)
-	if new_skill_points > 0:
-		var granted := GameData.grant_run_skill_points(new_skill_points)
-		if granted > 0 and GameManager.current_location == GameManager.Location.BATTLE and SurvivalCardDatabase.has_skill_evolution_offers():
-			var skill_tree := get_tree().get_first_node_in_group("battle_skill_tree")
-			if is_instance_valid(skill_tree):
-				skill_tree.open_level_reward(granted)
+	if new_skill_points > 0 and GameManager.current_location == GameManager.Location.BATTLE:
+		if GameManager.current_state == GameManager.GameState.PLAYING and not GameData.get_augment_offers().is_empty():
+			GameManager.enter_level_up()
+	if level_cap > 0 and level == level_cap:
+		try_augment_awakening()
 	
 	emit_signal("exp_changed", current_xp, xp_to_next_level)
+
+
+func try_augment_awakening() -> void:
+	var run = GameData.augment_run
+	if run.battle_level_cap() == 0 or level < run.battle_level_cap() or run.awakened or not run.all_evolved():
+		return
+	var manager := get_node_or_null("SkillManager")
+	var previous := {}
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		previous[slot] = GameData.get_effective_skill_cooldown(slot)
+	run.awakened = true
+	for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+		if manager != null:
+			manager.rescale_augment_cooldown(slot, previous[slot])
+		GameData.augment_changed.emit(slot, 3)
+	var gold := Color("#ffd378")
+	if run.pack.get("character_id") == "char02":
+		gold = Color("#a5d9ff")
+		var wind := preload("res://scenes/skills/reina_skill_visual.gd")
+		wind.attached(self, Vector3.UP * 0.75, wind.Shape.AIR_RING, Vector2.ONE * 2.35, gold, 0.65, 1.6)
+	else:
+		preload("res://scenes/skills/maria_skill_visual.gd").awakening(self)
+	UiFeedback.show_augment_selection_fx("최종 각성 · 증강 효과 +20%", gold)
+	show_combat_subtitle("최종 각성 · 증강 효과 +20%", gold)
 
 func heal(amount: float, show_popup: bool = true) -> float:
 	if is_dead:
@@ -894,6 +983,15 @@ func grant_defense_buff(buff_ratio: float, duration: float) -> void:
 	defense_buff_ratio_active = maxf(defense_buff_ratio_active, maxf(0.0, buff_ratio))
 	defense_buff_timer = maxf(defense_buff_timer, maxf(0.0, duration))
 
+
+func grant_augment_buff(kind: String, amount: float, duration: float) -> void:
+	if amount > 0.0 and duration > 0.0:
+		augment_timed_buffs[kind] = {"amount": amount, "time": duration}
+
+
+func get_augment_buff(kind: String) -> float:
+	return float(augment_timed_buffs.get(kind, {}).get("amount", 0.0))
+
 func _update_defense_buff(delta: float) -> void:
 	if defense_buff_timer <= 0.0:
 		return
@@ -921,6 +1019,16 @@ func take_magic_damage(amount: float, source_position: Variant = null):
 func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = false, source_position: Variant = null):
 	if is_dead:
 		return
+	if amount > 0.0 and is_skill_dashing() and augment_cast_protection.get("dash_immune", false) and augment_cast_protection.has("evade_refund"):
+		var manager := get_node_or_null("SkillManager")
+		if manager != null:
+			manager.on_augment_dash_blocked()
+	if amount > 0.0 and augment_cast_protection.get("immune", false):
+		var manager := get_node_or_null("SkillManager")
+		if manager != null:
+			manager.on_reina_immune_blocked()
+	if get_augment_buff("immune") > 0.0 or bool(augment_cast_protection.get("immune", false)) or (is_skill_dashing() and bool(augment_cast_protection.get("dash_immune", false))):
+		return
 	if randf() * 100.0 < stat_manager.perfect_dodge():
 		return
 	if randf() * 100.0 < stat_manager.evasion():
@@ -932,6 +1040,10 @@ func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = fals
 		reduction += GameData.get_survival_bonus("low_hp_reduction")
 	var effective_defense := maxf(0.0, defense) * (1.0 + defense_buff_ratio_active)
 	var reduced_damage := amount * 100.0 / (100.0 + effective_defense) * (1.0 - clampf(reduction, -0.5, 0.75))
+	var guard := maxf(get_augment_buff("guard"), float(augment_cast_protection.get("guard", 0.0)))
+	if is_skill_dashing():
+		guard = maxf(guard, float(augment_cast_protection.get("dash_guard", 0.0)))
+	reduced_damage *= 1.0 - clampf(guard, 0.0, 0.75)
 	if reduced_damage > 0.0:
 		_time_since_last_damage = 0.0
 		if source_position is Vector3:
@@ -963,7 +1075,8 @@ func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = fals
 		if camera_node != null and camera_node.has_method("shake"):
 			var damage_ratio := clampf(reduced_damage / maxf(1.0, max_hp), 0.0, 1.0)
 			camera_node.call("shake", clampf(0.07 + damage_ratio * 0.16, 0.07, 0.22), 0.16)
-		_play_model_animation("Hit", true)
+		if not bool(augment_cast_protection.get("steady", false)):
+			_play_model_animation("Hit", true)
 
 func _show_damage_direction(source_position: Vector3) -> void:
 	if _damage_direction_indicator == null or not is_instance_valid(_damage_direction_indicator):
@@ -1120,7 +1233,10 @@ func _on_model_animation_finished(animation_name: StringName):
 			_skill_animation_sequence_index += 1
 			if _play_skill_animation_sequence_clip():
 				return
+		var cast_finished := _augment_cast_finished
 		_clear_skill_animation()
+		if cast_finished.is_valid() and not is_dead:
+			cast_finished.call()
 	active_action_clip = ""
 	if is_dead and str(animation_name) == str(model_clips.get("Death", "")):
 		GameManager.game_over()
@@ -1219,10 +1335,28 @@ func is_skill_animation_busy() -> bool:
 	return _skill_animation_busy or _ranged_attack_busy
 
 
+func set_skill_movement_locked(locked: bool) -> void:
+	_skill_movement_locked = locked
+	if locked:
+		current_move_input = Vector2.ZERO
+		_moving_by_input = false
+		velocity.x = 0.0
+		velocity.z = 0.0
+
+
+func is_skill_movement_locked() -> bool:
+	return _skill_movement_locked
+
+
 func _clear_skill_animation() -> void:
-	_stop_skill_dash()
+	augment_cast_protection = {}
+	_augment_cast_finished = Callable()
+	if not _skill_dash_continues_after_cast or is_dead:
+		_stop_skill_dash()
+	set_skill_movement_locked(false)
 	_skill_animation_busy = false
 	_skill_animation_sequence = PackedStringArray()
+	_skill_animation_sections = PackedFloat32Array()
 	_skill_animation_sequence_index = -1
 	_skill_clip_start_time = 0.0
 	_skill_clip_duration = 0.0
@@ -1249,6 +1383,11 @@ func _play_skill_animation_sequence_clip(duration: float = 0.0) -> bool:
 	var clip := model_animation_player.get_animation(model_clips[clip_key])
 	if clip == null:
 		return false
+	if _skill_animation_sequence_index < _skill_animation_sections.size():
+		duration = _skill_animation_sections[_skill_animation_sequence_index]
+		# Replaying the same clip must start at its first pose.
+		if _skill_animation_sequence_index > 0:
+			model_animation_player.stop(true)
 	_skill_clip_duration = minf(duration, clip.length) if duration > 0.0 else clip.length
 	return _play_model_animation(clip_key, true, _skill_clip_duration)
 
@@ -1256,6 +1395,15 @@ func _play_skill_animation_sequence_clip(duration: float = 0.0) -> bool:
 func get_skill_playback_rate() -> float:
 	var bonus := GameData.get_survival_bonus("attack_speed") + GameData.get_survival_bonus("kill_attack_speed_rate")
 	return clampf(stat_manager.cast_speed() * GameData.attack_speed_mult * (1.0 + bonus), 0.5, 2.5)
+
+func hold_reina_finisher_pose() -> void:
+	if not _skill_animation_busy or not is_instance_valid(model_animation_player):
+		return
+	var clip := model_animation_player.current_animation
+	model_animation_player.speed_scale = _skill_playback_rate * 0.06
+	get_tree().create_timer(0.045, false).timeout.connect(func() -> void:
+		if _skill_animation_busy and is_instance_valid(model_animation_player) and model_animation_player.current_animation == clip:
+			model_animation_player.speed_scale = _skill_playback_rate)
 
 
 func set_skill_facing_direction(direction: Vector3) -> void:
@@ -1265,7 +1413,7 @@ func set_skill_facing_direction(direction: Vector3) -> void:
 func play_skill_animation(
 	skill_key: String, skill_id: String, impact_times: PackedFloat32Array,
 	on_impact: Callable, playback_rate: float, facing_direction: Vector3,
-	animation_override: Dictionary = {}
+	animation_override: Dictionary = {}, lock_movement: bool = false, on_finished: Callable = Callable()
 ) -> bool:
 	if is_dead or is_skill_animation_busy() or not is_instance_valid(model_animation_player):
 		return false
@@ -1290,12 +1438,15 @@ func play_skill_animation(
 		if model_animation_player.is_playing() and model_animation_player.current_animation_length > 0.0:
 			_skill_gait_phase = model_animation_player.current_animation_position / model_animation_player.current_animation_length
 	_skill_animation_sequence = sequence
+	_skill_animation_sections = PackedFloat32Array(meta.get("animation_sections", PackedFloat32Array()))
 	_skill_animation_sequence_index = 0
 	_skill_impact_times = impact_times
 	_skill_impact_callback = on_impact
+	_augment_cast_finished = on_finished
 	_skill_playback_rate = playback_rate
 	set_skill_facing_direction(facing_direction)
 	_skill_animation_busy = true
+	set_skill_movement_locked(lock_movement)
 	var duration := float(meta.get("animation_duration", 0.0)) if sequence.size() == 1 else 0.0
 	if _play_skill_animation_sequence_clip(duration):
 		return true

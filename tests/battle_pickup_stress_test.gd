@@ -75,6 +75,11 @@ func _run() -> void:
 	_check(is_equal_approx(GameData.get_survival_bonus("damage"), original_damage_bonus + 0.20), "Shrine bonus was not applied")
 	GameData.tick_shrine_buffs(31.0)
 	_check(is_equal_approx(GameData.get_survival_bonus("damage"), original_damage_bonus), "Expired shrine bonus remained cached")
+	var original_xp_magnet_range := GameData.get_survival_bonus("xp_magnet_range")
+	GameData.activate_shrine_buff("xp_magnet")
+	_check(is_equal_approx(GameData.get_survival_bonus("xp_magnet_range"), original_xp_magnet_range + 18.0), "XP magnet shrine range was not applied")
+	GameData.tick_shrine_buffs(26.0)
+	_check(is_equal_approx(GameData.get_survival_bonus("xp_magnet_range"), original_xp_magnet_range), "Expired XP magnet shrine remained cached")
 	var original_speed_bonus := GameData.get_survival_bonus("kill_attack_speed")
 	GameData.survival_bonuses["kill_attack_speed"] = original_speed_bonus + 0.05
 	_check(is_equal_approx(GameData.get_survival_bonus("kill_attack_speed"), original_speed_bonus + 0.05), "Kill attack speed changed without refreshing its effective value")

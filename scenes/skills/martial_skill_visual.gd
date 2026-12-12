@@ -15,6 +15,7 @@ const LIMBS := {
 }
 const TIP_BONES := {&"foot_l": &"ball_l", &"foot_r": &"ball_r",
 	&"hand_l": &"middle_01_l", &"hand_r": &"middle_01_r"}
+const REINA_STYLES := ["flying_kick", "hurricane", "crescent", "knee_punch"]
 const TRAIL_LENGTH := 0.21
 const MAX_SAMPLES := 15
 
@@ -132,6 +133,10 @@ func _limb_point(cue: int) -> Vector3:
 	return _rig.to_global(spot)
 
 
+func slam_contact() -> Vector3:
+	return _limb_point(_bones.size() - 1)
+
+
 func _flash_cue(cue: int) -> void:
 	var heavy := false
 	for impact_time in _impact_times:
@@ -141,11 +146,16 @@ func _flash_cue(cue: int) -> void:
 	if not heavy and not _impact_times.is_empty():
 		return
 	var strength := 1.34 if heavy else 0.66
+	var reina := _style in REINA_STYLES
 	var color := Color("#ff9b58") if heavy and _style != "punch_combo" else _color
 	var host := _caster.get_parent() as Node3D
 	if host == null:
 		host = _caster
 	var point := _limb_point(cue)
+	if reina:
+		# The ground effect is drawn by the hit itself. This flash stays on the limb.
+		IMPACT_VISUAL.colored_spark(host, point, _color, strength * (1.22 if _style == "knee_punch" else 1.11), 8)
+		return
 	var origin := _caster.global_position if _style == "hurricane" else point
 	var facing := _cast_direction
 	var finishing := cue == _times.size() - 1
@@ -155,9 +165,6 @@ func _flash_cue(cue: int) -> void:
 	if cue != 0 or not _first_accent_on_effect:
 		preload("res://scenes/skills/skill_accent.gd").play(host, origin, facing, _style, _tier, duration, finishing)
 	IMPACT_VISUAL.colored_spark(host, point, color, strength, 9 if heavy else 5)
-	if heavy and _style == "knee_punch":
-		point.y = _caster.global_position.y + 0.045
-		IMPACT_VISUAL.colored_ring(host, point, color)
 
 
 func _sample_limb(cue: int, time: float) -> void:
@@ -179,6 +186,8 @@ func _draw_trail(time: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var toward_camera := camera.global_basis.z if camera != null else Vector3.UP
 	var width := 0.23 if _style in ["punch_combo", "punch_elbow", "knee_punch"] else 0.38
+	if _style in REINA_STYLES:
+		width *= 1.35
 	_trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for index in _points.size():
 		var tangent := _points[mini(index + 1, _points.size() - 1)] - _points[maxi(0, index - 1)]

@@ -1,0 +1,131 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/augment_card_pack.gd" id="1_pack"]
+
+[resource]
+script = ExtResource("1_pack")
+character_id = "char02"
+pack_id = "char02_augment_pack"
+display_name = "레이나 전용 증강"
+branching = true
+skills = {
+"q": {
+"id": "char02_flying_kick",
+"cooldown": 4,
+"shape": "line",
+"range": 2.8,
+"half_width": 1.2,
+"dash_distance": 4,
+"dash_duration": 0.3,
+"additional_damage": {"leap": 0.70},
+"area": [
+{"name": "연쇄 도약","description": "첫 적을 찬 뒤 가까운 다른 적에게 도약해 70% 피해","cooldown": 5,"effects": {"leaps": 1}},
+{"name": "메뚜기 도약","description": "서로 다른 적에게 최대 2회 추가 도약","cooldown": 6,"effects": {"leaps": 2}},
+{"name": "질풍 연쇄","description": "서로 다른 적에게 최대 3회 추가 도약, 도약 시간 단축","cooldown": 8,"effects": {"leaps": 3,"leap_time": 0.13}},
+{"name": "사냥 본능","description": "탐색 거리 7m, 체력 비율이 낮은 적 우선","cooldown": 6,"effects": {"hunt_range": 7}},
+{"name": "끝없는 추격","description": "추가 도약으로 처치하면 한 번 더 도약","cooldown": 7,"effects": {"hunt_extend": true}}
+],
+"focus": [
+{"name": "이단 발차기","description": "같은 적에게 60% 피해의 두 번째 발차기","cooldown": 4,"effects": {"repeat": 2,"repeat_ratio": 0.6}},
+{"name": "삼단 발차기","description": "같은 적에게 세 번째 발차기","cooldown": 4.5,"effects": {"repeat": 3}},
+{"name": "천공 연격","description": "마지막 발차기 피해 +50%, 일반 적 띄우기","cooldown": 5,"effects": {"finisher": 0.5,"last_lift": 0.55}},
+{"name": "반동 강타","description": "두 번째 발차기 피해가 기본의 90%로 증가","cooldown": 4.5,"effects": {"repeat_ratio": 0.9}},
+{"name": "파쇄각","description": "마지막 발차기 보스·정예 피해 +50%","cooldown": 5,"effects": {"last_boss": 0.5}}
+],
+"utility": [
+{"name": "탄력적인 도약","description": "최대 도약 거리 +40%","cooldown": 4,"effects": {"dash_scale": 1.4}},
+{"name": "초장거리 도약","description": "최대 도약 거리 +70%","cooldown": 4,"effects": {"dash_scale": 1.7}},
+{"name": "천공 추격","description": "최대 도약 거리 +100%, 이동 속도 증가","cooldown": 4,"effects": {"dash_scale": 2,"dash_time_scale": 0.8}},
+{"name": "반동 회피","description": "적중 후 후방으로 최대 2.4m 반동 도약","cooldown": 4,"effects": {"rebound": 2.4}},
+{"name": "무중력 보법","description": "반동 도약 중 피해 면역","cooldown": 4,"effects": {"rebound_immune": true}}
+]
+},
+"w": {
+"id": "char02_hurricane_kick",
+"cooldown": 8,
+"shape": "circle",
+"range": 4.5,
+"impact_times": PackedFloat32Array(0.12, 0.58, 1.04, 1.50),
+"impact_weights": PackedFloat32Array(0.25, 0.25, 0.25, 0.25),
+"area": [
+{"name": "원심력","description": "시전 중 이동 고정, 회전 반경 +30%","cooldown": 10,"effects": {"size": 1.3,"rooted": true}},
+{"name": "거대 회오리","description": "회전 반경 +45%","cooldown": 11,"effects": {"size": 1.45}},
+{"name": "태풍의 중심","description": "모든 회전 타격 반경 +60%","cooldown": 13,"effects": {"size": 1.6}},
+{"name": "원심 폭발","description": "마지막 회전 피해 +50%, 마지막 반경 추가 +20%","cooldown": 11,"effects": {"last_all": 0.5,"last_size": 1.2}},
+{"name": "태풍 방출","description": "마지막 회전에서 일반 적을 바깥으로 밀어냄","cooldown": 12,"effects": {"radial_push": 2.5}}
+],
+"focus": [
+{"name": "회전 가속","description": "같은 시간 동안 빠르게 총 6회 회전 타격","cooldown": 8,"effects": {"spin_speed": 1.4,"spin_hits": 6}},
+{"name": "초고속 회전","description": "같은 시간 동안 총 7회 회전 타격","cooldown": 9,"effects": {"spin_speed": 1.65,"spin_hits": 7}},
+{"name": "무한 회전","description": "같은 시간 동안 최대 8회 회전 타격","cooldown": 10,"effects": {"spin_speed": 1.9,"spin_hits": 8}},
+{"name": "가속 연타","description": "대상별 연속 적중마다 피해 +10%, 최대 4중첩","cooldown": 9,"effects": {"stacks": 0.1,"stack_cap": 4}},
+{"name": "허리케인 러시","description": "4중첩 대상에게 마지막 타격 피해 추가 +45%","cooldown": 10,"effects": {"stack_final": 0.45}}
+],
+"utility": [
+{"name": "피의 회오리","description": "유효 타격당 최대 HP 0.5% 회복, 시전당 최대 4%","cooldown": 8,"effects": {"heal": 0.005,"heal_cap": 0.04}},
+{"name": "생명 순환","description": "타격당 회복량 0.75%","cooldown": 8,"effects": {"heal": 0.0075}},
+{"name": "생명 폭풍","description": "타격당 회복량 1%, 시전당 최대 8%","cooldown": 8,"effects": {"heal": 0.01,"heal_cap": 0.08}},
+{"name": "투혼의 회전","description": "시전당 최대 회복량 6%","cooldown": 8,"effects": {"heal_cap": 0.06}},
+{"name": "불굴의 투혼","description": "HP 30% 미만이면 타격당 회복량 1%로 증가","cooldown": 8,"effects": {"low_hp_heal": 0.005}}
+]
+},
+"e": {
+"id": "char02_inside_crescent",
+"cooldown": 6,
+"shape": "arc",
+"range": 3.8,
+"area": [
+{"name": "진공 참격","description": "근접 공격이 전방 8m 관통 바람 칼날로 변화","cooldown": 8,"effects": {"blades": 1,"blade_reach": 8,"blade_speed": 17,"blade_power": 1}},
+{"name": "장거리 진공","description": "바람 칼날 11m, 이동 속도 증가","cooldown": 9,"effects": {"blade_reach": 11,"blade_speed": 22}},
+{"name": "진공 관통파","description": "바람 칼날 13m, 피해 +25%","cooldown": 10,"effects": {"blade_reach": 13,"blade_power": 1.25}},
+{"name": "역류하는 칼날","description": "칼날 복귀 시 대상마다 1회 추가 적중","cooldown": 10,"effects": {"blade_return": true,"return_power": 0.55}},
+{"name": "왕복 크레센트","description": "복귀 피해 85%, 복귀 폭 +30%","cooldown": 11,"effects": {"return_power": 0.85,"return_width": 1.3}}
+],
+"focus": [
+{"name": "삼중 크레센트","description": "첫 적에 멈추는 바람 칼날 3발을 부채꼴 발사","cooldown": 9,"effects": {"blades": 3,"blade_reach": 7,"blade_speed": 18,"blade_power": 0.7,"fan_angle": 0.55}},
+{"name": "확산 크레센트","description": "칼날 5발, 발사 각도 확대","cooldown": 11,"effects": {"blades": 5,"fan_angle": 0.76}},
+{"name": "폭풍의 부채","description": "칼날 7발, 더 넓은 각도","cooldown": 13,"effects": {"blades": 7,"fan_angle": 0.95}},
+{"name": "집중 크레센트","description": "발사 각도 축소, 중앙 칼날 피해 강화","cooldown": 10,"effects": {"fan_angle": 0.28,"central_power": 1.35}},
+{"name": "삼중 압축파","description": "비껴난 칼날이 중앙으로 수렴, 같은 적의 후속 피해 35%","cooldown": 11,"effects": {"converge": true}}
+],
+"utility": [
+{"name": "뼈 분쇄","description": "주 대상 방어력 30% 감소, 4초","cooldown": 6,"effects": {"armor": 0.3,"armor_time": 4}},
+{"name": "하체 파괴","description": "주 대상 이동속도 35% 감소, 3초","cooldown": 6,"effects": {"slow": 0.35,"slow_time": 3}},
+{"name": "관절 봉쇄","description": "이동속도 55% 감소, 일반 적 0.45초 기절","cooldown": 6,"effects": {"slow": 0.55,"stun": 0.45}},
+{"name": "균형 붕괴","description": "표식 중 레이나의 두 번째 스킬 타격에 추가 피해","cooldown": 6,"effects": {"mark_combo": 0.22}},
+{"name": "격투의 표적","description": "표식 중 Q·W 타격마다 추가 피해 +15%","cooldown": 6,"effects": {"mark_qw": 0.15}}
+]
+},
+"r": {
+"id": "char02_flying_knee_punch",
+"cooldown": 6,
+"shape": "arc",
+"range": 3,
+"dash_distance": 3,
+"dash_duration": 0.28,
+"additional_damage": {"rapid": 0.065},
+"impact_times": PackedFloat32Array(0.60, 0.80, 1.43),
+"impact_weights": PackedFloat32Array(0.32, 0.28, 0.40),
+"area": [
+{"name": "폭렬권","description": "마무리 주먹에서 반경 4m 공기압 폭발","cooldown": 10,"effects": {"combo_blast": 4,"blast_power": 0.48}},
+{"name": "초압축 폭렬권","description": "폭발 피해 계수 65%로 증가","cooldown": 11,"effects": {"blast_power": 0.65}},
+{"name": "천공폭쇄","description": "폭발 중심부의 적에게 추가 피해","cooldown": 12,"effects": {"inner_power": 0.3}},
+{"name": "폭풍 방출","description": "폭발 반경 5m로 증가","cooldown": 12,"effects": {"combo_blast": 5}},
+{"name": "진공 대폭발","description": "반경 5.8m, 일반 적을 바깥으로 밀어냄","cooldown": 14,"effects": {"combo_blast": 5.8,"radial_push": 3.2}}
+],
+"focus": [
+{"name": "백열난무","description": "주 대상에게 빠른 추가 주먹 3회, 처치 시 근처 적 전환","cooldown": 7,"effects": {"rapid": 3}},
+{"name": "초고속 난타","description": "추가 주먹 5회","cooldown": 8,"effects": {"rapid": 5}},
+{"name": "백열백격","description": "추가 주먹 7회, 유효 연타만큼 마무리 강화","cooldown": 9,"effects": {"rapid": 7,"rapid_finish": 0.065}},
+{"name": "격투의 심판","description": "첫 무릎과 마지막 주먹 피해 +45%","cooldown": 8,"effects": {"first_bonus": 0.45,"finisher": 0.45}},
+{"name": "거인 격파","description": "마지막 주먹 보스·정예 피해 추가 +65%","cooldown": 9,"effects": {"last_boss": 0.65}}
+],
+"utility": [
+{"name": "무아지경","description": "필살기 동작 중 피해 면역","cooldown": 6,"effects": {"immune": true}},
+{"name": "반격 본능","description": "막은 공격당 마무리 피해 +15%, 최대 3중첩","cooldown": 6,"effects": {"counter_power": 0.15,"counter_cap": 3}},
+{"name": "절대 반격","description": "막은 공격당 마무리 피해 +20%, 최대 4중첩","cooldown": 6,"effects": {"counter_power": 0.2,"counter_cap": 4}},
+{"name": "전투 본능","description": "막은 공격당 게이지 5% 반환, 최대 15%","cooldown": 6,"effects": {"evade_charge": 5,"evade_cap": 15}},
+{"name": "한계 돌파","description": "막은 공격당 게이지 8% 반환, 최대 24%","cooldown": 6,"effects": {"evade_charge": 8,"evade_cap": 24}}
+]
+},
+}

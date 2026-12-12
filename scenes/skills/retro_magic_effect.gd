@@ -12,6 +12,7 @@ var _moving := false
 var _hit_ids: Array[int] = []
 var _vfx: Node3D
 var _speed: float = 15.0
+var _slot_scale: float = 1.0
 
 @onready var _hit_shape: CollisionShape3D = $CollisionShape3D
 
@@ -20,6 +21,7 @@ func _ready() -> void:
 	collision_mask = 2
 	monitoring = true
 	monitorable = false
+	_slot_scale = slot_hitbox_scale({"skill_slot": str(get_meta("skill_slot", ""))})
 
 func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multiplier: float, definition: Dictionary) -> void:
 	direction = cast_direction.slide(Vector3.UP).normalized()
@@ -29,6 +31,7 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 	if damage <= 0.0:
 		damage = 30.0 * damage_multiplier
 	var effect_range := maxf(2.0, float(get_meta("effect_range", 6.0)))
+	_slot_scale = slot_hitbox_scale(definition)
 	var configured_path := str(definition.get("retro_vfx_scene", vfx_scene_path))
 	_moving = configured_path.contains("/projectile/") or configured_path.contains("/mega_projectile/")
 	if _moving:
@@ -49,12 +52,13 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 func _set_box_shape() -> void:
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.55, 1.25, 1.8)
+	box.size *= HITBOX_WIDTH_SCALE * _slot_scale
 	_hit_shape.shape = box
 	_hit_shape.disabled = false
 
 func _set_burst_shape(effect_range: float) -> void:
 	var sphere := SphereShape3D.new()
-	sphere.radius = clampf(effect_range * 0.48, 1.35, 3.6)
+	sphere.radius = clampf(effect_range * 0.48 * HITBOX_VISUAL_SCALE * _slot_scale, 1.35, 3.6 * HITBOX_VISUAL_SCALE * _slot_scale)
 	_hit_shape.shape = sphere
 	_hit_shape.disabled = false
 
@@ -75,7 +79,7 @@ func _spawn_vfx(path: String) -> void:
 	add_child(_vfx)
 	if is_instance_valid(_vfx):
 		_vfx.position = Vector3.ZERO
-		_vfx.scale = Vector3.ONE * vfx_scale
+		_vfx.scale = Vector3.ONE * vfx_scale * HITBOX_VISUAL_SCALE * _slot_scale
 	if _vfx.has_method("play"):
 		_vfx.call("play")
 	elif _vfx.has_method("open"):

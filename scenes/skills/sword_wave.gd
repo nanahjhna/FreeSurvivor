@@ -25,19 +25,27 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 	look_at(global_position + direction, Vector3.UP)
 	damage = float(get_meta("resolved_damage", damage * damage_multiplier))
 	var hitbox_range_multiplier := maxf(0.5, float(definition.get("hitbox_range_multiplier", 1.0)))
-	_remaining_range = maxf(0.1, float(get_meta("effect_range", speed * 1.2))) * HITBOX_RANGE_SCALE * hitbox_range_multiplier
+	var slot_scale := slot_hitbox_scale(definition)
+	var width_scale := slot_width_scale(definition)
+	_remaining_range = maxf(0.1, float(get_meta("effect_range", speed * 1.2))) * HITBOX_RANGE_SCALE * hitbox_range_multiplier * slot_scale
 	var range_multiplier := maxf(1.0, float(get_meta("range_multiplier", 1.0)))
 	var width_multiplier := float(definition.get("wave_width_multiplier", 1.0))
 	var hitbox_width_multiplier := maxf(0.5, float(definition.get("hitbox_width_multiplier", 1.0)))
 	_knockback_distance = maxf(0.0, float(definition.get("knockback_distance", 0.0)))
 	_knockback_duration = maxf(0.0, float(definition.get("knockback_duration", 0.0)))
-	var visual_scale := Vector3(width_multiplier, 1.0, 1.0) * range_multiplier
+	var visual_scale := Vector3(width_multiplier * width_scale, 1.0, 1.0) * range_multiplier * HITBOX_VISUAL_SCALE * slot_scale
 	_hit_size = _hit_shape.size * visual_scale * HITBOX_RANGE_SCALE
 	_hit_size.x *= hitbox_width_multiplier
 	_hit_query.shape = _hit_shape
 	_hit_query.collision_mask = collision_mask
 	_visual_style = str(definition.get("effect_visual", "legacy"))
-	if VFX.COLORS.has(_visual_style):
+	if MARIA_VISUAL.COLORS.has(_visual_style):
+		$MeshInstance3D.hide()
+		var step := int(definition.get("effect_sequence_index", 0))
+		MARIA_VISUAL.projectile(self, _visual_style, step, _hit_size.x, _remaining_range / maxf(speed, 0.1))
+		_motion_hit_color = MARIA_VISUAL.COLORS[_visual_style]
+		_motion_hit_flashes = 3 if step < 2 else 5
+	elif VFX.COLORS.has(_visual_style):
 		$MeshInstance3D.hide()
 		var step := int(definition.get("effect_sequence_index", 0))
 		preload("res://scenes/skills/skill_accent.gd").play(self, global_position, direction, _visual_style, int(definition.get("visual_tier", 0)), _remaining_range / maxf(speed, 0.1))
@@ -49,7 +57,11 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 	else:
 		apply_definition_visual(definition)
 		$MeshInstance3D.scale = visual_scale
-		if not _motion_style.is_empty():
+		if _motion_style == "flying_kick":
+			var duration := _remaining_range / maxf(speed, 0.1)
+			REINA_VISUAL.attached(self, Vector3(0.0, -0.15, 0.42), REINA_VISUAL.Shape.DASH,
+				Vector2(_hit_size.x * 0.92, 1.86), _motion_hit_color, duration, 1.72)
+		elif not _motion_style.is_empty():
 			var duration := _remaining_range / maxf(speed, 0.1)
 			preload("res://scenes/skills/skill_accent.gd").play(self, global_position, direction,
 				_motion_style, int(definition.get("visual_tier", 0)), duration, _motion_style == "flying_kick")

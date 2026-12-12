@@ -11,6 +11,11 @@ var _diagram: Control
 var _points: Label
 var _skill_title: Label
 var _detail: Label
+var _detail_panel: PanelContainer
+var _detail_icon: Label
+var _detail_title: Label
+var _detail_effect: Label
+var _detail_points: Label
 var _buttons := {}
 var _opened_for_reward := false
 var _preview_branch := ""
@@ -53,7 +58,7 @@ func close() -> void:
 
 
 func _on_state_changed(state: int) -> void:
-	visible = state == GameManager.GameState.LEVEL_UP and GameManager.current_location == GameManager.Location.BATTLE
+	visible = state == GameManager.GameState.LEVEL_UP and GameManager.current_location == GameManager.Location.BATTLE and GameManager.level_card_picks <= 0
 	if visible:
 		_fit_popup()
 		_refresh_recommendation()
@@ -129,20 +134,53 @@ func _build() -> void:
 	_diagram.draw.connect(_draw_links)
 	_diagram.resized.connect(_diagram.queue_redraw)
 	body.add_child(_diagram)
-	_detail = UiStyle.make_label("", 15, UiStyle.IVORY)
+	_detail_panel = PanelContainer.new()
+	_detail_panel.name = "SkillDetailDrawer"
+	_detail_panel.add_theme_stylebox_override("panel", UiStyle.hud_panel(UiStyle.RUST, Vector2(10, 8), 0.98))
+	body.add_child(_detail_panel)
+	var detail_outer := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		detail_outer.add_theme_constant_override("margin_" + side, 8)
+	_detail_panel.add_child(detail_outer)
+	var detail_column := VBoxContainer.new()
+	detail_column.add_theme_constant_override("separation", 5)
+	detail_outer.add_child(detail_column)
+	var detail_header := HBoxContainer.new()
+	detail_header.add_theme_constant_override("separation", 8)
+	detail_column.add_child(detail_header)
+	_detail_icon = UiStyle.make_label("✦", 30, GOLD)
+	_detail_icon.custom_minimum_size = Vector2(42, 42)
+	_detail_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_detail_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_header.add_child(_detail_icon)
+	_detail_title = UiStyle.make_title("노드를 선택하세요", 17)
+	_detail_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_header.add_child(_detail_title)
+	_detail = UiStyle.make_label("아이콘을 눌러 스킬 효과와 실제 타격 변화를 확인하세요.", 13, UiStyle.IVORY)
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail.custom_minimum_size.y = 72
-	body.add_child(_detail)
+	_detail.custom_minimum_size.y = 28
+	detail_column.add_child(_detail)
+	_detail_effect = UiStyle.make_label("", 12, Color("#9dd6ff"))
+	_detail_effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_column.add_child(_detail_effect)
+	var detail_footer := HBoxContainer.new()
+	detail_footer.add_theme_constant_override("separation", 8)
+	detail_column.add_child(detail_footer)
+	_detail_points = UiStyle.make_label("포인트 0", 14, GOLD)
+	_detail_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_points.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_footer.add_child(_detail_points)
+	_confirm = UiStyle.make_button("확정", Vector2(0, 42), true)
+	_confirm.custom_minimum_size.x = 150
+	_confirm.pressed.connect(_confirm_selection)
+	detail_footer.add_child(_confirm)
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
-	var dismiss := UiStyle.make_button("닫기", Vector2(0, 46))
+	var dismiss := UiStyle.make_button("닫기", Vector2(0, 42))
 	dismiss.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dismiss.pressed.connect(close)
 	actions.add_child(dismiss)
-	_confirm = UiStyle.make_button("확정", Vector2(0, 46), true)
-	_confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_confirm.pressed.connect(_confirm_selection)
-	actions.add_child(_confirm)
 	_fit_popup()
 
 
@@ -193,14 +231,16 @@ func _render() -> void:
 	var unlocked := GameData.is_survival_skill_unlocked(skill_id)
 	if not unlocked:
 		_diagram.hide()
+		_detail_panel.show()
 		_confirm.disabled = true
-		_detail.text = "%s · 잠김\n전투 Lv.%d에 해금됩니다. 현재 Lv.%d" % [
-			str(meta.get("name", _slot.to_upper())),
-			GameData.get_skill_unlock_level_for_slot(_slot),
-			GameData.player_level,
-		]
+		_detail_points.text = "포인트 %d" % GameData.run_skill_points
+		_detail_icon.text = "🔒"
+		_detail_title.text = "%s · 잠김" % str(meta.get("name", _slot.to_upper()))
+		_detail.text = "전투 Lv.%d에 해금됩니다. 현재 Lv.%d" % [GameData.get_skill_unlock_level_for_slot(_slot), GameData.player_level]
+		_detail_effect.text = "해금 조건을 충족하면 이 스킬의 트리가 표시됩니다."
 		return
 	_diagram.show()
+	_detail_panel.show()
 	for key in _nodes:
 		var node: Dictionary = _nodes[key]
 		var area: Rect2 = _node_rect(str(key), _nodes)
@@ -215,15 +255,29 @@ func _render() -> void:
 		button.offset_top = 0
 		button.offset_right = 0
 		button.offset_bottom = 0
-		var label := UiStyle.make_label("", 13, UiStyle.IVORY)
+		button.clip_contents = true
+		var content := VBoxContainer.new()
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_theme_constant_override("separation", 0)
+		button.add_child(content)
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 2)
+		var icon_label := UiStyle.make_label(_node_icon(node), 25, UiStyle.IVORY)
+		icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		icon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		icon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(icon_label)
+		var label := UiStyle.make_label(str(node.get("branch_label", "")), 11, UiStyle.IVORY)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(label)
-		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+		content.add_child(label)
+		var state_label := UiStyle.make_label("", 9, Color("#9dd6ff"))
+		state_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		state_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(state_label)
 		button.pressed.connect(_on_node_pressed.bind(str(key)))
-		_buttons[str(key)] = [button, label, node]
+		_buttons[str(key)] = [button, label, node, icon_label, state_label]
 	_select_node(_selected)
 	_diagram.queue_redraw()
 
@@ -254,6 +308,34 @@ func _node_rect(key: String, nodes: Dictionary) -> Rect2:
 		var top := 0.50 + float(spec_index) * 0.15
 		return Rect2(left, top, width2, 0.13)
 	return Rect2(0.0, 0.0, 1.0, 0.1)
+
+
+func _node_icon(node: Dictionary) -> String:
+	var stage := int(node.get("stage", 1))
+	if stage == 1:
+		var skill_id := str(node.get("skill_id", ""))
+		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
+		return str(meta.get("icon", "✦"))
+	var icons := {
+		"repel": "↗", "longkick": "➤", "shockstep": "⚡",
+		"focuscut": "✕", "crosscut": "⚔", "spiralcut": "🌀",
+		"trailcut": "➶", "arrivalcut": "✦", "piercedash": "➤",
+		"crush": "💥", "shockring": "◎", "quake": "◉",
+		"chase": "↗", "clearway": "➤", "ambush": "⚡",
+		"moving": "🌀", "center": "◎", "spread": "✦",
+		"edge": "◒", "backsweep": "↶", "crescent": "☾",
+		"entry": "➶", "focus": "✕", "landing": "◉",
+	}
+	return str(icons.get(str(node.get("branch", "")), "✦"))
+
+
+func _node_effect_text(node: Dictionary) -> String:
+	var stage := int(node.get("stage", 1))
+	if stage == 1:
+		return "피해 +12% · 범위 +8%"
+	if stage == 2:
+		return "타격 방식 변화 · 이펙트 변화"
+	return "선택 스타일 완성 · 추가 타격"
 
 
 func _update_points_and_tabs(points: int) -> void:
@@ -355,6 +437,8 @@ func _select_node(key: String) -> void:
 		var blocked := _is_blocked(node)
 		var button: Button = entry[0]
 		var label: Label = entry[1]
+		var icon_label: Label = entry[3]
+		var state_label: Label = entry[4]
 		UiStyle.apply_button(button, learned or step == key)
 		button.disabled = learned or (blocked and not available)
 		button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
@@ -363,35 +447,46 @@ func _select_node(key: String) -> void:
 		label.add_theme_color_override("font_color", Color("#251905") if learned else (Color("#a8b0ba") if button.disabled else UiStyle.IVORY))
 		button.modulate = Color.WHITE if step == key or learned or available else Color("#6f7882")
 		var recommended: bool = str(node.get("id", "")) == str(_recommendation.get("id", ""))
-		var badge := "✓ " if learned else ("추천 · " if recommended and available else ("잠금 · " if button.disabled else ""))
-		label.text = "%s%s\n%s" % [badge, step, str(node.get("branch_label", ""))]
+		var state_text := "습득" if learned else ("추천" if recommended and available else ("잠금" if button.disabled else ("선택" if step == key else "")))
+		label.text = str(node.get("branch_label", ""))
+		icon_label.text = _node_icon(node)
+		state_label.text = state_text
+		state_label.add_theme_color_override("font_color", GOLD if recommended or step == key else Color("#9dd6ff"))
 	var node: Dictionary = _nodes.get(key, {})
 	_confirm.disabled = node.is_empty() or not _available.has(key) or GameData.run_skill_points <= 0 or not unlocked
+	_detail_points.text = "포인트 %d" % GameData.run_skill_points
 	if not unlocked:
 		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
 		var name := str(meta.get("name", _slot.to_upper()))
-		_detail.text = "%s · 잠김\n전투 Lv.%d에 해금됩니다. 현재 Lv.%d" % [name, GameData.get_skill_unlock_level_for_slot(_slot), GameData.player_level]
+		_detail_icon.text = "🔒"
+		_detail_title.text = "%s · 잠김" % name
+		_detail.text = "전투 Lv.%d에 해금됩니다. 현재 Lv.%d" % [GameData.get_skill_unlock_level_for_slot(_slot), GameData.player_level]
+		_detail_effect.text = "해금 조건을 충족하면 이 스킬의 트리가 표시됩니다."
 		return
 	if node.is_empty():
+		_detail_icon.text = "✦"
+		_detail_title.text = "노드를 선택하세요"
 		_detail.text = "이 스킬에는 투자할 수 있는 노드가 없습니다."
+		_detail_effect.text = ""
 		return
 	var learned_selected := _is_learned(node)
 	var available_selected := _available.has(key)
 	var status := "습득 완료" if learned_selected else ("투자 가능" if available_selected else "잠김")
-	_detail.text = "%s · %s\n%s" % [str(node.get("branch_label", "")), status, str(node.get("branch_behavior", ""))]
-	if int(node.get("stage", 0)) == 1:
-		_detail.text += "\n효과: 피해 +12% · 범위 +8%"
+	_detail_icon.text = _node_icon(node)
+	_detail_title.text = "%s · %s" % [str(node.get("branch_label", "")), status]
+	_detail.text = str(node.get("branch_behavior", ""))
+	_detail_effect.text = _node_effect_text(node)
 	if available_selected and str(node.get("id", "")) == str(_recommendation.get("id", "")):
-		_detail.text += "\n" + str(_recommendation.get("reason", ""))
+		_detail_effect.text += " · 추천"
 	if learned_selected:
-		_detail.text += "\n이미 습득한 특성입니다."
+		_detail_effect.text += " · 이미 습득"
 	elif available_selected:
 		if GameData.run_skill_points <= 0:
-			_detail.text += "\n투자할 포인트가 없습니다."
+			_detail_effect.text += " · 포인트 부족"
 		else:
-			_detail.text += "\n확정을 누르면 1포인트를 사용합니다."
+			_detail_effect.text += " · 확정 시 1포인트"
 	else:
-		_detail.text += "\n" + _block_reason(node)
+		_detail_effect.text = _block_reason(node)
 
 
 func _refresh_recommendation() -> void:

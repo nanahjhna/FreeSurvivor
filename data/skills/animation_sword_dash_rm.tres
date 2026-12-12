@@ -7,7 +7,7 @@
 script = ExtResource("1_skill")
 id = "Sword_Dash_RM"
 display_name = "검 대시"
-description = "검을 앞으로 내질러 빠르게 돌진하며 전방을 베어냅니다."
+description = "검을 내밀고 돌진한 뒤, 도착 지점에서 전방을 베어냅니다."
 icon = "💨"
 cooldown = 3.5
 damage_ratio = 1.1
@@ -19,7 +19,7 @@ dash_distance = 8.0
 dash_duration = 0.45
 bonus_type = "area"
 effect_scene = ExtResource("2_effect")
-effect_visual = "sword_cut"
+effect_visual = "maria_dash"
 wave_width_multiplier = 0.3
 hitbox_width_multiplier = 2.0
 hitbox_range_multiplier = 1.3

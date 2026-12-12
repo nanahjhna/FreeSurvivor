@@ -73,7 +73,10 @@ func _ready() -> void:
 	start_button.text = "게임 시작"
 	settings_button.text = "환경 설정"
 	quit_button.text = "다른 앱 보기"
-	version_label.text = "v1.0.0"
+	var app_version := str(ProjectSettings.get_setting("application/config/version", "0.0.0")).strip_edges()
+	if app_version.is_empty():
+		app_version = "0.0.0"
+	version_label.text = "v%s" % app_version
 	MobileChrome.style_screen_primary_action(start_button)
 	start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 	$Center/VBox/TitleGroup/MainTitle.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)

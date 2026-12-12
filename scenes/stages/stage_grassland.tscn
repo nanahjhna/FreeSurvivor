@@ -13,10 +13,10 @@
 [ext_resource type="Script" path="res://scenes/stages/xp_pickup_field.gd" id="12_xp_pickups"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_stage"]
-sky_top_color = Color(0.35, 0.65, 0.95, 1)
-sky_horizon_color = Color(0.8, 0.9, 0.98, 1)
-ground_bottom_color = Color(0.42, 0.70, 0.95, 1)
-ground_horizon_color = Color(0.80, 0.90, 0.98, 1)
+sky_top_color = Color(0.31, 0.56, 0.76, 1)
+sky_horizon_color = Color(0.63, 0.73, 0.68, 1)
+ground_bottom_color = Color(0.28, 0.38, 0.22, 1)
+ground_horizon_color = Color(0.50, 0.59, 0.42, 1)
 
 [sub_resource type="Sky" id="Sky_stage"]
 sky_material = SubResource("ProceduralSkyMaterial_stage")
@@ -28,24 +28,36 @@ ambient_light_source = 2
 ambient_light_color = Color(0.58, 0.64, 0.56, 1)
 ambient_light_energy = 0.62
 tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.56, 0.65, 0.58, 1)
+fog_light_energy = 0.72
+fog_density = 0.004
+fog_sky_affect = 0.38
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
-size = Vector3(128, 0.2, 128)
+size = Vector3(89.6, 0.2, 89.6)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
-size = Vector2(128, 128)
+size = Vector2(89.6, 89.6)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_distant_field"]
+size = Vector2(260, 260)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_viking_meadow"]
 shader = ExtResource("11_viking_ground")
 
 [sub_resource type="BoxMesh" id="BoxMesh_border_ns"]
-size = Vector3(128, 0.018, 0.12)
+size = Vector3(89.6, 0.018, 0.12)
 
 [sub_resource type="BoxMesh" id="BoxMesh_border_ew"]
-size = Vector3(0.12, 0.018, 128)
+size = Vector3(0.12, 0.018, 89.6)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_border"]
-albedo_color = Color(0.012, 0.012, 0.012, 1)
+shading_mode = 0
+albedo_color = Color(0.95, 0.08, 0.045, 0.92)
+emission_enabled = true
+emission = Color(0.95, 0.025, 0.01, 1)
+emission_energy_multiplier = 3.2
 roughness = 1.0
 
 [node name="StageGrassland" type="Node3D" unique_id=142234939]
@@ -72,30 +84,37 @@ shape = SubResource("BoxShape3D_ground")
 mesh = SubResource("PlaneMesh_ground")
 surface_material_override/0 = SubResource("ShaderMaterial_viking_meadow")
 
+[node name="DistantField" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.08, 0)
+mesh = SubResource("PlaneMesh_distant_field")
+surface_material_override/0 = SubResource("ShaderMaterial_viking_meadow")
+cast_shadow = 0
+
 [node name="StageBorderLines" type="Node3D" parent="."]
-visible = false
+visible = true
 
 [node name="North" type="MeshInstance3D" parent="StageBorderLines"]
-position = Vector3(0, 0.016, -63.85)
+position = Vector3(0, 0.016, -44.65)
 mesh = SubResource("BoxMesh_border_ns")
 material_override = SubResource("StandardMaterial3D_border")
 
 [node name="South" type="MeshInstance3D" parent="StageBorderLines"]
-position = Vector3(0, 0.016, 63.85)
+position = Vector3(0, 0.016, 44.65)
 mesh = SubResource("BoxMesh_border_ns")
 material_override = SubResource("StandardMaterial3D_border")
 
 [node name="West" type="MeshInstance3D" parent="StageBorderLines"]
-position = Vector3(-63.85, 0.016, 0)
+position = Vector3(-44.65, 0.016, 0)
 mesh = SubResource("BoxMesh_border_ew")
 material_override = SubResource("StandardMaterial3D_border")
 
 [node name="East" type="MeshInstance3D" parent="StageBorderLines"]
-position = Vector3(63.85, 0.016, 0)
+position = Vector3(44.65, 0.016, 0)
 mesh = SubResource("BoxMesh_border_ew")
 material_override = SubResource("StandardMaterial3D_border")
 
 [node name="Player" parent="." unique_id=2136970243 instance=ExtResource("2_player")]
+position = Vector3(0, 0, 0)
 
 [node name="SkillManager" type="Node" parent="Player" unique_id=931945968]
 script = ExtResource("3_skills")
