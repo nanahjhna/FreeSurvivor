@@ -53,16 +53,25 @@ func _run() -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	layer.add_child(panel)
-	var safe := UiStyle.safe_insets(get_viewport())
+	var safe := UiStyle.safe_insets(root)
 	var modal_padding := Vector2(
 		16.0 + maxf(safe.x, safe.z),
 		16.0 + maxf(safe.y, safe.w)
 	)
 	UiStyle.fit_modal(panel, Vector2(680.0, 920.0), modal_padding)
 	var expected_shift := Vector2((safe.x - safe.z) * 0.5, (safe.y - safe.w) * 0.5)
-	_check(UiStyle.safe_center_offset(get_viewport()).is_equal_approx(expected_shift), "safe-area center offset mismatch")
+	_check(UiStyle.safe_center_offset(root).is_equal_approx(expected_shift), "safe-area center offset mismatch")
 	_check(is_equal_approx(panel.offset_left + panel.custom_minimum_size.x * 0.5, expected_shift.x), "direct modal panel was not shifted to the safe-area center")
 	_check(is_equal_approx(panel.offset_top + panel.custom_minimum_size.y * 0.5, expected_shift.y), "direct modal panel was not vertically centered in the safe area")
+
+	var existing_resize_connections := root.size_changed.get_connections().size()
+	var margin_host := PanelContainer.new()
+	UiStyle.make_margin(margin_host, 24)
+	root.add_child(margin_host)
+	_check(root.size_changed.get_connections().size() > existing_resize_connections, "margin did not subscribe to viewport resize")
+	root.remove_child(margin_host)
+	_check(root.size_changed.get_connections().size() == existing_resize_connections, "closed margin kept a viewport resize callback")
+	margin_host.free()
 
 	host.queue_free()
 	layer.queue_free()
@@ -75,7 +84,7 @@ func _run() -> void:
 
 
 func _check_center_offsets(center: CenterContainer, padding: Vector2, case_name: String) -> void:
-	var safe := UiStyle.safe_insets(get_viewport())
+	var safe := UiStyle.safe_insets(center.get_viewport())
 	_check(is_equal_approx(center.offset_left, safe.x + padding.x), "%s left inset mismatch" % case_name)
 	_check(is_equal_approx(center.offset_top, safe.y + padding.y), "%s top inset mismatch" % case_name)
 	_check(is_equal_approx(center.offset_right, -safe.z - padding.x), "%s right inset mismatch" % case_name)

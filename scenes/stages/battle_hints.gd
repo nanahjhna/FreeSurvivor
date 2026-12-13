@@ -35,8 +35,12 @@ func _ready() -> void:
 	_label.add_theme_font_size_override("font_size", 23)
 	_panel.add_child(_label)
 	_panel.hide()
-	get_viewport().size_changed.connect(_layout_banner)
+	get_viewport().size_changed.connect(_on_viewport_resized)
 	_layout_banner()
+
+func _on_viewport_resized() -> void:
+	if _panel.visible:
+		_layout_banner.call_deferred()
 
 func _layout_banner() -> void:
 	var viewport := get_viewport()
@@ -56,7 +60,15 @@ func _layout_banner() -> void:
 	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 	paragraph.add_string(_label.text, font, font_size)
 	var text_height := paragraph.get_size().y
-	_panel.position = Vector2(safe.x + (size.x - safe.x - safe.z - width) * 0.5, safe.y + 96.0)
+	var top := safe.y + 96.0
+	var stage := get_parent()
+	if stage != null:
+		var hud := stage.get_node_or_null("HUD")
+		if hud != null:
+			var timer := hud.get("timer_plate") as Control
+			if timer != null and timer.is_visible_in_tree():
+				top = maxf(top, timer.get_global_rect().end.y + 12.0)
+	_panel.position = Vector2(safe.x + (size.x - safe.x - safe.z - width) * 0.5, top)
 	var desired_size := Vector2(width, ceilf(text_height + padding.y))
 	_label.size = Vector2(wrap_width, 0.0)
 	_panel.size = desired_size

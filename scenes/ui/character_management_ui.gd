@@ -898,6 +898,8 @@ func _animate_growth_segments(segments: Array[Dictionary]) -> void:
 			chrome_exp_label.text = "%d / %d EXP" % [to_xp, need]
 		else:
 			character_exp_label.text = "%d / %d EXP" % [to_xp, need]
+		if to_xp >= need:
+			GameAudio.play_hero_level_up_feedback()
 		if to_xp >= need and index < segments.size() - 1:
 			await get_tree().create_timer(0.10 if reduce_motion else 0.20).timeout
 			bar.max_value = int(segments[index + 1]["need"])

@@ -1,12 +1,12 @@
 extends Node
 
 ## Battle-only background music.
-## Effect sounds stay disabled by user request; this manager only owns BGM.
 
 const BGM_PATH := "res://assets/audio/bgm/Morning_Tide_at_Low_Water.mp3"
 const BGM_BUS := "BGM"
 
 var _player: AudioStreamPlayer
+var _app_suspended := false
 
 
 func _ready() -> void:
@@ -51,11 +51,14 @@ func _load_stream() -> AudioStream:
 
 
 func _on_location_changed(_location: int) -> void:
+	# A new run emits location_changed even when restarting the same stage.
+	_player.stop()
 	_sync()
 
 
 func _on_state_changed(_state: int) -> void:
-	_sync()
+	if _player.playing or GameManager.current_state in [GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY]:
+		_sync()
 
 
 func _sync() -> void:
@@ -65,16 +68,19 @@ func _sync() -> void:
 	var run_finished := GameManager.current_state in [
 		GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY
 	]
-	if in_battle and not run_finished:
-		if not _player.playing:
-			_player.play()
-	elif _player.playing:
+	if not in_battle or run_finished:
 		_player.stop()
+		return
+	_player.stream_paused = _app_suspended
+	if not _app_suspended and not _player.playing:
+		_player.play()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
-		if _player != null and _player.playing:
-			_player.stop()
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
-		_sync()
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED:
+			_app_suspended = what == NOTIFICATION_APPLICATION_PAUSED
+			_sync()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			if _player != null:
+				_player.stop()

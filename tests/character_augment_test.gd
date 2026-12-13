@@ -145,7 +145,8 @@ func _check_stage() -> void:
 	var launch_state := {}
 	var e_samples := 0
 	var e_error := 0.0
-	for frame in range(165):
+	var blade_deadline := get_tree().create_timer(2.75, false)
+	while blade_deadline.time_left > 0.0:
 		await get_tree().process_frame
 		var flash := stage.get_node_or_null("ReinaFootFlash") as Node3D
 		if flash != null:
@@ -162,9 +163,8 @@ func _check_stage() -> void:
 	_check(enemy.current_hp < 5000.0, "적에게 진공 참격 피해 미적용 %s" % [launch_state])
 	_check(enemy.skill_hits.get(GameData.get_equipped_skill("e"), 0) == 1, "관통 칼날이 같은 적을 중복 타격")
 	_check(GameData.battle_damage_by_source.has(GameData.get_equipped_skill("e")), "캐릭터별 스킬 피해 기록 미반영")
-	for frame in range(240):
-		if not player.is_skill_animation_busy():
-			break
+	var e_finish_deadline := get_tree().create_timer(4.0, false)
+	while player.is_skill_animation_busy() and e_finish_deadline.time_left > 0.0:
 		await get_tree().process_frame
 	manager.cooldowns["w"] = 0.0
 	_check(manager.try_cast("w", enemy), "회전 가속 시전 실패")
@@ -201,20 +201,42 @@ func _check_stage() -> void:
 		var toward_center: Vector3 = stage.get("_boss_arena_center") - player_origin
 		boss.global_position = player_origin + toward_center.slide(Vector3.UP).normalized() * 2.0
 		manager._refresh_enemy_snapshot(1.0)
-		manager.set_auto_battle(true)
+		for slot in ["q", "w", "e"]:
+			manager.set_skill_auto_enabled(slot, false)
+		var previous_attack_speed := GameData.attack_speed_mult
+		GameData.attack_speed_mult *= 0.65
+		var auto_r := {"casts": 0, "charge": -1.0}
+		var on_auto_cast := func(slot: String):
+			if slot == "r":
+				auto_r.casts += 1
+				auto_r.charge = manager.get_ultimate_charge()
+		manager.skill_auto_cast.connect(on_auto_cast)
 		manager.ultimate_charge = 100.0
-		_check(manager.cast_skill("r", boss, true) == SKILLS.CastResult.SUCCESS, "보스 한 마리에게 광역 R 자동 시전 실패")
-		_check(is_zero_approx(manager.get_ultimate_charge()), "R 필살기 게이지 차감 오류")
+		manager.set_auto_battle(true)
+		var auto_deadline := get_tree().create_timer(1.0, false)
+		while auto_r.casts == 0 and auto_deadline.time_left > 0.0:
+			await get_tree().process_frame
 		manager.set_auto_battle(false)
+		manager.skill_auto_cast.disconnect(on_auto_cast)
+		GameData.attack_speed_mult = previous_attack_speed
+		_check(auto_r.casts == 1, "보스 한 마리에게 광역 R 자동 시전 실패")
+		_check(is_zero_approx(auto_r.charge), "R 실제 자동 시전 시 게이지가 0이 아님")
 		var r_samples := 0
 		var r_error := 0.0
-		for frame in range(138):
+		var last_charge_pose := 0.0
+		var charge_after_impact := false
+		var finish_deadline := _skill_finish_deadline(player)
+		while player.is_skill_animation_busy() and finish_deadline.time_left > 0.0:
 			await get_tree().process_frame
 			var charge := stage.get_node_or_null("ReinaFinisherCharge") as Node3D
-			if charge != null:
+			if charge != null and charge.visible:
 				r_samples += 1
+				var pose := player.model_animation_player.current_animation_position
+				last_charge_pose = maxf(last_charge_pose, pose)
+				charge_after_impact = charge_after_impact or pose > 1.49
 				r_error = maxf(r_error, charge.global_position.distance_to(_posed_tip(player, "hand_l", "middle_01_l")))
 		_check(r_samples >= 2 and r_error < 0.12, "R 응축광이 마무리 주먹에서 분리됨: %.3f" % r_error)
+		_check(last_charge_pose > 1.37 and not charge_after_impact, "느린 R의 응축광이 실제 마무리 타격과 맞지 않음")
 		_check(GameData.battle_damage_by_source.has(GameData.get_equipped_skill("r")), "레이나 R의 실제 타격 기록 누락")
 		var xp := 0
 		for level in range(9, 11):
@@ -223,9 +245,20 @@ func _check_stage() -> void:
 		_check(get_tree().paused and panel.current_upgrades[0].get("level", 0) == 11, "보스전 중 증강 선택 미표시")
 		panel._choose_pack_card(panel.current_upgrades[0])
 		await get_tree().process_frame
+		var sound := GameAudio.ASSIGNED_FEEDBACK_SOUND
+		manager._spawn_skill_sound(sound)
+		var playing_audio := manager.get_child(-1) as AudioStreamPlayer
+		var cast_id: int = manager._augment_cast_id
+		_check(playing_audio != null and playing_audio.playing, "전투 중 스킬 음원 재생 누락")
 		boss.take_damage(boss.max_hp * 2.0, false, "test")
-		_check(GameManager.current_state == GameManager.GameState.VICTORY and GameData.augment_run.pack == null, "보스 처치 승리 또는 런 초기화 실패")
-		_check(GameData.last_battle_result.get("cards_earned", []).size() == 6, "획득 카드 결과 기록 미반영")
+		var samples: Array[AudioStream] = [sound]
+		manager._spawn_skill_sounds(samples, cast_id)
+		_check(manager.get_child(-1) == playing_audio, "결과 화면에서 예약된 시전 음원이 재생됨")
+		_check(GameManager.current_state == GameManager.GameState.BOSS_DECISION and GameData.augment_run.pack != null, "보스 처치 후 연장 선택 또는 증강 런 보존 실패")
+		_check(is_equal_approx(GameManager.boss_reward_multiplier, 2.0), "연장 보스 보상 2배 미적용")
+		GameManager.continue_boss_chain()
+		_check(GameManager.current_state == GameManager.GameState.PLAYING and not get_tree().paused, "보스 처치 후 전투 연장 실패")
+		_check(GameData.augment_run.pack != null, "연장 후 증강 런 초기화됨")
 	get_tree().current_scene = self
 	stage.queue_free()
 
@@ -349,7 +382,18 @@ func _check_reina_return_and_immunity(player: PlayerCharacter, manager: SKILLS, 
 		player.take_damage(10.0)
 	_check(is_equal_approx(player.current_hp, hp), "무아지경의 실제 피해 면역")
 	_check(is_equal_approx(float(manager._augment_combat.reina.protected_cast.get("charge_return", 0.0)), 24.0), "게이지 반환 상한")
-	await get_tree().create_timer(2.3).timeout
+	var deadline := _skill_finish_deadline(player)
+	while player.is_skill_animation_busy() and deadline.time_left > 0.0:
+		_check(bool(player.augment_cast_protection.get("immune", false)), "필살기 동작이 끝나기 전에 면역 해제")
+		await get_tree().process_frame
+	_check(not player.is_skill_animation_busy(), "레이나 R 동작 종료 시점 초과")
 	_check(manager.get_ultimate_charge() >= 24.0 and not player.augment_cast_protection.has("immune"), "면역 해제와 게이지 반환")
+	_check(manager._augment_combat.reina.protected_cast.is_empty(), "종료 후 반격 상태가 남아 있음")
 	manager.cooldowns["r"] = 0.0
 	r_state.merge(saved_r, true)
+
+
+func _skill_finish_deadline(player: PlayerCharacter) -> SceneTreeTimer:
+	var animation := player.model_animation_player
+	var playback_rate := maxf(absf(animation.get_playing_speed()), 0.01)
+	return get_tree().create_timer(animation.current_animation_length / playback_rate + 0.5, false)

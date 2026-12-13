@@ -177,6 +177,7 @@ func _spawn_boss():
 	)
 	if boss == null:
 		return
+	GameAudio.play_stage_boss_up_feedback()
 	var stage_root := get_tree().current_scene
 	if stage_root != null and stage_root.has_method("_start_boss_arena"):
 		stage_root.call("_start_boss_arena", boss)

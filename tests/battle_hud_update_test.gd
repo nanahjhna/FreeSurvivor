@@ -26,14 +26,26 @@ func _run() -> void:
 	_check(damage_label.visible and initial_damage.begins_with("물리 "), "Initial damage label missing")
 	player.hp_changed.emit(72.0, 100.0)
 	_check(is_equal_approx(hud.get("hp_bar").value, 72.0), "HP signal did not update the HUD immediately")
+	hud._on_exp_changed(16, 24)
+	await get_tree().create_timer(0.30).timeout
+	_check(is_equal_approx(hud.get("exp_bar").value, 16.0) and is_equal_approx(hud.get("exp_bar").max_value, 24.0), "EXP transition did not reach the requested value")
+	var hints := preload("res://scenes/stages/battle_hints.gd").new()
+	hints.player = player
+	add_child(hints)
+	hints.warn_boss_attack()
+	var hint_panel := hints.get("_panel") as Control
+	var timer := hud.get("timer_plate") as Control
+	_check(hint_panel.position.y > timer.get_global_rect().end.y, "battle instruction covers the timer")
+	hints.free()
 	var vignette := hud.get_node("LowHealthVignette") as ColorRect
 	GameManager.current_state = GameManager.GameState.PLAYING
 	hud._on_hp_changed(30.0, 100.0)
 	_check(vignette.visible, "Low health warning is missing at 30% HP")
-	hud._on_game_state_changed(GameManager.GameState.PAUSED)
+	GameManager.pause_game()
 	_check(not vignette.visible, "Low health warning covers the pause menu")
 	hud._on_hp_changed(31.0, 100.0)
 	_check(not vignette.visible, "Low health warning remained after recovery")
+	GameManager.resume_game()
 
 	GameData.activate_shrine_buff("attack")
 	_check(damage_label.text != initial_damage, "Shrine activation did not refresh the damage label")
@@ -56,6 +68,11 @@ func _run() -> void:
 	GameData.skill_loadout["q"] = ""
 	GameData.data_updated.emit()
 	_check(not damage_label.visible, "Empty slot kept a stale damage label")
+	var minimap: Node = hud.get("minimap_container").get_node("Minimap")
+	hud._on_game_state_changed(GameManager.GameState.LEVEL_UP)
+	_check(not hud.is_processing() and not minimap.is_processing(), "Hidden HUD or minimap kept updating")
+	hud._on_game_state_changed(GameManager.GameState.PLAYING)
+	_check(hud.is_processing() and minimap.is_processing(), "HUD or minimap did not resume")
 
 	if _failures == 0:
 		print("BATTLE_HUD_UPDATE_TEST_OK")

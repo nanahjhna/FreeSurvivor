@@ -12,7 +12,8 @@ func _check(condition: bool, message: String):
 
 func _run():
 	_check(GameData.characters.has(GameData.FIGHTER_ID), "기본 직업 등록 누락")
-	_check(GameData.character_profiles.size() == 1 and GameData.get_character_profile(GameData.active_character_id).get("class_id") == GameData.FIGHTER_ID, "새 저장의 첫 캐릭터 누락")
+	var starter_profile := GameData.get_character_profile(GameData.FIGHTER_ID)
+	_check(starter_profile.get("class_id") == GameData.FIGHTER_ID and GameData.is_character_unlocked(GameData.FIGHTER_ID), "새 저장의 기본 캐릭터 누락 또는 잠금")
 	_check(GameData.get_character_slot_count() == CharacterSlotManager.DEFAULT_SLOTS, "기본 슬롯 수 변경")
 	GameData.character_profiles.clear()
 	GameData.character_slot_manager.initialize()
@@ -103,16 +104,29 @@ func _check_survival_run(first_id: String, second_id: String):
 	var stage = preload("res://scenes/stages/stage_grassland.tscn").instantiate()
 	add_child(stage)
 	var player = stage.get_node("Player")
-	var panel = stage.get_node("HUD/BattleSkillTree")
-	player.gain_xp(player.xp_to_next_level)
-	_check(not panel.visible and player.level == 2 and GameData.run_skill_points == 0, "Lv.2에서 스킬 포인트가 지급됨")
-	while player.level < 5:
+	var tree_panel := stage.get_node("HUD/BattleSkillTree") as CanvasLayer
+	var cards_panel := stage.get_node("HUD/BattleAugmentCards") as CanvasLayer
+	var pause_menu := stage.get_node("PauseMenu") as CanvasLayer
+	_check(cards_panel.visible and not tree_panel.visible and get_tree().paused, "출격 시 증강 카드만 표시되어야 함")
+	GameManager.request_back_navigation()
+	_check(cards_panel.visible and player.level == 1, "뒤로가기로 첫 증강 선택이 닫힘")
+	await _choose_battle_augment(cards_panel)
+
+	GameManager.pause_game()
+	pause_menu.get("skill_tree_button").pressed.emit()
+	_check(tree_panel.visible and not cards_panel.visible and not pause_menu.visible, "일시정지에서 스킬 트리만 표시되어야 함")
+	GameManager.request_back_navigation()
+	_check(not tree_panel.visible and not cards_panel.visible and pause_menu.visible, "뒤로가기 후 일시정지 메뉴로 돌아오지 않음")
+	GameManager.resume_game()
+
+	for expected_level in range(2, 6):
 		player.gain_xp(player.xp_to_next_level)
-		if player.level % 2 == 1:
-			_check(panel.visible and GameData.run_skill_points == 1, "홀수 레벨에서 스킬 트리가 자동으로 열리지 않음")
-			panel._buttons[panel._selected][0].pressed.emit()
-			panel._confirm.pressed.emit()
-			_check(not panel.visible and not get_tree().paused, "투자 후 자동 복귀 실패")
+		_check(player.level == expected_level, "경험치 획득 후 전투 레벨 불일치")
+		if expected_level % 2 == 1:
+			_check(cards_panel.visible and not tree_panel.visible and get_tree().paused, "홀수 레벨에서 증강 카드만 표시되어야 함")
+			await _choose_battle_augment(cards_panel)
+		else:
+			_check(not cards_panel.visible and not tree_panel.visible and not get_tree().paused, "짝수 레벨에서 선택 화면이 열림")
 	GameManager.add_dungeon_gold(25)
 	var gold_before := GameData.player_gold
 	GameManager.game_over()
@@ -128,3 +142,15 @@ func _check_survival_run(first_id: String, second_id: String):
 	_check(GameData.activate_character_profile(first_id), "보상 캐릭터 복귀 실패")
 	_check(GameData.get_character_profile(first_id).get("best_survival_level", 1) > 1, "전투 기록이 복원되지 않음")
 	_check(GameData.player_gold == gold_before + 12, "재접속 후 전투 보상 누락")
+
+func _choose_battle_augment(cards_panel: CanvasLayer) -> void:
+	var offers := GameData.get_augment_offers()
+	_check(not offers.is_empty(), "현재 전투 레벨에 유효한 증강 카드가 없음")
+	if offers.is_empty():
+		GameManager.exit_level_up()
+		return
+	var selected_count: int = GameData.augment_run.history.size()
+	cards_panel.call("_choose_pack_card", offers[0])
+	await get_tree().process_frame
+	_check(GameData.augment_run.history.size() == selected_count + 1, "카드 선택이 한 번 적용되지 않음")
+	_check(not cards_panel.visible and not get_tree().paused, "증강 선택 후 전투 복귀 실패")

@@ -54,7 +54,7 @@ func _ready():
 			margin.add_theme_constant_override(side, 16)
 		for side in ["margin_top", "margin_bottom"]:
 			margin.add_theme_constant_override(side, 18)
-	_style_audio_slider(master_slider, "Master", false)
+	_style_audio_slider(master_slider, "Master")
 	_style_audio_slider(bgm_slider, "BGM")
 	_style_audio_slider(sfx_slider, "SFX")
 	_build_controls_section()
@@ -160,7 +160,7 @@ func _fit_panel() -> void:
 	if confirm_btn:
 		confirm_btn.custom_minimum_size.y = 56 if _portrait_layout else 46
 
-func _style_audio_slider(slider: HSlider, bus: String, connect_change: bool = true) -> void:
+func _style_audio_slider(slider: HSlider, bus: String) -> void:
 	var row := slider.get_parent() as HBoxContainer
 	var bus_index := AudioServer.get_bus_index(bus)
 	if bus_index < 0:
@@ -184,16 +184,16 @@ func _style_audio_slider(slider: HSlider, bus: String, connect_change: bool = tr
 	slider.add_theme_stylebox_override("slider", track)
 	slider.add_theme_stylebox_override("grabber_area", fill)
 	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
-	slider.set_value_no_signal(db_to_linear(AudioServer.get_bus_volume_db(bus_index)) * 100)
+	slider.set_value_no_signal(GameAudio.get_volume_percent(bus))
 	var amount := UiStyle.make_label("%d%%" % int(slider.value), 16, UiStyle.MUTED)
+	amount.name = "VolumePercent"
 	amount.custom_minimum_size.x = 52
 	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(amount)
 	slider.value_changed.connect(func(value: float):
 		amount.text = "%d%%" % int(value)
-		if connect_change:
-			AudioServer.set_bus_volume_db(bus_index, linear_to_db(value / 100.0))
+		GameAudio.set_volume_percent(bus, value)
 	)
 
 func _build_controls_section():
@@ -605,6 +605,13 @@ func _end_capture():
 	_refresh_key_list()
 
 func open():
+	var sliders := {"Master": master_slider, "BGM": bgm_slider, "SFX": sfx_slider}
+	for bus in sliders:
+		var slider: HSlider = sliders[bus]
+		slider.set_value_no_signal(GameAudio.get_volume_percent(bus))
+		var amount := slider.get_parent().get_node_or_null("VolumePercent") as Label
+		if amount != null:
+			amount.text = "%d%%" % int(slider.value)
 	add_to_group("settings_window")
 	visible = true
 	GameManager._apply_battle_screen_mode()
@@ -625,6 +632,7 @@ func close():
 		_end_capture()
 	visible = false
 	GameManager._apply_battle_screen_mode()
+	GameAudio.flush_volume_settings()
 	if _camera_settings_changed:
 		GameData.save_to_disk()
 		_camera_settings_changed = false
@@ -639,10 +647,6 @@ func _on_fullscreen_toggled(button_pressed: bool):
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
-func _on_master_slider_value_changed(value: float):
-	var bus_idx = AudioServer.get_bus_index("Master")
-	if bus_idx != -1:
-		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(value / 100.0))
 
 func _on_reset_save_pressed():
 	UiFeedback.confirm(

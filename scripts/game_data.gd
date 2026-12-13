@@ -832,13 +832,13 @@ func get_stage_director_profile(stage_id: String = "", time_sec: float = 0.0) ->
 		var act: Dictionary = act_value
 		var until := float(act.get("until", -1.0))
 		if until < 0.0 or time_sec < until:
-			selected = act.duplicate(true)
+			selected = act
 			found_act = true
 			break
 		previous_until = until
 	if not found_act:
 		if not acts.is_empty() and acts.back() is Dictionary:
-			selected = (acts.back() as Dictionary).duplicate(true)
+			selected = acts.back()
 		else:
 			selected = {"spawn_enabled": true}
 	if selected.is_empty():
@@ -1134,7 +1134,7 @@ func _process(delta: float):
 func _notification(what: int):
 	if active_character_id.is_empty():
 		return
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or (what == NOTIFICATION_APPLICATION_PAUSED and OS.has_feature("android")):
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_to_disk()
 
 func _migrate_character_attributes():

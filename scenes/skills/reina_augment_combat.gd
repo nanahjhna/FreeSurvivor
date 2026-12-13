@@ -9,11 +9,13 @@ const MINT := Color("#70ffe7")
 const MAX_BLADES := 24
 const KICK_CUE := 0.46
 const KICK_SECTION := 0.54
+const FINISHER_CHARGE_LEAD := 0.23
 const MARTIAL := preload("res://scenes/skills/martial_skill_visual.gd")
 var combat: Node
 var protected_cast: Dictionary = {}
 var blades: Array[Dictionary] = []
 var q_followup_pending := false
+var _finisher_charge: Node3D
 
 
 static func configure_animation(player: Node3D, definition: Dictionary, rate: float) -> float:
@@ -130,6 +132,8 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 		amount *= 1.0 + float(fx.get("last_all", 0.0))
 	var shape := str(definition["augment_shape"])
 	if slot == "r" and final and fx.has("combo_blast"):
+		ctx["finisher_impact"] = true
+		_clear_finisher_charge()
 		origin = Vector3(contact.x, player.global_position.y, contact.z)
 		reach = float(fx["combo_blast"])
 		shape = "circle"
@@ -181,7 +185,13 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 	if slot == "r" and final and primary_landed and fx.has("rapid"):
 		player.hold_reina_finisher_pose()
 	if slot == "r" and beat == 1 and fx.has("combo_blast"):
-		combat._later(0.40 / float(ctx["playback_rate"]), charge_finisher.bind(ctx))
+		var impact_times: PackedFloat32Array = definition.get("effect_sequence_delays", PackedFloat32Array())
+		if impact_times.size() > beat + 1:
+			var gap := impact_times[-1] - impact_times[beat]
+			var lead := minf(FINISHER_CHARGE_LEAD, gap)
+			var rate := float(ctx["playback_rate"])
+			if lead > 0.0:
+				combat._later((gap - lead) / rate, charge_finisher.bind(ctx, lead / rate))
 	if slot != "q" or not primary_landed or not is_instance_valid(primary):
 		return
 	if fx.has("leaps"):
@@ -413,15 +423,24 @@ func kick_ring(point: Vector3) -> void:
 		Vector2.ONE * 0.96, VIOLET, 0.22, 1.04, 1.46)
 
 
-func charge_finisher(ctx: Dictionary) -> void:
-	if not current(ctx):
+func charge_finisher(ctx: Dictionary, duration: float) -> void:
+	if not current(ctx) or ctx.get("finisher_impact", false):
 		return
 	var player := combat.manager.player as PlayerCharacter
 	var anchor := limb_anchor(player, "r", 2, true, ctx["direction"])
-	var charge := VISUAL.on_limb(combat._world(), anchor, ctx["direction"], VISUAL.Shape.CHARGE,
-		Vector2.ONE * 0.95, ICE, 0.24, 1.8)
-	charge.name = "ReinaFinisherCharge"
-	charge.create_tween().tween_property(charge, "scale", Vector3.ONE * 0.4, 0.21)
+	# The impact callback retires the effect. Extra lifetime covers a frame
+	# boundary between the combat scheduler and the animation player.
+	_finisher_charge = VISUAL.on_limb(combat._world(), anchor, ctx["direction"], VISUAL.Shape.CHARGE,
+		Vector2.ONE * 0.95, ICE, duration + 0.08, 1.8)
+	_finisher_charge.name = "ReinaFinisherCharge"
+	_finisher_charge.create_tween().tween_property(_finisher_charge, "scale", Vector3.ONE * 0.4, duration)
+
+
+func _clear_finisher_charge() -> void:
+	if is_instance_valid(_finisher_charge):
+		_finisher_charge.hide()
+		_finisher_charge.queue_free()
+	_finisher_charge = null
 
 
 static func limb_anchor(player: PlayerCharacter, slot: String, beat: int, final: bool, direction: Vector3) -> Callable:
@@ -644,6 +663,7 @@ func remove_blade(index: int) -> void:
 
 
 func clear() -> void:
+	_clear_finisher_charge()
 	protected_cast = {}
 	q_followup_pending = false
 	for index in range(blades.size() - 1, -1, -1):

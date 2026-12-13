@@ -87,6 +87,26 @@ func _run() -> void:
 			"%s card scroll width is clipped" % test_case["size"]
 		)
 
+	GameData.start_augment_run()
+	panel._show_pack_offers()
+	await _settle()
+	var pack_grid := panel.cards_container as GridContainer
+	var pack_labels := pack_grid.find_children("*", "Label", true, false)
+	_check(not pack_labels.is_empty(), "character pack did not render")
+	if not pack_labels.is_empty():
+		var first_label := pack_labels[0] as Label
+		var portrait_font_size := first_label.get_theme_font_size("font_size")
+		viewport.size = Vector2i(2770, 1280)
+		await _settle()
+		_check(int(panel.cards_container.columns) == 3, "expanded landscape character pack did not use three columns")
+		_check(first_label.get_theme_font_size("font_size") > portrait_font_size, "expanded landscape pack font did not scale")
+		var cards_scroll := panel.cards_scroll as ScrollContainer
+		_check(viewport.get_visible_rect().encloses(cards_scroll.get_global_rect()), "scaled character pack scroll exceeds the viewport")
+		viewport.size = Vector2i(720, 1280)
+		await _settle()
+		_check(int(panel.cards_container.columns) == 1, "character pack did not restore portrait columns")
+		_check(first_label.get_theme_font_size("font_size") == portrait_font_size, "character pack did not restore portrait font size")
+
 	_finish()
 
 

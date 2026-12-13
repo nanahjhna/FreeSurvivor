@@ -121,7 +121,7 @@ func _ready():
 	if GameManager.has_signal("location_changed"):
 		GameManager.location_changed.connect(_on_location_changed)
 	if player != null and player.has_signal("died"):
-		player.died.connect(_clear_skill_queue)
+		player.died.connect(_on_player_died)
 
 func _process(delta: float):
 	if GameManager.current_location != GameManager.Location.BATTLE:
@@ -292,7 +292,6 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 			_auto_cast_counts[skill_key] = int(_auto_cast_counts.get(skill_key, 0)) + 1
 			skill_auto_cast.emit(skill_key)
 		return CastResult.SUCCESS
-	_play_character_skill_sound(skill_key, meta, playback_rate)
 	_play_attack_skill(skill_key, ability_id, meta, target, playback_rate, is_automatic)
 	if is_automatic:
 		_auto_cast_counts[skill_key] = int(_auto_cast_counts.get(skill_key, 0)) + 1
@@ -352,6 +351,7 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 			(0.22 if skill_key == "q" else 0.12) if reina else 0.0)
 		if started and definition.get("effect_visual", "") == MARIA_VISUAL.DASH:
 			MARIA_VISUAL.dash_wake(player, direction, duration + 0.12)
+	_play_character_skill_sound(skill_key, {"impact_delay": impact_times[0]}, playback_rate)
 	var shield_ratio := maxf(0.0, float(definition.get("shield_magic_ratio", 0.0)))
 	var shield_duration := maxf(0.0, float(definition.get("shield_duration", 0.0)))
 	if shield_ratio > 0.0 and shield_duration > 0.0 and player.has_method("grant_skill_shield"):
@@ -672,12 +672,14 @@ func _play_character_skill_sound(skill_key: String, meta: Dictionary, playback_r
 		return
 	var delay := CHARACTER_SKILL_AUDIO.get_meta_delay(skill_key, meta, playback_rate, character)
 	if delay <= 0.0:
-		_spawn_skill_sounds(streams)
+		_spawn_skill_sounds(streams, _augment_cast_id)
 		return
-	get_tree().create_timer(delay, false).timeout.connect(_spawn_skill_sounds.bind(streams))
+	get_tree().create_timer(delay, false).timeout.connect(_spawn_skill_sounds.bind(streams, _augment_cast_id))
 
 
-func _spawn_skill_sounds(streams: Array[AudioStream]) -> void:
+func _spawn_skill_sounds(streams: Array[AudioStream], cast_id: int) -> void:
+	if cast_id != _augment_cast_id:
+		return
 	for stream in streams:
 		_spawn_skill_sound(stream)
 
@@ -699,7 +701,9 @@ func play_reina_followup_sound(slot: String, index: int) -> void:
 
 
 func _spawn_skill_sound(stream: AudioStream, pitch := 1.0, volume_offset := 0.0) -> void:
-	if stream == null or not is_inside_tree():
+	if stream == null or not is_inside_tree() or not is_instance_valid(player) or player.is_dead:
+		return
+	if GameManager.current_location != GameManager.Location.BATTLE or GameManager.current_state != GameManager.GameState.PLAYING:
 		return
 	var audio := AudioStreamPlayer.new()
 	audio.stream = stream
@@ -1723,12 +1727,29 @@ func _debug_log(message: String) -> void:
 func _on_game_state_changed(new_state) -> void:
 	if new_state != GameManager.GameState.PLAYING:
 		_clear_skill_queue()
-	if new_state in [GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY] and is_instance_valid(_augment_combat):
-		_augment_combat.clear()
+	if new_state in [GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY]:
+		_clear_cast_presentation()
 
 
-func _on_location_changed(_new_location) -> void:
+func _on_player_died() -> void:
 	_clear_skill_queue()
+	_clear_cast_presentation()
+
+
+func _clear_cast_presentation() -> void:
+	_augment_cast_id += 1
+	if is_instance_valid(_augment_combat):
+		_augment_combat.clear()
+	for child in get_children():
+		if child is AudioStreamPlayer and not child.is_queued_for_deletion():
+			child.stop()
+			child.queue_free()
+
+
+func _on_location_changed(new_location) -> void:
+	_clear_skill_queue()
+	if new_location != GameManager.Location.BATTLE:
+		_clear_cast_presentation()
 	_enemy_snapshot.clear()
 	_ultimate_target_count_cache = 0
 	_ultimate_target_count_cached_at = -100000

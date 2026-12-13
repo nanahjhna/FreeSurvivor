@@ -1,7 +1,5 @@
 extends SceneTree
 
-const VIRTUAL_DPAD_SCRIPT = preload("res://scenes/ui/virtual_dpad.gd")
-
 var failures: Array[String] = []
 
 
@@ -16,9 +14,10 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _run() -> void:
-	GameManager.current_state = GameManager.GameState.PLAYING
+	var manager := root.get_node("GameManager")
+	manager.current_state = manager.GameState.PLAYING
 	var dpad: Variant = CanvasLayer.new()
-	dpad.set_script(VIRTUAL_DPAD_SCRIPT)
+	dpad.set_script(load("res://scenes/ui/virtual_dpad.gd"))
 	dpad.set("use_combat_layout", true)
 	root.add_child(dpad)
 	dpad._floating_mode = true
@@ -47,7 +46,7 @@ func _run() -> void:
 	_check(dpad._can_start_touch(Vector2(300.0, 300.0)), "old HUD position stayed excluded after moving")
 	hud_panel.hide()
 	_check(dpad._can_start_touch(Vector2(300.0, 300.0)), "hidden HUD panel still blocked joystick start")
-	GameManager.current_state = GameManager.GameState.LEVEL_UP
+	manager.current_state = manager.GameState.LEVEL_UP
 	_check(not dpad._can_start_touch(Vector2(570.0, 700.0)), "joystick started while a level-up UI state was active")
 
 	dpad.queue_free()

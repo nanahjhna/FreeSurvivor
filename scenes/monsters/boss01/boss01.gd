@@ -29,6 +29,7 @@ const SOURCE_CLIPS: Dictionary = {
 var model_animation_player: AnimationPlayer
 var active_action_clip: StringName = &""
 var _attack_serial := 0
+var _attack_warning: MeshInstance3D
 var _last_pattern := -1
 var _attack_committed := false
 var _phase_two := false
@@ -49,6 +50,7 @@ func _ready() -> void:
 	xp_value = 80
 	death_visual_duration = 2.4
 	super._ready()
+	GameManager.state_changed.connect(_on_game_state_changed)
 	_setup_model_animations()
 	# MonsterManager applies the configured visual scale after _ready().
 	# Defer the entrance pulse so it starts from that final scale.
@@ -149,6 +151,7 @@ func _commit_attack(forced_pattern := -1, follow_up := false, signature_end := f
 func _resolve_attack(serial: int, pattern: int, origin: Vector3, facing: Vector3, follow_up: bool, signature: bool) -> void:
 	if is_dead or serial != _attack_serial:
 		return
+	_clear_attack_warning()
 	_attack_committed = follow_up
 	if follow_up:
 		var next := get_tree().create_timer(SIGNATURE_DELAY, false, true)
@@ -222,7 +225,9 @@ func _spawn_warning(pattern: String, origin: Vector3, facing: Vector3) -> void:
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
+	_clear_attack_warning()
 	var warning := MeshInstance3D.new()
+	_attack_warning = warning
 	warning.set_script(WARNING_SCRIPT)
 	warning.set("warning_seconds", PATTERN_WARNINGS[["circle", "sweep", "lane"].find(pattern)])
 	scene.add_child(warning)
@@ -235,6 +240,18 @@ func _spawn_warning(pattern: String, origin: Vector3, facing: Vector3) -> void:
 			warning.call("show_lane", origin, facing, THRUST_LENGTH, THRUST_HALF_WIDTH * 2.0)
 
 
+func _on_game_state_changed(state: int) -> void:
+	if state in [GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY]:
+		_clear_attack_warning()
+
+
+func _clear_attack_warning() -> void:
+	if is_instance_valid(_attack_warning):
+		_attack_warning.hide()
+		_attack_warning.queue_free()
+	_attack_warning = null
+
+
 func take_damage(amount: float, is_crit: bool = false, source: String = "other") -> void:
 	super.take_damage(amount, is_crit, source)
 	if not is_dead and (active_action_clip.is_empty() or active_action_clip == HIT_CLIP):
@@ -245,6 +262,7 @@ func die() -> void:
 	if is_dead:
 		return
 	_attack_serial += 1
+	_clear_attack_warning()
 	super.die()
 	_play_model_animation("Death", true)
 

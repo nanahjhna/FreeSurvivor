@@ -40,7 +40,10 @@ func _ready() -> void:
 
 func open() -> void:
 	if GameManager.current_location == GameManager.Location.BATTLE:
-		GameManager.enter_level_up(GameManager.current_state == GameManager.GameState.PAUSED)
+		GameManager.enter_level_up(
+			GameManager.current_state == GameManager.GameState.PAUSED,
+			GameManager.LevelUpView.SKILL_TREE
+		)
 
 
 func open_level_reward(points: int) -> void:
@@ -58,7 +61,11 @@ func close() -> void:
 
 
 func _on_state_changed(state: int) -> void:
-	visible = state == GameManager.GameState.LEVEL_UP and GameManager.current_location == GameManager.Location.BATTLE and GameManager.level_card_picks <= 0
+	visible = (
+		state == GameManager.GameState.LEVEL_UP
+		and GameManager.current_location == GameManager.Location.BATTLE
+		and GameManager.level_up_view == GameManager.LevelUpView.SKILL_TREE
+	)
 	if visible:
 		_fit_popup()
 		_refresh_recommendation()

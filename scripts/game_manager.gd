@@ -7,9 +7,11 @@ signal location_changed(new_loc)
 signal boss_defeated(defeated_count: int, next_reward_multiplier: float)
 
 const FIRST_BOSS_TIME := 180.0
+const BOSS_CHAIN_REWARD_MULTIPLIER := 2.0
 const CHARACTER_MANAGEMENT_SCENE: PackedScene = preload("res://scenes/ui/character_management_ui.tscn")
 
 enum GameState { PLAYING, PAUSED, LEVEL_UP, BOSS_DECISION, GAME_OVER, VICTORY }
+enum LevelUpView { AUGMENT_CARDS, SKILL_TREE }
 enum Location { TITLE, CHARACTER_SELECT, DEPLOY, GROWTH, BATTLE }
 
 var current_state: GameState = GameState.PLAYING
@@ -118,21 +120,18 @@ func _handle_application_paused() -> void:
 	_application_suspended = true
 	_application_pause_notice_pending = false
 
-	if current_location == Location.BATTLE:
-		match current_state:
-			GameState.PLAYING:
-				# Android Home/Recent Apps must never let a live run continue in
-				# the background or consume time while the player is away.
-				_application_pause_notice_pending = true
-				pause_game()
-			GameState.LEVEL_UP, GameState.BOSS_DECISION:
-				# These states are already paused and own a blocking decision UI.
-				# Keep the decision open and do not auto-resolve it on resume.
-				_application_pause_notice_pending = true
-
-	# GameData also saves on Android application pause. Keep this explicit here
-	# so the lifecycle policy remains correct if that save hook changes later.
+	_pause_battle_for_background()
 	GameData.save_to_disk()
+
+func _pause_battle_for_background() -> void:
+	if current_location != Location.BATTLE:
+		return
+	match current_state:
+		GameState.PLAYING:
+			_application_pause_notice_pending = true
+			pause_game()
+		GameState.LEVEL_UP, GameState.BOSS_DECISION:
+			_application_pause_notice_pending = true
 
 func _handle_application_resumed() -> void:
 	if not _application_suspended:
@@ -150,7 +149,10 @@ func _show_application_resume_notice() -> void:
 		GameState.PAUSED:
 			UiFeedback.show_info("앱이 백그라운드로 전환되어 전투를 일시정지했습니다. 전투 계속을 눌러 재개하세요.")
 		GameState.LEVEL_UP:
-			UiFeedback.show_info("앱이 백그라운드로 전환되었습니다. 스킬 트리에서 전투로 복귀할 수 있습니다.")
+			if level_up_view == LevelUpView.SKILL_TREE:
+				UiFeedback.show_info("앱이 백그라운드로 전환되었습니다. 스킬 트리에서 전투로 복귀할 수 있습니다.")
+			else:
+				UiFeedback.show_info("앱이 백그라운드로 전환되었습니다. 증강 카드 선택을 계속하세요.")
 		GameState.BOSS_DECISION:
 			UiFeedback.show_info("앱이 백그라운드로 전환되었습니다. 보스 결정을 계속하세요.")
 
@@ -184,9 +186,10 @@ func _handle_back_request() -> void:
 			GameState.PAUSED:
 				resume_game()
 			GameState.LEVEL_UP:
-				var tree_panel := get_tree().get_first_node_in_group("battle_skill_tree")
-				if is_instance_valid(tree_panel) and tree_panel.visible:
-					tree_panel.close()
+				if level_up_view == LevelUpView.SKILL_TREE:
+					var tree_panel := get_tree().get_first_node_in_group("battle_skill_tree")
+					if is_instance_valid(tree_panel) and tree_panel.visible:
+						tree_panel.close()
 			GameState.BOSS_DECISION, GameState.GAME_OVER, GameState.VICTORY:
 				# These states own a modal/result flow. Do not dismiss the choice or
 				# settle/rewrite the run because Android back was pressed.
@@ -348,6 +351,11 @@ func go_to_battle(stage_id: String = "") -> bool:
 	return SceneTransition.is_transitioning
 
 func _on_scene_transition_completed(target_path: String, succeeded: bool) -> void:
+	if _application_suspended:
+		_pause_battle_for_background()
+	# Scene preparation restores the tree pause flag captured before loading.
+	if current_location == Location.BATTLE and current_state != GameState.PLAYING:
+		get_tree().paused = true
 	if _pending_battle_entry_id.is_empty() or target_path != _pending_battle_target_path:
 		return
 	var transaction_id := _pending_battle_entry_id
@@ -401,7 +409,7 @@ func pause_game():
 	state_changed.emit(current_state)
 
 func resume_game():
-	if current_state != GameState.PAUSED:
+	if current_state != GameState.PAUSED or _application_suspended:
 		return
 	current_state = GameState.PLAYING
 	get_tree().paused = false
@@ -409,11 +417,13 @@ func resume_game():
 	state_changed.emit(current_state)
 
 var level_up_return_state := GameState.PLAYING
+var level_up_view := LevelUpView.AUGMENT_CARDS
 
-func enter_level_up(from_pause: bool = false):
+func enter_level_up(from_pause: bool = false, view: LevelUpView = LevelUpView.AUGMENT_CARDS) -> void:
 	if current_state != (GameState.PAUSED if from_pause else GameState.PLAYING):
 		return
 	level_up_return_state = current_state
+	level_up_view = view
 	current_state = GameState.LEVEL_UP
 	get_tree().paused = true
 	_apply_battle_screen_mode()
@@ -431,7 +441,7 @@ func game_over():
 	if current_state == GameState.GAME_OVER or current_state == GameState.VICTORY:
 		return
 	current_state = GameState.GAME_OVER
-	GameAudio.play_game_over_feedback()
+	GameAudio.play_stage_fail_feedback()
 	get_tree().paused = true
 	_apply_battle_screen_mode()
 	settle_dungeon(false)
@@ -442,6 +452,7 @@ func victory(collected_gold: int = -1):
 	if current_state == GameState.GAME_OVER or current_state == GameState.VICTORY:
 		return
 	current_state = GameState.VICTORY
+	GameAudio.play_stage_clear_feedback()
 	get_tree().paused = true
 	_apply_battle_screen_mode()
 	# Calculate and record result
@@ -469,9 +480,6 @@ func register_boss_defeat():
 	if _is_battle_player_dead():
 		return
 	boss_defeated_count += 1
-	if GameData.has_augment_pack():
-		victory(dungeon_gold)
-		return
 	var stage_id := GameData.normalize_stage_id(GameData.current_selected_stage_id)
 	if GameData.stages.has(stage_id) and not (not not (GameData.stages[stage_id].get("cleared", false))):
 		# A stage is cleared by defeating its first boss. The run can still
@@ -479,7 +487,9 @@ func register_boss_defeat():
 		GameData.stages[stage_id]["cleared"] = true
 		GameData.data_updated.emit()
 		GameData.save_to_disk()
-	boss_reward_multiplier = 1.0 + float(boss_defeated_count) * 0.5
+	# Defeating a boss opens the existing continue/return decision. If the
+	# player extends the run, the next boss pays the requested 2x reward.
+	boss_reward_multiplier = BOSS_CHAIN_REWARD_MULTIPLIER
 	boss_decision_pending = true
 	current_state = GameState.BOSS_DECISION
 	get_tree().paused = true

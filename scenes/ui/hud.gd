@@ -60,7 +60,6 @@ var _buff_status_refresh_timer := 0.0
 var _skill_panels: Dictionary = {}
 var _skill_manager_resolve_timer := 0.0
 const SKILL_MANAGER_RESOLVE_INTERVAL := 0.25
-var _ultimate_status_timer: float = 0.0
 var _ultimate_flash_until: int = 0
 var _ultimate_style_normal: StyleBox
 var _ultimate_style_ready: StyleBoxFlat
@@ -104,6 +103,9 @@ var _layout_edit_mode := false
 var _layout_drag_control: Control = null
 var _layout_drag_key := ""
 var _layout_drag_touch_index := -1
+var _layout_drag_position := Vector2.ZERO
+var _landscape_action_style_applied := false
+var _landscape_skill_styles: Dictionary[int, StyleBoxFlat] = {}
 
 const VIRTUAL_DPAD: PackedScene = preload("res://scenes/ui/virtual_dpad.tscn")
 const HUD_SURFACE := Color("#151a20")
@@ -116,7 +118,10 @@ const LAND_MARGIN := 18.0
 const LAND_SKILL_SIDE := 78.0
 const LAND_PRIMARY_SIDE := 112.0
 const LAND_BUTTON_GAP := 8.0
-const LAND_ACTION_CLUSTER_SIZE := Vector2(400.0, 340.0)
+const LAND_TOP_BUTTON_SIDE := 92.0
+const LAND_SKILL_TOUCH_SIDE := 94.0
+const LAND_PRIMARY_TOUCH_SIDE := 134.0
+const LAND_ACTION_CLUSTER_SIZE := Vector2(480.0, 410.0)
 const LAND_STICK_SIDE := 158.0
 const VIRTUAL_DPAD_SCRIPT := preload("res://scenes/ui/virtual_dpad.gd")
 const LAND_BASIC_ATTACK_HEIGHT := 50.0
@@ -267,10 +272,6 @@ func _process(delta: float):
 		_indicator_update_timer = 0.0
 		indicator_overlay.queue_redraw()
 		_update_boss_row()
-	_ultimate_status_timer += delta
-	if _ultimate_status_timer >= 0.10:
-		_ultimate_status_timer = 0.0
-		_update_ultimate_status()
 	if GameManager.current_state == GameManager.GameState.PLAYING and not _buff_status_controls.is_empty():
 		_buff_status_refresh_timer -= delta
 		if _buff_status_refresh_timer <= 0.0:
@@ -384,6 +385,7 @@ func _update_mobile_dpad_touch_exclusions() -> void:
 	dpad.call("set_touch_exclusion_controls", controls)
 
 func _on_viewport_resized() -> void:
+	_finish_layout_drag()
 	_layout_top_stack()
 	_layout_battle_hud()
 	_sync_landscape_manual_mode()
@@ -483,13 +485,23 @@ func _layout_top_stack_landscape(screen: Vector2, safe: Vector4) -> void:
 	top_stack.offset_right = -safe.z - margin
 	top_stack.offset_top = safe.y + 10.0 * scale
 	top_stack.offset_bottom = top_stack.offset_top + top_stack.get_combined_minimum_size().y
-	var side_size := Vector2(168.0, 62.0) * ui_scale
-	top_row.custom_minimum_size.y = side_size.y
+	var row_gap := float(top_row.get_theme_constant("separation"))
+	var button_gap := float(top_controls.get_theme_constant("separation"))
+	var timer_width := 160.0 * ui_scale
+	var available_width := screen.x - safe.x - safe.z - 2.0 * margin
+	var max_button_side := (available_width - timer_width - 4.0 * (row_gap + button_gap)) / 6.0
+	var button_side := maxf(1.0, minf(maxf(46.0, LAND_TOP_BUTTON_SIDE * scale), floorf(max_button_side)))
+	var row_height := maxf(62.0 * ui_scale, button_side)
+	var side_size := Vector2(maxf(142.0 * ui_scale, button_side * 3.0 + button_gap * 2.0), row_height)
+	for button in [speed_button, pause_button, settings_button]:
+		button.custom_minimum_size = Vector2.ONE * button_side
+		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(24.0 * ui_scale))
+	top_row.custom_minimum_size.y = row_height
 	top_controls.custom_minimum_size = side_size
 	var stage_side := top_row.get_node_or_null("StageSide") as Control
 	if stage_side:
 		stage_side.custom_minimum_size = side_size
-	timer_plate.custom_minimum_size = Vector2(160.0, 62.0) * ui_scale
+	timer_plate.custom_minimum_size = Vector2(timer_width, row_height)
 	boss_health.custom_minimum_size = Vector2(300.0, 20.0) * ui_scale
 	boss_health.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
@@ -598,8 +610,8 @@ func _layout_battle_hud_landscape(screen: Vector2, safe: Vector4) -> void:
 	var ui_scale := maxf(scale, 0.82)
 	var margin := LAND_MARGIN * scale
 	var safe_end := screen - Vector2(safe.z, safe.w)
-	var skill_side := LAND_SKILL_SIDE * scale
-	var primary_side := LAND_PRIMARY_SIDE * scale
+	var skill_side := LAND_SKILL_TOUCH_SIDE * scale
+	var primary_side := LAND_PRIMARY_TOUCH_SIDE * scale
 	var cluster_size := _landscape_cluster_size() * scale
 	landscape_action_cluster.custom_minimum_size = cluster_size
 	landscape_action_cluster.size = cluster_size
@@ -611,7 +623,7 @@ func _layout_battle_hud_landscape(screen: Vector2, safe: Vector4) -> void:
 	var mode_badge_label := landscape_mode_badge.get_child(0) as Label
 	if mode_badge_label:
 		mode_badge_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14.0 * ui_scale))
-	basic_attack_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(16.0 * scale))
+	basic_attack_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20.0 * scale))
 	_apply_landscape_button_positions(cluster_size, skill_side, primary_side)
 	_fit_status_bars(ui_scale)
 	var status_left := safe.x + (safe_end.x - safe.x) * VIRTUAL_DPAD_SCRIPT.LANDSCAPE_TOUCH_WIDTH + margin
@@ -717,7 +729,7 @@ func _apply_landscape_button_positions(cluster_size: Vector2, skill_side: float,
 			continue
 		panel.custom_minimum_size = skill_size
 		panel.size = skill_size
-		_layout_skill_card_contents(panel, skill_side / LAND_SKILL_SIDE, 12.0)
+		_layout_skill_card_contents(panel, skill_side / LAND_SKILL_SIDE, 14.0)
 		panel.position = _landscape_layout_control_position(str(key), skill_size, cluster_size)
 	basic_attack_button.custom_minimum_size = Vector2(primary_side, primary_side)
 	basic_attack_button.size = Vector2(primary_side, primary_side)
@@ -747,8 +759,10 @@ func _capture_landscape_layout_position(key: String, control: Control) -> void:
 	_landscape_layout_positions[key] = (control.position / travel).clamp(Vector2.ZERO, Vector2.ONE)
 
 func _set_landscape_action_styles(landscape: bool) -> void:
-	if not is_instance_valid(basic_attack_button):
+	if not is_instance_valid(basic_attack_button) or _landscape_action_style_applied == landscape:
 		return
+	_landscape_action_style_applied = landscape
+	_update_skill_panel_styles()
 	if not landscape:
 		UiStyle.apply_button(basic_attack_button, true)
 		return
@@ -760,12 +774,20 @@ func _set_landscape_action_styles(landscape: bool) -> void:
 	basic_attack_button.add_theme_stylebox_override("hover", basic_hover)
 	basic_attack_button.add_theme_stylebox_override("pressed", basic_pressed)
 	basic_attack_button.add_theme_stylebox_override("disabled", basic_disabled)
-	for key in CharacterSkillDatabase.COMBAT_SLOTS:
-		var panel := _skill_panels.get(key) as Panel
-		if panel == null:
-			continue
-		var edge := UiStyle.GOLD_BRIGHT if str(key) == "r" else Color("#99adc0")
-		panel.add_theme_stylebox_override("panel", _flat_style(HUD_SKILL_SURFACE, edge, 3, 999))
+
+
+func _skill_style_for_layout(style: StyleBox) -> StyleBox:
+	if not _landscape_action_style_applied or not style is StyleBoxFlat:
+		return style
+	var key := style.get_instance_id()
+	if not _landscape_skill_styles.has(key):
+		var rounded := style.duplicate() as StyleBoxFlat
+		rounded.set_corner_radius_all(999)
+		rounded.corner_detail = 8
+		if style == _ultimate_style_normal:
+			rounded.border_color = UiStyle.GOLD_BRIGHT
+		_landscape_skill_styles[key] = rounded
+	return _landscape_skill_styles[key]
 
 func _layout_skill_card_contents(panel: Control, scale: float, damage_font_size: float = 10.0) -> void:
 	var icon := panel.get_node_or_null("Icon") as Label
@@ -812,11 +834,13 @@ func _on_layout_edit_gui_input(control: Control, key: String, event: InputEvent)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		_layout_drag_control = control
 		_layout_drag_key = key
+		_layout_drag_position = control.position
 		_layout_drag_touch_index = -1
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenTouch and event.pressed:
 		_layout_drag_control = control
 		_layout_drag_key = key
+		_layout_drag_position = control.position
 		_layout_drag_touch_index = event.index
 		get_viewport().set_input_as_handled()
 
@@ -839,12 +863,19 @@ func _input(event: InputEvent) -> void:
 func _move_layout_drag(delta: Vector2) -> void:
 	if not is_instance_valid(_layout_drag_control) or not is_instance_valid(landscape_action_cluster):
 		return
-	var area_size := landscape_action_cluster.size
-	var next_position := _layout_drag_control.position + delta
-	_layout_drag_control.position = Vector2(
-		clampf(next_position.x, 0.0, maxf(0.0, area_size.x - _layout_drag_control.size.x)),
-		clampf(next_position.y, 0.0, maxf(0.0, area_size.y - _layout_drag_control.size.y))
-	)
+	var travel := (landscape_action_cluster.size - _layout_drag_control.size).max(Vector2.ZERO)
+	_layout_drag_position = (_layout_drag_position + delta).clamp(Vector2.ZERO, travel)
+	var target_rect := Rect2(_layout_drag_position, _layout_drag_control.size)
+	var gap := _layout_drag_control.size.x * 0.06
+	var controls := _skill_panels.values()
+	controls.append(basic_attack_button)
+	for node in controls:
+		var other := node as Control
+		if other == _layout_drag_control or not is_instance_valid(other):
+			continue
+		if target_rect.grow(gap).intersects(Rect2(other.position, other.size)):
+			return
+	_layout_drag_control.position = _layout_drag_position
 	_capture_landscape_layout_position(_layout_drag_key, _layout_drag_control)
 
 func _finish_layout_drag() -> void:
@@ -1055,7 +1086,14 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 		UiFeedback.hide_tooltip()
 	var state_changed_cb: Callable = func(_state): cancel_touch.call()
 	GameManager.state_changed.connect(state_changed_cb)
+	var viewport := get_viewport()
+	var cancel_on_resize := func():
+		if touch.index >= 0:
+			cancel_touch.call()
+	viewport.size_changed.connect(cancel_on_resize)
 	panel.tree_exiting.connect(func():
+		if is_instance_valid(viewport) and viewport.size_changed.is_connected(cancel_on_resize):
+			viewport.size_changed.disconnect(cancel_on_resize)
 		if GameManager.state_changed.is_connected(state_changed_cb):
 			GameManager.state_changed.disconnect(state_changed_cb)
 	)
@@ -1064,7 +1102,7 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 			cancel_touch.call()
 	)
 	panel.gui_input.connect(func(event: InputEvent):
-		if get_tree().paused or GameManager.current_state != GameManager.GameState.PLAYING:
+		if _layout_edit_mode or get_tree().paused or GameManager.current_state != GameManager.GameState.PLAYING:
 			return
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
 			UiStyle.press_feedback(panel, event.pressed)
@@ -1611,6 +1649,8 @@ func _on_game_state_changed(state: int) -> void:
 	_sync_landscape_manual_mode()
 	var hide_hud := state in [GameManager.GameState.LEVEL_UP, GameManager.GameState.BOSS_DECISION, GameManager.GameState.VICTORY, GameManager.GameState.GAME_OVER]
 	var dim_hud := state == GameManager.GameState.PAUSED
+	set_process(state == GameManager.GameState.PLAYING)
+	indicator_overlay.visible = not hide_hud
 	if is_instance_valid(top_stack):
 		top_stack.visible = not hide_hud
 		top_stack.modulate.a = 0.25 if dim_hud else 1.0
@@ -1630,6 +1670,9 @@ func _on_game_state_changed(state: int) -> void:
 			if child is CanvasItem:
 				child.modulate.a = 0.25 if dim_hud else 1.0
 	_update_buff_status()
+	if state == GameManager.GameState.PLAYING:
+		_update_boss_row()
+		_update_ultimate_status()
 
 func _layout_minimap():
 	if not is_instance_valid(minimap_container):
@@ -1713,7 +1756,7 @@ func _flat_style(bg: Color, border: Color, border_width: int, radius: int) -> St
 	style.corner_radius_top_right = radius
 	style.corner_radius_bottom_left = radius
 	style.corner_radius_bottom_right = radius
-	style.corner_detail = 1
+	style.corner_detail = 8 if radius == 999 else 1
 	return style
 
 func _reparent_control(control: Control, new_parent: Control):
@@ -1983,8 +2026,11 @@ func _skill_damage_text(key: String) -> String:
 	return str(_skill_damage_info(key).get("text", ""))
 
 func _update_skill_availability():
-	if _skill_panels.is_empty():
-		return
+	_update_skill_panel_styles()
+	if action_dock != null:
+		_layout_battle_hud()
+
+func _update_skill_panel_styles() -> void:
 	for slot in _skill_panels:
 		var skill_id := GameData.get_equipped_skill(str(slot))
 		var panel: Control = _skill_panels[slot]
@@ -1994,10 +2040,9 @@ func _update_skill_availability():
 		if panel is Panel and _hud_skill_normal_style != null:
 			panel.add_theme_stylebox_override(
 				"panel",
-				_hud_skill_normal_style if unlocked else _hud_skill_disabled_style
+				_skill_style_for_layout(_hud_skill_normal_style if unlocked else _hud_skill_disabled_style)
 			)
-	if action_dock != null:
-		_layout_battle_hud()
+	_update_ultimate_status()
 
 # ------------------------------------------------------------
 # SIGNALS / INPUT
@@ -2151,7 +2196,6 @@ func _update_ultimate_status() -> void:
 		gauge.color = UiStyle.EVENT if charge_ratio >= 0.999 else UiStyle.AMBER
 	var label := panel.get_node_or_null("CDLabel") as Label
 	if label:
-		label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 		label.add_theme_color_override("font_color", UiStyle.IVORY)
 		if flashing:
 			label.text = "발동"
@@ -2185,12 +2229,10 @@ func _update_ultimate_status() -> void:
 	elif queued:
 		style = _ultimate_style_queued_on if int(now / 500) % 2 == 0 else _ultimate_style_queued_off
 	else:
-		style = _hud_skill_normal_style if _hud_skill_normal_style != null else _ultimate_style_normal
-	if panel is Panel and style != null:
-		var state_key := str(style.get_instance_id())
-		if str(panel.get_meta("ultimate_style_state", "")) != state_key:
-			panel.set_meta("ultimate_style_state", state_key)
-			panel.add_theme_stylebox_override("panel", style)
+		style = _ultimate_style_normal if _landscape_action_style_applied else _hud_skill_normal_style
+	style = _skill_style_for_layout(style)
+	if panel is Panel and style != null and panel.get_theme_stylebox("panel") != style:
+		panel.add_theme_stylebox_override("panel", style)
 
 
 func _on_pause_button_pressed():

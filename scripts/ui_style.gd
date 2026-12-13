@@ -599,7 +599,7 @@ static func polish_popup_in(control: Control, backdrop: Control = null) -> void:
 		return
 	var tree := control.get_tree()
 	if is_instance_valid(backdrop):
-		var old_backdrop_tween: Variant = backdrop.get_meta("_popup_entry_tween", null)
+		var old_backdrop_tween: Variant = backdrop.get_meta("_popup_entry_tween") if backdrop.has_meta("_popup_entry_tween") else null
 		if old_backdrop_tween is Tween and old_backdrop_tween.is_running():
 			old_backdrop_tween.kill()
 		backdrop.modulate.a = 1.0
@@ -617,7 +617,7 @@ static func polish_popup_in(control: Control, backdrop: Control = null) -> void:
 		await tree.process_frame
 		if not is_instance_valid(control):
 			return
-	var previous: Variant = control.get_meta("_popup_entry_tween", null)
+	var previous: Variant = control.get_meta("_popup_entry_tween") if control.has_meta("_popup_entry_tween") else null
 	var rest_position := control.position
 	if previous is Tween and previous.is_running():
 		rest_position = control.get_meta("_popup_rest_position", rest_position)
@@ -805,7 +805,7 @@ static func set_attention(button: Button, active: bool, marker_text: String = "!
 			ring.add_theme_stylebox_override("panel", ring_style)
 			button.add_child(ring)
 			ring.pivot_offset = button.size * 0.5
-		var old_ring_tween := button.get_meta("_attention_ring_tween", null) as Tween
+		var old_ring_tween := button.get_meta("_attention_ring_tween") as Tween if button.has_meta("_attention_ring_tween") else null
 		if old_ring_tween != null and old_ring_tween.is_valid():
 			old_ring_tween.kill()
 		var ring_tween := ring.create_tween().set_loops()
@@ -836,7 +836,7 @@ static func set_attention(button: Button, active: bool, marker_text: String = "!
 			pointer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			pointer.add_child(pointer_label)
 			button.add_child(pointer)
-		var old_pointer_tween := button.get_meta("_attention_pointer_tween", null) as Tween
+		var old_pointer_tween := button.get_meta("_attention_pointer_tween") as Tween if button.has_meta("_attention_pointer_tween") else null
 		if old_pointer_tween != null and old_pointer_tween.is_valid():
 			old_pointer_tween.kill()
 		var pointer_tween := pointer.create_tween().set_loops()
@@ -864,7 +864,7 @@ static func set_attention(button: Button, active: bool, marker_text: String = "!
 			badge_label.text = "!"
 			badge_label.add_theme_color_override("font_color", Color.WHITE)
 		badge.show()
-		var old_badge_tween := button.get_meta("_attention_badge_tween", null) as Tween
+		var old_badge_tween := button.get_meta("_attention_badge_tween") as Tween if button.has_meta("_attention_badge_tween") else null
 		if old_badge_tween != null and old_badge_tween.is_valid():
 			old_badge_tween.kill()
 		var badge_tween := badge.create_tween().set_loops()
@@ -873,9 +873,12 @@ static func set_attention(button: Button, active: bool, marker_text: String = "!
 		button.set_meta("_attention_badge_tween", badge_tween)
 		return
 	for tween_key in ["_attention_ring_tween", "_attention_pointer_tween", "_attention_badge_tween"]:
-		var tween := button.get_meta(tween_key, null) as Tween
+		if not button.has_meta(tween_key):
+			continue
+		var tween := button.get_meta(tween_key) as Tween
 		if tween != null and tween.is_valid():
 			tween.kill()
+		button.remove_meta(tween_key)
 	if ring != null:
 		button.remove_child(ring)
 		ring.queue_free()
@@ -914,18 +917,28 @@ static func make_margin(panel: Control, amount: int = 24) -> MarginContainer:
 	var margin := MarginContainer.new()
 	var update_margins := func() -> void:
 		var compact_amount := amount
-		if panel.is_inside_tree():
-			var viewport_size := panel.get_viewport().get_visible_rect().size
+		if margin.is_inside_tree():
+			var viewport_size := margin.get_viewport().get_visible_rect().size
 			if viewport_size.y >= viewport_size.x and viewport_size.x < 600.0:
 				compact_amount = mini(amount, 14)
+		if margin.has_theme_constant_override("margin_left") and margin.get_theme_constant("margin_left") == compact_amount:
+			return
 		margin.add_theme_constant_override("margin_left", compact_amount)
 		margin.add_theme_constant_override("margin_top", compact_amount)
 		margin.add_theme_constant_override("margin_right", compact_amount)
 		margin.add_theme_constant_override("margin_bottom", compact_amount)
+	margin.tree_entered.connect(func():
+		var viewport := margin.get_viewport()
+		viewport.size_changed.connect(update_margins)
+		margin.tree_exiting.connect(func():
+			if is_instance_valid(viewport) and viewport.size_changed.is_connected(update_margins):
+				viewport.size_changed.disconnect(update_margins)
+		, CONNECT_ONE_SHOT)
+		update_margins.call()
+	)
 	panel.add_child(margin)
-	if panel.is_inside_tree():
-		panel.get_viewport().size_changed.connect(update_margins)
-	update_margins.call()
+	if not margin.is_inside_tree():
+		update_margins.call()
 	return margin
 
 static func fit_modal(panel: Control, maximum_size: Vector2, padding: Vector2 = Vector2(16, 24)) -> bool:

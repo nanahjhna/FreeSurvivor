@@ -20,12 +20,14 @@ func _run() -> void:
 	_check(data.player_gems == 100, "new account should retain the 100-diamond starter grant")
 
 	var timestamp: int = data._now_unix()
-	data.play_coins = 9
+	var coin_cap: int = data.PLAY_COIN_CAP
+	var balance_before_regeneration := coin_cap - 3
+	data.play_coins = balance_before_regeneration
 	data.play_coin_last_regen_at = timestamp
 	_check(not data._advance_play_coin_wallet(timestamp + 1799), "wallet regenerated before 30 minutes")
-	_check(data.play_coins == 9, "wallet balance changed before a full regeneration interval")
+	_check(data.play_coins == balance_before_regeneration, "wallet balance changed before a full regeneration interval")
 	data._advance_play_coin_wallet(timestamp + 3600)
-	_check(data.play_coins == 11, "offline regeneration did not grant elapsed coins")
+	_check(data.play_coins == balance_before_regeneration + 2, "offline regeneration did not grant elapsed coins")
 	_check(data.play_coin_last_regen_at == timestamp + 3600, "regeneration timestamp did not retain the remainder")
 
 	data.play_coins = data.PLAY_COIN_CAP
@@ -70,7 +72,7 @@ func _run() -> void:
 		legacy_file.store_string(JSON.stringify(legacy_save))
 		legacy_file.close()
 	_check(data.load_from_disk(), "v4 save did not load for economy migration")
-	_check(data.play_coins == data.PLAY_COIN_CAP, "v4 save did not receive the one-time 12-coin grant")
+	_check(data.play_coins == data.PLAY_COIN_CAP, "v4 save did not receive the one-time full play-coin grant")
 	_check(data.player_gems == 57 and data.skill_coins == 0, "legacy skill coins were not converted 1:1")
 	_check(data.currency_migration_version == data.CURRENCY_MIGRATION_VERSION, "currency migration marker was not set")
 	_check(data._owned_skill_motions.has("legacy_owned_motion"), "legacy owned skill motion was not preserved")
@@ -106,15 +108,16 @@ func _run() -> void:
 	data._pending_rewarded_ad_requests.clear()
 	data._processed_rewarded_ad_requests.clear()
 	data.player_gems = 40
-	data.play_coins = 10
+	var natural_recovery_limit: int = coin_cap - data.REWARDED_AD_COIN_REWARD
+	data.play_coins = natural_recovery_limit - 1
 	data.play_coin_last_regen_at = data._now_unix()
 	data.rewarded_ad_day_key = data._get_kst_day_key(data._now_unix())
 	data.rewarded_ad_views_today = 0
 	_check(data.reserve_rewarded_ad_reward("play_coin", 1001), "play-coin ad reward was not reserved")
 	data._advance_play_coin_wallet(data.play_coin_last_regen_at + data.PLAY_COIN_REGEN_SECONDS)
-	_check(data.play_coins == 11, "reserved ad coin did not prevent over-cap natural regeneration")
+	_check(data.play_coins == natural_recovery_limit, "reserved ad coin did not prevent over-cap natural regeneration")
 	_check(data.grant_rewarded_ad_reward("play_coin", 1001), "completed play-coin ad was not granted")
-	_check(data.play_coins == 12 and data.rewarded_ad_views_today == 1, "play-coin ad grant or quota count was incorrect")
+	_check(data.play_coins == coin_cap and data.rewarded_ad_views_today == 1, "play-coin ad grant or quota count was incorrect")
 	_check(not data.grant_rewarded_ad_reward("play_coin", 1001), "duplicate ad callback granted a second reward")
 	_check(data.reserve_rewarded_ad_reward("diamonds", 1002), "diamond ad reward was not reserved")
 	_check(data.grant_rewarded_ad_reward("diamonds", 1002), "completed diamond ad was not granted")
@@ -126,16 +129,16 @@ func _run() -> void:
 	_check(data.reserve_rewarded_ad_reward("diamonds", 1004), "ad reward was blocked despite unlimited daily rewards")
 	data.cancel_rewarded_ad_reward(1004)
 
-	data.play_coins = 12
+	data.play_coins = coin_cap
 	data.play_coin_last_regen_at = data._now_unix()
 	data.pending_battle_entry_id = ""
 	_check(data.begin_battle_entry_transaction("failed-load-test"), "battle entry transaction did not reserve a coin")
-	_check(data.play_coins == 11, "battle entry did not reserve exactly one coin")
+	_check(data.play_coins == coin_cap - 1, "battle entry did not reserve exactly one coin")
 	_check(data.finish_battle_entry_transaction("failed-load-test", false), "failed entry transaction did not complete")
-	_check(data.play_coins == 12 and data.pending_battle_entry_id.is_empty(), "failed entry did not refund its coin")
+	_check(data.play_coins == coin_cap and data.pending_battle_entry_id.is_empty(), "failed entry did not refund its coin")
 	_check(data.begin_battle_entry_transaction("successful-load-test"), "successful battle entry transaction did not reserve a coin")
 	_check(data.finish_battle_entry_transaction("successful-load-test", true), "successful entry transaction did not complete")
-	_check(data.play_coins == 11 and data.pending_battle_entry_id.is_empty(), "successful entry did not consume exactly one coin")
+	_check(data.play_coins == coin_cap - 1 and data.pending_battle_entry_id.is_empty(), "successful entry did not consume exactly one coin")
 
 	if not root.get_node("RewardedAdService").supports_rewarded_ads():
 		var diamonds_before_unsupported_ad: int = data.player_gems
@@ -169,7 +172,12 @@ func _run() -> void:
 	data.play_coin_last_regen_at = data._now_unix()
 
 	var coins_before_successful_transition: int = data.play_coins
+	var clear_starting_choice := func(location: int):
+		if location == manager.Location.BATTLE:
+			data.augment_run.pending_levels.clear()
+	manager.location_changed.connect(clear_starting_choice)
 	_check(manager.go_to_battle("stage_1"), "valid battle scene transition was not started")
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	var transition_deadline := Time.get_ticks_msec() + 60000
 	while transition.is_transitioning and Time.get_ticks_msec() < transition_deadline:
 		await process_frame
@@ -177,6 +185,15 @@ func _run() -> void:
 	_check(str(current_scene.scene_file_path) == original_scene, "valid battle scene did not load")
 	_check(data.play_coins == coins_before_successful_transition - 1, "successful scene load did not consume exactly one coin")
 	_check(data.pending_battle_entry_id.is_empty(), "successful scene load left an entry transaction pending")
+	manager.location_changed.disconnect(clear_starting_choice)
+	_check(manager.current_state == manager.GameState.PAUSED and paused, "battle started while the application was suspended during loading")
+	var suspended_time: float = manager.battle_time
+	await process_frame
+	await process_frame
+	_check(is_equal_approx(manager.battle_time, suspended_time), "battle clock advanced in the background after loading")
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	_check(manager.current_state == manager.GameState.PAUSED and paused, "foregrounding auto-resumed the newly loaded battle")
+	manager.resume_game()
 	var battle_transition_deadline := Time.get_ticks_msec() + 10000
 	while transition.is_transitioning and Time.get_ticks_msec() < battle_transition_deadline:
 		await process_frame

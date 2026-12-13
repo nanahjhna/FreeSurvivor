@@ -8,6 +8,7 @@ const AUGMENT_PREVIEW := preload("res://scripts/augment_preview.gd")
 
 var cards_scroll: ScrollContainer
 var card_width := 200.0
+var pack_card_scale := 1.0
 
 var current_upgrades: Array[Dictionary] = []
 var last_level: int = 1
@@ -51,8 +52,6 @@ func _ready():
 	cards_container.add_theme_constant_override("v_separation", 10)
 	cards_container.minimum_size_changed.connect(func(): _fit_card_scroll.call_deferred())
 	subtitle.minimum_size_changed.connect(func(): _fit_card_scroll.call_deferred())
-	# 카드 뒤의 남색 스크림은 제거하고 게임 월드를 그대로 보이게 합니다.
-	$ColorRect.visible = false
 	reroll_button = Button.new()
 	reroll_button.text = "↻  다시 뽑기"
 	reroll_button.custom_minimum_size = Vector2(0, 42)
@@ -78,16 +77,19 @@ func _ready():
 	_apply_layout()
 	get_viewport().size_changed.connect(_apply_layout)
 func _on_game_state_changed(new_state):
-	if new_state == GameManager.GameState.LEVEL_UP:
+	visible = (
+		new_state == GameManager.GameState.LEVEL_UP
+		and GameManager.level_up_view == GameManager.LevelUpView.AUGMENT_CARDS
+	)
+	if visible:
 		show_upgrades()
-	else:
-		visible = false
 
 func show_upgrades():
 	if GameData.has_augment_pack():
 		_show_pack_offers()
 		return
 	visible = true
+	$ColorRect.color = Color.TRANSPARENT
 	next_card_page.hide()
 	var learned := PackedStringArray()
 	for level in range(last_level + 1, GameData.player_level + 1):
@@ -117,7 +119,6 @@ func _show_pack_offers() -> void:
 		_finish_without_upgrades()
 		return
 	visible = true
-	$ColorRect.show()
 	$ColorRect.color = Color(0.025, 0.035, 0.065, 0.80)
 	var first := current_upgrades[0]
 	var level := int(first["level"])
@@ -159,12 +160,12 @@ func _create_pack_card(card: Dictionary) -> Control:
 	var tier := int(card["tier"])
 	var max_tier := int(card.get("max_tier", 4))
 	var progress := "%s%s  %d/%d" % ["■".repeat(tier), "□".repeat(max_tier - tier), tier, max_tier] if tier < 5 else "한계 돌파 %d/5" % card["overflow"]
-	_card_label(body, "%s  %s %s" % [card["icon"], str(card["slot"]).to_upper(), card["skill_name"]], 17, color)
+	_card_label(body, "%s  %s %s" % [card["icon"], str(card["slot"]).to_upper(), card["skill_name"]], 17, color, true)
 	var branch_label := str(card.get("branch_label", _augment_branch_title(branch)))
-	_card_label(body, progress if branch_label == card["name"] else "%s · %s" % [branch_label, progress], 15, color)
-	_card_label(body, card["name"], 23, UiStyle.IVORY)
-	_card_label(body, card["description"], 17, UiStyle.IVORY)
-	_card_label(body, "쿨타임 %s초 → %s초" % [String.num(float(card["before_cd"]), 1), String.num(float(card["cooldown"]), 1)], 15, UiStyle.MUTED)
+	_card_label(body, progress if branch_label == card["name"] else "%s · %s" % [branch_label, progress], 15, color, true)
+	_card_label(body, card["name"], 23, UiStyle.IVORY, true)
+	_card_label(body, card["description"], 17, UiStyle.IVORY, true)
+	_card_label(body, "쿨타임 %s초 → %s초" % [String.num(float(card["before_cd"]), 1), String.num(float(card["cooldown"]), 1)], 15, UiStyle.MUTED, true)
 	frame.minimum_size_changed.connect(_fit_card_scroll, CONNECT_DEFERRED)
 	button.tooltip_text = card["description"]
 	button.accessibility_name = "%s · %s" % [card["name"], card["description"]]
@@ -349,8 +350,11 @@ func _create_card(upgrade_data: Dictionary, index: int, recommended: bool, recom
 	return card
 
 
-func _card_label(parent: Control, caption: String, font_size: int, color: Color) -> Label:
+func _card_label(parent: Control, caption: String, font_size: int, color: Color, is_pack_card: bool = false) -> Label:
 	var label := UiStyle.make_label(caption, font_size, color)
+	if is_pack_card:
+		label.set_meta("pack_font_size", font_size)
+		label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(font_size * pack_card_scale))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
@@ -367,16 +371,25 @@ func _apply_layout():
 	center.offset_top = safe.y + 18
 	center.offset_bottom = -safe.w - 18
 	var available_width := maxf(1.0, viewport_size.x - safe.x - safe.z - (48.0 if landscape else 32.0))
-	var target_width := minf(1240.0 if landscape else 650.0, available_width)
-	var card_gap := 10.0
+	# In landscape canvas expansion can keep a tall logical viewport. Scale the
+	# pack to its visible height so its text does not shrink with the window.
+	var landscape_pack := landscape and GameData.has_augment_pack()
+	var layout_scale := clampf(viewport_size.y / 600.0, 1.0, 2.15) if landscape_pack else 1.0
+	var width_limit := 1240.0 if landscape else 650.0
+	if landscape_pack:
+		width_limit = maxf(width_limit, 1080.0 * layout_scale)
+	var target_width := minf(width_limit, available_width)
+	var card_gap := roundf(10.0 * layout_scale)
+	cards_container.add_theme_constant_override("h_separation", int(card_gap))
+	cards_container.add_theme_constant_override("v_separation", int(card_gap))
 	var columns := 1
 	if landscape and current_upgrades.size() >= 2:
 		# Keep cards readable on narrow landscape phones. Three cards fit on
 		# normal landscape tablets/phones; two columns are used when the
 		# available width cannot give each card at least 260 logical pixels.
-		if target_width >= 3.0 * 260.0 + 2.0 * card_gap and current_upgrades.size() >= 3:
+		if target_width >= 3.0 * 260.0 * layout_scale + 2.0 * card_gap and current_upgrades.size() >= 3:
 			columns = 3
-		elif target_width >= 2.0 * 255.0 + card_gap:
+		elif target_width >= 2.0 * 255.0 * layout_scale + card_gap:
 			columns = 2
 	cards_container.columns = columns
 	card_width = floorf((target_width - float(columns - 1) * card_gap) / float(columns))
@@ -388,6 +401,15 @@ func _apply_layout():
 		reroll_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(22 if landscape else 18))
 	for child in cards_container.get_children():
 		(child as Control).custom_minimum_size.x = card_width
+	if not is_equal_approx(layout_scale, pack_card_scale):
+		pack_card_scale = layout_scale
+		title_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(40.0 * pack_card_scale))
+		subtitle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20.0 * pack_card_scale))
+		next_card_page.custom_minimum_size.y = 42.0 * pack_card_scale
+		next_card_page.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18.0 * pack_card_scale))
+		for node in cards_container.find_children("*", "Label", true, false):
+			if node.has_meta("pack_font_size"):
+				(node as Label).add_theme_font_size_override("font_size", UiStyle.scaled_font_size(float(node.get_meta("pack_font_size")) * pack_card_scale))
 	_fit_card_scroll.call_deferred()
 
 

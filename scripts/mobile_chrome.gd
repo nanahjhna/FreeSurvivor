@@ -451,12 +451,15 @@ static func update_wallet(wallet: HBoxContainer) -> void:
 
 
 static func _format_currency(value: int) -> String:
-	if value >= 10000:
-		var compact := String.num(float(value) / 1000.0, 1)
-		if compact.ends_with(".0"):
-			compact = compact.trim_suffix(".0")
-		return "%sK" % compact
-	return String.num_int64(value)
+	if value < 10_000:
+		return String.num_int64(value)
+	var units := ["K", "M", "B", "T", "Qa", "Qi"]
+	var scaled := float(value) / 1000.0
+	var unit := 0
+	while scaled >= 999.95 and unit < units.size() - 1:
+		scaled /= 1000.0
+		unit += 1
+	return String.num(scaled, 1).trim_suffix(".0") + units[unit]
 
 
 static func _currency_chip(chip_name: String, color: Color) -> PanelContainer:

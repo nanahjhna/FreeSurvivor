@@ -20,6 +20,15 @@ func _ready():
 	custom_minimum_size = Vector2(160, 184)
 	_update_zoom_label()
 	resized.connect(queue_redraw)
+	visibility_changed.connect(_on_visibility_changed)
+	_on_visibility_changed()
+
+func _on_visibility_changed() -> void:
+	var shown := is_visible_in_tree()
+	set_process(shown)
+	if shown:
+		_redraw_timer = 0.15
+		queue_redraw()
 
 func set_compact_display() -> void:
 	compact_display = true
@@ -31,6 +40,8 @@ func set_compact_display() -> void:
 	queue_redraw()
 
 func _process(delta: float):
+	if GameManager.current_state != GameManager.GameState.PLAYING:
+		return
 	_marker_time += delta
 	_redraw_timer += delta
 	if _redraw_timer < 0.15:

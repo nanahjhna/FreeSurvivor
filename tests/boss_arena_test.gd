@@ -55,6 +55,22 @@ func _run() -> void:
 	var stage_player := packed_stage.get_node("Player") as Node3D
 	_check(stage_player != null and stage_player.position.is_equal_approx(Vector3.ZERO), "플레이어 시작 위치가 맵 중앙이 아님")
 	packed_stage.free()
+	var live_boss := preload("res://scenes/monsters/boss01/boss01.tscn").instantiate()
+	stage.add_child(live_boss)
+	live_boss.call("_spawn_warning", "circle", Vector3.ZERO, Vector3.FORWARD)
+	var warning := live_boss.get("_attack_warning") as MeshInstance3D
+	_check(warning != null and warning.visible, "보스 예고 표시 누락")
+	live_boss.call("die")
+	_check(warning != null and not warning.visible and warning.is_queued_for_deletion(), "보스 처치 후 공격 예고가 남음")
+
+	var surviving_boss := preload("res://scenes/monsters/boss01/boss01.tscn").instantiate()
+	stage.add_child(surviving_boss)
+	surviving_boss.call("_spawn_warning", "lane", Vector3.ZERO, Vector3.FORWARD)
+	var defeat_warning := surviving_boss.get("_attack_warning") as MeshInstance3D
+	GameManager.current_state = GameManager.GameState.GAME_OVER
+	get_tree().paused = true
+	GameManager.state_changed.emit(GameManager.current_state)
+	_check(defeat_warning != null and not defeat_warning.visible and defeat_warning.is_queued_for_deletion(), "패배 결과 화면에 보스 공격 예고가 남음")
 
 	if failures.is_empty():
 		print("BOSS_ARENA_TEST_OK")

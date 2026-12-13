@@ -1767,25 +1767,21 @@ func _setup_card_model(card_button: Button, character: CharacterData) -> void:
 		card_camera.make_current()
 	card_player.position.y = 0.0
 	card_player.set_character_appearance(character.id)
-	if is_instance_valid(card_player.character_model):
-		card_player.character_model.scale *= character.roster_preview_scale
-	# The first appearance assignment can instantiate a GLB and its animation
-	# tree one frame after the card enters the scene. Keep the viewport updating
-	# while those transforms settle instead of capturing the initial partial pose.
+	var model: Node3D = card_player.character_model
+	if is_instance_valid(model):
+		model.scale *= character.roster_preview_scale
+		model.hide()
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not is_instance_valid(card_player) or not is_instance_valid(viewport):
-		return
-	if is_instance_valid(card_camera):
-		card_camera.make_current()
 	var visual := card_player.get_node_or_null("VisualRoot") as Node3D
 	if visual != null:
 		visual.rotation.y = 0.0
-	var animation_player: AnimationPlayer = card_player.model_animation_player
-	if is_instance_valid(animation_player):
-		card_player.ensure_preview_idle()
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	card_player.ensure_preview_idle()
+	if is_instance_valid(model):
+		# Reveal the posed model after its bone attachments have updated.
+		# The tween is owned by the card actor and ends if the list is rebuilt.
+		var reveal := card_player.create_tween()
+		reveal.tween_interval(0.05)
+		reveal.tween_callback(model.show)
 
 
 func _setup_card_model_deferred(card_button: Button, character: CharacterData) -> void:

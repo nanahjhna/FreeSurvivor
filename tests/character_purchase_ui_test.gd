@@ -20,6 +20,8 @@ func _wait_frames(count: int) -> void:
 
 func _run() -> void:
 	GameData.reset_save()
+	_check(MobileChrome._format_currency(1_234_567_890) == "1.2B", "wallet did not compact a billion-scale value")
+	_check(MobileChrome._format_currency(9_000_000_000_000_000_000) == "9Qi", "wallet did not compact a value near the integer limit")
 	GameData.player_gems = 199
 	var packed := load("res://scenes/ui/character_select.tscn") as PackedScene
 	if packed == null:

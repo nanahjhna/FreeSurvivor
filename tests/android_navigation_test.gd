@@ -36,21 +36,33 @@ func _run() -> void:
 	# Back navigation keeps the existing battle contract: PLAYING pauses and
 	# PAUSED resumes, while modal-owned states are not dismissed.
 	_reset_manager()
-	manager.current_location = manager.Location.BATTLE
-	manager.current_state = manager.GameState.PLAYING
+	var bgm := get_tree().root.get_node("BattleBgmManager")
+	var music := bgm.get_node("BattleBgmPlayer") as AudioStreamPlayer
+	manager._set_playing_location(manager.Location.BATTLE)
+	await get_tree().process_frame
+	var playback := music.get_stream_playback()
+	_check(playback != null and (music.stream as AudioStreamMP3).loop, "battle music did not start on a looping stream")
+	manager._set_playing_location(manager.Location.BATTLE)
+	await get_tree().process_frame
+	playback = _check_restarted_music(music, playback)
 	manager.request_back_navigation()
 	_check(manager.current_state == manager.GameState.PAUSED, "Android back did not pause active battle")
 	_check(get_tree().paused, "battle tree was not paused after Android back")
+	_check(music.playing and not music.stream_paused and music.get_stream_playback() == playback, "manual pause changed battle BGM")
 	manager.request_back_navigation()
 	_check(manager.current_state == manager.GameState.PLAYING, "Android back did not resume paused battle")
 	_check(not get_tree().paused, "battle tree remained paused after Android back resume")
 
-	# Home/Recent Apps pause a live battle and never auto-resume it.
+	# Simulate the BGM notification arriving before GameManager pauses the battle.
+	bgm.notification(NOTIFICATION_APPLICATION_PAUSED)
 	manager._handle_application_paused()
+	_check(music.stream_paused and music.get_stream_playback() == playback, "background state change restarted or unpaused BGM")
 	_check(manager.current_state == manager.GameState.PAUSED, "application pause did not pause active battle")
 	_check(get_tree().paused, "application pause did not pause the scene tree")
 	manager._handle_application_resumed()
 	_check(manager.current_state == manager.GameState.PAUSED, "application resume auto-resumed the battle")
+	bgm.notification(NOTIFICATION_APPLICATION_RESUMED)
+	_check(not music.stream_paused and music.get_stream_playback() == playback, "foregrounding did not restore the same BGM playback")
 	manager.resume_game()
 
 	# Level-up and boss decisions remain owned by their modal and are not
@@ -68,6 +80,8 @@ func _run() -> void:
 	manager._handle_application_resumed()
 	_check(manager.current_state == manager.GameState.BOSS_DECISION, "application resume dismissed boss decision")
 
+	manager._set_playing_location(manager.Location.TITLE)
+	_check(not music.playing, "music carried into title")
 	_reset_manager()
 	if failures.is_empty():
 		print("ANDROID_NAVIGATION_TEST_OK")
@@ -75,3 +89,9 @@ func _run() -> void:
 	else:
 		print("ANDROID_NAVIGATION_TEST_FAILED: ", failures)
 		get_tree().quit(1)
+
+
+func _check_restarted_music(music: AudioStreamPlayer, previous: AudioStreamPlayback) -> AudioStreamPlayback:
+	var current := music.get_stream_playback()
+	_check(current != null and current != previous, "retry continued the previous BGM playback")
+	return current

@@ -36,6 +36,7 @@ var _detail_title: Label
 var _detail_subtitle: Label
 var _detail_body: Label
 var _detail_rows: VBoxContainer
+var _detail_content: VBoxContainer
 var _save_label: Label
 var _save_timer: Timer
 var _augment_fx_root: Control
@@ -122,11 +123,7 @@ func _fit_feedback_layout() -> void:
 		var minimum_detail_width := minf(280.0, maxf(1.0, viewport_size.x - 24.0))
 		_detail_panel.custom_minimum_size.x = maxf(minimum_detail_width, detail_width)
 		_detail_panel.custom_maximum_size.y = maxf(1.0, viewport_size.y - safe.y - safe.w - 24.0)
-	if _detail_scroll:
-		# Grow the popup vertically so the complete stat/skill breakdown is shown
-		# without requiring a user scroll on a portrait phone.
-		_detail_scroll.custom_maximum_size.y = maxf(160.0, viewport_size.y - safe.y - safe.w - 170.0)
-		_detail_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_fit_detail_scroll()
 	if _detail_root and _detail_center:
 		_detail_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		UiStyle.center_modal(_detail_center, Vector2(12, 12))
@@ -134,8 +131,29 @@ func _fit_feedback_layout() -> void:
 		var save_width := maxf(1.0, minf(210.0, viewport_size.x - safe.x - safe.z - 24.0))
 		_save_label.offset_left = -12.0 - safe.z - save_width
 		_save_label.offset_right = -12.0 - safe.z
-		_save_label.offset_top = 12.0 + safe.y
-		_save_label.offset_bottom = 42.0 + safe.y
+		var top := 144.0
+		if viewport_size.x > viewport_size.y:
+			top = maxf(80.0, viewport_size.y * 0.15)
+		_save_label.offset_top = safe.y + top
+		_save_label.offset_bottom = _save_label.offset_top + 30.0
+
+func _fit_detail_scroll() -> void:
+	if not is_instance_valid(_detail_content) or not _detail_root.visible:
+		return
+	var box := _detail_scroll.get_parent() as VBoxContainer
+	var safe := UiStyle.safe_insets(get_viewport())
+	var padding := _detail_panel.get_minimum_size().y - box.get_combined_minimum_size().y
+	var available := get_viewport().get_visible_rect().size.y - safe.y - safe.w - 24.0 - maxf(0.0, padding)
+	var gap := float(box.get_theme_constant("separation"))
+	for child in box.get_children():
+		var control := child as Control
+		if control != _detail_scroll and control.visible:
+			available -= control.get_combined_minimum_size().y + gap
+	var limit := maxf(1.0, floorf(available))
+	var content_height := ceilf(_detail_content.get_combined_minimum_size().y)
+	_detail_scroll.custom_minimum_size.y = minf(content_height, limit)
+	_detail_scroll.custom_maximum_size.y = limit
+
 
 func _build_save_status():
 	_save_label = UiStyle.make_label("", 13, UiStyle.MUTED)
@@ -146,6 +164,8 @@ func _build_save_status():
 	_save_label.offset_top = 24.0
 	_save_label.offset_bottom = 54.0
 	_save_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_save_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiStyle.ink_outline(_save_label, 3)
 	_save_label.visible = false
 	add_child(_save_label)
 	_save_timer = Timer.new()
@@ -349,13 +369,7 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 		row.add_child(value)
 		_detail_rows.add_child(row)
 	_detail_rows.visible = not details.is_empty()
-	if _detail_scroll != null:
-		_detail_scroll.visible = _detail_rows.visible
-		# Size the details area from its rows so the complete calculation stays
-		# on the popup instead of requiring a user scroll on portrait phones.
-		var row_count := _detail_rows.get_child_count()
-		_detail_scroll.custom_minimum_size.y = maxf(48.0, float(row_count * 42)) if _detail_rows.visible else 0.0
-		_detail_scroll.scroll_vertical = 0
+	_detail_scroll.scroll_vertical = 0
 	_detail_root.visible = true
 	_detail_root.move_to_front()
 	_fit_feedback_layout()
@@ -428,12 +442,22 @@ func _build_detail_popup() -> void:
 	_detail_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_column.add_child(_detail_subtitle)
 	UiStyle.divider(box)
+	_detail_scroll = ScrollContainer.new()
+	_detail_scroll.name = "DetailContentScroll"
+	_detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	box.add_child(_detail_scroll)
+	_detail_content = VBoxContainer.new()
+	_detail_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_content.add_theme_constant_override("separation", 6)
+	_detail_scroll.add_child(_detail_content)
+	_detail_content.minimum_size_changed.connect(_fit_detail_scroll, CONNECT_DEFERRED)
 	var description_heading := UiStyle.make_label("설명", 14, UiStyle.GOLD_BRIGHT)
 	description_heading.name = "DetailDescriptionHeading"
 	description_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(description_heading)
-	# The description stays outside the scroll area so it is never pushed out of
-	# view or collapsed when the detail rows are scrolled.
+	_detail_content.add_child(description_heading)
 	_detail_body = UiStyle.make_label("", 17, UiStyle.IVORY)
 	_detail_body.name = "DetailDescription"
 	_detail_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -442,21 +466,10 @@ func _build_detail_popup() -> void:
 	_detail_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_detail_body.custom_minimum_size.y = 44.0
-	box.add_child(_detail_body)
-	_detail_scroll = ScrollContainer.new()
-	_detail_scroll.name = "DetailContentScroll"
-	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_detail_scroll.custom_minimum_size.y = 0.0
-	box.add_child(_detail_scroll)
-	var content := VBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 6)
-	_detail_scroll.add_child(content)
+	_detail_content.add_child(_detail_body)
 	_detail_rows = VBoxContainer.new()
 	_detail_rows.add_theme_constant_override("separation", 2)
-	content.add_child(_detail_rows)
+	_detail_content.add_child(_detail_rows)
 	UiStyle.divider(box)
 	var confirm := UiStyle.make_button("닫기", Vector2(0, 52), true)
 	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
