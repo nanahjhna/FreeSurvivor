@@ -72,7 +72,10 @@ func strike(caster: Node3D, direction: Vector3, definition: Dictionary, chain: D
 		inner *= HITBOX_VISUAL_SCALE * slot_scale
 	else:
 		width *= HITBOX_WIDTH_SCALE * width_scale
-	_show_hit(origin, direction, reach, width, radius, inner, color, stage)
+	if route_uses_actual_distance:
+		_show_hit(caster.global_position, direction, minf(reach, 3.2), width, radius, inner, color, stage)
+	else:
+		_show_hit(origin, direction, reach, width, radius, inner, color, stage)
 	_motion_hit_color = color
 	_motion_hit_flashes = 6
 	var victims: Array[Node3D] = []

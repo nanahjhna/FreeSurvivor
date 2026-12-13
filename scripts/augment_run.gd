@@ -91,6 +91,16 @@ func get_state(skill_id: String) -> Dictionary:
 	return _states.get(skill_id, {})
 
 
+# Fast recovery is relative to the first card in this branch, not the base skill.
+func has_shortened_branch_cooldown(skill_id: String) -> bool:
+	var state := get_state(skill_id)
+	if battle_level_cap() == 0 or int(state.get("tier", 0)) < 2:
+		return false
+	var cards: Array = _trees[skill_id]["tree"][state["branch"]]
+	var index := _card_index(state["tier"], state["path"])
+	return float(cards[index]["cooldown"]) < float(cards[0]["cooldown"])
+
+
 func cooldown(skill_id: String, fallback: float, slot: String) -> float:
 	var state := get_state(skill_id)
 	if state.is_empty():

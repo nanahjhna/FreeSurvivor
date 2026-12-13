@@ -68,6 +68,12 @@ const PREVIEW_ZOOM_MIN := 0.55
 const PREVIEW_ZOOM_MAX := 1.55
 const PREVIEW_ZOOM_STEP := 0.12
 const CHARACTER_SKILL_AUDIO := preload("res://scripts/character_skill_audio.gd")
+const PREVIEW_RUN := preload("res://scripts/augment_run.gd")
+const PREVIEW_RANGE := preload("res://scripts/skill_range.gd")
+const MARIA_PREVIEW := preload("res://scenes/skills/maria_skill_visual.gd")
+const REINA_PREVIEW := preload("res://scenes/skills/reina_augment_combat.gd")
+var _preview_span := 0.0
+var _preview_framing := 0.0
 const MARTIAL_VFX := preload("res://scenes/skills/martial_skill_visual.gd")
 var _dragging := false
 var _last_drag_position := Vector2.ZERO
@@ -914,13 +920,63 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: 
 		preview_model_label.text = "%s · 모션 미리보기" % skill_name
 		preview_model_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	_play_preview_skill_clip()
-	var contact_times := skill.effect_sequence_delays
+	var pack := _preview_pack_skill(skill, slot.to_lower())
+	var contact_times: PackedFloat32Array = pack.get("effect_sequence_delays", skill.effect_sequence_delays)
+	contact_times = contact_times.duplicate()
 	if contact_times.is_empty():
-		contact_times = PackedFloat32Array([skill.impact_delay])
+		contact_times.append(skill.impact_delay)
+	contact_times[0] = maxf(contact_times[0], float(pack.get("dash_duration", 0.0)))
 	MARTIAL_VFX.start(preview_player, preview_player.character_model, player,
 		skill.motion_vfx, skill.motion_vfx_times, skill.effect_color, 0, Vector3.ZERO, false, contact_times)
-	_schedule_preview_skill_effects(skill, _preview_effect_token)
+	if pack.is_empty():
+		_schedule_preview_skill_effects(skill, _preview_effect_token)
+	else:
+		_preview_span = pack["reach"]
+		for index in contact_times.size():
+			get_tree().create_timer(contact_times[index], false).timeout.connect(
+				_draw_pack_preview.bind(pack, index, index == contact_times.size() - 1, _preview_effect_token))
 	_play_preview_skill_sound(slot, skill)
+
+
+# A private tier-zero snapshot keeps the selected hero independent of the active run.
+func _preview_pack_skill(skill: SkillData, slot: String) -> Dictionary:
+	if slot not in CharacterSkillDatabase.COMBAT_SLOTS:
+		return {}
+	var run := PREVIEW_RUN.new()
+	run.start(CharacterRegistry.get_by_id(preview_player.current_appearance), {slot: skill.id})
+	if run.battle_level_cap() == 0 or run.get_state(skill.id).is_empty():
+		return {}
+	var pack := run.definition(skill.id, skill.to_game_dictionary())
+	pack["skill_slot"] = slot
+	var maria := bool(pack.get("maria_branching", false))
+	if maria and not MARIA_PREVIEW.COLORS.has(skill.effect_visual):
+		return {}
+	var reach := float(pack["range"]) * PREVIEW_RANGE.multiplier(0.0, 0.0)
+	pack["reach"] = reach * SkillEffectBase.slot_hitbox_scale(pack) * (SkillEffectBase.HITBOX_VISUAL_SCALE if maria else 1.0)
+	pack["width"] = float(pack.get("maria_half_width" if maria else "reina_half_width", 1.0)) * SkillEffectBase.HITBOX_WIDTH_SCALE * SkillEffectBase.slot_width_scale(pack)
+	pack["angle"] = 1.04 * SkillEffectBase.slot_width_scale(pack)
+	return pack
+
+
+func _draw_pack_preview(pack: Dictionary, beat: int, final: bool, token: int) -> void:
+	if token != _preview_effect_token or not is_instance_valid(preview_player):
+		return
+	var host := Node3D.new()
+	host.set_meta("_preview_skill_effect", true)
+	preview_player.add_child(host)
+	host.create_tween().tween_callback(host.queue_free).set_delay(0.75)
+	var facing := preview_player.get_facing_direction()
+	var origin := preview_player.global_position
+	if pack["maria_branching"]:
+		var style := str(pack["effect_visual"])
+		MARIA_PREVIEW.impact(host, preview_player, origin, facing, style, pack["reach"], pack["width"],
+			pack["angle"], MARIA_PREVIEW.COLORS[style], beat, final, 1.0, 0)
+	else:
+		var slot := str(pack["skill_slot"])
+		var anchor := REINA_PREVIEW.limb_anchor(preview_player, slot, beat, final, facing)
+		REINA_PREVIEW.draw_impact(host, slot, origin, anchor.call(), anchor, facing, pack["reach"],
+			pack["width"], pack["angle"], {"visual_tier": 0, "fx": {}, "playback_rate": 1.0},
+			beat, final, pack["augment_shape"])
 
 
 func _schedule_preview_skill_effects(skill: SkillData, token: int) -> void:
@@ -985,6 +1041,7 @@ func _spawn_preview_skill_effect(skill: SkillData, sequence_index: int, token: i
 
 
 func _clear_preview_skill_effects() -> void:
+	_preview_span = 0.0
 	if preview_player == null or not is_instance_valid(preview_player):
 		return
 	for child in preview_player.get_children():
@@ -1100,6 +1157,7 @@ func _on_preview_animation_finished(animation_name: StringName) -> void:
 	preview_skill_clips.clear()
 	preview_skill_index = -1
 	preview_active_clip = &""
+	_preview_span = 0.0
 	_set_preview_skill_card("")
 	_reset_preview_model_label()
 	preview_player.ensure_preview_idle()
@@ -2232,6 +2290,13 @@ func _add_preview_prop(mesh: Mesh, pos: Vector3, rotation_value: Vector3, color:
 func _process(delta: float):
 	if preview_visual == null:
 		return
+	if is_instance_valid(preview_camera) and (_preview_span > 0.0 or _preview_framing > 0.0):
+		_preview_framing = move_toward(_preview_framing, _preview_span, delta * 46.0)
+		var blend := minf(_preview_framing / 4.0, 1.0)
+		var target := Vector3.UP * lerpf(PREVIEW_CAMERA_TARGET_Y, 0.83, blend)
+		preview_camera.look_at_from_position(Vector3(0.0, PREVIEW_CAMERA_EYE_Y + blend, 5.0), target)
+		var aspect := float(preview_viewport.size.x) / maxf(preview_viewport.size.y, 1.0)
+		preview_camera.size = preview_zoom * maxf(PREVIEW_CAMERA_SIZE, _preview_framing * maxf(0.88, 2.12 / aspect))
 	_idle_time += delta
 	preview_visual.rotation.y = _preview_rotation + sin(_idle_time * 0.7) * 0.08
 	preview_visual.position.y = sin(_idle_time * 2.0) * 0.025

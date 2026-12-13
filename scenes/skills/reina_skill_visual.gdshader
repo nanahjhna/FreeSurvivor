@@ -17,6 +17,8 @@ float band(float offset, float width) {
 // terrain to read the damaging arc, the annulus, and the active status.
 uniform sampler2D flow_map : repeat_enable, filter_linear_mipmap;
 uniform float drift = 0.0;
+uniform float stacks = 0.0;
+uniform bool extended = false;
 
 void fragment() {
 	vec2 p = (UV - 0.5) * vec2(2.0, -2.0);
@@ -95,10 +97,10 @@ void fragment() {
 		core = max(band(r - 0.64 + braid, 0.08), band(r - 0.64 - braid, 0.05));
 		haze = band(r - 0.65, 0.24) * flow.g;
 	} else if (pattern == 13) {
-		float wake = abs(p.x) - 0.32 - p.y * 0.25 + relief * 0.14;
-		float sparks = smoothstep(-0.7, 0.25, sin(p.y * 10.0 - drift * 10.0));
-		core = band(wake, 0.12) * sparks * (1.0 - smoothstep(0.6, 1.0, abs(p.y)));
-		haze = core * flow.r;
+		float rim = r - 0.72;
+		float crest = pow(max(0.0, cos((a - drift * strength) * max(1.0, stacks))), 6.0);
+		core = band(rim, 0.052 + 0.055 * crest) * (0.52 + 0.48 * crest);
+		haze = band(rim, 0.17) * (extended ? 0.71 : 0.38);
 	} else if (pattern == 14) {
 		float sparks = pow(0.5 + 0.5 * cos(3.0 * a - phase * 6.0 - drift * 2.2 + r * 4.0), 3.0);
 		core = band(r - mix(0.88, 0.14, phase), 0.17) * sparks;

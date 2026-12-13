@@ -35,6 +35,8 @@ extends Camera3D
 
 const CAMERA_ROTATION_EPSILON := deg_to_rad(1.25)
 const MOBILE_SHOULDER_FOLLOW_SPEED := 8.0
+const PORTRAIT_ULTIMATE_FOV_BOOST := 10.0
+const ULTIMATE_ZOOM_SMOOTHNESS := 8.0
 
 @onready var _camera_pivot: Node3D = get_node("../..") as Node3D
 @onready var _spring_arm: SpringArm3D = get_parent() as SpringArm3D
@@ -53,6 +55,7 @@ var _follow_visual: Node3D
 var _shake_time: float = 0.0
 var _shake_duration: float = 0.0
 var _shake_strength: float = 0.0
+var _ultimate_zoom_active := false
 const VIEW_TRANSITION_DURATION := 0.32
 var _view_transition_elapsed: float = VIEW_TRANSITION_DURATION
 var _view_transition_from_pivot_position := Vector3.ZERO
@@ -173,6 +176,25 @@ func get_view_mode() -> String:
 	return "shoulder" if back_view_enabled else "quarter"
 
 
+func set_ultimate_zoom(active: bool) -> void:
+	# Only portrait combat needs the wider framing. Keep the user's saved camera
+	# distance/FOV untouched so landscape and later casts are unchanged.
+	_ultimate_zoom_active = active
+
+
+func _ultimate_fov(base_fov: float) -> float:
+	if _ultimate_zoom_active and _is_portrait_view():
+		return base_fov + PORTRAIT_ULTIMATE_FOV_BOOST
+	return base_fov
+
+
+func _is_portrait_view() -> bool:
+	if not is_inside_tree():
+		return false
+	var viewport_size := get_viewport().get_visible_rect().size
+	return viewport_size.y > viewport_size.x
+
+
 func _update_view_transition(delta: float) -> bool:
 	if _view_transition_elapsed >= VIEW_TRANSITION_DURATION:
 		return false
@@ -191,14 +213,14 @@ func _update_view_transition(delta: float) -> bool:
 		target_spring_basis = Basis.from_euler(Vector3(0.0, PI, 0.0))
 		target_camera_basis = Basis.from_euler(Vector3(-deg_to_rad(back_elevation_degrees), 0.0, 0.0))
 		target_length = back_distance
-		target_fov = back_view_fov
+		target_fov = _ultimate_fov(back_view_fov)
 	else:
 		target_pivot_position = _smoothed_focus + Vector3.UP * quarter_look_height
 		target_pivot_basis = Basis.IDENTITY
 		target_spring_basis = Basis.from_euler(Vector3(-deg_to_rad(quarter_elevation_degrees), deg_to_rad(quarter_azimuth_degrees), 0.0))
 		target_camera_basis = Basis.IDENTITY
 		target_length = quarter_distance
-		target_fov = quarter_view_fov
+		target_fov = _ultimate_fov(quarter_view_fov)
 	_camera_pivot.global_position = _view_transition_from_pivot_position.lerp(target_pivot_position, blend_t)
 	_camera_pivot.global_basis = Basis(Quaternion(_view_transition_from_pivot_basis).slerp(Quaternion(target_pivot_basis), blend_t))
 	_spring_arm.basis = Basis(Quaternion(_view_transition_from_spring_basis).slerp(Quaternion(target_spring_basis), blend_t))
@@ -293,7 +315,7 @@ func _physics_process(delta: float) -> void:
 		)
 		back_distance = _spring_arm.spring_length
 		_camera_pivot.global_position = _pivot_target_position(_smoothed_focus, back_distance)
-		fov = back_view_fov
+		fov = lerpf(fov, _ultimate_fov(back_view_fov), 1.0 - exp(-ULTIMATE_ZOOM_SMOOTHNESS * delta))
 		_apply_shake(delta)
 		return
 	if quarter_view_enabled:
@@ -305,7 +327,7 @@ func _physics_process(delta: float) -> void:
 		_camera_pivot.global_position = _smoothed_focus + Vector3.UP * quarter_look_height
 		rotation = Vector3.ZERO
 		projection = Camera3D.PROJECTION_PERSPECTIVE
-		fov = quarter_view_fov
+		fov = lerpf(fov, _ultimate_fov(quarter_view_fov), 1.0 - exp(-ULTIMATE_ZOOM_SMOOTHNESS * delta))
 		_apply_shake(delta)
 		return
 	var desired_position: Vector3 = _smoothed_focus + _legacy_view_offset()

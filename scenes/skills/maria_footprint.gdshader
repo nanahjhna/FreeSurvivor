@@ -30,10 +30,13 @@ void fragment() {
 	} else {
 		float z = p.y * (1.0 + shape_param);
 		rim_distance = 1.0 - length(vec2(p.x, max(0.0, abs(z) - shape_param)));
-		accent = (1.0 - smoothstep(0.2, 0.85, abs(p.x))) * 0.5;
+		float cut = abs(p.x) + 0.18 * p.y;
+		accent = (1.0 - smoothstep(0.02, 0.12, abs(cut - 0.68))) * (1.0 - abs(p.y));
+		fill = 0.045 + 0.25 * accent;
 	}
 	float inside = smoothstep(0.0, 0.022, rim_distance);
 	float rim = (1.0 - smoothstep(0.026, 0.095, rim_distance)) * 0.74;
+	if (shape == 3) { rim *= 0.21; }
 	float fade = 1.0 - smoothstep(0.28, 1.0, phase);
 	ALBEDO = mix(tint.rgb * 0.80, vec3(1.0, 0.96, 0.86), clamp(rim * 0.60 + accent * 0.22, 0.0, 1.0));
 	EMISSION = tint.rgb * (rim * 0.47 + accent * 0.24);

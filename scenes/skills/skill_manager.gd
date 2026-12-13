@@ -159,6 +159,11 @@ func _process(delta: float):
 	for key in cooldowns:
 		if cooldowns[key] > 0.0:
 			cooldowns[key] = max(0.0, cooldowns[key] - delta)
+			if cooldowns[key] <= 0.0 and key in ["w", "e"] and GameData.has_augment_pack():
+				var ready_id := GameData.get_equipped_skill(key)
+				var style := str(GameData.skill_meta.get(ready_id, {}).get("effect_visual", ""))
+				if style in [MARIA_VISUAL.COMBO, MARIA_VISUAL.DASH] and GameData.augment_run.has_shortened_branch_cooldown(ready_id):
+					MARIA_VISUAL.ready_glint(player, style)
 			if refresh_cooldown_ui or cooldowns[key] <= 0.0:
 				var max_cd := get_max_cooldown(key)
 				emit_signal("skill_cooldown_updated", key, cooldowns[key], max_cd)
@@ -287,12 +292,16 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 	playback_rate *= float(effects.get("speed", 1.0))
 	if cast_type == "heal":
 		player.play_skill_animation(skill_key, ability_id, PackedFloat32Array(), Callable(), playback_rate, Vector3.ZERO, {}, skill_key == ULTIMATE_SLOT)
+		if skill_key == ULTIMATE_SLOT and player.is_skill_animation_busy() and player.camera_node != null:
+			player.camera_node.set_ultimate_zoom(true)
 		player.heal(player.max_hp * float(meta.get("heal_ratio", 0.2)))
 		if is_automatic:
 			_auto_cast_counts[skill_key] = int(_auto_cast_counts.get(skill_key, 0)) + 1
 			skill_auto_cast.emit(skill_key)
 		return CastResult.SUCCESS
 	_play_attack_skill(skill_key, ability_id, meta, target, playback_rate, is_automatic)
+	if skill_key == ULTIMATE_SLOT and player.is_skill_animation_busy() and player.camera_node != null:
+		player.camera_node.set_ultimate_zoom(true)
 	if is_automatic:
 		_auto_cast_counts[skill_key] = int(_auto_cast_counts.get(skill_key, 0)) + 1
 		skill_auto_cast.emit(skill_key)
@@ -350,7 +359,10 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 		var started: bool = player.start_skill_dash(direction, dash_distance, duration, false,
 			(0.22 if skill_key == "q" else 0.12) if reina else 0.0)
 		if started and definition.get("effect_visual", "") == MARIA_VISUAL.DASH:
-			MARIA_VISUAL.dash_wake(player, direction, duration + 0.12)
+			var width := 1.05
+			if run_effects.has("trail"):
+				width = float(run_effects.get("trail_width", 1.1)) * SKILL_EFFECT_BASE.HITBOX_WIDTH_SCALE * SKILL_EFFECT_BASE.slot_width_scale(definition)
+			MARIA_VISUAL.dash_front(player, direction, duration, width)
 	_play_character_skill_sound(skill_key, {"impact_delay": impact_times[0]}, playback_rate)
 	var shield_ratio := maxf(0.0, float(definition.get("shield_magic_ratio", 0.0)))
 	var shield_duration := maxf(0.0, float(definition.get("shield_duration", 0.0)))
@@ -588,11 +600,6 @@ func _release_skill_impact(
 		if is_instance_valid(target):
 			aim["target"] = weakref(target)
 	var direction: Vector3 = aim["direction"]
-	if definition.get("effect_visual", "") == MARIA_VISUAL.DASH and not definition.get("maria_branching", false):
-		var effects: Dictionary = definition.get("run_augment", {})
-		if not effects.has("trail"):
-			MARIA_VISUAL.line(player.get_parent_node_3d(), aim["origin"], player.global_position,
-				0.92, MARIA_VISUAL.COLORS[MARIA_VISUAL.DASH], 0.46, 1.50)
 	if aim.has("augment_context"):
 		_augment_combat.impact(definition, aim["augment_context"], target, direction, index, index == impacts.size() - 1)
 		return
@@ -775,8 +782,8 @@ func on_augment_dash_blocked() -> void:
 	if not protection.has("evade_refund") or not protection.has("cast_id"):
 		return
 	if refund_augment_cooldown("e", float(protection["evade_refund"]), int(protection["cast_id"])):
+		MARIA_VISUAL.cooldown_refund(player, float(protection["evade_refund"]))
 		protection.erase("evade_refund")
-		MARIA_VISUAL.cooldown_refund(player)
 
 
 func on_maria_dash_moved(from: Vector3, to: Vector3) -> void:

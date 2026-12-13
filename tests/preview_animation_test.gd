@@ -112,29 +112,22 @@ func _run() -> void:
 	_check(select_player.model_animation_player.is_playing(), "hero detail skill animation is not playing")
 	if flying_kick != null:
 		await get_tree().create_timer(flying_kick.impact_delay + 0.03, false).timeout
-		var preview_effect := _find_preview_effect(select_player)
-		_check(preview_effect != null, "hero detail did not mount the registered effect scene")
-		if preview_effect != null:
-			_check(preview_effect.collision_layer == 0 and preview_effect.collision_mask == 0,
-				"hero detail registered effect is still collidable")
-			_check(not preview_effect.monitoring and not preview_effect.monitorable,
-				"hero detail registered effect is still monitoring")
+		_check_preview_stroke(select_player, "char02 q")
 		select.call("_clear_preview_skill_effects")
-	if char02 != null:
-		for skill in char02.skills:
-			if skill.slot_key not in ["r"]:
-				continue
-			select.call("_play_skill_preview", skill, skill.id, skill.slot_key)
-			await get_tree().create_timer(skill.impact_delay + 0.08, false).timeout
-			var effect := _find_preview_effect(select_player)
-			_check(effect != null and not effect.monitoring, "char02 %s preview must be visual only" % skill.slot_key)
-			if effect != null:
-				var footprint := effect.get_node_or_null("DamageFootprint") as MeshInstance3D
-				_check(footprint != null and footprint.visible, "char02 %s preview footprint missing" % skill.slot_key)
-				if footprint != null:
-					var material := footprint.material_override as ShaderMaterial
-					_check(float(material.get_shader_parameter("age")) > 0.0,
-						"char02 %s preview footprint did not animate" % skill.slot_key)
+	for hero in ["char01", "char02"]:
+		select.call("_set_preview_class", hero, {})
+		await _wait_frames(2)
+		var loadout := CharacterSkillDatabase.get_starting_loadout(hero)
+		var resources: Dictionary = select.call("_get_skill_resource_map", hero)
+		for slot in CharacterSkillDatabase.COMBAT_SLOTS:
+			var skill := resources[loadout[slot]] as SkillData
+			select.call("_play_skill_preview", skill, loadout[slot], slot)
+			var pack: Dictionary = select.call("_preview_pack_skill", skill, slot)
+			_check(not pack.is_empty(), "%s %s preview pack missing" % [hero, slot])
+			var times: PackedFloat32Array = pack.get("effect_sequence_delays", PackedFloat32Array())
+			var at := skill.impact_delay if times.is_empty() else times[-1]
+			await get_tree().create_timer(maxf(at, float(pack.get("dash_duration", 0.0))) + 0.065, false).timeout
+			_check_preview_stroke(select_player, hero + " " + slot)
 			select.call("_clear_preview_skill_effects")
 	var test_profile_id := "preview-char02"
 	GameData.character_profiles[test_profile_id] = {
@@ -232,14 +225,18 @@ func _run() -> void:
 	get_tree().quit(0 if _failures.is_empty() else 1)
 
 
-func _find_preview_effect(player: Node) -> SkillEffectBase:
-	if player == null or not is_instance_valid(player):
-		return null
+func _check_preview_stroke(player: Node, label: String) -> void:
 	for child in player.get_children():
-		var effect := child as SkillEffectBase
-		if effect != null and effect.get_meta("_preview_skill_effect", false):
-			return effect
-	return null
+		if not child.get_meta("_preview_skill_effect", false) or child.is_queued_for_deletion():
+			continue
+		_check(not child is CollisionObject3D and child.find_children("*", "CollisionObject3D", true, false).is_empty(),
+			label + " preview contains a collider")
+		var stroke := child.get_node_or_null("ImpactStroke") as MeshInstance3D
+		if stroke != null:
+			var material := stroke.material_override as ShaderMaterial
+			_check(float(material.get_shader_parameter("phase")) > 0.0, label + " stroke did not animate")
+			return
+	_check(false, label + " missing battle stroke")
 
 
 func _check_combat_footprints(character: CharacterData) -> void:

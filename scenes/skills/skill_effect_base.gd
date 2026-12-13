@@ -48,8 +48,13 @@ func configure_footprint(definition: Dictionary) -> void:
 	# CHAR01 Q is an airborne kick/impact wave. Its damage footprint reads as
 	# an unrelated pair of footsteps on the ground, so keep the attack cue in
 	# the travelling wave and omit only this slot's ground projection.
-	_footprint_disabled = str(definition.get("skill_slot", "")) == "q" \
+	_footprint_disabled = (
+		str(definition.get("skill_slot", "")) == "q" \
 		and str(definition.get("effect_visual", "")) == MARIA_VISUAL.KICK
+	) or (
+		str(definition.get("skill_slot", "")) == "q" \
+		and definition.has("reina_branch")
+	)
 	if _footprint_disabled:
 		_border_style = ""
 		return

@@ -83,7 +83,8 @@ func strike(caster: Node3D, direction: Vector3, definition: Dictionary, chain: D
 		if not (alternate and branch == "chase" and locked != null and not _is_hittable(victim)):
 			return
 
-	_show_strike(origin, direction, reach, width, radius, sweep, color, stage)
+	_show_strike(caster, origin, direction, reach, width, radius, sweep, color, stage,
+		str(definition.get("skill_slot", "")), branch)
 	var victims: Array[Node3D] = []
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Node3D
@@ -173,8 +174,11 @@ func _is_hittable(enemy: Node3D) -> bool:
 	return is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and not bool(enemy.get("is_dead"))
 
 
-func _show_strike(origin: Vector3, direction: Vector3, reach: float, width: float, radius: float, sweep: bool, color: Color, stage: int) -> void:
-	configure_footprint({"motion_vfx": "hurricane" if radius > 0.0 else ("crescent" if sweep else "flying_kick"), "visual_color": color.to_html(), "augment_count": stage})
+func _show_strike(caster: Node3D, origin: Vector3, direction: Vector3, reach: float, width: float, radius: float, sweep: bool, color: Color, stage: int, skill_slot: String, branch: String) -> void:
+	configure_footprint({"motion_vfx": "hurricane" if radius > 0.0 else ("crescent" if sweep else "flying_kick"), "visual_color": color.to_html(), "augment_count": stage, "skill_slot": skill_slot, "reina_branch": branch})
+	if skill_slot == "q":
+		REINA_VISUAL.attached(caster, Vector3.UP * 0.07, REINA_VISUAL.Shape.CONTACT,
+			Vector2.ONE * 0.82, Color("#8deaff"), 0.24, 1.45)
 	var shape: Shape3D
 	var pose := Transform3D.IDENTITY
 	var point := origin

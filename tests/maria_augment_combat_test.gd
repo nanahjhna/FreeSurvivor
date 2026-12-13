@@ -247,6 +247,12 @@ func _test_card(slot: String, branch: String, path: int) -> void:
 					_close(target.get_augment_debuff("armor"), 0.4, "guard break")
 			"qutility":
 				_close(_player.get_augment_buff("move"), 0.10 if path == 0 else 0.08, "haste per target")
+				var haste := _player.get_node_or_null("ReinaHaste")
+				var ring := haste.get_child(0) as MeshInstance3D if haste != null else null
+				_check(ring != null and is_equal_approx(ring.scale.x, ring.scale.y), "haste has a circular ground effect")
+				if ring != null:
+					var material := ring.material_override as ShaderMaterial
+					_check(material.get_shader_parameter("tint") == Color("#8deaff"), "haste ring tint is sky blue")
 			"wutility":
 				var missing := maxf(0.0, target.max_hp - target.current_hp)
 				_close(_player.current_hp - before_hp, minf(missing * (0.10 if path == 0 else 0.05),

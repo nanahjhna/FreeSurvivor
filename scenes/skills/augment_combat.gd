@@ -285,7 +285,15 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 	if ctx["visual_style"] in REINA_STYLES:
 		_reina_impact(origin, direction, reach, width, target, victims, ctx, final)
 	elif maria_branching:
-		_maria_impact(origin, direction, reach, width, ctx, beat, final, half_angle)
+		if focus:
+			# The cone only selects a victim. Aim the fracture at that one contact.
+			if _live(target):
+				var offset := _flat(target.global_position - origin)
+				MARIA.focus_slash(_world(), origin, target.global_position, false, true)
+				MARIA.contact(_world(), manager.player, origin, offset.normalized(), MARIA.KICK, _maria_color(ctx), 1.3)
+		else:
+			MARIA.impact(_world(), manager.player, origin, direction, ctx["maria_visual"],
+				reach, width, half_angle, _maria_color(ctx), beat, final, ctx["playback_rate"], ctx["visual_tier"], fx)
 	else:
 		var color: Color = ctx["color"]
 		if shape == "circle":
@@ -339,7 +347,6 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 func _forward_quakes(origin: Vector3, direction: Vector3, radius: float, ctx: Dictionary) -> void:
 	var fx: Dictionary = ctx["fx"]
 	MARIA.contact(_world(), manager.player, origin, direction, MARIA.SLAM, _maria_color(ctx), 1.2)
-	MARIA.shake(manager.player, 0.13)
 	for index in range(3):
 		var distance: float = [0.5, 1.45, 2.65][index] * radius * float(fx["quake_distance"])
 		var extent: float = [0.46, 0.68, 0.88][index] * radius
@@ -356,45 +363,34 @@ func _forward_quakes(origin: Vector3, direction: Vector3, radius: float, ctx: Di
 
 func _quake_pulse(point: Vector3, radius: float, damage: float, ctx: Dictionary, last: bool) -> void:
 	var tier := int(ctx["visual_tier"])
-	MARIA.ground_pulse(_world(), point, radius, 0.0, _maria_color(ctx), 1.58 + tier * 0.09 + (0.32 if last else 0.0))
+	var force := float(ctx["fx"].get("quake_final_power", 1.0)) - 1.0 if last else 0.0
+	MARIA.ground_pulse(_world(), point, radius, 0.0, _maria_color(ctx), 1.58 + tier * 0.09 + (0.32 if last else 0.0), force)
 	for enemy in _near(point, radius):
-		_damage(enemy, damage, ctx)
+		_damage(enemy, damage, ctx, {"quake_finish": last, "visual_bonus": force})
 
 
 func _maria_color(ctx: Dictionary) -> Color:
 	var base: Color = MARIA.COLORS[ctx["maria_visual"]]
-	if ctx["fx"].has("quake_distance"):
+	var fx: Dictionary = ctx["fx"]
+	if fx.has("quake_distance"):
 		return Color("#ffc36a")
-	if str(ctx["branch"]).is_empty() and ctx["maria_visual"] != MARIA.SLAM and ctx["maria_visual"] != MARIA.DASH:
-		return Color("#e4edff")
+	if fx.has("lifesteal"):
+		return Color("#ff8660").lerp(Color("#ec214a"), minf(1.0, float(fx["lifesteal"]) * 8.0))
+	if fx.has("speed"):
+		return Color("#83caff").lerp(Color("#f0faff"), clampf((float(fx["speed"]) - 1.0) * 1.5, 0.0, 1.0))
+	if fx.has("dash_immune") or fx.has("immune"):
+		return Color("#ffe29b")
+	if fx.has("move_per_hit"):
+		return Color("#8deaff")
+	if fx.has("trail"):
+		return base.lerp(Color("#865aff"), float(fx["trail"]))
+	if fx.has("domino"):
+		return Color("#ffa43b")
 	if ctx["branch"] == "focus":
-		return base.lerp(MARIA.FOCUS_COLOR, 0.84)
+		return base.lerp(MARIA.FOCUS_COLOR, 0.60)
 	if ctx["branch"] == "utility":
-		return base.lerp(MARIA.GUARD_COLOR, 0.58)
-	return base.lerp(ctx["color"], 0.25)
-
-
-func _maria_impact(origin: Vector3, direction: Vector3, reach: float, width: float,
-		ctx: Dictionary, beat: int, final: bool, half_angle: float) -> void:
-	var tint := _maria_color(ctx)
-	var tier := int(ctx["visual_tier"])
-	var style := str(ctx["maria_visual"])
-	var strength := 1.36 + tier * 0.14
-	if style != MARIA.SLAM:
-		MARIA.contact(_world(), manager.player, origin, direction, style, tint, strength)
-	match style:
-		MARIA.KICK:
-			if ctx["branch"] == "focus":
-				MARIA.sweep(_world(), origin, direction, reach, tint, half_angle, strength, beat, true, 1.0, false)
-			else:
-				MARIA.strike_line(_world(), origin, direction, reach, width, tint, strength, false)
-		MARIA.DASH:
-			MARIA.strike_line(_world(), origin, direction, reach, width, tint, strength)
-		MARIA.COMBO:
-			MARIA.sweep(_world(), origin, direction, reach, tint, half_angle, strength, beat, final,
-				float(ctx["playback_rate"]))
-		MARIA.SLAM:
-			MARIA.landing(_world(), manager.player, direction, reach, tint, 0.68, strength + 0.28, true)
+		return base.lerp(MARIA.GUARD_COLOR, 0.36)
+	return base
 
 
 func _reina_impact(origin: Vector3, direction: Vector3, reach: float, width: float,
@@ -506,29 +502,15 @@ func _damage(enemy: BaseMonster, amount: float, ctx: Dictionary, flags: Dictiona
 	var executed := primary and execute > 0.0 and not _large(enemy) and enemy.current_hp / enemy.max_hp <= execute
 	if executed:
 		amount = maxf(amount, enemy.current_hp)
-	if ctx["sparks"] < 14:
-		ctx["sparks"] += 1
-		var tint: Color = ctx["color"]
-		var strength := 1.25 if final else 0.60
-		if ctx["visual_style"] in REINA_STYLES:
-			tint = _reina_color(ctx)
-			strength = 1.56 if final else (0.93 if primary else 0.69)
-		elif maria:
-			tint = _maria_color(ctx)
-			strength = 1.59 if final else (1.02 if primary else 0.75)
-			if primary and first and fx.has("armor"):
-				tint = Color("#cda9ff")
-				strength = 1.73
-			if fx.has("stun") and not _large(enemy):
-				MARIA.target_status(enemy, "stun")
-		VFX.colored_spark(_world(), enemy.global_position + Vector3.UP * 0.65, tint, strength, 5 if final else 2)
+	if maria and fx.has("stun") and not _large(enemy) and ctx["sparks"] < 14:
+		MARIA.target_status(enemy, "stun")
 	if maria and primary and ctx["branch"] == "focus":
 		if fx.has("armor"):
 			MARIA.target_status(enemy, "armor")
 		if fx.has("vulnerable"):
 			MARIA.target_status(enemy, "vulnerable")
-		MARIA.focus_hit(_world(), enemy.global_position, ctx["direction"],
-			executed or (final and fx.has("finisher")) or (_large(enemy) and fx.has("boss_bonus")), stacks)
+		if executed:
+			MARIA.focus_hit(_world(), enemy.global_position, ctx["direction"], true, stacks)
 	if ctx["visual_style"] in REINA_STYLES:
 		if primary and ctx["branch"] == "focus":
 			var index := int(ctx.get("focus_hit_index", 0))
@@ -544,6 +526,28 @@ func _damage(enemy: BaseMonster, amount: float, ctx: Dictionary, flags: Dictiona
 	var before_hp := enemy.current_hp
 	var hit_point := enemy.global_position
 	enemy.take_damage(amount, crit, skill_id)
+	if enemy.current_hp < before_hp:
+		var heavy := final or bool(flags.get("quake_finish", false))
+		if maria and heavy and not ctx.get("impact_shake", false):
+			ctx["impact_shake"] = true
+			MARIA.shake(manager.player, 0.16 if ctx["slot"] == "r" else 0.065)
+		if ctx["sparks"] < 14 or (heavy and not ctx.get("final_spark", false)):
+			ctx["sparks"] += 1
+			if heavy:
+				ctx["final_spark"] = true
+			var tint: Color = _maria_color(ctx) if maria else ctx["color"]
+			if ctx["visual_style"] in REINA_STYLES:
+				tint = _reina_color(ctx)
+			if maria:
+				var force := bonus + float(flags.get("visual_bonus", 0.0)) + float(fx.get("quake_damage", 0.0))
+				if primary:
+					force += float(fx.get("armor", 0.0))
+				var shatter: bool = primary and ctx["slot"] == "q" and ctx["branch"] == "focus"
+				MARIA.STROKE.hit(_world(), hit_point + Vector3.UP * 0.76, tint, heavy, true, force,
+					MARIA.STROKE.Form.SHATTER if shatter else -1)
+			else:
+				VFX.colored_spark(_world(), hit_point + Vector3.UP * 0.65, tint,
+					1.56 if heavy else (0.93 if primary else 0.69), 5 if heavy else 2)
 	if not _playing():
 		return
 	if fx.has("lifesteal"):
@@ -554,9 +558,9 @@ func _damage(enemy: BaseMonster, amount: float, ctx: Dictionary, flags: Dictiona
 		var cap: float = float(fx["heal_cap"]) * manager.player.max_hp
 		var restored: float = manager.player.heal(minf(actual * rate, maxf(0.0, cap - float(ctx["healed"]))), false)
 		ctx["healed"] += restored
-		if restored > 0.0 and int(ctx.get("leech_visuals", 0)) < 5:
-			ctx["leech_visuals"] = int(ctx.get("leech_visuals", 0)) + 1
-			MARIA.life_return(_world(), hit_point, manager.player)
+		if restored > 0.0 and int(ctx.get("leech_frame", -1)) != Engine.get_physics_frames():
+			ctx["leech_frame"] = Engine.get_physics_frames()
+			MARIA.life_return(_world(), hit_point, manager.player, rate, float(ctx["healed"]) / manager.player.max_hp)
 	if enemy.is_dead and fx.has("refund") and not bool(ctx.get("refunded", false)):
 		ctx["refunded"] = true
 		var refunded: bool = manager.refund_augment_cooldown(ctx["slot"], fx["refund"], ctx["cast_id"])
@@ -597,15 +601,8 @@ func _end_hit_effects(origin: Vector3, direction: Vector3, reach: float, target:
 	var full := float(ctx["full_damage"])
 	if fx.has("domino") and _live(target) and not _large(target):
 		_domino(target, direction, int(fx["domino"]), {}, ctx)
-	if ctx.has("dash_route"):
-		var route: PackedVector3Array = ctx["dash_route"]
-		var route_width_scale := SKILL_EFFECT_BASE.slot_width_scale({"skill_slot": str(ctx.get("slot", ""))})
-		for index in range(1, route.size()):
-			if fx.has("trail"):
-				MARIA.dash_route(_world(), route[index - 1], route[index], float(fx.get("trail_width", 1.1)) * route_width_scale, _maria_color(ctx))
-			else:
-				MARIA.line(_world(), route[index - 1], route[index], 0.76 * route_width_scale, MARIA.COLORS[MARIA.DASH], 0.32, 1.28)
-	elif fx.has("trail"):
+	# Maria's dash checks route damage during movement and draws its ribbon at the front.
+	if fx.has("trail") and not ctx.has("dash_route"):
 		_trail(ctx["origin"], origin, ctx)
 	if fx.has("leaps"):
 		var visited := {}
@@ -640,7 +637,7 @@ func _end_hit_effects(origin: Vector3, direction: Vector3, reach: float, target:
 		if bool(ctx.get("kick_kill", false)):
 			duration += float(fx.get("move_extend", 0.0))
 		manager.player.grant_augment_buff("move", stacks * float(fx["move_per_hit"]), duration)
-		REINA.haste(manager.player)
+		REINA.haste(manager.player, stacks, bool(ctx.get("kick_kill", false)) and fx.has("move_extend"))
 	elif maria and fx.has("move"):
 		REINA.haste(manager.player)
 	if ctx["visual_style"] == "flying_kick" and fx.has("move"):
@@ -677,7 +674,9 @@ func _burst(point: Vector3, radius: float, damage: float, ctx: Dictionary, inner
 				Vector2.ONE * effective_radius, _reina_color(ctx), 0.25, 1.04, 1.48)
 		_:
 			if ctx["maria_visual"] in [MARIA.KICK, MARIA.SLAM]:
-				MARIA.ground_pulse(_world(), point, effective_radius, effective_inner, _maria_color(ctx), 1.94)
+				var echo: bool = ctx["fx"].has("aftershock")
+				MARIA.ground_pulse(_world(), point, effective_radius, effective_inner,
+					Color("#ffcf75") if echo else _maria_color(ctx), 1.94, 0.0, echo)
 			else:
 				VFX.augment_ring(_world(), point, effective_radius, ctx["color"], 0.36)
 	for enemy in _near(point, effective_radius):
@@ -720,12 +719,12 @@ func _domino_contact(enemy: BaseMonster, start: Vector3, direction: Vector3, rem
 		return
 	var point := collision.global_position
 	if ctx["maria_visual"] == MARIA.KICK:
-		MARIA.ground_pulse(_world(), point, 0.9, 0.0, _maria_color(ctx), 1.45)
-		VFX.colored_spark(_world(), point + Vector3.UP * 0.72, _maria_color(ctx), 1.55, 6)
+		var force := float(ctx["fx"].get("domino_power", 1.0)) - 1.0
+		MARIA.ground_pulse(_world(), point, 0.9, 0.0, _maria_color(ctx), 1.45, force)
 	else:
 		var visual_contact_width_scale := SKILL_EFFECT_BASE.slot_width_scale({"skill_slot": str(ctx.get("slot", ""))})
 		VFX.augment_blade(_world(), start, point, 0.9 * visual_contact_width_scale, ctx["color"], 0.25)
-	_damage(collision, _extra_damage(ctx, "domino") * float(ctx["fx"].get("domino_power", 1.0)), ctx)
+	_damage(collision, _extra_damage(ctx, "domino") * float(ctx["fx"].get("domino_power", 1.0)), ctx, {"visual_bonus": float(ctx["fx"].get("domino_power", 1.0)) - 1.0})
 	if remaining > 1 and _live(collision) and not _large(collision):
 		_domino(collision, direction, remaining - 1, visited, ctx)
 	else:
@@ -744,7 +743,7 @@ func _echo(origin: Vector3, direction: Vector3, reach: float, width: float, dama
 		_blades(origin, direction, reach * scale, int(fx["echo_waves"]), damage, ctx)
 		return
 	if ctx["maria_visual"] == MARIA.COMBO:
-		MARIA.sweep(_world(), origin, direction, reach * scale, MARIA.RIFT_COLOR, 1.04, 1.66)
+		MARIA.sweep(_world(), origin, direction, reach * scale, MARIA.RIFT_COLOR, 1.04)
 	else:
 		VFX.augment_blade(_world(), origin, origin + direction * reach * scale, width * scale, ctx["color"], 0.29)
 	for enemy in _targets(origin, direction, "arc", reach * scale, width * scale, 1.04):
@@ -788,7 +787,7 @@ func _projectile_segment(start: Vector3, end: Vector3, damage: float, ctx: Dicti
 		var offset := _flat(enemy.global_position - start)
 		if not hit.has(id) and Geometry3D.get_closest_point_to_segment(offset, Vector3.ZERO, travel).distance_to(offset) <= effective_width:
 			hit[id] = true
-			_damage(enemy, damage, ctx)
+			_damage(enemy, damage, ctx, {"visual_bonus": float(ctx["fx"].get("trail", 0.0))})
 
 
 func _trail(start: Vector3, end: Vector3, ctx: Dictionary) -> void:
@@ -801,9 +800,7 @@ func _trail(start: Vector3, end: Vector3, ctx: Dictionary) -> void:
 	var width := float(fx.get("trail_width", 1.1))
 	var trail_width_scale := SKILL_EFFECT_BASE.slot_width_scale({"skill_slot": str(ctx.get("slot", ""))})
 	var visual_width := width * trail_width_scale * HITBOX_VISUAL_SCALE
-	if maria:
-		MARIA.line(_world(), start, end, visual_width, _maria_color(ctx), 0.44, 1.60)
-	else:
+	if not maria:
 		VFX.augment_blade(_world(), start, end, visual_width, ctx["color"], 0.35)
 	if not ctx.has("dash_hits"):
 		_projectile_segment(start, end, full * float(fx["trail"]), ctx, {}, width)
@@ -936,7 +933,7 @@ func _dash_echo(point: Vector3, ctx: Dictionary) -> void:
 		if started and reina:
 			_reina_dash(ctx, offset)
 		elif started and maria:
-			MARIA.dash_wake(manager.player, offset, 0.24)
+			MARIA.dash_front(manager.player, offset, 0.14)
 
 
 func _chain_leap(point: Vector3, remaining: int, visited: Dictionary, ctx: Dictionary, on_kill: bool) -> void:

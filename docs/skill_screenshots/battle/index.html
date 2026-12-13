@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FreeSurvivor · 증강 120장 전투 비교</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10151b;color:#edf1f4;font:15px/1.55 system-ui,sans-serif;word-break:keep-all}
+main{max-width:1180px;margin:auto;padding:24px 20px;--accent:#ffcc83}
+header,nav,footer,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.line{justify-content:space-between}
+small,.muted{font-size:13px;color:#a5b7c4}
+h1{font-size:clamp(22px,3vw,30px);margin:0;letter-spacing:-.05em}
+h1 span,#title,output{color:var(--accent)}
+button,select{border:1px solid #3a4957;color:inherit;background:#1c252f;padding:8px 13px;border-radius:7px;cursor:pointer;font:inherit}
+button:hover,select:hover{border-color:var(--accent)}
+button[aria-pressed=true]{color:#0f1519;background:var(--accent);border-color:transparent;font-weight:bold}
+#skills{margin:16px 0}
+#skills button{flex:1;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 266px;gap:20px}
+.films{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;min-width:0;background:#19232c;overflow:hidden;border-radius:10px}
+figcaption{min-height:53px;padding:10px 12px;font-weight:650;display:flex;justify-content:space-between;align-items:center;gap:3px;flex-wrap:wrap}
+figure canvas{width:100%;display:block;aspect-ratio:416/352}
+.track{position:relative;height:7px;margin:0 1px;background:#303b47}
+.track i{position:absolute;background:#ffcd74;width:3px;height:100%}
+.track b{position:absolute;background:white;width:2px;height:13px;top:-3px;box-shadow:0 0 5px #000}
+footer{margin:14px 0;gap:7px}
+footer button{min-width:44px}
+input{flex:1;min-width:80px;accent-color:var(--accent)}
+output{font-variant-numeric:tabular-nums;font-size:14px}
+p{margin:6px 0 10px}
+h2{margin:15px 0 3px;font-size:20px}
+#desc{font-weight:600}
+#status{color:var(--accent);font-variant-numeric:tabular-nums}
+aside{align-self:start}
+h3{font-size:13px;margin:0 0 6px;color:#a3b7c5}
+.group{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:13px}
+.group button{font-size:13px;padding:9px 1px}
+.group button:first-child{grid-column:span 2}
+.group button:nth-child(3){grid-row:3;grid-column:1}
+.group button:nth-child(4){grid-row:2;grid-column:2}
+.group button:nth-child(5){grid-row:3;grid-column:2}
+#compare{font-size:13px;padding:6px 8px}
+aside .line button{font-size:13px;flex:1}
+#hint{border-top:1px solid #33414f;padding:12px 0;line-height:1.7}
+#error{color:#ff9890}
+@media(max-width:880px){
+.grid{grid-template-columns:1fr;gap:8px}
+#skills button{flex:1 1 40%;font-size:13px}
+main{padding:14px 10px}
+figure{font-size:13px}
+figcaption{min-height:72px;padding:6px 8px}
+.films{gap:6px}
+#seek{order:5;flex-basis:100%}
+button,select{padding:6px 9px}
+aside{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+aside .line{grid-column:1/-1}
+.group{grid-template-columns:1fr}
+.group button:nth-child(n){grid-column:auto;grid-row:auto;font-size:12px}
+}
+</style>
+<main>
+<header><div><small>FREESURVIVOR　 /　 GRASSLAND</small><h1>전투 증강 비교　<span>120장</span></h1></div>
+<nav id="heroes" aria-label="영웅"><button>마리아</button><button>레이나</button></nav></header>
+<nav id="skills" aria-label="스킬"></nav>
+<div class="grid">
+<section>
+<div class="films">
+<figure><figcaption><span></span><select id="compare" aria-label="비교 기준"><option value="prev">직전 단계</option><option value="base">기본기</option></select></figcaption><canvas width="416" height="352" aria-label="비교 기준"></canvas><div class="track"></div></figure>
+<figure><figcaption><span id="title"></span><small id="tier"></small></figcaption><canvas width="416" height="352" aria-label="선택한 증강"></canvas><div class="track"></div></figure>
+</div>
+<footer>
+<button id="play">일시 정지</button><button id="prev" aria-label="이전 프레임">◀</button><button id="next" aria-label="다음 프레임">▶</button>
+<input id="seek" type="range" min="0" max="71" value="0" aria-label="재생 위치">
+<output></output>
+<select id="speed" aria-label="재생 속도"><option value="0.25">0.25배</option><option value="0.5">0.5배</option><option value="1" selected>1배</option></select>
+</footer>
+<div class="line"><small>금색 눈금은 적 HP가 감소한 시점입니다.</small><button id="hit">다음 적중으로 이동</button></div>
+<div id="error" role="alert"></div>
+<h2 id="name"></h2>
+<div id="desc"></div>
+<p id="note"></p>
+<p id="status"></p>
+</section>
+<aside aria-label="증강 목록"></aside>
+</div>
+<div id="hint" class="muted">Windows Godot 4.7.2 · 초원 전투 · 무음 · 화면 중앙부 36프레임<br>
+시전 시작을 맞춰 재생합니다. 짧은 쪽은 마지막 화면에서 기다립니다. 카드는 선행 효과를 포함하며 설명에는 해당 단계의 변화를 적었습니다.
+쿨타임은 카드팩 기준입니다. 대상 배치와 시작 체력은 발동 조건에 맞췄으며 피해량 비교용 장면이 아닙니다. 같은 프레임의 다중 적중은 눈금 하나로 표시합니다.</div>
+</main>
+<script>window.battleCards={}</script>
+<script src="cards/char01_e.js"></script>
+<script src="cards/char01_q.js"></script>
+<script src="cards/char01_r.js"></script>
+<script src="cards/char01_w.js"></script>
+<script src="cards/char02_e.js"></script>
+<script src="cards/char02_q.js"></script>
+<script src="cards/char02_r.js"></script>
+<script src="cards/char02_w.js"></script>
+<script src="visual_notes.js"></script>
+<script>
+const $=s=>document.querySelector(s)
+const all=s=>[...document.querySelectorAll(s)]
+const heroes=all('#heroes button'), canvases=all('canvas'), tracks=all('.track')
+const names=[['대검 킥','양손 검 콤보','검 대시','대검 도약 참격'],['날아차기','허리케인 발차기','인사이드 크레센트','플라잉 니 펀치']]
+const groups=['광역형','집중형','유틸형']
+const keys=names.flatMap((_,h)=>[...'qwer'].map(s=>'char0'+(h+1)+'_'+s))
+const archive=keys.flatMap(k=>battleCards[k].slice(1))
+const seek=$('#seek')
+let hero=0, slot=1, index=5, tick=0, pair=[], sheets=[], last=0, version=0, duration=1, step=1
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches
+function toggle(on){
+ playing=on
+ $('#play').textContent=on?'일시 정지':'재생'
+ last=performance.now()
+}
+function show(t){
+ tick=(t+duration)%duration
+ seek.value=tick
+ $('output').textContent=(tick/30).toFixed(2)+'초'
+ sheets.forEach((sheet,j)=>{
+  const f=Math.min(35,Math.floor(tick/pair[j].stride))
+  canvases[j].getContext('2d').drawImage(sheet,f%6*416,Math.floor(f/6)*352,416,352,0,0,416,352)
+  tracks[j].lastChild.style.left=tick/duration*100+'%'
+ })
+}
+function button(title,action,active){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=action
+ if(active!==undefined)b.setAttribute('aria-pressed',active)
+ return b
+}
+function selectById(id){
+ const pos=archive.findIndex(c=>c.id===id)
+ if(pos<0)return pick(0,1,5)
+ return pick(Math.floor(pos/60),Math.floor(pos/15)%4,pos%15+1)
+}
+function jump(n){
+ const pos=(hero*60+slot*15+index-1+n+120)%120
+ selectById(archive[pos].id)
+}
+function status(row){
+ const v=row.status, stats=[]
+ const pct=x=>Math.round(x*100)+'%'
+ if(v.ready)stats.push('검끝 재사용 신호 확인')
+ if(v.heal)stats.push('HP 회복 +'+v.heal)
+ if(v.shield)stats.push('보호막 '+pct(v.shield))
+ if(v.guard)stats.push('피해 감소 '+pct(v.guard))
+ if(v.move)stats.push('이동속도 +'+pct(v.move))
+ if(v.armor)stats.push('방어력 감소 '+pct(v.armor))
+ if(v.slow)stats.push('감속 '+pct(v.slow))
+ if(v.stun)stats.push('기절')
+ if(v.blocked)stats.push('방어 '+v.blocked+'회')
+ if(v.refund)stats.push('남은 쿨타임 환급 '+pct(v.refund))
+ if(v.charge)stats.push('종료 시 게이지 '+v.charge+' (자연 충전 포함)')
+ if(v.reina_mark_hits)stats.push('후속 W 표식 2타 확인')
+ return stats.join('　·　')
+}
+async function pick(h,s,i){
+ const request=++version
+ hero=h; slot=s; index=i
+ sheets=[]
+ const rows=battleCards[keys[4*h+s]], row=rows[i]
+ const parent=row.tier===1?0:row.tier===2?i-(row.path?3:1):i-1
+ const ref=rows[$('#compare').value==='base'?0:parent]
+ pair=[ref,row]
+ duration=Math.max(ref.stride,row.stride)*36
+ step=row.stride
+ seek.max=duration-1
+ $('#error').textContent=''
+ heroes.forEach((b,j)=>b.setAttribute('aria-pressed',j===h))
+ $('main').style.setProperty('--accent',h?'#84e9e0':'#ffcb7b')
+ $('#skills').replaceChildren(...names[h].map((name,j)=>button('QWER'[j]+'　'+name,()=>pick(h,j,i),s===j)))
+ const aside=$('aside')
+ aside.replaceChildren()
+ groups.forEach((group,g)=>{
+  const section=document.createElement('section')
+  const title=document.createElement('h3')
+  title.textContent=group
+  const list=document.createElement('div')
+  list.className='group'
+  rows.slice(1+5*g,6+5*g).forEach((card,n)=>{
+   const id=1+g*5+n
+   const b=button(card.tier+' '+card.name,()=>pick(h,s,id),id===i)
+   b.title=card.description
+   list.append(b)
+  })
+  section.append(title,list)
+  aside.append(section)
+ })
+ const controls=document.createElement('div')
+ controls.className='line'
+ controls.append(button('‹ 이전 카드',()=>jump(-1)),button('다음 카드 ›',()=>jump(1)))
+ aside.append(controls)
+ $('figcaption span').textContent=ref.name
+ $('#title').textContent=row.name
+ $('#tier').textContent=row.tier+'단계'
+ $('#name').textContent=row.name+'　·　'+groups[Math.floor((i-1)/5)]+' '+row.tier+'단계'
+ $('#desc').textContent=row.description+'　 /　쿨타임 '+ref.cooldown+'초 → '+row.cooldown+'초'
+ $('#note').textContent=visualNotes[row.id]
+ $('#status').textContent=status(row)
+ history.replaceState(null,'','#'+row.id)
+ const images=pair.map((card,j)=>{
+  const img=new Image()
+  img.src='cards/'+card.file
+  canvases[j].getContext('2d').clearRect(0,0,416,352)
+  tracks[j].replaceChildren(...card.hits.map(t=>{
+   const m=document.createElement('i')
+   m.style.left=t/duration*100+'%'
+   return m
+  }),document.createElement('b'))
+  return img
+ })
+ try{await Promise.all(images.map(img=>img.decode()))}
+ catch{if(request===version)$('#error').textContent='cards 폴더의 연속 캡처 파일을 확인해 주세요.';return}
+ if(request!==version)return
+ sheets=images
+ show(playing?0:Math.ceil(row.hits[0]/step)*step)
+ last=performance.now()
+}
+heroes.forEach((b,h)=>b.onclick=()=>pick(h,slot,index))
+$('#compare').onchange=()=>pick(hero,slot,index)
+$('#play').onclick=()=>toggle(!playing)
+$('#prev').onclick=()=>{toggle(false);show(tick-step)}
+$('#next').onclick=()=>{toggle(false);show(tick+step)}
+$('#hit').onclick=()=>{
+ toggle(false)
+ const marks=pair[1].hits.map(t=>Math.ceil(t/step)*step)
+ show(marks.find(t=>t>tick)??marks[0])
+}
+seek.oninput=()=>{toggle(false);show(+seek.value)}
+function advance(now){
+ const interval=1000/(30*Number($('#speed').value))
+ if(playing&&sheets.length&&now-last>=interval){
+  const n=Math.floor((now-last)/interval)
+  last+=n*interval
+  show(tick+n)
+ }
+ requestAnimationFrame(advance)
+}
+window.onhashchange=()=>selectById(location.hash.slice(1))
+toggle(playing)
+selectById(location.hash.slice(1))
+requestAnimationFrame(advance)
+</script>
+</html>

@@ -1349,6 +1349,8 @@ func is_skill_movement_locked() -> bool:
 
 
 func _clear_skill_animation() -> void:
+	if camera_node != null and camera_node.has_method("set_ultimate_zoom"):
+		camera_node.set_ultimate_zoom(false)
 	augment_cast_protection = {}
 	_augment_cast_finished = Callable()
 	if not _skill_dash_continues_after_cast or is_dead:

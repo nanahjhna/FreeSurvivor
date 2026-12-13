@@ -25,8 +25,11 @@ const REWARDED_AD_UNIT_IDS := {
 }
 
 # Keep a clear touch-safe gap above the bottom banner so screen navigation
-# bars and footer actions never sit directly against the ad surface.
+# bars and footer actions never sit directly against the ad surface. The
+# native banner is also lifted above the Android navigation area; the layout
+# inset mirrors that same position on every non-battle screen.
 const BANNER_PADDING_VP := 24.0
+const BANNER_LIFT_DP := 16.0
 const BANNER_FALLBACK_DP := 60.0
 const EDITOR_BANNER_PREVIEW_HEIGHT_VP := 100.0
 const EDITOR_BANNER_LAYER := 90
@@ -204,7 +207,7 @@ func get_banner_bottom_inset(viewport: Viewport) -> float:
 	if viewport == null or not _banner_visible:
 		return 0.0
 	if _pc_editor_mock_enabled:
-		return EDITOR_BANNER_PREVIEW_HEIGHT_VP + BANNER_PADDING_VP
+		return EDITOR_BANNER_PREVIEW_HEIGHT_VP + BANNER_PADDING_VP + BANNER_LIFT_DP
 	if not _banner_loaded or _banner_view == null:
 		return 0.0
 	var banner_px := _banner_view.get_height_in_pixels()
@@ -216,7 +219,37 @@ func get_banner_bottom_inset(viewport: Viewport) -> float:
 	var to_viewport := viewport.get_screen_transform().affine_inverse()
 	var origin_vp := to_viewport * Vector2.ZERO
 	var height_vp := to_viewport * Vector2(0.0, float(banner_px))
-	return ceilf(absf(height_vp.y - origin_vp.y) + BANNER_PADDING_VP)
+	return ceilf(absf(height_vp.y - origin_vp.y) + BANNER_PADDING_VP + BANNER_LIFT_DP)
+
+
+func _banner_custom_position() -> AdPosition:
+	# AdPosition.custom() uses density-independent coordinates in the Android
+	# plugin. Match the adaptive banner's native units and reserve the system
+	# navigation safe area before applying the small visual lift.
+	var window_size := DisplayServer.window_get_size()
+	var screen_scale := maxf(1.0, DisplayServer.screen_get_scale(DisplayServer.window_get_current_screen()))
+	var window_dp := Vector2(window_size) / screen_scale
+	var banner_width_dp := float(_banner_view.get_width()) if _banner_view != null else float(window_dp.x)
+	var banner_height_dp := float(_banner_view.get_height()) if _banner_view != null else float(BANNER_FALLBACK_DP)
+	if banner_width_dp <= 0.0:
+		banner_width_dp = window_dp.x
+	if banner_height_dp <= 0.0:
+		banner_height_dp = BANNER_FALLBACK_DP
+	var safe_bottom_dp := 0.0
+	var viewport := get_viewport()
+	if viewport != null:
+		var viewport_size := viewport.get_visible_rect().size
+		if viewport_size.y > 0.0:
+			safe_bottom_dp = UiStyle.safe_insets(viewport).w * window_dp.y / viewport_size.y
+	var x := maxi(0, roundi((window_dp.x - banner_width_dp) * 0.5))
+	var y := maxi(0, roundi(window_dp.y - banner_height_dp - safe_bottom_dp - BANNER_LIFT_DP))
+	return AdPosition.custom(x, y)
+
+
+func _position_banner_view() -> void:
+	if _banner_view == null or not _banner_loaded:
+		return
+	_banner_view.set_position(_banner_custom_position())
 
 
 func sync_banner_visibility() -> void:
@@ -240,6 +273,7 @@ func sync_banner_visibility() -> void:
 		_create_and_load_banner_ad()
 		return
 	if _banner_loaded:
+		_position_banner_view()
 		_banner_view.show()
 		_set_banner_visible(true)
 	elif not _banner_loading:
@@ -318,6 +352,7 @@ func _on_viewport_resized() -> void:
 		sync_banner_visibility()
 		return
 	if _banner_visible:
+		_position_banner_view()
 		banner_inset_changed.emit()
 
 
@@ -370,8 +405,8 @@ func _layout_editor_banner_guide() -> void:
 	var safe := UiStyle.safe_insets(viewport)
 	_editor_banner_guide.offset_left = safe.x
 	_editor_banner_guide.offset_right = -safe.z
-	_editor_banner_guide.offset_top = -safe.w - EDITOR_BANNER_PREVIEW_HEIGHT_VP
-	_editor_banner_guide.offset_bottom = -safe.w
+	_editor_banner_guide.offset_top = -safe.w - EDITOR_BANNER_PREVIEW_HEIGHT_VP - BANNER_LIFT_DP
+	_editor_banner_guide.offset_bottom = -safe.w - BANNER_LIFT_DP
 	_editor_banner_guide.queue_redraw()
 
 
@@ -439,6 +474,7 @@ func _on_banner_ad_loaded() -> void:
 	if _banner_view == null:
 		return
 	if should_show_banner() and not _is_showing:
+		_position_banner_view()
 		_banner_view.show()
 		_set_banner_visible(true)
 	else:

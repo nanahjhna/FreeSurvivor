@@ -1,8 +1,10 @@
 extends RefCounted
 
+const STROKE := preload("res://scenes/skills/impact_stroke.gd")
 const VISUAL := preload("res://scenes/skills/reina_skill_visual.gd")
 const SPARK := preload("res://scenes/skills/sword_skill_visual.gd")
 const SCALE := preload("res://scenes/skills/skill_effect_base.gd")
+const INNER_RATIO := 0.42
 const ICE := Color("#87dcff")
 const VIOLET := Color("#b288ff")
 const MINT := Color("#70ffe7")
@@ -10,7 +12,6 @@ const MAX_BLADES := 24
 const KICK_CUE := 0.46
 const KICK_SECTION := 0.54
 const FINISHER_CHARGE_LEAD := 0.23
-const MARTIAL := preload("res://scenes/skills/martial_skill_visual.gd")
 var combat: Node
 var protected_cast: Dictionary = {}
 var blades: Array[Dictionary] = []
@@ -93,7 +94,10 @@ func blocked() -> void:
 	ctx["charge_return"] = minf(float(fx.get("evade_cap", 0.0)),
 		float(ctx.get("charge_return", 0.0)) + float(fx.get("evade_charge", 0.0)))
 	if not player.has_node("ReinaEvadeFlash"):
-		var flash := VISUAL.attached(player, Vector3.UP * 0.9, VISUAL.Shape.MARK, Vector2.ONE * 1.3, ICE, 0.15, 1.5)
+		var energy := float(ctx["blocked"]) * float(fx.get("counter_power", 0.0))
+		var tint := ICE.lerp(Color("#ff7a48"), energy) if energy > 0.0 else Color("#ffdb6c") if fx.has("evade_charge") else ICE
+		var flash := VISUAL.attached(player, Vector3.UP * 0.9, VISUAL.Shape.CHARGE,
+			Vector2.ONE * (1.05 + energy), tint, 0.21, 1.7)
 		flash.name = "ReinaEvadeFlash"
 
 
@@ -109,8 +113,13 @@ func finish(ctx: Dictionary) -> void:
 		protected_cast = {}
 	var charge := float(ctx.get("charge_return", 0.0))
 	if charge > 0.0 and combat._playing():
+		var before: float = combat.manager.get_ultimate_charge()
 		combat.manager.add_augment_ultimate_charge(charge)
-		VISUAL.attached(combat.manager.player, Vector3.UP * 0.9, VISUAL.Shape.CHARGE, Vector2.ONE * 1.2, ICE, 0.35, 1.5)
+		var gained: float = combat.manager.get_ultimate_charge() - before
+		if gained > 0.0:
+			var pulse := VISUAL.attached(combat.manager.player, Vector3.UP * 0.42, VISUAL.Shape.CHARGE,
+				Vector2.ONE * (1.0 + gained * 0.045), Color("#ffda64"), 0.45, 1.6)
+			pulse.create_tween().tween_property(pulse, "position:y", 2.1, 0.39)
 
 
 func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction: Vector3, beat: int, final: bool) -> void:
@@ -150,30 +159,38 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 		elif not combat._live(primary) and beat > 0:
 			primary = combat._primary(combat._near(origin, minf(reach, 3.1)), null, origin, true)
 		ctx["locked"] = primary
+	var preceding := amount
 	if slot == "r" and (beat == 0 or final):
 		amount *= 1.0 + (float(fx.get("first_bonus", 0.0)) if beat == 0 else
 			float(fx.get("finisher", 0.0)) + float(ctx.get("blocked", 0)) * float(fx.get("counter_power", 0.0))
 			+ float(ctx.get("rapid_landed", 0)) * float(fx.get("rapid_finish", 0.0)))
-	if (focused or single_q) and combat._live(primary):
-		# The search can be wide while the focused effect stays on the chosen foe.
-		reach = minf(reach, maxf(1.0, combat._flat(primary.global_position - origin).length() + 0.42))
-	draw_impact(slot, origin, contact, anchor, direction, reach, width, angle, ctx, beat, final, shape)
+	var force := maxf(0.0, amount / maxf(0.001, preceding) - 1.0)
+	if final:
+		force += float(fx.get("last_all", 0.0))
+		if fx.has("combo_blast"):
+			force += float(fx["blast_power"]) * 0.8
 	if focused or single_q:
 		victims.clear()
 		if combat._live(primary):
 			victims.append(primary)
+			VISUAL.limb_streak(combat._world(), anchor, primary.global_position + Vector3.UP * 0.74,
+				(0.48 if final else 0.24) * (1.0 + force), VIOLET if final else ICE,
+				0.18 if final else 0.075, 1.65 + force)
+	else:
+		draw_impact(combat._world(), slot, origin, contact, anchor, direction, reach, width, angle, ctx, beat, final, shape)
 	for enemy in victims:
 		if not combat._playing():
 			break
 		var main := enemy == primary
 		var hit_amount := amount
-		if final and slot == "r" and fx.has("inner_power") and combat._flat(enemy.global_position - origin).length() <= reach * 0.42:
+		if final and slot == "r" and fx.has("inner_power") and combat._flat(enemy.global_position - origin).length() <= reach * INNER_RATIO:
 			hit_amount += float(ctx["full_damage"]) * float(fx["inner_power"])
 		if slot == "r" and final and main and combat._large(enemy):
 			hit_amount *= 1.0 + float(fx.get("last_boss", 0.0))
 		if main and fx.has("armor"):
 			apply_weakness(enemy, ctx)
-		if strike(enemy, hit_amount, ctx, final):
+		var bonus := force + maxf(0.0, hit_amount / maxf(amount, 0.001) - 1.0)
+		if strike(enemy, hit_amount, ctx, final, bonus):
 			primary_landed = primary_landed or main
 			if slot == "r" and beat >= 2 and not final:
 				ctx["rapid_landed"] = int(ctx.get("rapid_landed", 0)) + 1
@@ -204,7 +221,7 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 		rebound(player, direction, ctx)
 
 
-func strike(enemy: BaseMonster, amount: float, ctx: Dictionary, final: bool) -> bool:
+func strike(enemy: BaseMonster, amount: float, ctx: Dictionary, final: bool, bonus := 0.0) -> bool:
 	if not combat._playing() or not combat._live(enemy) or amount <= 0.0:
 		return false
 	var fx: Dictionary = ctx["fx"]
@@ -212,7 +229,8 @@ func strike(enemy: BaseMonster, amount: float, ctx: Dictionary, final: bool) -> 
 	var id := enemy.get_instance_id()
 	var count := int(stacks.get(id, 0))
 	var cap := int(fx.get("stack_cap", 0))
-	amount *= 1.0 + count * float(fx.get("stacks", 0.0)) + (float(fx.get("stack_final", 0.0)) if final and count >= cap else 0.0)
+	var chain_bonus := count * float(fx.get("stacks", 0.0)) + (float(fx.get("stack_final", 0.0)) if final and count >= cap else 0.0)
+	amount *= 1.0 + chain_bonus
 	var slot := str(ctx["slot"])
 	var armor_mark := enemy.get_augment_debuff("reina_mark")
 	var marked_bonus := enemy.get_augment_debuff("reina_mark_qw") if slot in ["q", "w"] and armor_mark > 0.0 else 0.0
@@ -229,25 +247,35 @@ func strike(enemy: BaseMonster, amount: float, ctx: Dictionary, final: bool) -> 
 	if enemy.current_hp >= before:
 		return false
 	stacks[id] = mini(cap, count + 1)
-	if int(ctx["sparks"]) < 16 or final and not ctx.get("final_spark", false):
+	if final and not (slot == "q" and (fx.has("repeat") or fx.has("leaps"))) and not ctx.get("impact_shake", false):
+		ctx["impact_shake"] = true
+		var camera := player.get_viewport().get_camera_3d()
+		if camera != null and camera.has_method("shake"):
+			camera.call("shake", 0.14 if slot == "r" else 0.045, 0.11)
+	var beat_frame := Engine.get_physics_frames()
+	var first_contact := int(ctx.get("spark_frame", -1)) != beat_frame
+	if int(ctx["sparks"]) < 16 or (first_contact and (final or chain_bonus > 0.0 or marked_bonus > 0.0)):
+		ctx["spark_frame"] = beat_frame
 		ctx["sparks"] += 1
-		if final:
-			ctx["final_spark"] = true
-		SPARK.colored_spark(combat._world(), enemy.global_position + Vector3.UP * 0.72,
-			VIOLET if final or marked_bonus > 0.0 else ICE, 1.55 if final else 0.86, 6 if final else 3)
+		var tint := Color("#ffdf66") if marked_bonus > 0.0 else (VIOLET if final else ICE)
+		var accent := -1
+		if fx.has("rapid"):
+			accent = STROKE.Form.PUNCH
+		elif fx.has("repeat") or fx.has("leaps"):
+			accent = STROKE.Form.KICK
+		STROKE.hit(combat._world(), enemy.global_position + Vector3.UP * 0.80,
+			tint, final, false, bonus + chain_bonus + marked_bonus, accent, int(ctx["sparks"]))
 	if fx.has("heal") and combat._playing():
 		var rate := float(fx["heal"]) + (float(fx.get("low_hp_heal", 0.0)) if player.current_hp < player.max_hp * 0.3 else 0.0)
 		var cap_hp := player.max_hp * float(fx["heal_cap"])
 		var restored := player.heal(minf(player.max_hp * rate, maxf(0.0, cap_hp - float(ctx["healed"]))), false)
 		ctx["healed"] += restored
-		if restored > 0.0 and int(ctx.get("heal_motes", 0)) < 5:
-			ctx["heal_motes"] = int(ctx.get("heal_motes", 0)) + 1
+		if restored > 0.0 and int(ctx.get("heal_frame", -1)) != beat_frame:
+			ctx["heal_frame"] = beat_frame
 			var mote := VISUAL.play(combat._world(), enemy.global_position + Vector3.UP * 0.6, Vector3.ZERO,
-				VISUAL.Shape.MARK, Vector2.ONE * 0.29, Color("#ff537e"), 0.27, 1.04, 1.35)
+				VISUAL.Shape.MARK, Vector2.ONE * (0.18 + rate * 25.0), Color("#ff537e"), 0.27, 1.04, 1.35)
 			mote.create_tween().tween_property(mote, "global_position", player.global_position + Vector3.UP * 0.9, 0.22)
-			if int(ctx.get("heal_frame", -1)) != Engine.get_physics_frames():
-				ctx["heal_frame"] = Engine.get_physics_frames()
-				VISUAL.healing(player)
+			VISUAL.healing(player, 0.72 + 38.0 * rate + 3.0 * float(ctx["healed"]) / player.max_hp)
 	return true
 
 
@@ -265,8 +293,18 @@ func apply_weakness(enemy: BaseMonster, ctx: Dictionary) -> void:
 		enemy.grant_augment_debuff("slow", source, float(fx["slow"]) * (0.35 if combat._large(enemy) else 1.0), float(fx["slow_time"]))
 	if not combat._large(enemy):
 		enemy.grant_augment_debuff("stun", source, 1.0, float(fx.get("stun", 0.0)))
-	VISUAL.tracked(enemy, "ReinaWeakPoint", Vector3.UP * 0.40, VISUAL.Shape.MARK, Vector2.ONE * 0.75,
-		VIOLET, 1.4, func() -> bool: return not enemy.is_dead and enemy.get_augment_debuff("reina_mark") > 0.0)
+	var tint := Color("#ffda68") if fx.has("mark_qw") else (Color("#ff789b") if fx.has("mark_combo") else VIOLET)
+	VISUAL.tracked(enemy, "ReinaWeakPoint", Vector3.UP * 0.40, VISUAL.Shape.MARK, Vector2.ONE * 0.88,
+		tint, 1.4, func() -> bool: return not enemy.is_dead and enemy.get_augment_debuff("reina_mark") > 0.0)
+	var slow := enemy.get_augment_debuff("slow")
+	if slow > 0.0:
+		VISUAL.tracked(enemy, "ReinaSlow", Vector3.UP * 0.11, VISUAL.Shape.BIND,
+			Vector2.ONE * (0.75 + slow), ICE, 1.4,
+			func() -> bool: return not enemy.is_dead and enemy.get_augment_debuff("slow") > 0.0)
+	if enemy.get_augment_debuff("stun") > 0.0:
+		VISUAL.tracked(enemy, "ReinaStun", Vector3.UP * 1.92, VISUAL.Shape.STUN,
+			Vector2.ONE * 0.61, Color("#ffd257"), 1.5,
+			func() -> bool: return not enemy.is_dead and enemy.get_augment_debuff("stun") > 0.0)
 
 
 func queue_kick(action: Callable) -> void:
@@ -330,10 +368,8 @@ func chain_contact(_beat: int, enemy: BaseMonster, remaining: int, ctx: Dictiona
 	var extra: bool = applied and enemy.is_dead and ctx["fx"].has("hunt_extend") and not extended
 	ctx["chain_extra"] = extra
 	var heading := (point - player.global_position).slide(Vector3.UP).normalized()
-	VISUAL.focus_contact(combat._world(), point, heading, "q", remaining, remaining == 1 and not extra, 0, true)
-	if remaining == 1 and not extra:
-		kick_ring(point)
 	if applied:
+		_kick_jet(ctx, point, heading, remaining == 1 and not extra)
 		combat.manager.play_reina_followup_sound("q", int(ctx.get("followup_hits", 0)))
 		ctx["followup_hits"] = int(ctx.get("followup_hits", 0)) + 1
 
@@ -360,11 +396,10 @@ func play_followup_kick(direction: Vector3, distance: float, duration: float, ct
 			on_impact, rate, direction, setup, true, on_finished):
 		return
 	q_followup_pending = true
+	ctx["kick_start"] = player.global_position
 	var travel_time := KICK_CUE / rate
 	if distance > 0.0 and player.start_skill_dash(direction, distance, travel_time, true, 0.18, false, ctx["fx"].has("leaps")):
 		wake(player, direction, duration, false)
-	MARTIAL.start(player, player.character_model, player.model_animation_player, "flying_kick",
-		PackedFloat32Array([KICK_CUE]), ICE, int(ctx["visual_tier"]), direction)
 
 
 func repeat_contact(_beat: int, enemy: BaseMonster, remaining: int, ctx: Dictionary) -> void:
@@ -379,11 +414,10 @@ func repeat_contact(_beat: int, enemy: BaseMonster, remaining: int, ctx: Diction
 	var bonus := float(fx.get("finisher", 0.0)) if final else 0.0
 	if final and combat._large(enemy):
 		bonus += float(fx.get("last_boss", 0.0))
-	VISUAL.focus_contact(combat._world(), enemy.global_position, offset.normalized(), "q", remaining, final, 0, true)
-	if final:
-		kick_ring(enemy.global_position)
-	var applied := strike(enemy, float(ctx["full_damage"]) * float(fx["repeat_ratio"]) * (1.0 + bonus), ctx, final)
+	var point := enemy.global_position
+	var applied := strike(enemy, float(ctx["full_damage"]) * float(fx["repeat_ratio"]) * (1.0 + bonus), ctx, final, bonus + float(fx["repeat_ratio"]) * 0.5)
 	if applied:
+		_kick_jet(ctx, point, offset.normalized(), final)
 		combat.manager.play_reina_followup_sound("q", int(fx["repeat"]) - remaining - 1)
 	if applied and final and not combat._large(enemy) and combat._live(enemy) and fx.has("last_lift"):
 		enemy.augment_launch_speed = sqrt(2.0 * 19.6 * float(fx["last_lift"]))
@@ -401,6 +435,8 @@ func rebound(player: PlayerCharacter, direction: Vector3, ctx: Dictionary) -> vo
 	if player.start_skill_dash(-direction, length, 0.19, true, 0.16, true):
 		if ctx["fx"].has("rebound_immune"):
 			player.grant_augment_buff("immune", 1.0, 0.19)
+			VISUAL.tracked(player, "ReinaReboundGuard", Vector3.UP * 0.22, VISUAL.Shape.SHIELD,
+				Vector2.ONE * 1.23, ICE, 1.35, func() -> bool: return player.get_augment_buff("immune") > 0.0)
 		wake(player, -direction, 0.24, true)
 		q_followup_pending = combat._later(0.20, func() -> void: q_followup_pending = false)
 
@@ -410,17 +446,31 @@ func current(ctx: Dictionary) -> bool:
 
 
 func wake(player: PlayerCharacter, direction: Vector3, duration: float, reverse: bool) -> void:
-	var heading := direction.slide(Vector3.UP).normalized()
-	var local := player.global_basis.inverse() * heading
-	VISUAL.attached(player, Vector3.UP * 0.57 - local * 0.71, VISUAL.Shape.DASH,
-		Vector2(0.72, 1.65), VIOLET if reverse else ICE, duration, 1.38, local)
-	VISUAL.play(combat._world(), player.global_position + Vector3.UP * 0.36, heading, VISUAL.Shape.AIR_RING,
-		Vector2.ONE * 1.02, ICE, 0.24, 1.04, 1.05)
+	# Do not leave a directional footprint behind the kick. Keep the feedback
+	# attached under Reina's feet as a short, sky-blue circular contact ring.
+	var ring_color := Color("#8deaff") if not reverse else Color("#a8eaff")
+	VISUAL.attached(player, Vector3.UP * 0.07, VISUAL.Shape.CONTACT,
+		Vector2.ONE * 0.82, ring_color, duration, 1.45)
 
 
-func kick_ring(point: Vector3) -> void:
-	VISUAL.play(combat._world(), point + Vector3.UP * 0.68, Vector3.ZERO, VISUAL.Shape.AIR_RING,
-		Vector2.ONE * 0.96, VIOLET, 0.22, 1.04, 1.46)
+func _kick_jet(ctx: Dictionary, point: Vector3, heading: Vector3, final: bool) -> void:
+	if final:
+		var camera: Camera3D = combat._world().get_viewport().get_camera_3d()
+		if camera != null and camera.has_method("shake"):
+			camera.call("shake", 0.07, 0.11)
+	var start: Vector3 = ctx["kick_start"]
+	var path := (point - start).slide(Vector3.UP)
+	if path.length() < 0.65:
+		path = heading * 0.65
+	var fx: Dictionary = ctx["fx"]
+	var tint := VIOLET if final else ICE
+	if fx.has("hunt_range"):
+		tint = Color("#ffca69") if ctx.get("chain_extra", false) else MINT
+	if final and fx.has("last_lift"):
+		tint = Color("#ff86af")
+	var duration := float(fx.get("leap_time", 0.19)) + 0.035
+	STROKE.play(combat._world(), point - path + Vector3.UP * 0.81, path, STROKE.Form.JET,
+		path.length(), 0.76, 0.0, tint, duration, 0, final, ctx["visual_tier"], 0.0, float(fx.get("repeat_ratio", 0.0)))
 
 
 func charge_finisher(ctx: Dictionary, duration: float) -> void:
@@ -431,7 +481,7 @@ func charge_finisher(ctx: Dictionary, duration: float) -> void:
 	# The impact callback retires the effect. Extra lifetime covers a frame
 	# boundary between the combat scheduler and the animation player.
 	_finisher_charge = VISUAL.on_limb(combat._world(), anchor, ctx["direction"], VISUAL.Shape.CHARGE,
-		Vector2.ONE * 0.95, ICE, duration + 0.08, 1.8)
+		Vector2.ONE * (0.55 + float(ctx["fx"]["blast_power"])), ICE, duration + 0.08, 1.8)
 	_finisher_charge.name = "ReinaFinisherCharge"
 	_finisher_charge.create_tween().tween_property(_finisher_charge, "scale", Vector3.ONE * 0.4, duration)
 
@@ -470,57 +520,52 @@ static func limb_anchor(player: PlayerCharacter, slot: String, beat: int, final:
 		return rig.to_global(point)
 
 
-func draw_impact(slot: String, origin: Vector3, contact: Vector3, anchor: Callable, facing: Vector3, reach: float, width: float,
-		angle: float, ctx: Dictionary, beat: int, final: bool, shape: String) -> void:
-	var world: Node3D = combat._world()
+static func draw_impact(world: Node3D, slot: String, origin: Vector3, contact: Vector3, anchor: Callable,
+		facing: Vector3, reach: float, width: float, angle: float, ctx: Dictionary,
+		beat: int, final: bool, shape: String) -> void:
 	var tier := int(ctx["visual_tier"])
 	var fx: Dictionary = ctx["fx"]
-	var strength := 1.22 + tier * 0.12
-	var tint := VIOLET if tier > 0 and final and slot in ["q", "r"] else ICE
+	var center := Vector3(origin.x, maxf(origin.y + 0.68, contact.y), origin.z)
 	match slot:
 		"q":
-			var center := Vector3(origin.x, contact.y, origin.z) + facing * reach * 0.48
-			var visual_width := width * (0.72 if fx.has("repeat") or fx.has("leaps") else 1.0)
-			VISUAL.play(world, center, facing, VISUAL.Shape.DASH,
-				Vector2(visual_width, reach * 0.52), tint, 0.27, 1.04, strength)
+			var speed := float(fx.get("dash_time_scale", 1.0))
+			STROKE.play(world, center, facing, STROKE.Form.JET, reach, width, angle,
+				MINT if fx.has("dash_scale") else ICE, 0.24 * speed, beat, final, tier, 0.0,
+				float(fx.get("dash_scale", 1.0)) - 1.0)
 		"w":
-			var color := Color("#fa779d") if fx.has("heal") else (VIOLET if final and fx.has("spin_hits") else ICE)
-			var center := Vector3(origin.x, maxf(origin.y + 0.43, contact.y - 0.15), origin.z)
-			VISUAL.play(world, center, facing, VISUAL.Shape.SPIN, Vector2.ONE * reach, color,
-				0.33 if fx.has("spin_hits") else 0.48, 1.04, strength)
-			if final and fx.has("last_size"):
-				VISUAL.play(world, center, facing, VISUAL.Shape.AIR_RING, Vector2.ONE * reach, ICE, 0.38, 1.04, strength)
-		"e":
-			var color := VIOLET if fx.has("armor") else MINT
-			var center := Vector3(origin.x, lerpf(origin.y + 0.9, contact.y, 0.45), origin.z)
-			var trace := VISUAL.limb_streak(world, anchor, center + facing * reach * 0.76, 0.42, color, 0.18, strength)
-			trace.name = "ReinaCrescentLink"
-			VISUAL.play(world, center, facing, VISUAL.Shape.CRESCENT,
-				Vector2.ONE * reach, color, 0.28, angle, strength)
-			limb_flash(world, anchor, facing, color, 0.57, 0.15, "ReinaFootFlash")
-		"r":
-			limb_flash(world, anchor, facing, tint, 0.76 if final else 0.46, 0.14, "ReinaPunchFlash")
+			var tint := VIOLET if final and tier > 0 else ICE
+			if fx.has("heal"):
+				tint = Color("#ff9ecb").lerp(Color("#e6194d"), float(fx["heal"]) * 85.0)
+			elif fx.has("rooted"):
+				tint = Color("#36ffda") if not final else Color("#91fafa")
+			var force := float(fx.get("spin_speed", 1.0)) - 1.0
 			if final:
-				var center := Vector3(origin.x, contact.y, origin.z)
-				if shape == "circle":
-					VISUAL.play(world, center, facing, VISUAL.Shape.AIR_RING, Vector2.ONE * reach, VIOLET, 0.56, 1.04, strength + 0.55)
-				else:
-					var release := center + facing * reach * 0.82
-					VISUAL.limb_streak(world, anchor, release, 0.88 if fx.has("rapid") else 1.16,
-						VIOLET, 0.25, strength + 0.45)
-					if not fx.has("rapid"):
-						VISUAL.play(world, center, facing, VISUAL.Shape.CRESCENT, Vector2.ONE * reach, VIOLET, 0.31, angle, strength + 0.20)
-				var camera := world.get_viewport().get_camera_3d()
-				if camera != null and camera.has_method("shake"):
-					camera.call("shake", 0.17 if fx.has("rapid") else 0.13, 0.16)
-			else:
-				var aim := facing.rotated(Vector3.UP, 0.16 if beat % 2 == 0 else -0.16)
-				VISUAL.limb_streak(world, anchor, contact + aim * 1.22, 0.38, ICE, 0.11, strength)
-	if slot != "w":
-		SPARK.colored_spark(world, contact, ICE, strength, 5 if final else 3)
+				force += float(fx.get("last_all", 0.0))
+			var flow := 1.0 if final and fx.has("radial_push") else -float(fx.get("heal", 0.0)) * 90.0
+			var duration := 0.32 / maxf(1.0, float(ctx["playback_rate"]))
+			STROKE.play(world, center, facing, STROKE.Form.CYCLONE, reach, width, angle,
+				tint, duration, beat, final, tier, 0.0, force, flow)
+		"e":
+			var tint := VIOLET if fx.has("armor") else MINT
+			center.y = lerpf(origin.y + 0.91, center.y, 0.34)
+			STROKE.play(world, center, facing, STROKE.Form.SICKLE, reach, width, angle, tint, 0.32, beat, final, tier)
+			limb_flash(world, anchor, facing, tint, 0.52, 0.14, "ReinaFootFlash")
+		"r":
+			limb_flash(world, anchor, facing, ICE, 0.54 if final else 0.34, 0.12, "ReinaPunchFlash")
+			var form := STROKE.Form.BLAST if shape == "circle" else STROKE.Form.BURST
+			var force := float(ctx.get("blocked", 0)) * float(fx.get("counter_power", 0.0)) if final else 0.0
+			if shape == "circle":
+				force += float(fx.get("blast_power", 0.0))
+			var tint := VIOLET if final else ICE
+			if fx.has("immune"):
+				tint = Color("#89edff").lerp(Color("#ff964a"), minf(1.0, force))
+			STROKE.play(world, center, facing, form, reach, width, angle,
+				tint, 0.41 if final else 0.15, beat, final, tier, 0.0, force,
+				1.0 if final and fx.has("radial_push") else 0.0,
+				INNER_RATIO if final and fx.has("inner_power") else 0.0)
 
 
-func limb_flash(host: Node3D, anchor: Callable, facing: Vector3, color: Color, size: float,
+static func limb_flash(host: Node3D, anchor: Callable, facing: Vector3, color: Color, size: float,
 		duration: float, node_name: String) -> void:
 	var flash := VISUAL.on_limb(host, anchor, facing, VISUAL.Shape.CONTACT, Vector2.ONE * size, color, duration, 1.85)
 	flash.name = node_name
@@ -554,9 +599,11 @@ func launch_blades(origin: Vector3, point: Vector3, direction: Vector3, anchor: 
 		material.shader = SPARK.RIBBON_SHADER
 		material.set_shader_parameter("flow_map", SPARK.FLOW_MAP)
 		material.set_shader_parameter("core_color", Color("#f2fcff"))
-		material.set_shader_parameter("edge_color", VIOLET if fx.has("converge") else MINT)
+		var central := ratio == 0.0 and fx.has("central_power")
+		var tint := Color("#ffce6a") if central else (VIOLET if fx.has("converge") else MINT)
+		material.set_shader_parameter("edge_color", tint)
 		material.set_shader_parameter("clear_edge", 1.0)
-		material.set_shader_parameter("intensity", 1.0)
+		material.set_shader_parameter("intensity", 1.0 if central else minf(1.0, 0.52 + float(fx["blade_power"]) * 0.39))
 		mesh.material_override = material
 		world.add_child(mesh, true)
 		mesh.global_position = point
@@ -633,7 +680,8 @@ func advance(delta: float) -> void:
 					damage *= float(fx["return_power"])
 				elif not piercing and previous > 0:
 					damage *= 0.35
-				strike(enemy, damage, ctx, false)
+				var weight := damage / maxf(0.01, float(ctx["full_damage"]))
+				strike(enemy, damage, ctx, false, weight * 0.53)
 		if nearest != null:
 			remove_blade(index)
 			continue
@@ -651,6 +699,7 @@ func advance(delta: float) -> void:
 			blade["width"] = width * float(fx.get("return_width", 1.0))
 			mesh.scale.x = blade["width"]
 			mesh.material_override.set_shader_parameter("edge_color", VIOLET)
+			mesh.material_override.set_shader_parameter("intensity", minf(1.0, 0.4 + float(fx["return_power"]) * 0.7))
 		else:
 			remove_blade(index)
 

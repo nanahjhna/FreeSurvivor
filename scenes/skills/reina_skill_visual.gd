@@ -37,11 +37,17 @@ static func focus_contact(host: Node3D, target: Vector3, direction: Vector3, slo
 		sweep.rotate_object_local(Vector3.FORWARD, side * 0.60)
 
 
-static func haste(player: Node3D) -> void:
-	var effect := tracked(player, "ReinaHaste", Vector3.ZERO, Shape.HASTE, Vector2(1.45, 1.85),
-		Color("#68ffe0"), 1.75, func() -> bool: return player.call("get_augment_buff", "move") > 0.0)
+static func haste(player: Node3D, stacks := 1, extended := false) -> void:
+	var effect := tracked(player, "ReinaHaste", Vector3.ZERO, Shape.HASTE, Vector2.ONE * 1.25,
+		Color("#8deaff"), 1.35, func() -> bool: return player.call("get_augment_buff", "move") > 0.0)
+	if effect == null:
+		effect = player.get_node_or_null("ReinaHaste")
 	if effect != null:
 		effect.set_meta("follow_feet", true)
+		var mat := (effect.get_child(0) as MeshInstance3D).material_override as ShaderMaterial
+		mat.set_shader_parameter("stacks", float(stacks))
+		mat.set_shader_parameter("strength", 1.0 + float(player.call("get_augment_buff", "move")) * 1.6)
+		mat.set_shader_parameter("extended", extended)
 
 
 static func charge(player: Node3D) -> void:
@@ -50,9 +56,9 @@ static func charge(player: Node3D) -> void:
 	pulse.create_tween().tween_property(pulse, "position:y", 1.55, 0.42)
 
 
-static func healing(player: Node3D) -> void:
+static func healing(player: Node3D, strength := 1.0) -> void:
 	# Keep the recovery cue above the spinning foot and outside the vortex core.
-	var pulse := attached(player, Vector3.UP * 2.05, Shape.HEAL, Vector2.ONE * 0.90,
+	var pulse := attached(player, Vector3.UP * 2.05, Shape.HEAL, Vector2.ONE * 0.90 * strength,
 		Color("#75ff83"), 0.48, 1.95)
 	var camera := player.get_viewport().get_camera_3d()
 	if camera != null:
@@ -118,6 +124,9 @@ func bind_world_pose(update: Callable) -> void:
 
 static func tracked(host: Node3D, key: String, offset: Vector3, shape: Shape, extent: Vector2,
 		tint: Color, strength: float, active: Callable) -> Node3D:
+	var previous := host.get_node_or_null(key)
+	if is_instance_valid(previous) and previous.is_queued_for_deletion():
+		previous.name = "Expired" + key
 	if host.has_node(key) or not active.call():
 		return null
 	var effect := _spawn(host, shape, extent, tint, 1.0, 1.04, strength, false, active)

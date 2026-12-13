@@ -1,6 +1,8 @@
 extends RefCounted
 ## Presentation for Maria's four SkillData profiles. Shapes never apply damage.
 
+const STROKE := preload("res://scenes/skills/impact_stroke.gd")
+const DEBRIS := preload("res://scenes/skills/skill_impact_debris.gd")
 const SHAPES := preload("res://scenes/skills/reina_skill_visual.gd")
 const SWORD := preload("res://scenes/skills/sword_skill_visual.gd")
 const KICK := "maria_kick"
@@ -17,7 +19,7 @@ const FOCUS_COLOR := Color("#66c9ff")
 const GUARD_COLOR := Color("#68f0a8")
 const IMMUNE_COLOR := Color("#d0faff")
 const FOOTPRINT_SHADER := preload("res://scenes/skills/maria_footprint.gdshader")
-enum Footprint { LINE, ARC, CIRCLE, CAPSULE }
+enum Footprint { LINE, ARC, CIRCLE }
 static var _footprint_quad: QuadMesh
 
 
@@ -32,41 +34,29 @@ static func projectile(host: Node3D, profile: String, beat: int, width: float, d
 			SWORD.wave(host, "sword_cut", beat, Vector3(maxf(width * 0.72, 0.72), 0.78, 1.0), duration, true)
 
 
+static func impact(host: Node3D, caster: Node3D, origin: Vector3, direction: Vector3,
+		style: String, reach: float, width: float, angle: float, tint: Color,
+		beat: int, final: bool, speed: float, tier: int, fx := {}) -> void:
+	contact(host, caster, origin, direction, style, tint, 1.0 + 0.12 * tier)
+	match style:
+		KICK, DASH:
+			var form := STROKE.Form.RAM if style == KICK else STROKE.Form.THRUST
+			var height := 0.68 if style == KICK else 0.48
+			var stroke_tint := COLORS[DASH] if style == DASH else tint
+			STROKE.play(host, origin + Vector3.UP * height, direction, form, reach, width,
+				angle, stroke_tint, 0.29, beat, true, tier, 0.0, float(fx.get("finisher", 0.0)))
+		COMBO:
+			sweep(host, origin, direction, reach, tint, angle, beat, final, speed, tier, fx)
+		SLAM:
+			ground_pulse(host, origin, reach, 0.0, tint, 1.8 + tier * 0.14, float(fx.get("quake_damage", 0.0)))
+
+
 static func sweep(host: Node3D, point: Vector3, direction: Vector3, reach: float,
-		tint: Color, angle: float, strength: float, beat := 0, final := false, speed := 1.0,
-		draw_footprint := true) -> void:
-	var duration := (0.38 if final else 0.31) / maxf(1.0, speed)
-	# Q's kick already has a readable airborne dash cue. Do not leave a
-	# ground-shaped footprint behind it; other Maria sword swings keep theirs.
-	if draw_footprint:
-		_footprint(host, point, direction, Vector2.ONE * reach, Footprint.ARC, tint, duration, angle, beat)
-	var cut := SHAPES.play(host, point + Vector3.UP * 0.34, direction, SHAPES.Shape.CRESCENT,
-		Vector2.ONE * reach * (0.94 if final else 0.85), tint, duration, angle, strength + (0.24 if final else 0.0))
-	var volume := cut.get_node("FlowVolume") as Node3D
-	volume.scale.y = minf(volume.scale.y, 1.28 if final else 0.95)
-
-
-static func strike_line(host: Node3D, point: Vector3, direction: Vector3, reach: float,
-		half_width: float, tint: Color, strength: float, draw_footprint := true) -> void:
-	# The rear allowance matches the close-contact tolerance on the hitbox.
-	var start := point - direction * 0.25
-	var finish := point + direction * reach
-	# The Maria Q impact is a kick wave, not a ground trail. E and the other
-	# sword skills still project their line footprint as before.
-	if draw_footprint:
-		_footprint(host, (start + finish) * 0.5, direction, Vector2(half_width, (reach + 0.25) * 0.5),
-			Footprint.LINE, tint, 0.34)
-	line(host, point, finish, half_width, tint, 0.34, strength)
-
-
-static func dash_route(host: Node3D, start: Vector3, finish: Vector3, half_width: float, tint: Color) -> void:
-	var path := (finish - start).slide(Vector3.UP)
-	if path.is_zero_approx():
-		return
-	var half_length := path.length() * 0.5
-	_footprint(host, (start + finish) * 0.5, path, Vector2(half_width, half_length + half_width),
-		Footprint.CAPSULE, tint, 0.42, half_length / half_width)
-	line(host, start, finish, half_width * 0.75, tint, 0.40, 1.54)
+		tint: Color, angle: float, beat := 0, final := false, speed := 1.0, tier := 0, fx := {}) -> void:
+	var duration := (0.38 if final else 0.26) / maxf(1.0, speed)
+	STROKE.play(host, point + Vector3.UP * 0.73, direction, STROKE.Form.CUT,
+		reach, 0.0, angle, tint, duration, beat, final, tier, 0.0,
+		float(fx.get("finisher", 0.0)) if final else 0.0, -float(fx.get("lifesteal", 0.0)) * 8.0)
 
 
 static func _footprint(host: Node3D, point: Vector3, direction: Vector3, extent: Vector2,
@@ -119,6 +109,9 @@ static func contact(host: Node3D, caster: Node3D, origin: Vector3, direction: Ve
 			if not anchor.is_empty():
 				var sword_point: Vector3 = anchor["position"]
 				point = sword_point if style != SLAM else Vector3(sword_point.x, origin.y + 0.16, sword_point.z)
+	if style == DASH:
+		# A windup pose can briefly carry the blade behind Maria.
+		point += direction * maxf(0.0, 0.32 - (point - origin).dot(direction))
 	SWORD.colored_spark(host, point, tint.lightened(0.2), strength * 0.70, 4)
 
 
@@ -133,18 +126,23 @@ static func line(host: Node3D, start: Vector3, end: Vector3, width: float, tint:
 		Vector2(width, travel.length() * 0.55), tint, duration, 1.04, strength)
 
 
+static func dash_front(player: Node3D, direction: Vector3, duration: float, half_width := 1.05) -> void:
+	var heading := direction.slide(Vector3.UP).normalized()
+	var half_length := 1.45
+	# DASH is centered on its origin. Place its near edge ahead of the body.
+	var offset := heading * (half_length + 0.32) + Vector3.UP * 0.44
+	var anchor := func() -> Vector3: return player.global_position + offset
+	SHAPES.on_limb(player, anchor, heading, SHAPES.Shape.DASH,
+		Vector2(half_width, half_length), COLORS[DASH], duration, 1.50)
+
+
 static func dash_wake(player: Node3D, direction: Vector3, duration: float) -> void:
 	var heading := direction.slide(Vector3.UP).normalized()
-	if heading.is_zero_approx():
-		heading = -player.global_basis.z.slide(Vector3.UP).normalized()
 	var anchor := _weapon_front_anchor(player, player.global_position, heading)
 	if not anchor.is_empty():
 		var sword := anchor["host"] as Node3D
-		var local_direction: Vector3 = anchor["direction"]
-		var effect := SHAPES.attached(sword, anchor["local_position"], SHAPES.Shape.DASH,
-			Vector2(1.05, 2.7), COLORS[DASH], duration, 1.50, local_direction)
-		# The sword inherits the hand/rig rotation. Force the ribbon to face the
-		# actual dash direction in world space while remaining attached to it.
+		var effect := SHAPES.attached(sword, sword.to_local(anchor["position"]), SHAPES.Shape.DASH,
+			Vector2(1.05, 2.7), COLORS[DASH], duration, 1.50)
 		effect.global_rotation = Vector3(0.0, atan2(-heading.x, -heading.z), 0.0)
 		return
 	var local_heading := (player.global_basis.inverse() * heading).slide(Vector3.UP).normalized()
@@ -186,13 +184,7 @@ static func _weapon_front_anchor(caster: Node3D, origin: Vector3, direction: Vec
 					found = true
 	if not found:
 		best_point = sword.global_position + heading * 1.20 + Vector3.UP * 0.62
-	var local_direction := sword.global_basis.orthonormalized().inverse() * heading
-	return {
-		"host": sword,
-		"position": best_point,
-		"local_position": sword.to_local(best_point),
-		"direction": local_direction.normalized(),
-	}
+	return {"host": sword, "position": best_point}
 
 
 static func protection(player: Node3D, prefix := "Maria") -> void:
@@ -212,21 +204,21 @@ static func protection(player: Node3D, prefix := "Maria") -> void:
 			var dash_immune: bool = cast.has("dash_immune") and player.call("is_skill_dashing")
 			return cast.has("immune") or dash_immune or float(player.call("get_augment_buff", "immune")) > 0.0)
 	SHAPES.tracked(player, prefix + "Shield", Vector3.UP * 0.19, SHAPES.Shape.SHIELD,
-		Vector2.ONE * 2.60, Color("#7bcfff") if prefix == "Maria" else Color("#ffd078"), 1.56, func() -> bool:
+		Vector2.ONE * (1.9 + minf(0.95, 4.0 * float(player.get("skill_shield")) / maxf(1.0, float(player.get("max_hp"))))), Color("#7bcfff") if prefix == "Maria" else Color("#ffd078"), 1.56, func() -> bool:
 			return float(player.get("skill_shield")) > 0.0)
 
 
-static func healing(player: Node3D) -> void:
-	SHAPES.attached(player, Vector3.UP * 1.22, SHAPES.Shape.HEAL, Vector2.ONE * 1.13,
+static func healing(player: Node3D, size := 1.0) -> void:
+	SHAPES.attached(player, Vector3.UP * 1.22, SHAPES.Shape.HEAL, Vector2.ONE * 1.13 * size,
 		Color("#8cff86"), 0.42, 1.83)
 
 
-static func life_return(world: Node3D, point: Vector3, player: Node3D) -> void:
+static func life_return(world: Node3D, point: Vector3, player: Node3D, rate: float, recovered: float) -> void:
 	var offset := Vector3.UP * 0.70
 	var mote := SHAPES.play(world, point + offset, Vector3.ZERO, SHAPES.Shape.MARK,
-		Vector2.ONE * 0.25, Color("#ff566b"), 0.25, 1.04, 1.35)
+		Vector2.ONE * (0.19 + 2.0 * rate), Color("#ff566b"), 0.25, 1.04, 1.35)
 	mote.create_tween().tween_property(mote, "global_position", player.global_position + offset, 0.20)
-	healing(player)
+	healing(player, 0.78 + minf(recovered * 7.0, 0.64))
 
 
 static func awakening(player: Node3D) -> void:
@@ -234,15 +226,24 @@ static func awakening(player: Node3D) -> void:
 		Vector2.ONE * 2.35, Color("#ffd378"), 0.65, 1.04)
 
 
-static func cooldown_refund(player: Node3D) -> void:
-	SHAPES.attached(player, Vector3.UP * 0.18, SHAPES.Shape.SPIN, Vector2.ONE * 1.44,
-		FOCUS_COLOR, 0.33, 1.67)
+static func ready_glint(player: Node3D, style: String) -> void:
+	var direction: Vector3 = player.call("get_facing_direction")
+	var tip := _weapon_front_anchor(player, player.global_position, direction)
+	var point: Vector3 = tip.get("position", player.global_position + Vector3.UP)
+	var flash := SHAPES.play(player, point, direction, SHAPES.Shape.CONTACT, Vector2.ONE * 0.65,
+		Color("#e8faff") if style == COMBO else FOCUS_COLOR, 0.24, 1.0, 1.5)
+	flash.name = "SwordReady"
+
+
+static func cooldown_refund(player: Node3D, fraction := 0.25) -> void:
+	SHAPES.attached(player, Vector3.UP * 0.56, SHAPES.Shape.CHARGE, Vector2.ONE * (0.82 + fraction * 2.4),
+		FOCUS_COLOR, 0.29, 1.67)
 
 
 static func push_streak(enemy: Node3D, direction: Vector3, duration: float) -> void:
 	var facing := (enemy.global_basis.inverse() * direction).slide(Vector3.UP).normalized()
 	SHAPES.attached(enemy, Vector3.UP * 0.22 - facing * 0.67, SHAPES.Shape.DASH,
-		Vector2(1.02, 1.62), GUARD_COLOR, duration + 0.13, 1.74, facing)
+		Vector2(0.81, 1.62), COLORS[KICK], duration + 0.13, 1.74, facing)
 
 
 static func target_status(enemy: Node3D, kind: String, prefix := "Maria") -> void:
@@ -292,14 +293,19 @@ static func shake(caster: Node3D, amount: float) -> void:
 
 
 static func ground_pulse(host: Node3D, point: Vector3, outer: float, inner: float,
-		tint: Color, strength: float) -> void:
-	_footprint(host, point, Vector3.ZERO, Vector2.ONE * outer, Footprint.CIRCLE, tint, 0.49)
-	var shape := SHAPES.Shape.AFTERSHOCK if inner > 0.0 else SHAPES.Shape.SHOCK
-	var effect := SHAPES.play(host, point + Vector3.UP * 0.10, Vector3.ZERO, shape,
-		Vector2.ONE * outer, tint, 0.59, 1.04, strength)
-	if inner > 0.0:
-		var quad := effect.get_child(0) as MeshInstance3D
-		quad.material_override.set_shader_parameter("inner_radius", clampf(inner / outer, 0.0, 0.96))
+		tint: Color, strength: float, force := 0.0, echo := false) -> void:
+	STROKE.play(host, point + Vector3.UP * 0.10, Vector3.FORWARD, STROKE.Form.FAULT,
+		outer, 0.0, PI, tint, 0.36 if echo else 0.54, 0, strength >= 1.8, 0, inner, force, 1.0 if echo else 0.0)
+	if echo or inner > 0.0 or outer < 1.2:
+		return
+	# Keep chips close to the source so nearby enemies and cracks stay visible.
+	var debris := DEBRIS.add_to(host, Vector2.ONE * minf(outer * 0.46, 2.3), minf(strength * 0.56, 1.4), tint)
+	debris.top_level = true
+	debris.global_position = point
+	var material := debris.material_override as ShaderMaterial
+	var tween := debris.create_tween()
+	tween.tween_method(func(t: float): material.set_shader_parameter("phase", t), 0.0, 1.0, 0.45)
+	tween.tween_callback(debris.queue_free)
 
 
 static func ground_zone(host: Node3D, point: Vector3, radius: float, duration: float) -> void:
