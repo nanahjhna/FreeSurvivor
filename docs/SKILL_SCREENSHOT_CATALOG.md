@@ -22,16 +22,16 @@
 | 마리아 | [W 양손 검 콤보](skill_screenshots/battle/char01_w_base.png) | [회전 베기](skill_screenshots/battle/char01_w_area.png) | 마지막 횡베기의 각도 |
 | 마리아 | [E 검 대시](skill_screenshots/battle/char01_e_base.png) | [확장 관통](skill_screenshots/battle/char01_e_area.png) | 도착 전 이동 경로 적중 |
 | 마리아 | [R 대검 도약 참격](skill_screenshots/battle/char01_r_base.png) | [천지 분쇄](skill_screenshots/battle/char01_r_focus.png) | 착지 균열에서 전방 3회 지진으로 변경 |
-| 레이나 | [Q 날아차기](skill_screenshots/battle/char02_q_base.png) | [질풍 연쇄](skill_screenshots/battle/char02_q_area.png) | 서로 다른 적에게 이어지는 도약 |
+| 레이나 | [Q 인사이드 크레센트](skill_screenshots/battle/char02_q_base.png) | [진공 대폭발](skill_screenshots/battle/char02_q_area.png) | (스크린샷은 교환 전 기록) 현재 Q는 폭렬권 계열과 안쪽 연속 발차기 모션 |
 | 레이나 | [W 허리케인 발차기](skill_screenshots/battle/char02_w_base.png) | [생명 폭풍](skill_screenshots/battle/char02_w_utility.png) | 붉은 회전과 회복 반응 |
 | 레이나 | [E 뒤돌려차기](skill_screenshots/battle/char02_e_base.png) | [폭풍의 부채](skill_screenshots/battle/char02_e_focus.png) | 전방 쓸기에서 7발로 분산 |
-| 레이나 | [R 인사이드 크레센트](skill_screenshots/battle/char02_r_base.png) | [진공 대폭발](skill_screenshots/battle/char02_r_area.png) | 전방 타격에서 주먹 중심 원형 폭발로 변경 |
+| 레이나 | [R 날아차기](skill_screenshots/battle/char02_r_base.png) | [질풍 연쇄](skill_screenshots/battle/char02_r_area.png) | (스크린샷은 교환 전 기록) 현재 R은 연쇄 도약 계열과 전방 돌진 발차기 |
 
 재현은 프로젝트 루트에서 `godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 60 --scene res://tests/skill_impact_capture.tscn -- capture`로 합니다. 테스트용 적의 이동 속도는 0이며 마리아의 전방 지진은 적을 멀리까지 배치했습니다. HUD를 숨긴 타격 비교용 장면입니다.
 
 ## 변경 전 캐릭터 상세 미리보기와 기본 스킬 정보
 
-아래 8장은 연출 개편 전 캐릭터 상세 화면에서 촬영한 기록입니다. 증강 시트는 카드 설명을 담고 있습니다.
+아래 8장은 연출 개편 전 캐릭터 상세 화면에서 촬영한 기록입니다. 레이나 Q/R은 2026-12-14에 이름·모션·증강 효과를 교환했으므로 `char02_q.png`·`char02_r.png` 이미지와 증강 시트는 교환 전 기록입니다. 현재 카드는 [레이나 카드팩](../data/characters/char02_augments.tres)을 기준으로 합니다.
 
 ### 마리아 (`char01`)
 
@@ -46,10 +46,10 @@
 
 | 슬롯 | 스킬 | 설명 | 기준 쿨타임 | 효과 캡처 |
 |---|---|---|---:|---|
-| Q | 날아차기 | 앞으로 뛰어들며 강하게 차 전방의 적을 밀어냅니다. | 4.0초 | [PNG](skill_screenshots/char02_q.png) |
+| Q | 인사이드 크레센트 | 안쪽으로 크게 휘어지는 발차기로 적을 공격하고 마지막 타격으로 공기를 터뜨립니다. | 4.0초 | [PNG](skill_screenshots/char02_q.png) |
 | W | 허리케인 발차기 | 몸을 회전시켜 주변의 적을 연속으로 걷어찹니다. | 8.0초 | [PNG](skill_screenshots/char02_w.png) |
 | E | 뒤돌려차기 | 뒤로 몸을 돌려 강한 발차기로 전방의 적을 공격합니다. | 6.0초 | [PNG](skill_screenshots/char02_e.png) |
-| R | 인사이드 크레센트 | 안쪽으로 크게 휘어지는 발차기로 적을 공격하고 마지막 타격으로 공기를 터뜨립니다. | 6.0초 | [PNG](skill_screenshots/char02_r.png) |
+| R | 날아차기 | 앞으로 뛰어들며 강하게 차 전방의 적을 밀어냅니다. | 6.0초 | [PNG](skill_screenshots/char02_r.png) |
 
 ## 스킬 증강 전체
 
@@ -68,10 +68,10 @@
 
 | 스킬 | 증강 설명 시트 |
 |---|---|
-| Q 날아차기 | [전체 카드 PNG](skill_screenshots/char02_q_augments.png) |
+| Q 인사이드 크레센트 (시트는 교환 전 기록) | [전체 카드 PNG](skill_screenshots/char02_q_augments.png) |
 | W 허리케인 발차기 | [전체 카드 PNG](skill_screenshots/char02_w_augments.png) |
 | E 뒤돌려차기 | [전체 카드 PNG](skill_screenshots/char02_e_augments.png) |
-| R 인사이드 크레센트 | [전체 카드 PNG](skill_screenshots/char02_r_augments.png) |
+| R 날아차기 (시트는 교환 전 기록) | [전체 카드 PNG](skill_screenshots/char02_r_augments.png) |
 
 ## 검증 범위
 

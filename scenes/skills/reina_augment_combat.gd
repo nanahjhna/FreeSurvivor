@@ -15,7 +15,7 @@ const FINISHER_CHARGE_LEAD := 0.23
 var combat: Node
 var protected_cast: Dictionary = {}
 var blades: Array[Dictionary] = []
-var q_followup_pending := false
+var followup_pending := false
 var _finisher_charge: Node3D
 
 
@@ -103,9 +103,9 @@ func blocked() -> void:
 
 
 func finish(ctx: Dictionary) -> void:
-	if ctx.has("q_launch"):
-		var launch: Dictionary = ctx["q_launch"]
-		ctx.erase("q_launch")
+	if ctx.has("followup_launch"):
+		var launch: Dictionary = ctx["followup_launch"]
+		ctx.erase("followup_launch")
 		if launch.has("visited"):
 			queue_kick(chain.bind(launch["point"], launch["count"], launch["visited"], ctx, false))
 		else:
@@ -130,10 +130,10 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 	var slot := str(ctx["slot"])
 	var reach := float(definition["effect_range"]) * SCALE.slot_hitbox_scale(definition)
 	var width := float(definition.get("reina_half_width", 1.0)) * SCALE.HITBOX_WIDTH_SCALE * SCALE.slot_width_scale(definition)
-	var angle := 1.04 * SCALE.slot_width_scale(definition)
+	var angle := (0.625 if slot == "q" else 1.04) * SCALE.slot_width_scale(definition)
 	var amount := float(definition["resolved_damage"])
 	var anchor := limb_anchor(player, slot, beat, final, direction,
-		str(definition.get("motion_vfx", "")) == "crescent_finisher")
+		str(definition.get("motion_vfx", "")))
 	var contact: Vector3 = anchor.call()
 	if slot == "e" and fx.has("blades"):
 		launch_blades(origin, contact, direction, anchor, ctx)
@@ -142,7 +142,7 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 		reach *= float(fx.get("last_size", 1.0))
 		amount *= 1.0 + float(fx.get("last_all", 0.0))
 	var shape := str(definition["augment_shape"])
-	if slot == "r" and final and fx.has("combo_blast"):
+	if slot == "q" and final and fx.has("combo_blast"):
 		ctx["finisher_impact"] = true
 		_clear_finisher_charge()
 		origin = Vector3(contact.x, player.global_position.y, contact.z)
@@ -150,11 +150,11 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 		shape = "circle"
 		amount = float(ctx["full_damage"]) * float(fx["blast_power"])
 	var victims: Array[BaseMonster] = combat._targets(origin, direction, shape, reach, width, angle)
-	var focused := (slot == "q" and fx.has("repeat")) or (slot == "r" and fx.has("rapid"))
-	var single_q := slot == "q" and fx.has("leaps")
+	var focused := (slot == "r" and fx.has("repeat")) or (slot == "q" and fx.has("rapid"))
+	var single_leap := slot == "r" and fx.has("leaps")
 	var primary: BaseMonster = combat._primary(victims, intended, origin, focused or fx.has("armor"))
 	var primary_landed := false
-	if focused and slot == "r":
+	if focused and slot == "q":
 		var locked := ctx.get("locked") as BaseMonster
 		if combat._live(locked) and victims.has(locked):
 			primary = locked
@@ -162,7 +162,7 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 			primary = combat._primary(combat._near(origin, minf(reach, 3.1)), null, origin, true)
 		ctx["locked"] = primary
 	var preceding := amount
-	if slot == "r" and (beat == 0 or final):
+	if slot == "q" and (beat == 0 or final):
 		amount *= 1.0 + (float(fx.get("first_bonus", 0.0)) if beat == 0 else
 			float(fx.get("finisher", 0.0)) + float(ctx.get("blocked", 0)) * float(fx.get("counter_power", 0.0))
 			+ float(ctx.get("rapid_landed", 0)) * float(fx.get("rapid_finish", 0.0)))
@@ -171,7 +171,7 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 		force += float(fx.get("last_all", 0.0))
 		if fx.has("combo_blast"):
 			force += float(fx["blast_power"]) * 0.8
-	if focused or single_q:
+	if focused or single_leap:
 		victims.clear()
 		if combat._live(primary):
 			victims.append(primary)
@@ -185,25 +185,25 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 			break
 		var main := enemy == primary
 		var hit_amount := amount
-		if final and slot == "r" and fx.has("inner_power") and combat._flat(enemy.global_position - origin).length() <= reach * INNER_RATIO:
+		if final and slot == "q" and fx.has("inner_power") and combat._flat(enemy.global_position - origin).length() <= reach * INNER_RATIO:
 			hit_amount += float(ctx["full_damage"]) * float(fx["inner_power"])
-		if slot == "r" and final and main and combat._large(enemy):
+		if slot == "q" and final and main and combat._large(enemy):
 			hit_amount *= 1.0 + float(fx.get("last_boss", 0.0))
 		if main and fx.has("armor"):
 			apply_weakness(enemy, ctx)
 		var bonus := force + maxf(0.0, hit_amount / maxf(amount, 0.001) - 1.0)
 		if strike(enemy, hit_amount, ctx, final, bonus):
 			primary_landed = primary_landed or main
-			if slot == "r" and beat >= 2 and not final:
+			if slot == "q" and beat >= 2 and not final:
 				ctx["rapid_landed"] = int(ctx.get("rapid_landed", 0)) + 1
 			if not combat._large(enemy) and combat._live(enemy):
 				if final and fx.has("radial_push"):
 					enemy.apply_knockback(enemy.global_position - origin, float(fx["radial_push"]), 0.20)
-				elif slot == "q" and not fx.has("repeat"):
+				elif slot == "r" and not fx.has("repeat") and not fx.has("leaps"):
 					enemy.apply_knockback(direction, 0.85, 0.14)
-	if slot == "r" and final and primary_landed and fx.has("rapid"):
+	if slot == "q" and final and primary_landed and fx.has("rapid"):
 		player.hold_reina_finisher_pose()
-	if slot == "r" and beat == 1 and fx.has("combo_blast"):
+	if slot == "q" and beat == 1 and fx.has("combo_blast"):
 		var impact_times: PackedFloat32Array = definition.get("effect_sequence_delays", PackedFloat32Array())
 		if impact_times.size() > beat + 1:
 			var gap := impact_times[-1] - impact_times[beat]
@@ -211,14 +211,14 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 			var rate := float(ctx["playback_rate"])
 			if lead > 0.0:
 				combat._later((gap - lead) / rate, charge_finisher.bind(ctx, lead / rate))
-	if slot != "q" or not primary_landed or not is_instance_valid(primary):
+	if slot != "r" or not primary_landed or not is_instance_valid(primary):
 		return
 	if fx.has("leaps"):
-		ctx["q_launch"] = {"point": primary.global_position, "count": int(fx["leaps"]), "visited": {primary.get_instance_id(): true}}
-		q_followup_pending = true
+		ctx["followup_launch"] = {"point": primary.global_position, "count": int(fx["leaps"]), "visited": {primary.get_instance_id(): true}}
+		followup_pending = true
 	elif fx.has("repeat"):
-		ctx["q_launch"] = {"target": weakref(primary), "count": int(fx["repeat"]) - 1}
-		q_followup_pending = true
+		ctx["followup_launch"] = {"target": weakref(primary), "count": int(fx["repeat"]) - 1}
+		followup_pending = true
 	elif fx.has("rebound"):
 		rebound(player, direction, ctx)
 
@@ -249,11 +249,11 @@ func strike(enemy: BaseMonster, amount: float, ctx: Dictionary, final: bool, bon
 	if enemy.current_hp >= before:
 		return false
 	stacks[id] = mini(cap, count + 1)
-	if final and not (slot == "q" and (fx.has("repeat") or fx.has("leaps"))) and not ctx.get("impact_shake", false):
+	if final and not (slot == "r" and (fx.has("repeat") or fx.has("leaps"))) and not ctx.get("impact_shake", false):
 		ctx["impact_shake"] = true
 		var camera := player.get_viewport().get_camera_3d()
 		if camera != null and camera.has_method("shake"):
-			camera.call("shake", 0.14 if slot == "r" else 0.045, 0.11)
+			camera.call("shake", 0.14 if slot == "q" else 0.045, 0.11)
 	var beat_frame := Engine.get_physics_frames()
 	var first_contact := int(ctx.get("spark_frame", -1)) != beat_frame
 	if int(ctx["sparks"]) < 16 or (first_contact and (final or chain_bonus > 0.0 or marked_bonus > 0.0)):
@@ -311,9 +311,17 @@ func apply_weakness(enemy: BaseMonster, ctx: Dictionary) -> void:
 
 func queue_kick(action: Callable) -> void:
 	# Advance after the old clip's finish handler has cleared its action state.
-	q_followup_pending = combat._later(0.0, func() -> void:
-		q_followup_pending = false
-		action.call())
+	var player := combat.manager.player as PlayerCharacter
+	player.set_skill_movement_locked(true)
+	if player.camera_node != null and player.camera_node.has_method("set_ultimate_zoom"):
+		player.camera_node.set_ultimate_zoom(true)
+	followup_pending = combat._later(0.0, func() -> void:
+		followup_pending = false
+		action.call()
+		if not player.is_skill_animation_busy():
+			player.set_skill_movement_locked(false)
+			if player.camera_node != null and player.camera_node.has_method("set_ultimate_zoom"):
+				player.camera_node.set_ultimate_zoom(false))
 
 
 func chain(point: Vector3, remaining: int, visited: Dictionary, ctx: Dictionary, extended: bool) -> void:
@@ -372,7 +380,7 @@ func chain_contact(_beat: int, enemy: BaseMonster, remaining: int, ctx: Dictiona
 	var heading := (point - player.global_position).slide(Vector3.UP).normalized()
 	if applied:
 		_kick_jet(ctx, point, heading, remaining == 1 and not extra)
-		combat.manager.play_reina_followup_sound("q", int(ctx.get("followup_hits", 0)))
+		combat.manager.play_reina_followup_sound("r", int(ctx.get("followup_hits", 0)))
 		ctx["followup_hits"] = int(ctx.get("followup_hits", 0)) + 1
 
 
@@ -394,10 +402,13 @@ func play_followup_kick(direction: Vector3, distance: float, duration: float, ct
 	var player := combat.manager.player as PlayerCharacter
 	var rate := KICK_SECTION / duration
 	var setup := {"animation_key": "FlyingKick", "animation_duration": KICK_SECTION}
-	if not player.play_skill_animation("q", ctx["skill_id"], PackedFloat32Array([KICK_CUE]),
+	if not player.play_skill_animation("r", ctx["skill_id"], PackedFloat32Array([KICK_CUE]),
 			on_impact, rate, direction, setup, true, on_finished):
 		return
-	q_followup_pending = true
+	# The preceding R clip clears zoom when its movement lock ends.
+	if player.camera_node != null and player.camera_node.has_method("set_ultimate_zoom"):
+		player.camera_node.set_ultimate_zoom(true)
+	followup_pending = true
 	ctx["kick_start"] = player.global_position
 	var travel_time := KICK_CUE / rate
 	if distance > 0.0 and player.start_skill_dash(direction, distance, travel_time, true, 0.18, false, ctx["fx"].has("leaps")):
@@ -420,7 +431,7 @@ func repeat_contact(_beat: int, enemy: BaseMonster, remaining: int, ctx: Diction
 	var applied := strike(enemy, float(ctx["full_damage"]) * float(fx["repeat_ratio"]) * (1.0 + bonus), ctx, final, bonus + float(fx["repeat_ratio"]) * 0.5)
 	if applied:
 		_kick_jet(ctx, point, offset.normalized(), final)
-		combat.manager.play_reina_followup_sound("q", int(fx["repeat"]) - remaining - 1)
+		combat.manager.play_reina_followup_sound("r", int(fx["repeat"]) - remaining - 1)
 	if applied and final and not combat._large(enemy) and combat._live(enemy) and fx.has("last_lift"):
 		enemy.augment_launch_speed = sqrt(2.0 * 19.6 * float(fx["last_lift"]))
 
@@ -440,7 +451,7 @@ func rebound(player: PlayerCharacter, direction: Vector3, ctx: Dictionary) -> vo
 			VISUAL.tracked(player, "ReinaReboundGuard", Vector3.UP * 0.22, VISUAL.Shape.SHIELD,
 				Vector2.ONE * 1.23, ICE, 1.35, func() -> bool: return player.get_augment_buff("immune") > 0.0)
 		wake(player, -direction, 0.24, true)
-		q_followup_pending = combat._later(0.20, func() -> void: q_followup_pending = false)
+		followup_pending = combat._later(0.20, func() -> void: followup_pending = false)
 
 
 func current(ctx: Dictionary) -> bool:
@@ -479,7 +490,7 @@ func charge_finisher(ctx: Dictionary, duration: float) -> void:
 	if not current(ctx) or ctx.get("finisher_impact", false):
 		return
 	var player := combat.manager.player as PlayerCharacter
-	var anchor := limb_anchor(player, "r", 2, true, ctx["direction"], ctx["visual_style"] == "crescent_finisher")
+	var anchor := limb_anchor(player, "q", 2, true, ctx["direction"], str(ctx["visual_style"]))
 	# The impact callback retires the effect. Extra lifetime covers a frame
 	# boundary between the combat scheduler and the animation player.
 	_finisher_charge = VISUAL.on_limb(combat._world(), anchor, ctx["direction"], VISUAL.Shape.CHARGE,
@@ -496,7 +507,7 @@ func _clear_finisher_charge() -> void:
 
 
 static func limb_anchor(player: PlayerCharacter, slot: String, beat: int, final: bool, direction: Vector3,
-		crescent_finisher := false) -> Callable:
+		motion_style := "") -> Callable:
 	var model := player.character_model
 	var rigs := model.find_children("*", "Skeleton3D", true, false) if is_instance_valid(model) else []
 	var rig := rigs[0] as Skeleton3D if not rigs.is_empty() else null
@@ -505,15 +516,19 @@ static func limb_anchor(player: PlayerCharacter, slot: String, beat: int, final:
 		return func() -> Vector3: return fallback
 	var bone_name := "ball_r"
 	var tip := -1
+	# The inside crescent finisher mixes calf and fists; the flying kick always
+	# reads from the kicking foot so its card VFX and charge orb follow the limb.
+	var hand_mix := motion_style == "knee_punch" \
+		or (motion_style == "crescent_finisher" and beat >= 2 and not final)
 	if slot == "w":
 		bone_name = "ball_l"
-	elif slot == "r" and (not crescent_finisher or (beat >= 2 and not final)):
+	elif hand_mix:
 		bone_name = "calf_r" if beat == 0 else ("hand_l" if final or beat % 2 == 0 else "hand_r")
 		if beat != 0:
 			tip = rig.find_bone("middle_01_l" if bone_name == "hand_l" else "middle_01_r")
 	var bone := rig.find_bone(bone_name)
 	if bone < 0:
-		bone = rig.find_bone("foot_l" if slot == "w" else "foot_r") if slot != "r" or crescent_finisher else -1
+		bone = rig.find_bone("foot_l" if slot == "w" else "foot_r") if not hand_mix else -1
 	return func() -> Vector3:
 		if not is_instance_valid(rig) or bone < 0:
 			return fallback
@@ -531,10 +546,18 @@ static func draw_impact(world: Node3D, slot: String, origin: Vector3, contact: V
 	var center := Vector3(origin.x, maxf(origin.y + 0.68, contact.y), origin.z)
 	match slot:
 		"q":
-			var speed := float(fx.get("dash_time_scale", 1.0))
-			STROKE.play(world, center, facing, STROKE.Form.JET, reach, width, angle,
-				MINT if fx.has("dash_scale") else ICE, 0.24 * speed, beat, final, tier, 0.0,
-				float(fx.get("dash_scale", 1.0)) - 1.0)
+			limb_flash(world, anchor, facing, ICE, 0.54 if final else 0.34, 0.12, "ReinaPunchFlash")
+			var form := STROKE.Form.BLAST if shape == "circle" else STROKE.Form.BURST
+			var force := float(ctx.get("blocked", 0)) * float(fx.get("counter_power", 0.0)) if final else 0.0
+			if shape == "circle":
+				force += float(fx.get("blast_power", 0.0)) + float(fx.get("inner_power", 0.0)) * 0.4
+			var tint := VIOLET if final else ICE
+			if fx.has("immune"):
+				tint = Color("#89edff").lerp(Color("#ff964a"), minf(1.0, force))
+			STROKE.play(world, center, facing, form, reach, width, angle,
+				tint, 0.41 if final else 0.15, beat, final, tier, 0.0, force,
+				1.0 if final and fx.has("radial_push") else 0.0,
+				INNER_RATIO if final and fx.has("inner_power") else 0.0)
 		"w":
 			var tint := VIOLET if final and tier > 0 else ICE
 			if fx.has("heal"):
@@ -554,18 +577,10 @@ static func draw_impact(world: Node3D, slot: String, origin: Vector3, contact: V
 			STROKE.play(world, center, facing, STROKE.Form.SICKLE, reach, width, angle, tint, 0.32, beat, final, tier)
 			limb_flash(world, anchor, facing, tint, 0.52, 0.14, "ReinaFootFlash")
 		"r":
-			limb_flash(world, anchor, facing, ICE, 0.54 if final else 0.34, 0.12, "ReinaPunchFlash")
-			var form := STROKE.Form.BLAST if shape == "circle" else STROKE.Form.BURST
-			var force := float(ctx.get("blocked", 0)) * float(fx.get("counter_power", 0.0)) if final else 0.0
-			if shape == "circle":
-				force += float(fx.get("blast_power", 0.0)) + float(fx.get("inner_power", 0.0)) * 0.4
-			var tint := VIOLET if final else ICE
-			if fx.has("immune"):
-				tint = Color("#89edff").lerp(Color("#ff964a"), minf(1.0, force))
-			STROKE.play(world, center, facing, form, reach, width, angle,
-				tint, 0.41 if final else 0.15, beat, final, tier, 0.0, force,
-				1.0 if final and fx.has("radial_push") else 0.0,
-				INNER_RATIO if final and fx.has("inner_power") else 0.0)
+			var speed := float(fx.get("dash_time_scale", 1.0))
+			STROKE.play(world, center, facing, STROKE.Form.JET, reach, width, angle,
+				MINT if fx.has("dash_scale") else ICE, 0.24 * speed, beat, final, tier, 0.0,
+				float(fx.get("dash_scale", 1.0)) - 1.0)
 
 
 static func limb_flash(host: Node3D, anchor: Callable, facing: Vector3, color: Color, size: float,
@@ -717,6 +732,6 @@ func remove_blade(index: int) -> void:
 func clear() -> void:
 	_clear_finisher_charge()
 	protected_cast = {}
-	q_followup_pending = false
+	followup_pending = false
 	for index in range(blades.size() - 1, -1, -1):
 		remove_blade(index)

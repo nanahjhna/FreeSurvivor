@@ -974,7 +974,7 @@ func _draw_pack_preview(pack: Dictionary, beat: int, final: bool, token: int) ->
 	else:
 		var slot := str(pack["skill_slot"])
 		var anchor := REINA_PREVIEW.limb_anchor(preview_player, slot, beat, final, facing,
-			str(pack.get("motion_vfx", "")) == "crescent_finisher")
+			str(pack.get("motion_vfx", "")))
 		REINA_PREVIEW.draw_impact(host, slot, origin, anchor.call(), anchor, facing, pack["reach"],
 			pack["width"], pack["angle"], {"visual_tier": 0, "fx": {}, "playback_rate": 1.0},
 			beat, final, pack["augment_shape"])

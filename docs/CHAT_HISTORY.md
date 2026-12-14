@@ -1,3 +1,10 @@
+- 2026-12-14 — 레이나 Q/R 스킬 교환
+- 요청: 레이나의 Q(인사이드 크레센트)와 R(날아차기) 이름·문구·모션·이펙트를 서로 바꿉니다.
+- 결정: 이름·문구·아이콘·모션·`motion_vfx`뿐 아니라 효과 씬(`sword_wave`/`explosion`), 색, 사운드, 사운드 지연도 슬롯째 교환합니다. 스킬 ID와 legacy ID는 유지해 저장 loadout·증강 카드팩 매칭을 보존하고, 쿨타임·피해·해금 레벨·필살 게이지·자동 시전·증강 판정은 기존 슬롯 자리에 둡니다. R 슬롯은 `manual_ultimate` 필살 슬롯으로 남겨 날아차기가 필살 대우를 받습니다. `reina_augment_combat.gd`의 `limb_anchor`는 슬롯 기준에서 motion style 기준으로 바꿔 `flying_kick`은 항상 발끝, `crescent_finisher`/`knee_punch`는 기존 손·발 혼합을 유지합니다. R 카드팩 `impact_times`는 3개(가중치 유지)를 `0.46/0.74/1.02`로 재조정합니다.
+- 반영: `data/characters/char02.tres`, `data/characters/char02_augments.tres`, `scenes/skills/reina_augment_combat.gd`, `scenes/ui/character_select.gd`, `tests/preview_animation_test.gd`, `tests/character_augment_test.gd`, `tests/char02_character_registry_test.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/AUGMENT_SYSTEM.md`, `docs/SURVIVAL_AUGMENT_CARD_LIST.md`, `docs/SKILL_SCREENSHOT_CATALOG.md`, `docs/augment_randomization.md`, `docs/AUGMENT_CARD_LIST.md`, `docs/AUGMENT_VISUAL_REVIEW.md`, `docs/CHANGELOG.md`.
+- 수용된 한계: Q 도약·반복 카드는 0.54초 섹션으로 클립이 잘려 첫 타격이 섹션 종료 무렵에 몰리고 `play_followup_kick`은 `FlyingKick`을 하드코딩합니다. Q 도약 계열·R 폭렬권 카드 문구/연출 타이밍과 비증강 분기 타격 시점이 새 모션과 일부 어긋나며, 비증강 Q 원형 폭발(반경 ≈21m)·R 전방 파동(길이 ≈19m, 폭 ≈6.9m)으로 광역 밸런스가 달라집니다.
+- 검증: `tests/preview_animation_test.tscn`(`PREVIEW_ANIMATION_TEST_OK`), `tests/character_augment_test.tscn`(`CHARACTER_AUGMENT_TEST_OK`), 임시 씬 레지스트리 검증(`TMP_REGISTRY_CHECK_OK`) 통과. Android 실기기·모든 증강 조합·광역 밸런스·분기 타격 체감은 미검증입니다.
+
 - 2026-12-13 — 공통 배너 광고를 내비게이션 바 위로 이동
 - 요청: 전투 결과뿐 아니라 광고가 표시되는 타이틀·캐릭터 선택·영웅 상세·스테이지 선택 화면에서도 광고를 화면 최하단에 붙이지 않고 Android 내비게이션 바 바로 위에 배치합니다.
 - 결정: 화면별 광고 UI를 따로 수정하지 않고 `RewardedAdService`가 Android 안전 영역을 계산해 배너를 16dp 위로 올립니다. `MobileChrome`, 타이틀 레이아웃, 다이얼로그·토스트의 하단 인셋과 PC 편집기 광고 미리보기도 같은 위치 기준을 사용합니다.
@@ -2043,3 +2050,45 @@
 - 요청/관찰: 적이 많을 때 접근형 롤식 스킬은 맞히려고 적 무리 안으로 들어가야 하므로, 수동 조작보다 반자동 모드에서 불합리하게 사망할 수 있습니다.
 - 결정: 반자동 안전 게이트는 유지하고, 공통 스킬 히트박스·접촉 폭·Q/E/R 범위를 확대해 적 무리 사이의 명중 여유를 늘립니다. 수동 타깃과 피해 규칙은 유지합니다.
 - 반영: `scenes/skills/skill_effect_base.gd`의 공통 계수, 전투 설계·증강 시스템 문서를 갱신했습니다.
+
+## 2026-12-14 — 레이나 Q/R 증강·수치 교환 후속
+
+- 요청: Q/R을 프레젠테이션뿐 아니라 스킬 수치와 증강 효과까지 교환하고, 필살 기능은 R에 유지합니다.
+- 결정: 증강 카드의 효과·연출·판정·타격 시점·코드 분기를 Q↔R로 옮깁니다. 캐릭터 리소스의 쿨타임·피해·단계 증가량·해금 레벨만 교환(Q `6/4.2/0.5/0.55/Lv.7`, R `4/1.8/0.12/0.22/Lv.1`). `manual_ultimate`·필살 게이지·수동/자동 시전·시네마틱, 스킬/legacy ID, 카드 ID, `cast_type`·`bonus_type`·`auto_*`·히트박스 배율·사거리(각 9)는 슬롯에 유지하며 마이그레이션하지 않습니다. 공용 런 해금 상수 Q Lv.1/R Lv.7도 변경하지 않습니다.
+- 반영: Q는 폭렬권·백열난무·무아지경 계열, `impact_times=2.05/2.35/2.9`, 가중치 `0.32/0.28/0.40`, 폭발·연타·반격 판정을 사용합니다. R은 연쇄 도약·이단 발차기·탄력적인 도약 계열, `impact_times` 없음, `KICK_SECTION=0.54` 도약 판정을 사용합니다. 후속타 pending/launch 이름과 시전 슬롯을 R 기준으로 정리하고 Q 폭발 시각 효과를 지원합니다. R의 후속 발차기 경계에서도 필살 카메라 줌과 이동 잠금을 이어가며, 후속 대상이 없을 때 상태를 해제합니다.
+- 검증: `character_augment_test`(`CHARACTER_AUGMENT_TEST_OK`)와 `preview_animation_test`(`PREVIEW_ANIMATION_TEST_OK`) 통과. 로그·저장 데이터는 실행 환경의 `user://` 경로에 쓸 수 없어 관련 경고가 있었고 테스트 판정은 통과했습니다. Android 실기기와 전체 증강 조합의 시각적 밸런스는 별도 미검증입니다.
+
+## 2026-12-14 — 레이나 Q 시전 전진 제거
+
+- 요청: Q 시전 중 캐릭터가 앞으로 전진하는 움직임을 없앱니다.
+- 원인/결정: Q 모션은 수평 루트 이동이 제거돼 있지만, 증강 분기가 열리기 전의 Q에는 시전 중 이동 잠금이 적용되지 않았습니다. 스킬 ID 기준으로 레이나 Q를 시전 중 고정하고 R 필살 도약은 유지합니다.
+- 반영: `scenes/skills/skill_manager.gd`, `tests/character_augment_test.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 검증: `character_augment_test`에서 Q 시전 내내 이동 잠금과 대시 부재, 비충돌 공격 거리에서 수평 위치 고정을 확인했습니다. Android 실기기 시각 확인은 미검증입니다.
+
+## 2026-12-14 — 레이나 초반 능력치 상향
+
+- 요청: 레이나가 약하게 느껴져 초기 능력치를 강화합니다.
+- 결정: 민첩 특성은 유지하고 기본 HP/ATK/DEF를 190/35/17로 높입니다. 기존 저장의 투자 포인트는 보존합니다.
+- 반영: `data/characters/char02.tres`, `tests/character_augment_test.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 검증: `character_augment_test`에서 레이나 기본 전투 수치를 확인합니다. `difficulty_curve_test`는 레이나 수치 검사 외에 stage_1 스폰 조건 두 항목에서 실패했습니다.
+
+## 2026-12-14 — 레이나 Q 속도와 판정 확대
+
+- 요청: Q 시전이 느리고 공격 판정이 좁아 진행이 막힙니다.
+- 결정: Q 모션을 1.65배 빠르게 재생하고, 증강 기본 사거리를 4m, 첫 마무리 폭발 반경을 4.8m로 높이며 전방 부채꼴 각도를 넓힙니다. 타격 큐는 기존 애니메이션 포즈와 계속 동기화합니다.
+- 반영: `data/characters/char02_augments.tres`, `scenes/skills/skill_manager.gd`, `scenes/skills/reina_augment_combat.gd`, `tests/character_augment_test.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 검증: `character_augment_test`에서 빠른 재생 배율과 전방 측면 적중을 확인합니다.
+
+## 2026-12-14 — 레이나 Q 무빙샷
+
+- 요청: Q를 더 빨리 발사하고 시전 중 이동할 수 있게 합니다.
+- 결정: Q 재생률을 2.2배로 올리고 Q 시전 중 이동 잠금을 해제합니다. 타격 애니메이션·판정 타이밍과 넓힌 전방 판정은 유지합니다.
+- 반영: `scenes/skills/skill_manager.gd`, `tests/character_augment_test.gd`, `docs/GAME_DESIGN.md`, `docs/AUGMENT_SYSTEM.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 검증: `character_augment_test`에서 시전 중 이동 입력 허용, 실제 이동, 빠른 재생률, 측면 적중을 확인합니다.
+
+## 2026-12-14 — 레이나 Q 부채꼴 축소
+
+- 요청: Q 전방 부채꼴 판정 크기를 절반으로 줄입니다.
+- 결정: Q 부채꼴의 반각을 직전 값의 절반으로 줄이고, 사거리·원형 마무리 폭발 및 무빙샷은 유지합니다.
+- 반영: `scenes/skills/reina_augment_combat.gd`, `tests/character_augment_test.gd`, `docs/GAME_DESIGN.md`, `docs/AUGMENT_SYSTEM.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 검증: `character_augment_test`에서 축소된 부채꼴 안쪽 적중과 바깥쪽 빗나감을 확인합니다.

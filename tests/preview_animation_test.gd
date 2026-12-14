@@ -108,7 +108,7 @@ func _run() -> void:
 	var flying_kick: SkillData = char02.skills[0] if char02 != null and not char02.skills.is_empty() else null
 	select.call("_play_skill_preview", flying_kick, "char02_flying_kick", "q")
 	await _wait_frames(1)
-	_check(select_player.model_animation_player.current_animation == "FlyingKick", "hero detail FlyingKick did not start")
+	_check(select_player.model_animation_player.current_animation == "InsideCrescent", "hero detail InsideCrescent did not start")
 	_check(select_player.model_animation_player.is_playing(), "hero detail skill animation is not playing")
 	if flying_kick != null:
 		await get_tree().create_timer(flying_kick.impact_delay + 0.03, false).timeout
@@ -146,13 +146,13 @@ func _run() -> void:
 	if preview_button != null:
 		preview_button.emit_signal("pressed")
 		await _wait_frames(1)
-		_check(select_player.model_animation_player.current_animation == "FlyingKick", "char02 skill preview button did not start FlyingKick")
+		_check(select_player.model_animation_player.current_animation == "InsideCrescent", "char02 skill preview button did not start InsideCrescent")
 	var skill_card_button := skill_card.get_node_or_null("SkillCardButton") as Button if skill_card != null else null
 	_check(skill_card_button != null, "char02 skill card button is missing")
 	if skill_card_button != null:
 		skill_card_button.emit_signal("pressed")
 		await _wait_frames(1)
-		_check(select_player.model_animation_player.current_animation == "FlyingKick", "char02 skill card did not start FlyingKick")
+		_check(select_player.model_animation_player.current_animation == "InsideCrescent", "char02 skill card did not start InsideCrescent")
 	GameData.character_profiles.erase(test_profile_id)
 	select.queue_free()
 
@@ -246,14 +246,14 @@ func _check_combat_footprints(character: CharacterData) -> void:
 	caster.position = Vector3(3.0, 0.7, -2.0)
 	world.add_child(caster)
 	const REINA_VISUAL := preload("res://scenes/skills/reina_skill_visual.gd")
-	var patterns := {"q": REINA_VISUAL.Shape.DASH, "w": REINA_VISUAL.Shape.SPIN,
-		"e": REINA_VISUAL.Shape.CRESCENT, "r": REINA_VISUAL.Shape.AIR_RING}
+	var patterns := {"q": REINA_VISUAL.Shape.AIR_RING, "w": REINA_VISUAL.Shape.SPIN,
+		"e": REINA_VISUAL.Shape.CRESCENT, "r": REINA_VISUAL.Shape.DASH}
 	for skill in character.skills:
 		var effect := skill.effect_scene.instantiate() as SkillEffectBase
 		var definition := skill.to_game_dictionary()
-		if skill.slot_key == "r":
+		if skill.slot_key == "q":
 			_check(is_equal_approx(skill.impact_delay, skill.motion_vfx_times[-1]),
-				"char02 R pressure wave is out of sync with the finishing kick")
+				"char02 Q air burst is out of sync with the finishing hit")
 		effect.configure_footprint(definition)
 		effect.set_meta("effect_range", skill.range)
 		effect.set_meta("range_multiplier", 1.2)
@@ -267,12 +267,12 @@ func _check_combat_footprints(character: CharacterData) -> void:
 				var shader := quad.material_override as ShaderMaterial
 				_check(shader.get_shader_parameter("pattern") == patterns[skill.slot_key],
 					"char02 %s cast VFX pattern mismatch" % skill.slot_key)
-				if skill.slot_key == "r":
+				if skill.slot_key == "q":
 					_check(accent.global_basis.get_scale().is_equal_approx(Vector3.ONE),
-						"char02 R inherited the explosion collider's startup scale")
+						"char02 Q inherited the explosion collider's startup scale")
 					_check(is_equal_approx(quad.scale.x, skill.range * SkillEffectBase.HITBOX_VISUAL_SCALE)
 						and accent.global_position.y > caster.global_position.y,
-						"char02 R pressure wave is not at the world-space attack radius")
+						"char02 Q air burst is not at the world-space attack radius")
 		var footprint := effect.get_node_or_null("DamageFootprint") as MeshInstance3D
 		var guide := effect.get_node_or_null("DamageFootprintGuide") as MeshInstance3D
 		var label := "char02 %s footprint" % skill.slot_key
@@ -280,12 +280,12 @@ func _check_combat_footprints(character: CharacterData) -> void:
 		if footprint == null:
 			effect.queue_free()
 			continue
-		var is_round := skill.slot_key in ["w", "r"]
+		var is_round := skill.slot_key in ["w", "q"]
 		var material := footprint.material_override as ShaderMaterial
 		_check(bool(material.get_shader_parameter("round_footprint")) == is_round, label + " shape mismatch")
 		_check(guide == null, label + " still has a geometric guide")
 		_check(is_equal_approx(footprint.global_position.y, caster.global_position.y + 0.055), label + " off ground")
-		if skill.slot_key in ["q", "d", "f"]:
+		if skill.slot_key in ["r", "d", "f"]:
 			var start := footprint.global_position
 			effect.call("_physics_process", 1.0 / 60.0)
 			var query: PhysicsShapeQueryParameters3D = effect.get("_hit_query")
@@ -331,7 +331,7 @@ func _check_char02_manual_ultimate() -> void:
 	manager.press_skill("r")
 	_check(is_zero_approx(manager.ultimate_charge), "char02 manual R did not consume gauge")
 	_check(manager.get_cooldown("r") > 0.0, "char02 manual R did not start cooldown")
-	_check(actor.model_animation_player.current_animation == actor.model_clips["InsideCrescent"], "char02 manual R did not start its clip")
+	_check(actor.model_animation_player.current_animation == actor.model_clips["FlyingKick"], "char02 manual R did not start its clip")
 	_check(actor.get_node_or_null("MartialSkillVisual") != null, "char02 manual R did not start martial VFX")
 	var found_impact := false
 	for _index in range(300):

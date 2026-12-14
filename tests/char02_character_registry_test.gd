@@ -29,7 +29,9 @@ func _run() -> void:
 	var slot_names: Dictionary = {}
 	for skill in character.skills:
 		slot_names[str(skill.slot_key)] = str(skill.display_name)
-	_check(str(slot_names.get("e", "")) == "인사이드 크레센트", "char02 E가 인사이드 크레센트가 아닙니다.")
+	_check(str(slot_names.get("q", "")) == "인사이드 크레센트", "char02 Q가 인사이드 크레센트가 아닙니다.")
+	_check(str(slot_names.get("r", "")) == "날아차기", "char02 R이 날아차기가 아닙니다.")
+	_check(str(slot_names.get("e", "")) == "뒤돌려차기", "char02 E가 뒤돌려차기가 아닙니다.")
 	var char02_defaults := CharacterSkillDatabase.get_default_loadout("char02")
 	_check(str(char02_defaults.get("e", "")) == "char02_arcane_burst", "char02 E 기본 ID가 인사이드 크레센트가 아닙니다.")
 	_check(not char02_defaults.has("d") and not char02_defaults.has("f"), "char02 기본 장착에 D/F가 남아 있습니다.")

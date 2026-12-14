@@ -263,7 +263,7 @@ func cast_skill(skill_key: String, target: Node3D = null, is_automatic: bool = f
 			if live_target == null:
 				return CastResult.OUT_OF_RANGE
 			target = live_target
-	if player.is_skill_animation_busy() or _augment_combat.reina.q_followup_pending:
+	if player.is_skill_animation_busy() or _augment_combat.reina.followup_pending:
 		var priority := _get_cast_priority(skill_key, meta, is_automatic)
 		if _register_skill_queue(skill_key, is_automatic, priority) >= 0:
 			return CastResult.QUEUED
@@ -314,6 +314,8 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	var reina := bool(definition.get("reina_branching", false))
 	if reina:
 		playback_rate = AUGMENT_COMBAT.REINA_COMBAT.configure_animation(player, definition, playback_rate)
+	if GameData.active_character_id == "char02" and skill_key == "q":
+		playback_rate *= 2.2
 	var damage_multiplier := _get_skill_total_multiplier(ability_id, definition)
 	var impact_times := PackedFloat32Array(definition.get("effect_sequence_delays", PackedFloat32Array()))
 	var impacts: Array[Dictionary] = []
@@ -411,6 +413,7 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 		if skill_key == "e" and context["fx"].has("dash_immune"):
 			player.augment_cast_protection["cast_id"] = _augment_cast_id
 	var on_impact := _release_skill_impact.bind(ability_id, impacts, aim, damage_multiplier)
+	# Reina's Q is a moving shot; leave movement input active while its animation plays.
 	var lock_movement := skill_key == ULTIMATE_SLOT or (reina and bool(run_effects.get("rooted", false)))
 	if player.play_skill_animation(skill_key, ability_id, impact_times, on_impact, playback_rate, facing, definition, lock_movement, on_finished):
 		if aim.has("augment_context"):
@@ -1776,7 +1779,7 @@ func _process_queued_skill() -> bool:
 		_debug_log("QUEUE_CANCELLED: R (CONDITIONS_LOST)")
 		_clear_skill_queue()
 		return false
-	if player.is_skill_animation_busy() or _augment_combat.reina.q_followup_pending:
+	if player.is_skill_animation_busy() or _augment_combat.reina.followup_pending:
 		return false
 	var key := _queued_skill_key
 	var was_auto := _queued_skill_is_auto

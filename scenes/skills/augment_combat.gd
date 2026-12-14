@@ -417,7 +417,7 @@ func _reina_impact(origin: Vector3, direction: Vector3, reach: float, width: flo
 			var angle := 1.04 * float(ctx["fx"].get("angle", 1.0))
 			REINA.play(_world(), point + Vector3.UP * 0.38, direction, REINA.Shape.CRESCENT,
 				Vector2.ONE * reach, color, 0.44, angle, strength)
-		"knee_punch":
+		"knee_punch", "crescent_finisher":
 			if ctx["branch"] == "focus":
 				# This branch deals its damage to the locked opponent, including the rapid punches.
 				return

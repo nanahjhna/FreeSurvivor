@@ -25,9 +25,13 @@
 
 ## 레이나 (`char02`)
 
-### Q · 날아차기 (`char02_flying_kick`)
+> 2026-12-14 Q/R 스킬 교환 기록. 슬롯 이름은 현재 Q 인사이드 크레센트, R 날아차기입니다. 아래 카드 ID·효과 문구는 교환 전 모션 기준으로 작성되어 새 모션과 일부 어긋납니다(카드 ID·쿨타임·피해·판정 규칙은 유지).
 
-| 카드 | ID | 실제 효과 |
+2026-12-14 후속 교환 후 실제 Q 카드팩은 폭렬권·백열난무·무아지경 계열이고, R 카드팩은 연쇄 도약·이단 발차기·탄력적인 도약 계열입니다. 자세한 현재 효과는 [캐릭터 전용 증강 카드 일람](AUGMENT_CARD_LIST.md) 상단의 기준 링크와 [char02_augments.tres](../data/characters/char02_augments.tres)를 확인하세요. 아래 표는 과거 카드 기록입니다.
+
+### Q · 인사이드 크레센트 (`char02_flying_kick`, 교환 전 이름: 날아차기)
+
+| 카드 | ID | 실제 효과(교환 전 모션 기준) |
 |---|---|---|
 | 추격 | `skill_aug_char02_flying_kick_branch_chase` | 첫 대상만 차고 같은 대상을 한 번 더 찹니다. |
 | 길 열기 | `skill_aug_char02_flying_kick_branch_clearway` | 첫 적과 뒤에 줄 선 적을 밀어냅니다. |
@@ -47,7 +51,7 @@
 | 회오리 반경 | `skill_aug_char02_hurricane_kick_range` | 허리케인 발차기 범위 +14% |
 | 회전 가속 | `skill_aug_char02_hurricane_kick_cooldown` | 허리케인 발차기 재사용 대기시간 -8% |
 
-### E · 인사이드 크레센트 (`char02_inside_crescent`)
+### E · 뒤돌려차기 (`char02_inside_crescent`, 교환 전 문서 표기: 인사이드 크레센트)
 
 | 카드 | ID | 실제 효과 |
 |---|---|---|
@@ -58,9 +62,9 @@
 | 곡선 확장 | `skill_aug_char02_inside_crescent_range` | 초승달 범위 +14% |
 | 연속 베기 | `skill_aug_char02_inside_crescent_cooldown` | 인사이드 크레센트 재사용 대기시간 -8% |
 
-### R · 플라잉 니 펀치 (`char02_flying_knee_punch`)
+### R · 날아차기 (`char02_flying_knee_punch`, 교환 전 이름: 플라잉 니 펀치)
 
-| 카드 | ID | 실제 효과 |
+| 카드 | ID | 실제 효과(교환 전 모션 기준) |
 |---|---|---|
 | 돌입 | `skill_aug_char02_flying_knee_punch_branch_entry` | 짧게 돌진한 뒤 착지점 주변을 강타합니다. |
 | 집중 연타 | `skill_aug_char02_flying_knee_punch_branch_focus` | 첫 대상에게 무릎·후속 주먹을 집중합니다. |

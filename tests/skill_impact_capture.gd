@@ -128,7 +128,7 @@ func _case(stage: Node3D, player: PlayerCharacter, manager: MANAGER, origin: Vec
 				var center := shot.get_size() / 2 - Vector2i(0, 32)
 				sheet.blit_rect(shot, Rect2i(center - Vector2i(256, 224), Vector2i(512, 448)),
 					Vector2i(tile % 6 * 512, tile / 6 * 448))
-		if frame >= 143 and not player.is_skill_animation_busy() and not manager._augment_combat.reina.q_followup_pending:
+		if frame >= 143 and not player.is_skill_animation_busy() and not manager._augment_combat.reina.followup_pending:
 			break
 	if capture and sheet.save_jpg(DIR + key + ".jpg", 0.88) != OK:
 		_fail(key + " motion sheet save failed")

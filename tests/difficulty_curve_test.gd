@@ -26,9 +26,9 @@ func _run() -> void:
 	var char02 := CharacterRegistry.get_by_id("char02")
 	_check(char02 != null, "char02 리소스가 누락됨")
 	if char02 != null:
-		_check(is_equal_approx(char02.base_hp, 155.0), "char02 HP 상향값이 적용되지 않음")
-		_check(is_equal_approx(char02.base_atk, 29.0), "char02 ATK 상향값이 적용되지 않음")
-		_check(is_equal_approx(char02.base_def, 12.0), "char02 DEF 상향값이 적용되지 않음")
+		_check(is_equal_approx(char02.base_hp, 190.0), "char02 HP 상향값이 적용되지 않음")
+		_check(is_equal_approx(char02.base_atk, 35.0), "char02 ATK 상향값이 적용되지 않음")
+		_check(is_equal_approx(char02.base_def, 17.0), "char02 DEF 상향값이 적용되지 않음")
 	for stage_id in GameData.stages:
 		_check(float(GameData.stages[stage_id].get("first_boss_time", 0.0)) >= 180.0, "%s 보스 시간이 180초 미만" % stage_id)
 

@@ -203,7 +203,7 @@ func _record(stage: Node3D, player: PlayerCharacter, manager: MANAGER, origin: V
 			var tile := frame / stride
 			sheet.blit_rect(shot, Rect2i(corner, TILE), Vector2i(tile % 6 * TILE.x, tile / 6 * TILE.y))
 	for wait_frame in 120:
-		if not player.is_skill_animation_busy() and not manager._augment_combat.reina.q_followup_pending:
+		if not player.is_skill_animation_busy() and not manager._augment_combat.reina.followup_pending:
 			break
 		await get_tree().process_frame
 	var healed := player.current_hp - before
