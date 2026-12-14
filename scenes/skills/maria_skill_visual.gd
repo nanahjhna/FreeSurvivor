@@ -188,8 +188,9 @@ static func _weapon_front_anchor(caster: Node3D, origin: Vector3, direction: Vec
 
 
 static func protection(player: Node3D, prefix := "Maria") -> void:
+	var guard := float(player.call("get_augment_buff", "guard"))
 	SHAPES.tracked(player, prefix + "Guard", Vector3.UP * 0.11, SHAPES.Shape.GUARD,
-		Vector2.ONE * 2.05, GUARD_COLOR, 1.62, func() -> bool:
+		Vector2.ONE * 2.05, GUARD_COLOR, 1.62 + guard * 0.7, func() -> bool:
 			var cast: Dictionary = player.get("augment_cast_protection")
 			var guarding: bool = cast.has("guard") or (cast.has("steady") and not cast.has("dash_guard"))
 			var dash_guarding: bool = cast.has("dash_guard") and player.call("is_skill_dashing")

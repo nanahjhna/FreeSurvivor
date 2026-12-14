@@ -5,7 +5,7 @@ const REINA := preload("res://scenes/skills/reina_skill_visual.gd")
 const REINA_COMBAT := preload("res://scenes/skills/reina_augment_combat.gd")
 const MARIA := preload("res://scenes/skills/maria_skill_visual.gd")
 const SKILL_EFFECT_BASE := preload("res://scenes/skills/skill_effect_base.gd")
-const REINA_STYLES := ["flying_kick", "hurricane", "crescent", "knee_punch"]
+const REINA_STYLES := ["flying_kick", "hurricane", "crescent", "knee_punch", "crescent_finisher"]
 const MARIA_QUAKE_RADIUS_SCALE := 0.86
 const HITBOX_RANGE_SCALE := SKILL_EFFECT_BASE.HITBOX_RANGE_SCALE
 const HITBOX_WIDTH_SCALE := SKILL_EFFECT_BASE.HITBOX_WIDTH_SCALE
@@ -676,7 +676,8 @@ func _burst(point: Vector3, radius: float, damage: float, ctx: Dictionary, inner
 			if ctx["maria_visual"] in [MARIA.KICK, MARIA.SLAM]:
 				var echo: bool = ctx["fx"].has("aftershock")
 				MARIA.ground_pulse(_world(), point, effective_radius, effective_inner,
-					Color("#ffcf75") if echo else _maria_color(ctx), 1.94, 0.0, echo)
+					Color("#ffcf75") if echo else _maria_color(ctx),
+					1.94 + (float(ctx["fx"].get("aftershock", 0.0)) if echo else 0.0), 0.0, echo)
 			else:
 				VFX.augment_ring(_world(), point, effective_radius, ctx["color"], 0.36)
 	for enemy in _near(point, effective_radius):

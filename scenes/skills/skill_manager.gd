@@ -347,10 +347,12 @@ func _play_attack_skill(skill_key: String, ability_id: String, meta: Dictionary,
 	var direction := _get_cast_direction(target)
 	var dash_distance := maxf(0.0, float(definition.get("dash_distance", 0.0)))
 	var dash_duration := maxf(0.0, float(definition.get("dash_duration", 0.0)))
+	# Longer focus rolls must still place the selected enemy in the arrival slash.
+	var maria_focus_dash := maria and skill_key == "e" and str(definition.get("augment_branch", "")) == "focus"
 	if definition.get("reina_branch") == "entry" and is_instance_valid(target):
 		var target_distance := (target.global_position - player.global_position).slide(Vector3.UP).length()
 		dash_distance = minf(dash_distance, maxf(0.0, target_distance - 0.8))
-	elif definition.has("run_augment") and is_instance_valid(target) and (not maria or automatic):
+	elif definition.has("run_augment") and is_instance_valid(target) and (not maria or automatic or maria_focus_dash):
 		dash_distance = minf(dash_distance, maxf(0.0, (target.global_position - player.global_position).slide(Vector3.UP).length() - 0.85))
 	if dash_distance > 0.0 and dash_duration > 0.0:
 		impact_times[0] = maxf(impact_times[0], dash_duration)
@@ -1117,9 +1119,13 @@ func _can_auto_cast_damage_skill(skill_key: String, meta: Dictionary, role: Stri
 	var boss_nearby := _has_boss_in_situation(situation, reach)
 	var elite_nearby := _has_elite_in_situation(situation, reach)
 	var effective := _apply_skill_evolution(meta, GameData.get_equipped_skill(skill_key))
+	var critical := bool(situation.get("critical", false))
+	# 공격 동작 중에는 이동이 제한되므로, 죽기 직전에는 공격을 더 넣지
+	# 않고 회복·방어·탈출형만 자동으로 허용합니다.
+	if critical and role not in ["escape"]:
+		return false
 	if effective.get("reina_branching", false):
 		return nearby_count > 0 if skill_key == "w" else nearby_count >= 2 or boss_nearby or elite_nearby
-	var critical := bool(situation.get("critical", false))
 	var branch := str(GameData.augment_run.get_state(GameData.get_equipped_skill(skill_key)).get("branch", ""))
 	if branch == "focus":
 		return nearby_count > 0
@@ -1349,6 +1355,8 @@ func _can_auto_cast_ultimate(meta: Dictionary, situation: Dictionary = {}) -> bo
 		return false
 	if situation.is_empty():
 		situation = _build_combat_situation()
+	if bool(situation.get("critical", false)):
+		return false
 	var reach := _get_skill_effect_range(meta, GameData.get_equipped_skill(ULTIMATE_SLOT))
 	var nearby_count := _count_situation_targets(situation, reach)
 	_ultimate_target_count_cache = nearby_count
@@ -1776,6 +1784,13 @@ func _process_queued_skill() -> bool:
 	_clear_skill_queue()
 	if was_auto and (not auto_battle_enabled or not is_skill_auto_enabled(key)):
 		return false
+	if was_auto:
+		var queued_meta: Dictionary = GameData.skill_meta.get(GameData.get_equipped_skill(key), {})
+		var queued_role := _get_auto_role(key, queued_meta)
+		var situation := _build_combat_situation()
+		if bool(situation.get("critical", false)) and queued_role not in ["heal", "defense", "escape"]:
+			_debug_log("QUEUE_CANCELLED: %s (SURVIVAL_LOCKOUT)" % key.to_upper())
+			return false
 	if was_auto and expires_at > 0 and Time.get_ticks_msec() > expires_at:
 		_debug_log("QUEUE_EXPIRED: %s" % key.to_upper())
 		_auto_battle_timer = AUTO_BATTLE_INTERVAL

@@ -3,14 +3,21 @@ extends Node
 const STAGE := preload("res://scenes/stages/stage_grassland.tscn")
 const RUN_SCRIPT := preload("res://scripts/augment_run.gd")
 const CARD_PACK := preload("res://scripts/resources/augment_card_pack.gd")
+const ROLLS := preload("res://scripts/augment_effect_rolls.gd")
 const SKILLS := preload("res://scenes/skills/skill_manager.gd")
 var _errors: Array[String] = []
 var _ids: Dictionary = {}
+
+
+class MaximumRun extends "res://scripts/augment_run.gd":
+	func _roll_quality() -> float:
+		return 1.0
 
 class HitProbe extends BaseMonster:
 	var skill_hits: Dictionary = {}
 	var kick_position := Vector3.INF
 	var kick_clock := -1.0
+	var ultimate_clocks: Array[float] = []
 
 	func take_damage(amount: float, is_crit: bool = false, source: String = "other"):
 		skill_hits[source] = int(skill_hits.get(source, 0)) + 1
@@ -19,6 +26,10 @@ class HitProbe extends BaseMonster:
 			if actor != null:
 				kick_position = actor.global_position
 				kick_clock = actor.model_animation_player.current_animation_position
+		if source == GameData.get_equipped_skill("r"):
+			var actor := get_tree().get_first_node_in_group("player") as PlayerCharacter
+			if actor != null:
+				ultimate_clocks.append(actor.model_animation_player.current_animation_position)
 		super.take_damage(amount, is_crit, source)
 
 
@@ -38,10 +49,12 @@ func _run() -> void:
 		if hero == null:
 			_check(false, "%s 누락" % id)
 			continue
+		_check_roll_snapshots(hero)
 		for branch in CARD_PACK.BRANCHES:
 			for path in range(2):
 				_check_branch_pack(hero, branch, path)
 	_check(_ids.size() == 120, "마리아 60장·레이나 60장 ID 검증 실패")
+	_check_saved_result()
 	await _check_stage()
 	await get_tree().process_frame
 	if _errors.is_empty():
@@ -53,7 +66,7 @@ func _check_branch_pack(hero: CharacterData, branch: String, path: int) -> void:
 	var run := RUN_SCRIPT.new()
 	var loadout := CharacterSkillDatabase.get_starting_loadout(hero.id)
 	var meta := CharacterSkillDatabase.get_skill_set(hero.id)
-	run.start(hero, loadout)
+	run.start(hero, loadout, 20261214)
 	_check(run.battle_level_cap() == 25, "%s 카드팩과 최대 레벨" % hero.id)
 	for level in range(1, 27, 2):
 		run.queue_level(level)
@@ -70,20 +83,104 @@ func _check_branch_pack(hero: CharacterData, branch: String, path: int) -> void:
 		if index == 4:
 			_check(cards.size() == 8, "Lv.9 QWER의 A/B 선택지 보존")
 		_check(selected["level"] == index * 2 + 1, "마리아 홀수 레벨 순서")
-		_check(run.choose(selected["id"], loadout), "마리아 카드 선택")
+		for key in selected["effective_min"]:
+			var adjusted: Variant = selected["effects"][key]
+			var minimum: Variant = selected["effective_min"][key]
+			var maximum: Variant = selected["effective_max"][key]
+			_check(float(adjusted) >= minf(float(minimum), float(maximum)) - 0.00001 and
+				float(adjusted) <= maxf(float(minimum), float(maximum)) + 0.00001, "%s 적용 수치 범위 %s" % [selected["id"], key])
+			if key in ROLLS.COUNTS:
+				_check(adjusted is int, "%s 정수형 효과 %s" % [selected["id"], key])
+		_check(run.choose(selected["id"], loadout, selected["instance_id"]), "확정 카드 선택")
+		var used := run.combat_effects(selected["skill_id"])
+		for key in selected["effects"]:
+			_check(used[key] == selected["effects"][key], "%s 표시·전투 수치 일치 %s" % [selected["id"], key])
 		_check(not run.choose(selected["id"], loadout), "마리아 카드 중복 방지")
 		_ids[selected["id"]] = true
 	_check(run.all_evolved() and run.pending_levels.is_empty(), "Lv.23 진화 완료, Lv.25 카드 없음")
-	run.awakened = true
 	var q := str(loadout["q"])
+	var base_effects := run.combat_effects(q)
+	run.awakened = true
 	_check(is_equal_approx(float(run.definition(q, {})["range"]), float(run.pack.get("skills")["q"]["range"])), "각성이 Q 기본 범위를 변경함")
 	if hero.id == "char01" and branch == "utility":
 		var effects := run.combat_effects(q)
-		_check(is_equal_approx(float(effects["move_per_hit"]), 0.12 if path == 0 else 0.096), "각성 이동속도 +20%")
-		_check(int(effects["move_cap"]) == (6 if path == 0 else 5), "각성이 정수 중첩 수를 변경함")
+		_check(is_equal_approx(float(effects["move_per_hit"]), float(base_effects["move_per_hit"]) * 1.2), "각성 이동속도 +20%")
+		_check(int(effects["move_cap"]) == int(base_effects["move_cap"]), "각성이 정수 중첩 수를 변경함")
 		_check(is_equal_approx(float(run.combat_effects(q)["move_per_hit"]), float(effects["move_per_hit"])), "각성 중복 적용")
 	if hero.id == "char02" and branch == "area":
-		_check(int(run.combat_effects(q)["leaps"]) == (3 if path == 0 else 1), "각성이 레이나 도약 횟수를 변경함")
+		_check(int(run.combat_effects(q)["leaps"]) == int(base_effects["leaps"]), "각성이 레이나 도약 횟수를 변경함")
+
+
+func _check_roll_snapshots(hero: CharacterData) -> void:
+	var loadout := CharacterSkillDatabase.get_starting_loadout(hero.id)
+	var meta := CharacterSkillDatabase.get_skill_set(hero.id)
+	var levels := GameData.COMBAT_SKILL_UNLOCK_LEVELS
+	var run := RUN_SCRIPT.new()
+	run.start(hero, loadout, 20261214)
+	run.queue_level(1)
+	var offers := run.offers(loadout, levels, meta)
+	if offers.is_empty():
+		_check(false, "랜덤 수치 검사 후보 누락")
+		return
+	_check(offers == run.offers(loadout, levels, meta), "후보 재조회가 품질을 바꿈")
+	var other := RUN_SCRIPT.new()
+	other.start(hero, loadout, 20261215)
+	other.queue_level(1)
+	var different := other.offers(loadout, levels, meta)
+	_check(float(offers[0]["quality"]) != float(different[0]["quality"]), "런 시드가 카드 품질에 반영되지 않음")
+	other.start(hero, loadout, 20261214)
+	var json: Dictionary = JSON.parse_string(JSON.stringify(run.snapshot(), "", true, true))
+	_check(other.restore(json), "증강 런 복원 실패")
+	_check(other.offers(loadout, levels, meta)[0]["instance_id"] == offers[0]["instance_id"], "복원된 후보 ID가 바뀜")
+	_check(is_equal_approx(other.offers(loadout, levels, meta)[0]["quality"], offers[0]["quality"]), "복원된 품질이 바뀜")
+	var count_key := "domino" if hero.id == "char01" else "leaps"
+	_check(other.offers(loadout, levels, meta)[0]["effects"][count_key] is int, "복원된 횟수가 정수가 아님")
+	var rerolled := run.reroll_offers(loadout, levels, meta)
+	_check(rerolled == other.reroll_offers(loadout, levels, meta), "복원 후 RNG 상태 불일치")
+	_check(rerolled[0]["instance_id"] != offers[0]["instance_id"], "리롤이 기존 인스턴스를 재사용")
+	_check(not run.choose(offers[0]["id"], loadout, offers[0]["instance_id"]), "리롤 전의 카드가 선택됨")
+	_check(run.choose(rerolled[0]["id"], loadout, rerolled[0]["instance_id"]), "리롤된 카드 선택 실패")
+	_check(run.result_cards()[0]["effects"] == rerolled[0]["effects"], "정산에서 뽑힌 수치가 바뀜")
+	var legacy := RUN_SCRIPT.legacy_result_cards(run.pack, run.history)
+	_check(legacy[0]["effects"] == run.pack.skills["q"]["area"][0]["effects"], "이전 카드 기록의 최저값 복원")
+	for slot in run.pack.skills:
+		for branch in CARD_PACK.BRANCHES:
+			for card in run.pack.skills[slot][branch]:
+				for key in card["roll_max"]:
+					var minimum: Variant = card["effects"][key]
+					var maximum: Variant = card["roll_max"][key]
+					_check(ROLLS.roll(key, minimum, maximum, 0.0) == minimum, "최저 품질 %s/%s" % [card["name"], key])
+					var middle: Variant = ROLLS.roll(key, minimum, maximum, 0.5)
+					_check(float(middle) >= minf(float(minimum), float(maximum)) - 0.00001 and
+						float(middle) <= maxf(float(minimum), float(maximum)) + 0.00001, "중간 품질 %s/%s" % [card["name"], key])
+					_check(is_equal_approx(ROLLS.roll(key, minimum, maximum, 1.0), float(maximum)), "최고 품질 %s/%s" % [card["name"], key])
+	_check([ROLLS.grade(0.0), ROLLS.grade(0.25), ROLLS.grade(0.55), ROLLS.grade(0.8), ROLLS.grade(0.95)] ==
+		[0, 1, 2, 3, 4], "품질 등급 경계")
+	_check(ROLLS.stronger("dash_time_scale", 0.7, 0.8, []) == 0.7, "낮을수록 강한 수치 유지")
+	_check(ROLLS.stronger("fan_angle", 0.88, 0.28, ["fan_angle"]) == 0.28, "집중 분기 각도 교체")
+	_check(ROLLS.stronger("heal_cap", 0.072, 0.06, []) == 0.072, "이전 단계의 높은 수치 유지")
+	_check(ROLLS.roll("blades", 3, 5, 0.5) == 5, "중앙 칼날을 포함하는 홀수 생성")
+
+
+func _check_saved_result() -> void:
+	var id := "char01_q_area_1_0"
+	var legacy := {"hero_id": "char01", "cards_earned": [id]}
+	GameData._apply_runtime_state({"class_id": "char01", "last_battle_result": legacy})
+	var previous: Array = GameData.last_battle_result.get("augment_cards", [])
+	_check(previous.size() == 1 and previous[0]["effects"].get("domino") == 1,
+		"ID만 있는 저장 정산을 기존 최저 수치로 읽어야 함")
+	var current := {
+		"hero_id": "char01", "cards_earned": [id], "augment_seed": "942736812907654321",
+		"augment_cards": [{"instance_id": "saved", "id": id, "quality": 0.9, "grade": 3,
+			"effects": {"domino": 2}, "selected": true}],
+	}
+	var data: Dictionary = JSON.parse_string(JSON.stringify({"class_id": "char01", "last_battle_result": current}))
+	GameData._apply_runtime_state(data)
+	var recovered: Array = GameData.last_battle_result.get("augment_cards", [])
+	_check(recovered.size() == 1 and recovered[0]["instance_id"] == "saved"
+		and recovered[0]["effects"]["domino"] is int and recovered[0]["effects"]["domino"] == 2,
+		"정산 로드 시 확정 수치와 인스턴스 ID 보존")
+	_check(GameData.last_battle_result["augment_seed"] == current["augment_seed"], "정산 시드의 문자열 정밀도 보존")
 
 
 func _check_stage() -> void:
@@ -99,6 +196,11 @@ func _check_stage() -> void:
 		return
 	_check(get_tree().paused and GameManager.battle_time == 0.0, "첫 카드 선택 전에 전투 시작")
 	_check(str(panel.current_upgrades[0]["name"]) == "연쇄 도약", "레이나 카드 이름 또는 순서 오류")
+	var first_offer: Dictionary = panel.current_upgrades[0].duplicate(true)
+	panel._show_pack_offers()
+	_check(first_offer == panel.current_upgrades[0], "정지 상태에서 카드 UI 갱신 중 수치가 변경됨")
+	_check(panel._pack_effect_text(first_offer).contains(
+		ROLLS.format_value("leaps", first_offer["effects"]["leaps"])), "카드 UI에 확정 도약 횟수가 없음")
 	var player := stage.get_node("Player") as PlayerCharacter
 	var manager := player.get_node("SkillManager")
 	var spawner := stage.get_node("MonsterSpawner")
@@ -109,6 +211,9 @@ func _check_stage() -> void:
 	_check(is_equal_approx(manager.get_cooldown("q"), 2.5), "쿨타임 진행률 유지 실패")
 	await get_tree().process_frame
 	_check(not get_tree().paused, "Lv.1 선택 후 전투 복귀 실패")
+	var animation := player.model_animation_player
+	_check(animation.get_animation(player.model_clips["KickSpin"]).length > 0.75, "레이나 E의 타격 시점이 클립 범위를 벗어남")
+	_check(animation.get_animation(player.model_clips["InsideCrescent"]).length > 2.9, "레이나 R의 마지막 타격이 클립 범위를 벗어남")
 	var amount := 0
 	for level in range(1, 9):
 		amount += GameData.get_survival_xp_to_next_level(level)
@@ -156,9 +261,11 @@ func _check_stage() -> void:
 		if launch_state.is_empty() and not active_blades.is_empty():
 			var blade := active_blades[0]
 			launch_state = {"origin": blade["origin"], "heading": blade["heading"], "enemy": enemy.global_position,
-				"player": player.global_position, "width": blade["width"], "targets": manager.get_augment_enemy_snapshot().size()}
+				"player": player.global_position, "width": blade["width"], "targets": manager.get_augment_enemy_snapshot().size(),
+				"clock": player.model_animation_player.current_animation_position}
 	stage.child_entered_tree.disconnect(record_vfx)
 	_check(casts.size() == 1, "진공 참격의 실제 초승달 투사체 개수")
+	_check(absf(float(launch_state.get("clock", 0.0)) - 0.75) < 0.06, "레이나 E 투사체의 실제 발사 시간")
 	_check(e_samples >= 2 and e_error < 0.12, "E 발끝 접촉광이 발의 움직임에서 분리됨: %.3f" % e_error)
 	_check(enemy.current_hp < 5000.0, "적에게 진공 참격 피해 미적용 %s" % [launch_state])
 	_check(enemy.skill_hits.get(GameData.get_equipped_skill("e"), 0) == 1, "관통 칼날이 같은 적을 중복 타격")
@@ -169,7 +276,7 @@ func _check_stage() -> void:
 	manager.cooldowns["w"] = 0.0
 	_check(manager.try_cast("w", enemy), "회전 가속 시전 실패")
 	await get_tree().create_timer(3.5).timeout
-	_check(enemy.skill_hits.get(GameData.get_equipped_skill("w"), 0) == 6, "회전 가속 실제 6타 불일치")
+	_check(enemy.skill_hits.get(GameData.get_equipped_skill("w"), 0) == int(GameData.augment_run.combat_effects(GameData.get_equipped_skill("w"))["spin_hits"]), "회전 가속 확정 수치와 실제 타격 횟수 불일치")
 	var chain_enemy := HitProbe.new()
 	var chain_model := Node3D.new()
 	chain_model.name = "VisualRoot"
@@ -188,6 +295,7 @@ func _check_stage() -> void:
 	chain_enemy.free()
 	await _check_crowded_leaps(stage, player, manager, enemy)
 	await _check_reina_return_and_immunity(player, manager, enemy)
+	await _check_maximum_casts(stage, player, manager, enemy)
 	enemy.free()
 	GameManager.battle_time = 180.0
 	spawner.player = player
@@ -233,10 +341,10 @@ func _check_stage() -> void:
 				r_samples += 1
 				var pose := player.model_animation_player.current_animation_position
 				last_charge_pose = maxf(last_charge_pose, pose)
-				charge_after_impact = charge_after_impact or pose > 1.49
-				r_error = maxf(r_error, charge.global_position.distance_to(_posed_tip(player, "hand_l", "middle_01_l")))
-		_check(r_samples >= 2 and r_error < 0.12, "R 응축광이 마무리 주먹에서 분리됨: %.3f" % r_error)
-		_check(last_charge_pose > 1.37 and not charge_after_impact, "느린 R의 응축광이 실제 마무리 타격과 맞지 않음")
+				charge_after_impact = charge_after_impact or pose > 2.96
+				r_error = maxf(r_error, charge.global_position.distance_to(_posed_tip(player, "ball_r")))
+		_check(r_samples >= 2 and r_error < 0.12, "R 응축광이 마무리 발끝에서 분리됨: %.3f" % r_error)
+		_check(last_charge_pose > 2.8 and not charge_after_impact, "느린 R의 응축광이 실제 마무리 타격과 맞지 않음")
 		_check(GameData.battle_damage_by_source.has(GameData.get_equipped_skill("r")), "레이나 R의 실제 타격 기록 누락")
 		var xp := 0
 		for level in range(9, 11):
@@ -261,6 +369,52 @@ func _check_stage() -> void:
 		_check(GameData.augment_run.pack != null, "연장 후 증강 런 초기화됨")
 	get_tree().current_scene = self
 	stage.queue_free()
+
+
+func _check_maximum_casts(stage: Node3D, player: PlayerCharacter, manager: SKILLS, enemy: HitProbe) -> void:
+	var original = GameData.augment_run
+	var original_cooldowns := manager.cooldowns.duplicate()
+	var best := MaximumRun.new()
+	var hero := CharacterRegistry.get_by_id("char02")
+	var loadout := GameData.skill_loadout
+	best.start(hero, loadout, 1)
+	for choice in [["e", 5, 0], ["r", 7, 0], ["e", 9, 0], ["e", 11, 0], ["r", 13, 0], ["r", 15, 0]]:
+		best.queue_level(choice[1])
+		for card in best.offers(loadout, GameData.COMBAT_SKILL_UNLOCK_LEVELS, GameData.skill_meta):
+			if card["slot"] == choice[0] and card["branch"] == "focus" and card["path"] == choice[2]:
+				_check(best.choose(card["id"], loadout, card["instance_id"]), "최대 품질 카드 선택")
+				break
+	GameData.augment_run = best
+	best.awakened = true
+	enemy.global_position = player.global_position + Vector3.FORWARD * 2.0
+	enemy.current_hp = enemy.max_hp
+	manager._refresh_enemy_snapshot(1.0)
+	manager.cooldowns["e"] = 0.0
+	var blade_count := [0]
+	var track_blades := func(node: Node):
+		if str(node.name).begins_with("ReinaWindBlade"):
+			blade_count[0] += 1
+	stage.child_entered_tree.connect(track_blades)
+	_check(manager.try_cast("e", enemy), "최대 칼날 실제 시전")
+	await _skill_finish_deadline(player).timeout
+	stage.child_entered_tree.disconnect(track_blades)
+	_check(blade_count[0] == 9, "최대 품질 칼날 9발이 모두 생성되어야 함")
+	manager.cooldowns["r"] = 0.0
+	manager.ultimate_charge = 100.0
+	var r_id := GameData.get_equipped_skill("r")
+	enemy.skill_hits.erase(r_id)
+	enemy.ultimate_clocks.clear()
+	enemy.current_hp = enemy.max_hp
+	_check(manager.try_cast("r", enemy), "최대 연타 실제 시전")
+	await _skill_finish_deadline(player).timeout
+	_check(enemy.skill_hits.get(r_id, 0) == 10, "기본 R 3타와 최대 증강 연타 7회가 실제 적용되어야 함")
+	_check(enemy.ultimate_clocks.size() == 10, "최대 연타의 개별 애니메이션 큐")
+	if enemy.ultimate_clocks.size() == 10:
+		_check(absf(enemy.ultimate_clocks[0] - 2.05) < 0.06 and absf(enemy.ultimate_clocks[1] - 2.35) < 0.06
+			and absf(enemy.ultimate_clocks[-1] - 2.9) < 0.06, "레이나 R 실제 주요 타격 시각")
+		_check(enemy.ultimate_clocks[-1] < 3.08, "마지막 R 타격이 클립 종료 전에 실행되어야 함")
+	GameData.augment_run = original
+	manager.cooldowns.assign(original_cooldowns)
 
 
 func _posed_tip(player: PlayerCharacter, bone_name: String, tip_name := "") -> Vector3:

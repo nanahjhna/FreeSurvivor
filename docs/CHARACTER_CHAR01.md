@@ -44,19 +44,19 @@
 
 | 능력치 | 값 |
 | --- | --- |
-| STR | 8 |
-| AGI | 5 |
-| VIT | 8 |
+| STR | 9 |
+| AGI | 6 |
+| VIT | 9 |
 | INT | 2 |
 | DEX | 4 |
 | LUK | 4 |
-| 기본 HP | 150 |
-| 기본 ATK | 26 |
-| 기본 DEF | 13 |
-| 기본 SPD | 6.8 |
+| 기본 HP | 210 |
+| 기본 ATK | 37 |
+| 기본 DEF | 20 |
+| 기본 SPD | 7.1 |
 
 - 능력치는 `CharacterData.base_str` ~ `base_luk`에, 전투 수치는 `base_hp`, `base_atk`, `base_def`, `base_spd`에 저장됩니다.
-- `scripts/game_data.gd`의 `DEFAULT_CHARACTER_STATS["char01"]`와 값이 일치합니다.
+- `scripts/game_data.gd`의 `DEFAULT_CHARACTER_STATS["char01"]` 및 `CHAR01_WARRIOR_COMBAT`와 전투 수치가 일치합니다.
 - 2026-12-04에 궁수형 분포(STR 4 / AGI 8 / VIT 4 / DEX 9)에서 전사형 분포로 변경했습니다. 기존 저장의 char01은 `_migrate_char01_warrior_stats()`가 1회 실행되어 새 기본값으로 이전되고, 레벨업·투자로 올린 추가 포인트는 그대로 보존됩니다.
 
 ## 4. 스킬 구성 (Q/W/E/R/D/F)

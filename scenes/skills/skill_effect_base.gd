@@ -1,16 +1,15 @@
 extends Area3D
 class_name SkillEffectBase
 
-## Shared combat readability tuning. The old 0.5 value made crowded waves
-## visually impressive but mechanically too narrow, especially for line and
-## spin skills. Keep these values in one place so hitboxes and projected
-## footprints can be tuned together.
-const HITBOX_RANGE_SCALE: float = 0.75
-const HITBOX_WIDTH_SCALE: float = 1.18
-const HITBOX_VISUAL_SCALE: float = 1.18
-const NON_W_HITBOX_SCALE: float = 1.50
-const Q_E_WIDTH_SCALE: float = 0.80
-const ULTIMATE_HITBOX_SCALE: float = 2.00
+## Shared combat readability tuning. Skills must leave enough contact room for
+## crowded waves because semi-auto play still requires many attacks to connect
+## while the player steers. Keep hitboxes and projected footprints together.
+const HITBOX_RANGE_SCALE: float = 0.95
+const HITBOX_WIDTH_SCALE: float = 1.35
+const HITBOX_VISUAL_SCALE: float = 1.35
+const NON_W_HITBOX_SCALE: float = 1.75
+const Q_E_WIDTH_SCALE: float = 0.95
+const ULTIMATE_HITBOX_SCALE: float = 2.25
 const IMPACT_VISUAL := preload("res://scenes/skills/sword_skill_visual.gd")
 const DAMAGE_FOOTPRINT := preload("res://scenes/skills/damage_footprint.gd")
 const REINA_VISUAL := preload("res://scenes/skills/reina_skill_visual.gd")

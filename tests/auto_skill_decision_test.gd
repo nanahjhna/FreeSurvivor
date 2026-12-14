@@ -144,6 +144,11 @@ func _run() -> void:
 	GameData._starting_combat_skills.erase("test_auto_heal")
 	GameData.skill_loadout["e"] = original_e
 
+	_set_ready_state(0.20)
+	await _set_situation(3, 1.0, 2.0)
+	var critical_candidate := _candidate_key()
+	_check(critical_candidate not in ["q", "w", "r"], "HP 20% 긴급 상태에서 공격 스킬을 자동 시전하면 안 됨")
+
 	_set_ready_state(0.50)
 	await _set_situation(3, 1.0, 2.0)
 	_check(_candidate_key() in ["q", "w", "e", "r"], "HP 50%·근접 적 3마리에서도 Q/W/E/R만 선택해야 함")

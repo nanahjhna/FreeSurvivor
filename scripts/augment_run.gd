@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ROLLS := preload("res://scripts/augment_effect_rolls.gd")
 const SKILL_DB_PATH := "res://scripts/character_skill_database.gd"
 const COMBAT_SLOTS: Array[String] = ["q", "w", "e", "r"]
 const BRANCHES: Array[String] = ["area", "focus", "utility"]
@@ -7,6 +8,9 @@ const BRANCHES: Array[String] = ["area", "focus", "utility"]
 var pack: Resource = null
 var pending_levels: Array[int] = []
 var history: Array[String] = []
+var selected_cards: Array[Dictionary] = []
+var _rng := RandomNumberGenerator.new()
+var _instance_number := 0
 var _trees: Dictionary = {}
 var _states: Dictionary = {}
 var _offer: Array[Dictionary] = []
@@ -34,24 +38,24 @@ func combat_effects(skill_id: String) -> Dictionary:
 	var effects: Dictionary = get_state(skill_id).get("effects", {}).duplicate()
 	if not awakened:
 		return effects
-	for key in effects:
-		var value: Variant = effects[key]
-		if value is bool or key in ["domino", "move_cap", "leaps", "repeat", "blades", "rapid", "spin_hits", "stack_cap", "counter_cap", "evade_cap"]:
-			continue
-		if key in ["size", "angle", "speed", "last_size", "last_angle", "quake_distance", "quake_final_size", "domino_power", "domino_transfer", "dash_scale", "central_power", "return_width", "spin_speed"]:
-			effects[key] = 1.0 + maxf(0.0, float(value) - 1.0) * 1.2 if float(value) >= 1.0 else value
-		elif key in ["dash_time_scale", "leap_time"]:
-			effects[key] = float(value) / 1.2
-		elif key == "dash":
-			effects[key] = 4.0 + maxf(0.0, float(value) - 4.0) * 1.2
-		elif key == "trail_width":
-			effects[key] = 1.1 + maxf(0.0, float(value) - 1.1) * 1.2
-		else:
-			effects[key] = float(value) * 1.2
+	ROLLS.awaken(effects)
 	return effects
 
 
-func start(hero: Resource, loadout: Dictionary) -> void:
+func start(hero: Resource, loadout: Dictionary, seed_value: Variant = null) -> void:
+	pack = null
+	pending_levels.clear()
+	history.clear()
+	selected_cards.clear()
+	_trees.clear()
+	_states.clear()
+	_offer.clear()
+	awakened = false
+	_instance_number = 0
+	if seed_value == null:
+		_rng.randomize()
+	else:
+		_rng.seed = int(seed_value)
 	var pack_path := str(hero.get("augment_card_pack_path")) if hero != null else ""
 	if hero == null or pack_path.is_empty():
 		return
@@ -156,7 +160,7 @@ func definition(skill_id: String, base: Dictionary) -> Dictionary:
 
 func offers(loadout: Dictionary, unlocks: Dictionary, meta: Dictionary) -> Array[Dictionary]:
 	if not _offer.is_empty():
-		return _offer.duplicate()
+		return _offer.duplicate(true)
 	while not pending_levels.is_empty():
 		var level := pending_levels[0]
 		var branching := battle_level_cap() > 0
@@ -187,7 +191,7 @@ func offers(loadout: Dictionary, unlocks: Dictionary, meta: Dictionary) -> Array
 			if level > 7 and not branching:
 				_offer.shuffle()
 				_offer.resize(mini(3, _offer.size()))
-			return _offer.duplicate()
+			return _offer.duplicate(true)
 		pending_levels.pop_front()
 	pending_levels.clear()
 	return []
@@ -232,12 +236,55 @@ func _make_offer(slot: String, skill_id: String, branch: String, tier: int, meta
 		card["max_tier"] = 3
 		if pack.get("character_id") == "char02":
 			card["branch_label"] = tree[branch][0]["name"]
+	if bool(pack.get("randomized")):
+		_instantiate_offer(card, state)
 	return card
 
 
-func choose(id: String, loadout: Dictionary) -> bool:
+func _roll_quality() -> float:
+	return _rng.randf()
+
+
+func _instantiate_offer(card: Dictionary, state: Dictionary) -> void:
+	var maximums: Dictionary = card["roll_max"]
+	var baseline: Dictionary = card["effects"].duplicate()
+	var variable_effect := false
+	_instance_number += 1
+	card["instance_id"] = "%s:%d:%s" % [seed_text(), _instance_number, card["id"]]
+	card["selected"] = false
+	card["before_effects"] = {}
+	card["effective_min"] = {}
+	card["effective_max"] = {}
+	var replace: Array = card.get("replace_effects", [])
+	for key in maximums:
+		var before: Variant = state["effects"].get(key)
+		var minimum: Variant = baseline[key]
+		var maximum: Variant = maximums[key]
+		if before != null:
+			card["before_effects"][key] = before
+		card["effective_min"][key] = ROLLS.stronger(key, before, minimum, replace)
+		card["effective_max"][key] = ROLLS.stronger(key, before, maximum, replace)
+		variable_effect = variable_effect or card["effective_min"][key] != card["effective_max"][key]
+	var quality := _roll_quality() if variable_effect else -1.0
+	card["quality"] = quality
+	card["grade"] = ROLLS.grade(quality) if variable_effect else -1
+	for key in maximums:
+		var result: Variant = ROLLS.roll(key, baseline[key], maximums[key], quality)
+		card["effects"][key] = ROLLS.stronger(key, card["before_effects"].get(key), result, replace)
+
+
+func reroll_offers(loadout: Dictionary, unlocks: Dictionary, meta: Dictionary) -> Array[Dictionary]:
+	if _offer.is_empty() or pack == null or not bool(pack.get("randomized")):
+		return _offer.duplicate(true)
+	_offer.clear()
+	return offers(loadout, unlocks, meta)
+
+
+func choose(id: String, loadout: Dictionary, instance_id := "") -> bool:
 	for card in _offer:
 		if card["id"] != id or pending_levels.is_empty() or card["level"] != pending_levels[0]:
+			continue
+		if not instance_id.is_empty() and card.get("instance_id", "") != instance_id:
 			continue
 		var skill_id := str(card["skill_id"])
 		if loadout.get(card["slot"], "") != skill_id:
@@ -261,7 +308,86 @@ func choose(id: String, loadout: Dictionary) -> bool:
 		state["name"] = card["name"]
 		state["description"] = card["description"]
 		history.append(id)
+		if card.has("instance_id"):
+			card["selected"] = true
+			selected_cards.append({
+				"instance_id": card["instance_id"], "id": id, "quality": card["quality"],
+				"grade": card["grade"], "effects": card["effects"].duplicate(), "selected": true,
+			})
 		pending_levels.pop_front()
 		_offer.clear()
 		return true
 	return false
+
+
+func snapshot() -> Dictionary:
+	if pack == null:
+		return {}
+	# JSON stores numbers as doubles. Preserve the full signed 64-bit RNG state.
+	return {
+		"pack_id": pack.get("pack_id"), "seed": str(_rng.seed), "rng_state": str(_rng.state),
+		"instance_number": _instance_number, "pending_levels": pending_levels.duplicate(),
+		"states": _states.duplicate(true), "offer": _offer.duplicate(true), "awakened": awakened,
+		"history": history.duplicate(), "selected_cards": selected_cards.duplicate(true),
+	}
+
+
+func restore(saved: Dictionary) -> bool:
+	# Start with the current hero/loadout before restoring a matching run.
+	if pack == null or saved.get("pack_id") != pack.get("pack_id") or not saved.has_all(["seed", "rng_state"]):
+		return false
+	var saved_states: Dictionary = saved.get("states", {})
+	for id in saved_states:
+		if not _states.has(id):
+			return false
+	_rng.seed = int(str(saved["seed"]))
+	_rng.state = int(str(saved["rng_state"]))
+	_instance_number = int(saved.get("instance_number", 0))
+	awakened = bool(saved.get("awakened", false))
+	pending_levels.clear()
+	for level in saved.get("pending_levels", []):
+		pending_levels.append(int(level))
+	history.assign(saved.get("history", []))
+	_offer.assign(saved.get("offer", []).duplicate(true))
+	selected_cards.assign(saved.get("selected_cards", []).duplicate(true))
+	for id in saved_states:
+		_states[id] = saved_states[id].duplicate(true)
+		ROLLS.restore_counts(_states[id].get("effects", {}))
+	for card in _offer:
+		for field in ["effects", "effective_min", "effective_max", "before_effects"]:
+			ROLLS.restore_counts(card.get(field, {}))
+	restore_result_counts(selected_cards)
+	return true
+
+
+func seed_text() -> String:
+	return str(_rng.seed) if pack != null else ""
+
+
+func result_cards() -> Array[Dictionary]:
+	return selected_cards.duplicate(true)
+
+
+static func restore_result_counts(cards: Array) -> void:
+	for card in cards:
+		if card is Dictionary and card.get("effects") is Dictionary:
+			ROLLS.restore_counts(card["effects"])
+
+
+static func legacy_result_cards(card_pack: Resource, ids: Array) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if card_pack == null or not bool(card_pack.get("randomized")) or ids.is_empty():
+		return result
+	var definitions := {}
+	var skills: Dictionary = card_pack.get("skills")
+	for slot in skills:
+		for branch in BRANCHES:
+			var cards: Array = skills[slot][branch]
+			for index in cards.size():
+				var tier := 1 if index == 0 else 2 + (index - 1) % 2
+				var path := int(index >= 3)
+				definitions[card_pack.call("card_id", slot, branch, tier, path)] = cards[index]["effects"]
+	for id in ids:
+		if definitions.has(id):
+			result.append({"id": id, "effects": definitions[id].duplicate(), "selected": true})
+	return result

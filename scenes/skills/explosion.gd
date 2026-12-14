@@ -12,7 +12,7 @@ func cast(caster: Node3D, _target: Node3D, direction: Vector3, damage_multiplier
 	setup(caster.global_position, damage_multiplier)
 	_footprint_ground_y = caster.global_position.y
 	project_damage_footprint(_collider.shape, _collider.global_transform, _footprint_ground_y)
-	if _motion_style == "knee_punch":
+	if _motion_style in ["knee_punch", "crescent_finisher"]:
 		var radius := maxf(0.1, float(get_meta("effect_range", 8.5))) * HITBOX_VISUAL_SCALE * _slot_scale
 		var center := caster.global_position + Vector3.UP * 0.9
 		var fist := caster.get_node_or_null("MartialSkillVisual")

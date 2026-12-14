@@ -8,6 +8,11 @@ var args := OS.get_cmdline_user_args()
 var selected := {}
 
 
+class MaximumRun extends "res://scripts/augment_run.gd":
+	func _roll_quality() -> float:
+		return 1.0
+
+
 func _run() -> void:
 	capture = "cards" in args
 	if capture:
@@ -62,13 +67,13 @@ func _record(stage: Node3D, player: PlayerCharacter, manager: MANAGER, origin: V
 		hero: String, slot: String, branch: String, tier: int, path: int) -> void:
 	var key := hero + "_" + slot
 	var id := GameData.get_equipped_skill(slot)
-	var run := RUN.new()
+	var run: RUN = MaximumRun.new() if args.has("maximum") else RUN.new()
 	var loadout := {slot: id}
 	# E marks require the real tier-zero W impact path for their follow-up.
 	var registered := loadout.duplicate()
 	if slot == "e" and hero == "char02":
 		registered["w"] = GameData.get_equipped_skill("w")
-	run.start(CharacterRegistry.get_by_id(hero), registered)
+	run.start(CharacterRegistry.get_by_id(hero), registered, 20261214)
 	var row := {"name": "기본", "description": "", "branch": branch, "tier": tier, "path": path, "id": key + "_base"}
 	for step in tier:
 		run.queue_level(GameData.get_skill_unlock_level_for_slot(slot) if step == 0 else 7 + 2 * step)
@@ -111,7 +116,9 @@ func _record(stage: Node3D, player: PlayerCharacter, manager: MANAGER, origin: V
 	elif fx.has("dash_scale"):
 		spots = [Vector2(9,0),Vector2(7,0.6),Vector2(6,-0.65)]
 	elif fx.has("hunt_range"):
-		spots = [Vector2(2,0),Vector2(5.6,2.0),Vector2(3,-1.5)]
+		spots = [Vector2(2,0),Vector2(5.6,2.0),Vector2(3,-1.5),Vector2(4.6,-0.1)]
+	elif fx.has("leaps"):
+		spots.append(Vector2(5.4,0.15))
 	elif fx.has("combo_blast"):
 		spots = [Vector2(2,0),Vector2(3,0.4),Vector2(5.0,-1.8),Vector2(2.5,2.7),Vector2(-1.4,-1.9)]
 	for pos in spots:
@@ -141,7 +148,12 @@ func _record(stage: Node3D, player: PlayerCharacter, manager: MANAGER, origin: V
 	var status := {}
 	var follow := fx.has("mark_combo")
 	var long_clip := follow or fx.has("blade_return") or fx.has("move_time") or fx.has("post_guard") or fx.has("shield") or (maria and branch == "focus" and path == 1)
-	var stride := 4 if long_clip else (3 if maria and slot == "w" else 2)
+	var observation_time := 4.8 if long_clip else 2.4
+	if not maria and slot == "r":
+		observation_time = 3.6
+	elif maria and slot in ["w", "r"]:
+		observation_time = maxf(3.6, observation_time)
+	var stride := ceili(observation_time / (36.0 * maxf(get_process_delta_time(), 0.001)))
 	var sheet: Image
 	if capture:
 		sheet = Image.create_empty(TILE.x * 6, TILE.y * 6, false, Image.FORMAT_RGB8)
@@ -164,7 +176,7 @@ func _record(stage: Node3D, player: PlayerCharacter, manager: MANAGER, origin: V
 				blocked += 1
 				if fx.has("evade_refund") and cd > 0.0:
 					status["refund"] = snappedf(1.0 - manager.get_cooldown(slot) / cd, 0.01)
-		if follow and frame > 58 and not player.is_skill_animation_busy() and is_instance_valid(probes[0]):
+		if follow and not player.is_skill_animation_busy() and is_instance_valid(probes[0]):
 			manager.cooldowns["w"] = 0.0
 			if manager.cast_skill("w", probes[0], false) == MANAGER.CastResult.SUCCESS:
 				follow = false

@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const ROLLS := preload("res://scripts/augment_effect_rolls.gd")
 const AUGMENT_PREVIEW := preload("res://scripts/augment_preview.gd")
 @onready var cards_container: GridContainer = $CenterContainer/VBoxContainer/CardsContainer
 @onready var title_label: Label = $CenterContainer/VBoxContainer/TitleLabel
@@ -91,6 +92,7 @@ func show_upgrades():
 	visible = true
 	$ColorRect.color = Color.TRANSPARENT
 	next_card_page.hide()
+	reroll_button.get_parent().show()
 	var learned := PackedStringArray()
 	for level in range(last_level + 1, GameData.player_level + 1):
 		for slot in CharacterSkillDatabase.COMBAT_SLOTS:
@@ -125,10 +127,12 @@ func _show_pack_offers() -> void:
 	if card_page_level != level:
 		card_page_level = level
 		card_page = 0
+		rerolls_left = int(GameData.get_survival_bonus("free_reroll"))
 	var page_count := ceili(current_upgrades.size() / 3.0)
 	card_page %= page_count
-	reroll_button.hide()
-	reroll_button.get_parent().visible = page_count > 1
+	reroll_button.visible = rerolls_left > 0 and first.has("instance_id")
+	reroll_button.text = "↻ 다시 뽑기 · %d회" % rerolls_left
+	reroll_button.get_parent().visible = page_count > 1 or reroll_button.visible
 	next_card_page.visible = page_count > 1
 	next_card_page.text = "다음 카드  ·  %d/%d" % [card_page + 1, page_count]
 	title_label.text = "Lv.%d · %s" % [first["level"], "계열 선택" if first["tier"] == 1 else "스킬 진화"]
@@ -150,7 +154,9 @@ func _create_pack_card(card: Dictionary) -> Control:
 	frame.custom_minimum_size = Vector2(card_width, 148)
 	var button := Button.new()
 	frame.add_child(button)
-	UiStyle.skin_button(button, UiStyle.INK_SOFT, color, UiStyle.IVORY)
+	var grade := int(card.get("grade", -1))
+	var border: Color = ROLLS.GRADE_COLORS[grade] if grade >= 0 else color
+	UiStyle.skin_button(button, UiStyle.INK_SOFT, border, UiStyle.IVORY)
 	var margin := UiStyle.make_margin(frame, 12)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var body := VBoxContainer.new()
@@ -164,13 +170,56 @@ func _create_pack_card(card: Dictionary) -> Control:
 	var branch_label := str(card.get("branch_label", _augment_branch_title(branch)))
 	_card_label(body, progress if branch_label == card["name"] else "%s · %s" % [branch_label, progress], 15, color, true)
 	_card_label(body, card["name"], 23, UiStyle.IVORY, true)
-	_card_label(body, card["description"], 17, UiStyle.IVORY, true)
+	var details := _pack_effect_text(card)
+	var full_description := str(card.get("roll_description", ""))
+	if full_description.is_empty():
+		full_description = str(card["description"])
+	var description := _pack_display_description(card)
+	if grade >= 0:
+		_card_label(body, "별 등급  %s" % ("★".repeat(grade + 1) + "☆".repeat(4 - grade)), 17, border, true)
+	elif card.has("instance_id"):
+		_card_label(body, "고정 효과", 15, UiStyle.MUTED, true)
+	if not description.is_empty():
+		_card_label(body, description, 15, UiStyle.MUTED, true)
+	if not details.is_empty():
+		_card_label(body, details, 17, UiStyle.IVORY, true)
 	_card_label(body, "쿨타임 %s초 → %s초" % [String.num(float(card["before_cd"]), 1), String.num(float(card["cooldown"]), 1)], 15, UiStyle.MUTED, true)
 	frame.minimum_size_changed.connect(_fit_card_scroll, CONNECT_DEFERRED)
-	button.tooltip_text = card["description"]
-	button.accessibility_name = "%s · %s" % [card["name"], card["description"]]
+	button.tooltip_text = full_description if details.is_empty() else full_description + "\n" + details
+	button.accessibility_name = "%s · %s" % [card["name"], button.tooltip_text]
 	button.pressed.connect(_choose_pack_card.bind(card))
 	return frame
+
+
+func _pack_display_description(card: Dictionary) -> String:
+	var description := str(card.get("description", ""))
+	if description.is_empty():
+		return "핵심 효과 수치는 아래에 표시됩니다."
+	# The card body is a quick decision surface. Keep the authored short copy
+	# when it fits and retain only the first clause when it does not.
+	if description.length() > 38:
+		var first_clause := description.split(" · ")[0].strip_edges()
+		if first_clause.length() < description.length():
+			description = first_clause
+	if description.length() > 42:
+		description = description.substr(0, 39).strip_edges() + "…"
+	return description.trim_suffix(".")
+
+
+func _pack_effect_text(card: Dictionary) -> String:
+	var lines := PackedStringArray()
+	var values: Dictionary = card.get("effective_min", {})
+	for key in values:
+		var final_value := ROLLS.format_value(key, card["effects"][key])
+		var previous = card["before_effects"].get(key)
+		if previous != null and previous != card["effects"][key]:
+			final_value = ROLLS.format_value(key, previous) + " → " + final_value
+		var line := "%s  %s" % [ROLLS.LABELS[key], final_value]
+		var maximum: Variant = card["effective_max"][key]
+		if values[key] != maximum:
+			line += " (최대 %s)" % ROLLS.format_value(key, maximum)
+		lines.append(line)
+	return "\n".join(lines)
 
 
 func _choose_pack_card(card: Dictionary) -> void:
@@ -179,14 +228,16 @@ func _choose_pack_card(card: Dictionary) -> void:
 	var run = GameData.augment_run
 	if run.pending_levels.is_empty() or run.pending_levels[0] != card["level"]:
 		return
-	if not run.choose(card["id"], GameData.skill_loadout):
+	if not run.choose(card["id"], GameData.skill_loadout, card.get("instance_id", "")):
 		return
 	var player := get_tree().get_first_node_in_group("player") as PlayerCharacter
 	if player != null:
 		var manager := player.get_node_or_null("SkillManager")
 		if manager != null:
 			manager.rescale_augment_cooldown(card["slot"], card["before_cd"])
-		player.show_combat_subtitle(card["name"], _augment_branch_tint(str(card["branch"])))
+		var grade := int(card.get("grade", -1))
+		var tint: Color = ROLLS.GRADE_COLORS[grade] if grade >= 0 else _augment_branch_tint(str(card["branch"]))
+		player.show_combat_subtitle(card["name"], tint)
 		if run.all_evolved():
 			var gold := Color("#ffd378")
 			UiFeedback.show_augment_selection_fx("Q · W · E · R 진화 완료", gold)
@@ -244,6 +295,10 @@ func _on_reroll_pressed():
 	if not visible or rerolls_left <= 0:
 		return
 	rerolls_left -= 1
+	if GameData.has_augment_pack():
+		GameData.augment_run.reroll_offers(GameData.skill_loadout, GameData.COMBAT_SKILL_UNLOCK_LEVELS, GameData.skill_meta)
+		_show_pack_offers()
+		return
 	reroll_button.visible = rerolls_left > 0
 	reroll_button.text = "↻  다시 뽑기 · %d회" % rerolls_left
 	current_upgrades = GameData.get_random_upgrades(3)

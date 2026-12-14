@@ -20,9 +20,15 @@ func _run() -> void:
 	_check(int(GameData.CHAR01_WARRIOR_BASE.get("STR", 0)) == 9, "char01 STR 상향값이 적용되지 않음")
 	_check(int(GameData.CHAR01_WARRIOR_BASE.get("AGI", 0)) == 6, "char01 AGI 상향값이 적용되지 않음")
 	_check(int(GameData.CHAR01_WARRIOR_BASE.get("VIT", 0)) == 9, "char01 VIT 상향값이 적용되지 않음")
-	_check(float(GameData.CHAR01_WARRIOR_COMBAT.get("base_hp", 0.0)) == 165.0, "char01 HP 상향값이 적용되지 않음")
-	_check(float(GameData.CHAR01_WARRIOR_COMBAT.get("base_atk", 0.0)) == 29.0, "char01 ATK 상향값이 적용되지 않음")
-	_check(float(GameData.CHAR01_WARRIOR_COMBAT.get("base_def", 0.0)) == 15.0, "char01 DEF 상향값이 적용되지 않음")
+	_check(float(GameData.CHAR01_WARRIOR_COMBAT.get("base_hp", 0.0)) == 210.0, "char01 HP 상향값이 적용되지 않음")
+	_check(float(GameData.CHAR01_WARRIOR_COMBAT.get("base_atk", 0.0)) == 37.0, "char01 ATK 상향값이 적용되지 않음")
+	_check(float(GameData.CHAR01_WARRIOR_COMBAT.get("base_def", 0.0)) == 20.0, "char01 DEF 상향값이 적용되지 않음")
+	var char02 := CharacterRegistry.get_by_id("char02")
+	_check(char02 != null, "char02 리소스가 누락됨")
+	if char02 != null:
+		_check(is_equal_approx(char02.base_hp, 155.0), "char02 HP 상향값이 적용되지 않음")
+		_check(is_equal_approx(char02.base_atk, 29.0), "char02 ATK 상향값이 적용되지 않음")
+		_check(is_equal_approx(char02.base_def, 12.0), "char02 DEF 상향값이 적용되지 않음")
 	for stage_id in GameData.stages:
 		_check(float(GameData.stages[stage_id].get("first_boss_time", 0.0)) >= 180.0, "%s 보스 시간이 180초 미만" % stage_id)
 

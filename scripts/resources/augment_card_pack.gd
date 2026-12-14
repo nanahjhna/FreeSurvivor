@@ -1,5 +1,6 @@
 extends Resource
 
+const ROLLS := preload("res://scripts/augment_effect_rolls.gd")
 const SKILL_DB_PATH := "res://scripts/character_skill_database.gd"
 const COMBAT_SLOTS: Array[String] = ["q", "w", "e", "r"]
 const BRANCHES := ["area", "focus", "utility"]
@@ -13,6 +14,7 @@ const TOGGLES := ["blade_return", "dash_immune", "follow_dash", "heal_primary", 
 @export var enabled := true
 @export var skills: Dictionary
 @export var branching := false
+@export var randomized := false
 
 const BRANCHING_NUMBERS := ["domino_power", "domino_transfer", "move_per_hit", "move_cap", "move_extend", "last_size", "last_angle", "lifesteal", "low_hp_leech", "trail_width", "evade_refund", "quake_damage", "quake_distance", "quake_final_size", "quake_final_power", "aftershock"]
 const BRANCHING_FLAGS := ["immune_to_finish"]
@@ -90,6 +92,25 @@ func validate(hero: Resource) -> PackedStringArray:
 					var valid_key: bool = key in EFFECT_KEYS or reina_key or (branching and (key in BRANCHING_NUMBERS or key in BRANCHING_FLAGS))
 					if not valid_key or (toggle and not value is bool) or (not toggle and (not (value is int or value is float) or float(value) <= 0.0)):
 						errors.append("%s 효과 파라미터 오류 (%s)" % [id, key])
+				if randomized:
+					var maximums: Dictionary = card.get("roll_max", {})
+					var replace: Array = card.get("replace_effects", [])
+					for key in effects:
+						if not effects[key] is bool and not maximums.has(key):
+							errors.append("%s 랜덤 범위 누락 (%s)" % [id, key])
+					for key in maximums:
+						var base_roll: Variant = effects.get(key)
+						var maximum: Variant = maximums[key]
+						if not ROLLS.LABELS.has(key) or not (base_roll is int or base_roll is float) or not (maximum is int or maximum is float):
+							errors.append("%s 랜덤 효과 오류 (%s)" % [id, key])
+							continue
+						var direction := -1.0 if ROLLS.is_lower(key, replace) else 1.0
+						if not is_finite(float(maximum)) or float(maximum) <= 0.0 or direction * (float(maximum) - float(base_roll)) < 0.0:
+							errors.append("%s 랜덤 범위 방향 오류 (%s)" % [id, key])
+						if key in ROLLS.COUNTS and (not base_roll is int or not maximum is int or (key == "blades" and int(maximum - base_roll) % 2 != 0)):
+							errors.append("%s 랜덤 횟수 오류 (%s)" % [id, key])
+						if float(maximum) > maxf(float(base_roll), float(ROLLS.CAPS.get(key, INF))):
+							errors.append("%s 효과 상한 초과 (%s)" % [id, key])
 	return errors
 
 

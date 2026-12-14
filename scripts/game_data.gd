@@ -46,12 +46,12 @@ const AUGMENT_RUN_PATH := "res://scripts/augment_run.gd"
 const COMBAT_SKILL_UNLOCK_LEVELS := {"q": 1, "w": 3, "e": 5, "r": 7}
 const CHARACTER_NAME_MAX_LENGTH = 20
 const DEFAULT_CHARACTER_STATS := {
-	"char01": {"base_hp": 165.0, "base_atk": 29.0, "base_def": 15.0}
+	"char01": {"base_hp": 210.0, "base_atk": 37.0, "base_def": 20.0}
 }
 # char01 (마리아) 전사형 기본 능력치. 기존 궁수형 분포에서 STR/VIT 중심으로 이동.
 const CHAR01_WARRIOR_STATS_VERSION := 2
 const CHAR01_WARRIOR_BASE := {"STR": 9, "AGI": 6, "VIT": 9, "INT": 2, "DEX": 4, "LUK": 4}
-const CHAR01_WARRIOR_COMBAT := {"base_hp": 165.0, "base_atk": 29.0, "base_def": 15.0, "base_spd": 7.0}
+const CHAR01_WARRIOR_COMBAT := {"base_hp": 210.0, "base_atk": 37.0, "base_def": 20.0, "base_spd": 7.1}
 const CHAR01_LEGACY_BASE := {"STR": 4, "AGI": 8, "VIT": 4, "INT": 3, "DEX": 9, "LUK": 5}
 const DEFAULT_CHARACTER_NAMES := {"fighter": "무도가", "fighter_2d": "화염권객", "char01": "마리아", "char02": "레이나"}
 const CHARACTER_XP_CURVE_VERSION := 3
@@ -1780,6 +1780,8 @@ func record_battle_result(won: bool, time_sec: float, kills: int, collected_gold
 		"hero_xp_to_next_after": int(hero_progress.get("xp_to_next_after", 1)),
 		"hero_level_ups": int(hero_progress.get("level_ups", 0)),
 		"cards_earned": augment_run.history.duplicate(),
+		"augment_cards": augment_run.result_cards(),
+		"augment_seed": augment_run.seed_text(),
 		"stage_name": stage.name,
 		"difficulty": stage.get("difficulty", ""),
 		"damage_by_source": battle_damage_by_source.duplicate(),
@@ -1836,7 +1838,10 @@ func record_infinite_dungeon_result(time_sec: float, kills: int, paid_gold: int,
 		"hero_xp_cap": int(xp_settlement.get("cap", 0)),
 		"hero_xp_clear_bonus": 0,
 		"hero_xp_first_clear": false,
-		"cards_earned": augment_run.history.duplicate(), "stage_name": stage.get("name", "무한 던전"),
+		"cards_earned": augment_run.history.duplicate(),
+		"augment_cards": augment_run.result_cards(),
+		"augment_seed": augment_run.seed_text(),
+		"stage_name": stage.get("name", "무한 던전"),
 		"difficulty": stage.get("difficulty", ""),
 		"damage_by_source": battle_damage_by_source.duplicate(),
 		"new_stage_record": new_stage_record,
@@ -2688,6 +2693,15 @@ func _apply_runtime_state(data: Dictionary):
 	current_selected_stage_id = normalize_stage_id(str(data.get("current_selected_stage_id", SINGLE_STAGE_ID)))
 	if data.has("last_battle_result") and data["last_battle_result"] is Dictionary:
 		last_battle_result = data["last_battle_result"].duplicate(true)
+		var card_ids: Array = last_battle_result.get("cards_earned", [])
+		if not card_ids.is_empty() and not last_battle_result.has("augment_cards"):
+			var result_hero := CharacterRegistry.get_by_id(str(last_battle_result.get("hero_id", get_leader_id())))
+			if result_hero != null and not result_hero.augment_card_pack_path.is_empty():
+				var card_pack := load(result_hero.augment_card_pack_path)
+				last_battle_result["augment_cards"] = augment_run.legacy_result_cards(card_pack, card_ids)
+		var recorded_augments: Variant = last_battle_result.get("augment_cards")
+		if recorded_augments is Array:
+			augment_run.restore_result_counts(recorded_augments)
 	last_battle_result.erase("items_earned")
 	last_battle_result.erase("earned_items")
 

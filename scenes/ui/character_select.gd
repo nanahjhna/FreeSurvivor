@@ -917,7 +917,7 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: 
 	preview_player.ensure_preview_idle()
 	_set_preview_skill_card(loadout_skill_id)
 	if preview_model_label != null:
-		preview_model_label.text = "%s · 모션 미리보기" % skill_name
+		preview_model_label.text = "%s · 기본 스킬 미리보기" % skill_name
 		preview_model_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	_play_preview_skill_clip()
 	var pack := _preview_pack_skill(skill, slot.to_lower())
@@ -973,7 +973,8 @@ func _draw_pack_preview(pack: Dictionary, beat: int, final: bool, token: int) ->
 			pack["angle"], MARIA_PREVIEW.COLORS[style], beat, final, 1.0, 0)
 	else:
 		var slot := str(pack["skill_slot"])
-		var anchor := REINA_PREVIEW.limb_anchor(preview_player, slot, beat, final, facing)
+		var anchor := REINA_PREVIEW.limb_anchor(preview_player, slot, beat, final, facing,
+			str(pack.get("motion_vfx", "")) == "crescent_finisher")
 		REINA_PREVIEW.draw_impact(host, slot, origin, anchor.call(), anchor, facing, pack["reach"],
 			pack["width"], pack["angle"], {"visual_tier": 0, "fx": {}, "playback_rate": 1.0},
 			beat, final, pack["augment_shape"])

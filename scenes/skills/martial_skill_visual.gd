@@ -9,13 +9,14 @@ const LIMBS := {
 	"hurricane": [&"foot_l", &"foot_l", &"foot_l", &"foot_l"],
 	"crescent": [&"foot_r"],
 	"knee_punch": [&"calf_r", &"hand_r", &"hand_l"],
+	"crescent_finisher": [&"foot_r", &"foot_r", &"foot_r"],
 	"punch_combo": [&"hand_l", &"hand_r", &"hand_l", &"hand_r"],
 	"punch_elbow": [&"hand_l", &"hand_l", &"hand_r", &"hand_r", &"hand_l",
 		&"hand_r", &"lowerarm_l", &"hand_l", &"hand_r"],
 }
 const TIP_BONES := {&"foot_l": &"ball_l", &"foot_r": &"ball_r",
 	&"hand_l": &"middle_01_l", &"hand_r": &"middle_01_r"}
-const REINA_STYLES := ["flying_kick", "hurricane", "crescent", "knee_punch"]
+const REINA_STYLES := ["flying_kick", "hurricane", "crescent", "knee_punch", "crescent_finisher"]
 const TRAIL_LENGTH := 0.21
 const MAX_SAMPLES := 15
 

@@ -283,7 +283,7 @@ static func apply_to(model: Node3D, player: AnimationPlayer, data: CharacterData
 	if root == null:
 		return
 	var target_path := root.get_path_to(target)
-	var cache_key := "%s|%s|%s|%s|%s" % [data.model_scene.resource_path, data.animation_source_path, target_path, data.animation_source_clips, data.animation_bone_map]
+	var cache_key := "%s|%s|%s|%s|%s|%s" % [data.model_scene.resource_path, data.animation_source_path, target_path, data.animation_source_clips, data.animation_bone_map, data.animation_min_lengths]
 	if not _libraries.has(cache_key):
 		var built := _build_library(player, target, target_path, data)
 		if built == null:
@@ -327,6 +327,19 @@ static func _build_library(player: AnimationPlayer, target: Skeleton3D, target_p
 		if copy.get_track_count() == 0:
 			push_warning("No matching bone tracks: " + source_name)
 			continue
+		var minimum_length := float(data.animation_min_lengths.get(alias, 0.0))
+		if minimum_length > copy.length and copy.length > 0.0:
+			var factor := minimum_length / copy.length
+			copy.length = minimum_length
+			for track in copy.get_track_count():
+				for key in range(copy.track_get_key_count(track) - 1, -1, -1):
+					copy.track_set_key_time(track, key, copy.track_get_key_time(track, key) * factor)
+			for marker in copy.get_marker_names():
+				var time := copy.get_marker_time(marker) * factor
+				var color := copy.get_marker_color(marker)
+				copy.remove_marker(marker)
+				copy.add_marker(marker, time)
+				copy.set_marker_color(marker, color)
 		library.add_animation(str(alias), copy)
 	return library
 

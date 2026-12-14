@@ -24,8 +24,8 @@
 | 마리아 | [R 대검 도약 참격](skill_screenshots/battle/char01_r_base.png) | [천지 분쇄](skill_screenshots/battle/char01_r_focus.png) | 착지 균열에서 전방 3회 지진으로 변경 |
 | 레이나 | [Q 날아차기](skill_screenshots/battle/char02_q_base.png) | [질풍 연쇄](skill_screenshots/battle/char02_q_area.png) | 서로 다른 적에게 이어지는 도약 |
 | 레이나 | [W 허리케인 발차기](skill_screenshots/battle/char02_w_base.png) | [생명 폭풍](skill_screenshots/battle/char02_w_utility.png) | 붉은 회전과 회복 반응 |
-| 레이나 | [E 인사이드 크레센트](skill_screenshots/battle/char02_e_base.png) | [폭풍의 부채](skill_screenshots/battle/char02_e_focus.png) | 전방 쓸기에서 7발로 분산 |
-| 레이나 | [R 플라잉 니 펀치](skill_screenshots/battle/char02_r_base.png) | [진공 대폭발](skill_screenshots/battle/char02_r_area.png) | 전방 타격에서 주먹 중심 원형 폭발로 변경 |
+| 레이나 | [E 뒤돌려차기](skill_screenshots/battle/char02_e_base.png) | [폭풍의 부채](skill_screenshots/battle/char02_e_focus.png) | 전방 쓸기에서 7발로 분산 |
+| 레이나 | [R 인사이드 크레센트](skill_screenshots/battle/char02_r_base.png) | [진공 대폭발](skill_screenshots/battle/char02_r_area.png) | 전방 타격에서 주먹 중심 원형 폭발로 변경 |
 
 재현은 프로젝트 루트에서 `godot --rendering-method gl_compatibility --resolution 540x960 --fixed-fps 60 --scene res://tests/skill_impact_capture.tscn -- capture`로 합니다. 테스트용 적의 이동 속도는 0이며 마리아의 전방 지진은 적을 멀리까지 배치했습니다. HUD를 숨긴 타격 비교용 장면입니다.
 
@@ -48,8 +48,8 @@
 |---|---|---|---:|---|
 | Q | 날아차기 | 앞으로 뛰어들며 강하게 차 전방의 적을 밀어냅니다. | 4.0초 | [PNG](skill_screenshots/char02_q.png) |
 | W | 허리케인 발차기 | 몸을 회전시켜 주변의 적을 연속으로 걷어찹니다. | 8.0초 | [PNG](skill_screenshots/char02_w.png) |
-| E | 인사이드 크레센트 | 안쪽으로 크게 휘어지는 발차기로 전방을 쓸어냅니다. | 6.0초 | [PNG](skill_screenshots/char02_e.png) |
-| R | 플라잉 니 펀치 | 날아들어 무릎과 주먹으로 연속 공격하고 마지막 펀치로 공기를 터뜨립니다. | 6.0초 | [PNG](skill_screenshots/char02_r.png) |
+| E | 뒤돌려차기 | 뒤로 몸을 돌려 강한 발차기로 전방의 적을 공격합니다. | 6.0초 | [PNG](skill_screenshots/char02_e.png) |
+| R | 인사이드 크레센트 | 안쪽으로 크게 휘어지는 발차기로 적을 공격하고 마지막 타격으로 공기를 터뜨립니다. | 6.0초 | [PNG](skill_screenshots/char02_r.png) |
 
 ## 스킬 증강 전체
 
@@ -70,8 +70,8 @@
 |---|---|
 | Q 날아차기 | [전체 카드 PNG](skill_screenshots/char02_q_augments.png) |
 | W 허리케인 발차기 | [전체 카드 PNG](skill_screenshots/char02_w_augments.png) |
-| E 인사이드 크레센트 | [전체 카드 PNG](skill_screenshots/char02_e_augments.png) |
-| R 플라잉 니 펀치 | [전체 카드 PNG](skill_screenshots/char02_r_augments.png) |
+| E 뒤돌려차기 | [전체 카드 PNG](skill_screenshots/char02_e_augments.png) |
+| R 인사이드 크레센트 | [전체 카드 PNG](skill_screenshots/char02_r_augments.png) |
 
 ## 검증 범위
 

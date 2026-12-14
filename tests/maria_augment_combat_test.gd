@@ -106,9 +106,14 @@ func _close(actual: float, expected: float, message: String, margin := 0.02) -> 
 	_check(absf(actual - expected) <= margin, "%s (%.3f vs %.3f)" % [message, actual, expected])
 
 
+class MinimumRun extends "res://scripts/augment_run.gd":
+	func _roll_quality() -> float:
+		return 0.0
+
+
 func _choose(slot: String, branch: String, path: int) -> bool:
 	var id := GameData.get_equipped_skill(slot)
-	var run: RUN = RUN.new()
+	var run: RUN = MinimumRun.new()
 	run.start(CharacterRegistry.get_by_id("char01"), {slot: id})
 	var unlock := GameData.get_skill_unlock_level_for_slot(slot)
 	var loadout := CharacterSkillDatabase.get_starting_loadout("char01")

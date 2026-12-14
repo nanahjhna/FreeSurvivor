@@ -27,6 +27,7 @@ extends Resource
 @export_file("*.glb", "*.gltf") var animation_source_path: String = ""
 ## Runtime animation name -> clip name in animation_source_path.
 @export var animation_source_clips: Dictionary = {}
+@export var animation_min_lengths: Dictionary = {}
 ## Source bone name to target bone name for models using a different rig.
 @export var animation_bone_map: Dictionary = {}
 ## Reference ground speeds for the imported walk and run clips at the model's original scale.

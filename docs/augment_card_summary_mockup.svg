@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111a2d"/>
+      <stop offset="1" stop-color="#080d18"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="720" height="1280" fill="url(#bg)"/>
+  <rect x="24" y="24" width="672" height="1232" rx="28" fill="#10192b" stroke="#263653" stroke-width="2"/>
+
+  <text x="360" y="92" text-anchor="middle" fill="#fff4d6" font-family="Arial, sans-serif" font-size="38" font-weight="700">Lv.9 · 스킬 진화</text>
+  <text x="360" y="132" text-anchor="middle" fill="#9aa8bf" font-family="Arial, sans-serif" font-size="22">카드 한 장을 고르세요</text>
+
+  <g filter="url(#shadow)">
+    <rect x="54" y="174" width="612" height="302" rx="18" fill="#1b2538" stroke="#83d6a9" stroke-width="4"/>
+    <rect x="54" y="174" width="9" height="302" rx="4" fill="#83d6a9"/>
+    <text x="82" y="213" fill="#8ae2a5" font-family="Arial, sans-serif" font-size="19" font-weight="700">Q · 유틸형 · ■■□ 2/3</text>
+    <text x="82" y="261" fill="#fff4d6" font-family="Arial, sans-serif" font-size="31" font-weight="700">질풍 연쇄</text>
+    <text x="82" y="302" fill="#c6d0df" font-family="Arial, sans-serif" font-size="22">추가 도약과 빠른 접근</text>
+    <text x="82" y="344" fill="#8ae2a5" font-family="Arial, sans-serif" font-size="20" font-weight="700">별 등급  ★★★☆☆</text>
+    <line x1="82" y1="366" x2="638" y2="366" stroke="#33415d" stroke-width="2"/>
+    <text x="82" y="401" fill="#fff4d6" font-family="Arial, sans-serif" font-size="23">추가 도약  3회</text>
+    <text x="82" y="435" fill="#9aa8bf" font-family="Arial, sans-serif" font-size="19">추가 도약  3회 (최대 4회)</text>
+    <text x="638" y="435" text-anchor="end" fill="#9aa8bf" font-family="Arial, sans-serif" font-size="19">쿨타임 6.0초</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="54" y="502" width="612" height="302" rx="18" fill="#1b2538" stroke="#83c7ff" stroke-width="4"/>
+    <rect x="54" y="502" width="9" height="302" rx="4" fill="#83c7ff"/>
+    <text x="82" y="541" fill="#83c7ff" font-family="Arial, sans-serif" font-size="19" font-weight="700">R · 집중형 · ■■□ 2/3</text>
+    <text x="82" y="589" fill="#fff4d6" font-family="Arial, sans-serif" font-size="31" font-weight="700">백열난무</text>
+    <text x="82" y="630" fill="#c6d0df" font-family="Arial, sans-serif" font-size="22">주 대상에 연타 집중</text>
+    <text x="82" y="672" fill="#83c7ff" font-family="Arial, sans-serif" font-size="20" font-weight="700">별 등급  ★★★★☆</text>
+    <line x1="82" y1="694" x2="638" y2="694" stroke="#33415d" stroke-width="2"/>
+    <text x="82" y="729" fill="#fff4d6" font-family="Arial, sans-serif" font-size="23">추가 연타  6회</text>
+    <text x="82" y="763" fill="#9aa8bf" font-family="Arial, sans-serif" font-size="19">추가 연타  6회 (최대 7회)</text>
+    <text x="638" y="763" text-anchor="end" fill="#9aa8bf" font-family="Arial, sans-serif" font-size="19">쿨타임 8.0초</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="54" y="830" width="612" height="302" rx="18" fill="#1b2538" stroke="#ffcf73" stroke-width="4"/>
+    <rect x="54" y="830" width="9" height="302" rx="4" fill="#ffcf73"/>
+    <text x="82" y="869" fill="#ffbe64" font-family="Arial, sans-serif" font-size="19" font-weight="700">W · 광역형 · ■□□ 1/3</text>
+    <text x="82" y="917" fill="#fff4d6" font-family="Arial, sans-serif" font-size="31" font-weight="700">원심 폭발</text>
+    <text x="82" y="958" fill="#c6d0df" font-family="Arial, sans-serif" font-size="22">마지막 회전 범위와 피해 강화</text>
+    <text x="82" y="1000" fill="#ffcf73" font-family="Arial, sans-serif" font-size="20" font-weight="700">별 등급  ★☆☆☆☆</text>
+    <line x1="82" y1="1022" x2="638" y2="1022" stroke="#33415d" stroke-width="2"/>
+    <text x="82" y="1057" fill="#fff4d6" font-family="Arial, sans-serif" font-size="23">마무리 피해  +52%</text>
+    <text x="82" y="1091" fill="#9aa8bf" font-family="Arial, sans-serif" font-size="19">확정값과 범위를 함께 표시</text>
+    <text x="638" y="1091" text-anchor="end" fill="#9aa8bf" font-family="Arial, sans-serif" font-size="19">쿨타임 11.0초</text>
+  </g>
+
+  <text x="360" y="1193" text-anchor="middle" fill="#7f8da5" font-family="Arial, sans-serif" font-size="18">카드 본문은 요약 · 자세한 원문은 카드 툴팁에서 확인</text>
+</svg>

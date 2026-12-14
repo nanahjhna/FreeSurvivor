@@ -34,12 +34,13 @@ static func configure_animation(player: Node3D, definition: Dictionary, rate: fl
 		var count := clampi(int(fx["spin_hits"]), 5, 8)
 		var expanded := times.duplicate()
 		if clip != null:
-			var second_length := minf(clip.length, maxf(times[count - 5] + 0.06, clip.length * (float(fx["spin_speed"]) - 1.0)))
+			var second_length := minf(clip.length, times[count - 5] + 0.10)
 			for index in count - 4:
 				expanded.append(clip.length + times[index])
 			definition["animation_sequence"] = PackedStringArray([key, key])
 			definition["animation_sections"] = PackedFloat32Array([clip.length, second_length])
 			rate *= (clip.length + second_length) / clip.length
+			rate *= 1.0 + (float(fx["spin_speed"]) - 1.0) * 0.24
 		else:
 			for index in count - 4:
 				expanded.append(times[-1] + 0.14 * (index + 1))
@@ -131,7 +132,8 @@ func impact(definition: Dictionary, ctx: Dictionary, intended: Node3D, direction
 	var width := float(definition.get("reina_half_width", 1.0)) * SCALE.HITBOX_WIDTH_SCALE * SCALE.slot_width_scale(definition)
 	var angle := 1.04 * SCALE.slot_width_scale(definition)
 	var amount := float(definition["resolved_damage"])
-	var anchor := limb_anchor(player, slot, beat, final, direction)
+	var anchor := limb_anchor(player, slot, beat, final, direction,
+		str(definition.get("motion_vfx", "")) == "crescent_finisher")
 	var contact: Vector3 = anchor.call()
 	if slot == "e" and fx.has("blades"):
 		launch_blades(origin, contact, direction, anchor, ctx)
@@ -229,7 +231,7 @@ func strike(enemy: BaseMonster, amount: float, ctx: Dictionary, final: bool, bon
 	var id := enemy.get_instance_id()
 	var count := int(stacks.get(id, 0))
 	var cap := int(fx.get("stack_cap", 0))
-	var chain_bonus := count * float(fx.get("stacks", 0.0)) + (float(fx.get("stack_final", 0.0)) if final and count >= cap else 0.0)
+	var chain_bonus := count * float(fx.get("stacks", 0.0)) + (float(fx.get("stack_final", 0.0)) if final and count >= 4 else 0.0)
 	amount *= 1.0 + chain_bonus
 	var slot := str(ctx["slot"])
 	var armor_mark := enemy.get_augment_debuff("reina_mark")
@@ -259,7 +261,7 @@ func strike(enemy: BaseMonster, amount: float, ctx: Dictionary, final: bool, bon
 		ctx["sparks"] += 1
 		var tint := Color("#ffdf66") if marked_bonus > 0.0 else (VIOLET if final else ICE)
 		var accent := -1
-		if fx.has("rapid"):
+		if fx.has("rapid") and not final:
 			accent = STROKE.Form.PUNCH
 		elif fx.has("repeat") or fx.has("leaps"):
 			accent = STROKE.Form.KICK
@@ -477,7 +479,7 @@ func charge_finisher(ctx: Dictionary, duration: float) -> void:
 	if not current(ctx) or ctx.get("finisher_impact", false):
 		return
 	var player := combat.manager.player as PlayerCharacter
-	var anchor := limb_anchor(player, "r", 2, true, ctx["direction"])
+	var anchor := limb_anchor(player, "r", 2, true, ctx["direction"], ctx["visual_style"] == "crescent_finisher")
 	# The impact callback retires the effect. Extra lifetime covers a frame
 	# boundary between the combat scheduler and the animation player.
 	_finisher_charge = VISUAL.on_limb(combat._world(), anchor, ctx["direction"], VISUAL.Shape.CHARGE,
@@ -493,7 +495,8 @@ func _clear_finisher_charge() -> void:
 	_finisher_charge = null
 
 
-static func limb_anchor(player: PlayerCharacter, slot: String, beat: int, final: bool, direction: Vector3) -> Callable:
+static func limb_anchor(player: PlayerCharacter, slot: String, beat: int, final: bool, direction: Vector3,
+		crescent_finisher := false) -> Callable:
 	var model := player.character_model
 	var rigs := model.find_children("*", "Skeleton3D", true, false) if is_instance_valid(model) else []
 	var rig := rigs[0] as Skeleton3D if not rigs.is_empty() else null
@@ -504,13 +507,13 @@ static func limb_anchor(player: PlayerCharacter, slot: String, beat: int, final:
 	var tip := -1
 	if slot == "w":
 		bone_name = "ball_l"
-	elif slot == "r":
+	elif slot == "r" and (not crescent_finisher or (beat >= 2 and not final)):
 		bone_name = "calf_r" if beat == 0 else ("hand_l" if final or beat % 2 == 0 else "hand_r")
 		if beat != 0:
 			tip = rig.find_bone("middle_01_l" if bone_name == "hand_l" else "middle_01_r")
 	var bone := rig.find_bone(bone_name)
 	if bone < 0:
-		bone = rig.find_bone("foot_l" if slot == "w" else "foot_r") if slot != "r" else -1
+		bone = rig.find_bone("foot_l" if slot == "w" else "foot_r") if slot != "r" or crescent_finisher else -1
 	return func() -> Vector3:
 		if not is_instance_valid(rig) or bone < 0:
 			return fallback
@@ -555,7 +558,7 @@ static func draw_impact(world: Node3D, slot: String, origin: Vector3, contact: V
 			var form := STROKE.Form.BLAST if shape == "circle" else STROKE.Form.BURST
 			var force := float(ctx.get("blocked", 0)) * float(fx.get("counter_power", 0.0)) if final else 0.0
 			if shape == "circle":
-				force += float(fx.get("blast_power", 0.0))
+				force += float(fx.get("blast_power", 0.0)) + float(fx.get("inner_power", 0.0)) * 0.4
 			var tint := VIOLET if final else ICE
 			if fx.has("immune"):
 				tint = Color("#89edff").lerp(Color("#ff964a"), minf(1.0, force))
@@ -579,6 +582,8 @@ func launch_blades(origin: Vector3, point: Vector3, direction: Vector3, anchor: 
 	var spread := float(fx.get("fan_angle", 0.0))
 	var world: Node3D = combat._world()
 	var hits := {}
+	while blades.size() + count > MAX_BLADES:
+		remove_blade(0)
 	# Inside Crescent crosses the body high and off-center. Bend the first
 	# part of the wind into the aimed lane so it can reach close targets too.
 	var lead := clampf((point - origin).dot(direction), 0.0, 0.85)
@@ -586,8 +591,6 @@ func launch_blades(origin: Vector3, point: Vector3, direction: Vector3, anchor: 
 	limb_flash(world, anchor, direction, MINT, 0.62, 0.15, "ReinaFootFlash")
 	SPARK.colored_spark(world, point, MINT, 1.4, 5)
 	for index in count:
-		if blades.size() >= MAX_BLADES:
-			break
 		var ratio := 0.0 if count == 1 else float(index) / float(count - 1) * 2.0 - 1.0
 		var aim := direction.rotated(Vector3.UP, ratio * spread)
 		var mesh := MeshInstance3D.new()
@@ -603,7 +606,7 @@ func launch_blades(origin: Vector3, point: Vector3, direction: Vector3, anchor: 
 		var tint := Color("#ffce6a") if central else (VIOLET if fx.has("converge") else MINT)
 		material.set_shader_parameter("edge_color", tint)
 		material.set_shader_parameter("clear_edge", 1.0)
-		material.set_shader_parameter("intensity", 1.0 if central else minf(1.0, 0.52 + float(fx["blade_power"]) * 0.39))
+		material.set_shader_parameter("intensity", 0.56 + float(fx["blade_power"]) * (0.44 if central else 0.37))
 		mesh.material_override = material
 		world.add_child(mesh, true)
 		mesh.global_position = point

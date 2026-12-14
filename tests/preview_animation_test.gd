@@ -253,7 +253,7 @@ func _check_combat_footprints(character: CharacterData) -> void:
 		var definition := skill.to_game_dictionary()
 		if skill.slot_key == "r":
 			_check(is_equal_approx(skill.impact_delay, skill.motion_vfx_times[-1]),
-				"char02 R pressure wave is out of sync with the finishing punch")
+				"char02 R pressure wave is out of sync with the finishing kick")
 		effect.configure_footprint(definition)
 		effect.set_meta("effect_range", skill.range)
 		effect.set_meta("range_multiplier", 1.2)
@@ -331,10 +331,10 @@ func _check_char02_manual_ultimate() -> void:
 	manager.press_skill("r")
 	_check(is_zero_approx(manager.ultimate_charge), "char02 manual R did not consume gauge")
 	_check(manager.get_cooldown("r") > 0.0, "char02 manual R did not start cooldown")
-	_check(actor.model_animation_player.current_animation == "FlyingKneePunch", "char02 manual R did not start its clip")
+	_check(actor.model_animation_player.current_animation == actor.model_clips["InsideCrescent"], "char02 manual R did not start its clip")
 	_check(actor.get_node_or_null("MartialSkillVisual") != null, "char02 manual R did not start martial VFX")
 	var found_impact := false
-	for _index in range(100):
+	for _index in range(300):
 		await get_tree().physics_frame
 		for effect in get_children():
 			if effect is SkillEffectBase and effect.damage_source == skill_id:

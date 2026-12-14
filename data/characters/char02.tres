@@ -83,10 +83,10 @@ legacy_id = "char02_arcane_burst"
 champion_id = "char02"
 champion_name = "레이나"
 slot_key = "e"
-reference_name = "인사이드 크레센트"
+reference_name = "뒤돌려차기"
 reference_description = "안쪽으로 크게 휘어지는 발차기로 전방을 쓸어냅니다."
 icon = "🌙"
-display_name = "인사이드 크레센트"
+display_name = "뒤돌려차기"
 description = "안쪽으로 크게 휘어지는 발차기로 전방을 쓸어냅니다."
 cooldown = 6.0
 damage_ratio = 2.5
@@ -95,11 +95,11 @@ damage_step = 0.32
 range = 8.0
 unlock_level = 5
 cast_type = "wave"
-animation_key = "InsideCrescent"
-evolution_animation_keys = {"piercing": "InsideCrescent", "burst": "InsideCrescent"}
+animation_key = "KickSpin"
+evolution_animation_keys = {"piercing": "KickSpin", "burst": "KickSpin"}
 motion_vfx = "crescent"
-motion_vfx_times = PackedFloat32Array(1.37)
-impact_delay = 1.37
+motion_vfx_times = PackedFloat32Array(0.75)
+impact_delay = 0.75
 bonus_type = "physical"
 effect_scene = ExtResource("5_flame")
 hitbox_width_multiplier = 1.25
@@ -119,11 +119,11 @@ legacy_id = "char02_meteor"
 champion_id = "char02"
 champion_name = "레이나"
 slot_key = "r"
-reference_name = "플라잉 니 펀치"
-reference_description = "날아들어 무릎과 주먹으로 연속 공격하고 마지막 펀치로 공기를 터뜨립니다."
+reference_name = "인사이드 크레센트"
+reference_description = "안쪽으로 크게 휘어지는 발차기로 적을 공격하고 마지막 타격으로 공기를 터뜨립니다."
 icon = "💥"
-display_name = "플라잉 니 펀치"
-description = "날아들어 무릎과 주먹으로 연속 공격하고 마지막 펀치로 공기를 터뜨립니다."
+display_name = "인사이드 크레센트"
+description = "안쪽으로 크게 휘어지는 발차기로 적을 공격하고 마지막 타격으로 공기를 터뜨립니다."
 cooldown = 6.0
 damage_ratio = 4.2
 cooldown_step = 0.5
@@ -132,11 +132,11 @@ range = 9.0
 unlock_level = 7
 manual_ultimate = true
 cast_type = "burst"
-animation_key = "FlyingKneePunch"
-evolution_animation_keys = {"piercing": "FlyingKneePunch", "burst": "FlyingKneePunch"}
-motion_vfx = "knee_punch"
-motion_vfx_times = PackedFloat32Array(0.6, 0.8, 1.43)
-impact_delay = 1.43
+animation_key = "InsideCrescent"
+evolution_animation_keys = {"piercing": "InsideCrescent", "burst": "InsideCrescent"}
+motion_vfx = "crescent_finisher"
+motion_vfx_times = PackedFloat32Array(2.05, 2.35, 2.9)
+impact_delay = 2.9
 bonus_type = "physical"
 effect_scene = ExtResource("6_explosion")
 effect_color = Color(0.68, 0.55, 1, 1)
@@ -245,6 +245,7 @@ animation_aliases = {
 "FlyingKick": ["FlyingKick"],
 "HurricaneKick": ["HurricaneKick"],
 "Hit": ["Hit"],
+"KickSpin": ["KickSpin"],
 "InsideCrescent": ["InsideCrescent"],
 "Idle": ["Idle"],
 "FlyingKneePunch": ["FlyingKneePunch"],
@@ -257,6 +258,7 @@ animation_aliases = {
 "Walk": ["Walk"]
 }
 animation_source_path = "res://assets/rig/exported-model.glb"
+animation_min_lengths = {"InsideCrescent": 3.13}
 animation_bone_map = {
 "mixamorigHips": "pelvis",
 "mixamorigSpine": "spine_01",
@@ -317,6 +319,7 @@ animation_source_clips = {
 "Run": "Standing_Run_Forward",
 "FlyingKick": "Flying_Kick",
 "HurricaneKick": "Hurricane_Kick",
+"KickSpin": "Kick_Spin",
 "InsideCrescent": "Inside_Crescent_Kick",
 "FlyingKneePunch": "Flying_Knee_Punch_Combo",
 "PunchCombo": "Punch_Combo",
@@ -334,9 +337,9 @@ base_vit = 5
 base_int = 3
 base_dex = 6
 base_luk = 4
-base_hp = 124.0
-base_atk = 24.0
-base_def = 9.0
+base_hp = 155.0
+base_atk = 29.0
+base_def = 12.0
 base_spd = 7.4
 skills = Array[SkillData]([SubResource("SkillData_char02_q"), SubResource("SkillData_char02_w"), SubResource("SkillData_char02_e"), SubResource("SkillData_char02_r"), SubResource("SkillData_char02_d"), SubResource("SkillData_char02_f")])
 skill_sounds = {

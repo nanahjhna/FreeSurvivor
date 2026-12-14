@@ -3,7 +3,7 @@ extends MeshInstance3D
 
 const FOOTPRINT_SHADER := preload("res://scenes/skills/damage_footprint.gdshader")
 const MOTIFS := {"flying_kick": 0, "hurricane": 1, "crescent": 2,
-	"knee_punch": 3, "punch_combo": 4, "punch_elbow": 5, "sword_impact": 6, "ground_impact": 7, "sword_combo": 8, "sword_cut": 9, "sword_sweep": 10}
+	"knee_punch": 3, "crescent_finisher": 3, "punch_combo": 4, "punch_elbow": 5, "sword_impact": 6, "ground_impact": 7, "sword_combo": 8, "sword_cut": 9, "sword_sweep": 10}
 static var _plane: PlaneMesh
 const GROUND_OFFSET := 0.055
 
