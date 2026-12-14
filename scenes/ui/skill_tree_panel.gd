@@ -26,6 +26,8 @@ var _center: CenterContainer
 var _confirm: Button
 var _tab_row: HBoxContainer
 var _auto_selected_unlock_slot := ""
+var _title_label: Label
+var _dismiss_button: Button
 
 
 func _ready() -> void:
@@ -36,6 +38,8 @@ func _ready() -> void:
 	hide()
 	GameManager.state_changed.connect(_on_state_changed)
 	GameData.skill_points_changed.connect(_on_points_changed)
+	if LocalizationManager.locale_changed.is_connected(_on_locale_changed) == false:
+		LocalizationManager.locale_changed.connect(_on_locale_changed)
 
 
 func open() -> void:
@@ -104,13 +108,13 @@ func _build() -> void:
 	outer.add_child(column)
 	var header := HBoxContainer.new()
 	column.add_child(header)
-	var title := UiStyle.make_title("스킬 트리", 23)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
+	_title_label = UiStyle.make_title(tr("UI_SKILL_TREE_TITLE"), 23)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_title_label)
 	_points = UiStyle.make_label("", 17, GOLD)
 	_points.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_points)
-	_recommend_button = UiStyle.make_button("추천 경로", Vector2(0, 38))
+	_recommend_button = UiStyle.make_button(tr("UI_SKILL_TREE_RECOMMEND"), Vector2(0, 38))
 	_recommend_button.pressed.connect(_show_recommendation)
 	column.add_child(_recommend_button)
 	var tabs := HBoxContainer.new()
@@ -160,11 +164,11 @@ func _build() -> void:
 	_detail_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_detail_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail_header.add_child(_detail_icon)
-	_detail_title = UiStyle.make_title("노드를 선택하세요", 17)
+	_detail_title = UiStyle.make_title(tr("UI_SKILL_TREE_SELECT_NODE"), 17)
 	_detail_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail_header.add_child(_detail_title)
-	_detail = UiStyle.make_label("아이콘을 눌러 스킬 효과와 실제 타격 변화를 확인하세요.", 13, UiStyle.IVORY)
+	_detail = UiStyle.make_label(tr("UI_SKILL_TREE_HINT"), 13, UiStyle.IVORY)
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail.custom_minimum_size.y = 28
 	detail_column.add_child(_detail)
@@ -174,21 +178,34 @@ func _build() -> void:
 	var detail_footer := HBoxContainer.new()
 	detail_footer.add_theme_constant_override("separation", 8)
 	detail_column.add_child(detail_footer)
-	_detail_points = UiStyle.make_label("포인트 0", 14, GOLD)
+	_detail_points = UiStyle.make_label(tr("UI_SKILL_POINTS_COUNT").format([0]), 14, GOLD)
 	_detail_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_points.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail_footer.add_child(_detail_points)
-	_confirm = UiStyle.make_button("확정", Vector2(0, 42), true)
+	_confirm = UiStyle.make_button(tr("UI_CONFIRM"), Vector2(0, 42), true)
 	_confirm.custom_minimum_size.x = 150
 	_confirm.pressed.connect(_confirm_selection)
 	detail_footer.add_child(_confirm)
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
-	var dismiss := UiStyle.make_button("닫기", Vector2(0, 42))
-	dismiss.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dismiss.pressed.connect(close)
-	actions.add_child(dismiss)
+	_dismiss_button = UiStyle.make_button(tr("UI_CLOSE"), Vector2(0, 42))
+	_dismiss_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dismiss_button.pressed.connect(close)
+	actions.add_child(_dismiss_button)
 	_fit_popup()
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if is_instance_valid(_title_label):
+		_title_label.text = tr("UI_SKILL_TREE_TITLE")
+	if is_instance_valid(_recommend_button):
+		_recommend_button.text = tr("UI_SKILL_TREE_RECOMMEND")
+	if is_instance_valid(_dismiss_button):
+		_dismiss_button.text = tr("UI_CLOSE")
+	if is_instance_valid(_confirm):
+		_confirm.text = tr("UI_CONFIRM")
+	if visible:
+		_render()
 
 
 func _fit_popup() -> void:
@@ -221,14 +238,14 @@ func _refresh_available() -> void:
 
 
 func _render() -> void:
-	_confirm.text = "확정"
+	_confirm.text = tr("UI_CONFIRM")
 	_update_points_and_tabs(GameData.run_skill_points)
 	_recommend_button.visible = not _recommendation.is_empty()
 	if _recommend_button.visible:
-		_recommend_button.text = "추천 경로 · %s %s" % [str(_recommendation.get("slot", "")).to_upper(), str(_recommendation.get("branch_label", ""))]
+		_recommend_button.text = tr("UI_SKILL_TREE_RECOMMENDED_PATH").format([str(_recommendation.get("slot", "")).to_upper(), str(_recommendation.get("branch_label", ""))])
 	var skill_id := GameData.get_equipped_skill(_slot)
 	var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
-	_skill_title.text = str(meta.get("name", "미장착 스킬"))
+	_skill_title.text = LocalizationManager.translate_content("UI_SKILL", skill_id, "NAME", str(meta.get("name", tr("UI_UNEQUIPPED_SKILL"))))
 	for slot in _tabs:
 		UiStyle.apply_button(_tabs[slot], slot == _slot)
 	for child in _diagram.get_children():
@@ -240,11 +257,11 @@ func _render() -> void:
 		_diagram.hide()
 		_detail_panel.show()
 		_confirm.disabled = true
-		_detail_points.text = "포인트 %d" % GameData.run_skill_points
+		_detail_points.text = tr("UI_SKILL_POINTS_COUNT").format([GameData.run_skill_points])
 		_detail_icon.text = "🔒"
-		_detail_title.text = "%s · 잠김" % str(meta.get("name", _slot.to_upper()))
-		_detail.text = "전투 Lv.%d에 해금됩니다. 현재 Lv.%d" % [GameData.get_skill_unlock_level_for_slot(_slot), GameData.player_level]
-		_detail_effect.text = "해금 조건을 충족하면 이 스킬의 트리가 표시됩니다."
+		_detail_title.text = tr("UI_SKILL_LOCKED_TITLE").format([LocalizationManager.translate_content("UI_SKILL", skill_id, "NAME", str(meta.get("name", _slot.to_upper())))])
+		_detail.text = tr("UI_SKILL_TREE_UNLOCK_LEVEL_CURRENT").format([GameData.get_skill_unlock_level_for_slot(_slot), GameData.player_level])
+		_detail_effect.text = tr("UI_SKILL_TREE_UNLOCK_HINT")
 		return
 	_diagram.show()
 	_detail_panel.show()
@@ -339,14 +356,14 @@ func _node_icon(node: Dictionary) -> String:
 func _node_effect_text(node: Dictionary) -> String:
 	var stage := int(node.get("stage", 1))
 	if stage == 1:
-		return "피해 +12% · 범위 +8%"
+		return tr("UI_SKILL_TREE_EFFECT_STAGE1")
 	if stage == 2:
-		return "타격 방식 변화 · 이펙트 변화"
-	return "선택 스타일 완성 · 추가 타격"
+		return tr("UI_SKILL_TREE_EFFECT_STAGE2")
+	return tr("UI_SKILL_TREE_EFFECT_STAGE3")
 
 
 func _update_points_and_tabs(points: int) -> void:
-	_points.text = "스킬 포인트 %d" % points
+	_points.text = tr("UI_SKILL_POINTS_COUNT").format([points])
 	for slot in _tabs:
 		var label := str(slot).to_upper()
 		var skill_id := GameData.get_equipped_skill(slot)
@@ -360,9 +377,9 @@ func _update_points_and_tabs(points: int) -> void:
 			label += " · MAX"
 		_tabs[slot].text = label
 		if not unlocked:
-			_tabs[slot].tooltip_text = "전투 Lv.%d에 해금" % unlock_level
+			_tabs[slot].tooltip_text = tr("UI_SKILL_TREE_UNLOCK_LEVEL").format([unlock_level])
 		elif label.ends_with("+"):
-			_tabs[slot].tooltip_text = "투자 가능"
+			_tabs[slot].tooltip_text = tr("UI_SKILL_TREE_CAN_INVEST")
 		else:
 			_tabs[slot].tooltip_text = ""
 
@@ -409,27 +426,27 @@ func _is_blocked(node: Dictionary) -> bool:
 func _block_reason(node: Dictionary) -> String:
 	var skill_id := str(node.get("skill_id", ""))
 	if not GameData.is_survival_skill_unlocked(skill_id):
-		return "전투 Lv.%d에 해금됩니다." % GameData.get_skill_unlock_level_for_slot(_slot)
+		return tr("UI_SKILL_TREE_UNLOCK_LEVEL_FULL").format([GameData.get_skill_unlock_level_for_slot(_slot)])
 	if _is_learned(node):
-		return "이미 습득한 특성입니다."
+		return tr("UI_SKILL_TREE_ALREADY_LEARNED")
 	var stage := int(node.get("stage", 0))
 	var branch := str(node.get("branch", ""))
 	var current_stage := GameData.get_skill_evolution_level(skill_id)
 	var current_branch := GameData.get_skill_evolution_branch(skill_id)
 	if stage == 2 and current_stage >= 2 and current_branch != branch:
-		return "다른 스타일을 선택해 더 이상 선택할 수 없습니다."
+		return tr("UI_SKILL_TREE_OTHER_STYLE_LOCK")
 	if stage == 3 and current_stage >= 3:
 		var picked := int(GameData.skill_evolution_specializations.get(skill_id, 0))
 		if picked != int(node.get("specialization", 0)):
-			return "다른 특화를 선택해 더 이상 선택할 수 없습니다."
-		return "이미 습득한 특성입니다."
+			return tr("UI_SKILL_TREE_OTHER_SPECIALIZATION_LOCK")
+			return tr("UI_SKILL_TREE_ALREADY_LEARNED")
 	if stage == 3 and current_stage == 2 and current_branch != branch:
-		return "다른 스타일을 선택해 더 이상 선택할 수 없습니다."
+		return tr("UI_SKILL_TREE_OTHER_STYLE_LOCK")
 	if stage == 2 and current_stage < 1:
-		return "먼저 1단계 기본 강화를 습득하세요."
+		return tr("UI_SKILL_TREE_NEED_STAGE1")
 	if stage == 3 and current_stage < 2:
-		return "먼저 2단계 스타일을 선택하세요."
-	return "지금은 선택할 수 없습니다."
+		return tr("UI_SKILL_TREE_NEED_STAGE2")
+	return tr("UI_SKILL_TREE_UNAVAILABLE")
 
 
 func _select_node(key: String) -> void:
@@ -454,44 +471,44 @@ func _select_node(key: String) -> void:
 		label.add_theme_color_override("font_color", Color("#251905") if learned else (Color("#a8b0ba") if button.disabled else UiStyle.IVORY))
 		button.modulate = Color.WHITE if step == key or learned or available else Color("#6f7882")
 		var recommended: bool = str(node.get("id", "")) == str(_recommendation.get("id", ""))
-		var state_text := "습득" if learned else ("추천" if recommended and available else ("잠금" if button.disabled else ("선택" if step == key else "")))
+		var state_text := tr("UI_SKILL_TREE_LEARNED") if learned else (tr("UI_RECOMMENDED") if recommended and available else (tr("UI_LOCKED") if button.disabled else (tr("UI_SELECTED") if step == key else "")))
 		label.text = str(node.get("branch_label", ""))
 		icon_label.text = _node_icon(node)
 		state_label.text = state_text
 		state_label.add_theme_color_override("font_color", GOLD if recommended or step == key else Color("#9dd6ff"))
 	var node: Dictionary = _nodes.get(key, {})
 	_confirm.disabled = node.is_empty() or not _available.has(key) or GameData.run_skill_points <= 0 or not unlocked
-	_detail_points.text = "포인트 %d" % GameData.run_skill_points
+	_detail_points.text = tr("UI_SKILL_POINTS_COUNT").format([GameData.run_skill_points])
 	if not unlocked:
 		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
-		var name := str(meta.get("name", _slot.to_upper()))
+		var skill_name: String = LocalizationManager.translate_content("UI_SKILL", skill_id, "NAME", str(meta.get("name", _slot.to_upper())))
 		_detail_icon.text = "🔒"
-		_detail_title.text = "%s · 잠김" % name
-		_detail.text = "전투 Lv.%d에 해금됩니다. 현재 Lv.%d" % [GameData.get_skill_unlock_level_for_slot(_slot), GameData.player_level]
-		_detail_effect.text = "해금 조건을 충족하면 이 스킬의 트리가 표시됩니다."
+		_detail_title.text = tr("UI_SKILL_LOCKED_TITLE").format([skill_name])
+		_detail.text = tr("UI_SKILL_TREE_UNLOCK_LEVEL_CURRENT").format([GameData.get_skill_unlock_level_for_slot(_slot), GameData.player_level])
+		_detail_effect.text = tr("UI_SKILL_TREE_UNLOCK_HINT")
 		return
 	if node.is_empty():
 		_detail_icon.text = "✦"
-		_detail_title.text = "노드를 선택하세요"
-		_detail.text = "이 스킬에는 투자할 수 있는 노드가 없습니다."
+		_detail_title.text = tr("UI_SKILL_TREE_SELECT_NODE")
+		_detail.text = tr("UI_SKILL_TREE_NO_NODES")
 		_detail_effect.text = ""
 		return
 	var learned_selected := _is_learned(node)
 	var available_selected := _available.has(key)
-	var status := "습득 완료" if learned_selected else ("투자 가능" if available_selected else "잠김")
+	var status := tr("UI_SKILL_TREE_LEARNED") if learned_selected else (tr("UI_SKILL_TREE_CAN_INVEST") if available_selected else tr("UI_LOCKED"))
 	_detail_icon.text = _node_icon(node)
 	_detail_title.text = "%s · %s" % [str(node.get("branch_label", "")), status]
 	_detail.text = str(node.get("branch_behavior", ""))
 	_detail_effect.text = _node_effect_text(node)
 	if available_selected and str(node.get("id", "")) == str(_recommendation.get("id", "")):
-		_detail_effect.text += " · 추천"
+		_detail_effect.text += " · " + tr("UI_RECOMMENDED")
 	if learned_selected:
-		_detail_effect.text += " · 이미 습득"
+		_detail_effect.text += " · " + tr("UI_SKILL_TREE_ALREADY_LEARNED_SHORT")
 	elif available_selected:
 		if GameData.run_skill_points <= 0:
-			_detail_effect.text += " · 포인트 부족"
+			_detail_effect.text += " · " + tr("UI_SKILL_TREE_POINTS_INSUFFICIENT")
 		else:
-			_detail_effect.text += " · 확정 시 1포인트"
+			_detail_effect.text += " · " + tr("UI_SKILL_TREE_CONFIRM_COST")
 	else:
 		_detail_effect.text = _block_reason(node)
 
@@ -517,13 +534,13 @@ func _refresh_recommendation() -> void:
 				_recommendation = choice.duplicate()
 				break
 		var stage := int(_recommendation.get("stage", 0))
-		_recommendation["reason"] = "추천 이유: 주력 경로를 먼저 열 수 있습니다."
+		_recommendation["reason"] = tr("UI_SKILL_TREE_REASON_MAIN")
 		if stage == 1:
-			_recommendation["reason"] = "추천 이유: 모든 스킬의 기본 효과를 먼저 부여합니다."
+			_recommendation["reason"] = tr("UI_SKILL_TREE_REASON_BASE")
 		elif stage == 2:
-			_recommendation["reason"] = "추천 이유: 발동 조건을 맞추기 쉬운 경로입니다."
+			_recommendation["reason"] = tr("UI_SKILL_TREE_REASON_EASY")
 		elif stage == 3:
-			_recommendation["reason"] = "추천 이유: 선택한 스타일을 완성합니다."
+			_recommendation["reason"] = tr("UI_SKILL_TREE_REASON_FINISH")
 		_recommendation["slot"] = slot
 		return
 

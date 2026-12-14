@@ -35,6 +35,8 @@ var _hud_layout_editor_overlay: Control
 var _hud_layout_editor_hud: Node
 var _pause_shade_was_visible := false
 var _pause_center_was_visible := false
+var _language_option: OptionButton
+var _language_label: Label
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -57,6 +59,7 @@ func _ready():
 	_style_audio_slider(master_slider, "Master")
 	_style_audio_slider(bgm_slider, "BGM")
 	_style_audio_slider(sfx_slider, "SFX")
+	_build_language_section()
 	_build_controls_section()
 	_build_hud_layout_section()
 	_build_camera_section()
@@ -78,21 +81,23 @@ func _ready():
 		reset_btn.get_parent().remove_child(reset_btn)
 		var data_separator := HSeparator.new()
 		content_box.add_child(data_separator)
-		var data_title := UiStyle.make_label("저장 데이터", 18, UiStyle.IVORY)
+		var data_title := UiStyle.make_label(tr("UI_SAVE_DATA"), 18, UiStyle.IVORY)
+		data_title.name = "SettingsDataTitle"
 		content_box.add_child(data_title)
-		var data_hint := UiStyle.make_label("캐릭터 성장·장비·퀘스트·스테이지 진행을 처음부터 다시 시작합니다.", 13, UiStyle.MUTED)
+		var data_hint := UiStyle.make_label(tr("UI_RESET_SAVE_HINT"), 13, UiStyle.MUTED)
+		data_hint.name = "SettingsDataHint"
 		data_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		content_box.add_child(data_hint)
 		content_box.add_child(reset_btn)
 		reset_btn.custom_minimum_size = Vector2(0, 48)
 		reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		reset_btn.text = "저장 데이터 초기화"
+		reset_btn.text = tr("UI_RESET_SAVE_DATA")
 	if confirm_btn:
 		confirm_btn.custom_minimum_size = Vector2(0, 56 if portrait else 46)
 		confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		confirm_btn.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	var title := $CenterContainer/Panel/Margin/VBox/Header/TitleLabel as Label
-	title.text = "환경 설정"
+	title.text = tr("UI_SETTINGS_TITLE")
 	title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(32))
 	title.add_theme_color_override("font_color", UiStyle.IVORY)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -121,9 +126,9 @@ func _ready():
 	_set_advanced_open(false)
 	_advanced_button.visible = false
 	_advanced_button.disabled = true
-	_advanced_button.text = "조작 설정"
-	_advanced_button.tooltip_text = "가로 모드 수동 전투에서 지원합니다."
-	_advanced_hint = UiStyle.make_label("조작 설정은 가로 모드 수동 전투에서 지원됩니다.", 13, UiStyle.MUTED)
+	_advanced_button.text = tr("UI_CONTROL_SETTINGS")
+	_advanced_button.tooltip_text = tr("UI_MANUAL_LANDSCAPE_ONLY")
+	_advanced_hint = UiStyle.make_label(tr("UI_CONTROL_SETTINGS_LANDSCAPE_HINT"), 13, UiStyle.MUTED)
 	_advanced_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_advanced_hint.visible = portrait
 	content_box.add_child(_advanced_hint)
@@ -132,6 +137,87 @@ func _ready():
 	_refresh_hud_layout_controls()
 	GameActions.bindings_changed.connect(_refresh_key_list)
 	GameActions.input_mode_changed.connect(_refresh_input_mode)
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
+	_refresh_language_section()
+	_apply_localized_static_text()
+
+func _build_language_section() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_language_label = UiStyle.make_label(tr("UI_LANGUAGE"), 18, UiStyle.IVORY)
+	_language_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_language_label)
+	_language_option = OptionButton.new()
+	_language_option.custom_minimum_size = Vector2(150, 44)
+	_language_option.add_item("한국어")
+	_language_option.set_item_metadata(0, "ko")
+	_language_option.add_item("English")
+	_language_option.set_item_metadata(1, "en")
+	_language_option.add_item("简体中文")
+	_language_option.set_item_metadata(2, "zh_CN")
+	_language_option.item_selected.connect(_on_language_selected)
+	row.add_child(_language_option)
+	content_box.add_child(row)
+	content_box.move_child(row, 0)
+
+func _on_language_selected(index: int) -> void:
+	LocalizationManager.set_locale(str(_language_option.get_item_metadata(index)))
+
+func _on_locale_changed(_locale: String) -> void:
+	_refresh_language_section()
+	_apply_localized_static_text()
+	if is_instance_valid(_advanced_button):
+		_advanced_button.text = tr("UI_CONTROL_SETTINGS")
+		_advanced_button.tooltip_text = tr("UI_MANUAL_LANDSCAPE_ONLY")
+	if is_instance_valid(_advanced_hint):
+		_advanced_hint.text = tr("UI_CONTROL_SETTINGS_LANDSCAPE_HINT")
+	if is_instance_valid(_key_list):
+		_refresh_key_list()
+	_refresh_input_mode_labels()
+	_refresh_camera_texts()
+	_refresh_hud_layout_controls()
+	var title := $CenterContainer/Panel/Margin/VBox/Header/TitleLabel as Label
+	if title:
+		title.text = tr("UI_SETTINGS_TITLE")
+	var confirm_btn := get_node_or_null("CenterContainer/Panel/Margin/VBox/BottomRow/ConfirmBtn") as Button
+	if is_instance_valid(confirm_btn):
+		confirm_btn.text = tr("UI_DONE")
+	if _language_label:
+		_language_label.text = tr("UI_LANGUAGE")
+
+func _refresh_language_section() -> void:
+	if not is_instance_valid(_language_option):
+		return
+	for index in _language_option.item_count:
+		if str(_language_option.get_item_metadata(index)) == LocalizationManager.current_locale:
+			_language_option.select(index)
+			return
+
+
+func _apply_localized_static_text() -> void:
+	var text_by_path := {
+		"CenterContainer/Panel/Margin/VBox/Content/VolumeBox/VolTitle": "UI_AUDIO_VOLUME",
+		"CenterContainer/Panel/Margin/VBox/Content/VolumeBox/MasterRow/Lbl": "UI_MASTER_VOLUME",
+		"CenterContainer/Panel/Margin/VBox/Content/VolumeBox/BGMRow/Lbl": "UI_BGM_VOLUME",
+		"CenterContainer/Panel/Margin/VBox/Content/VolumeBox/SFXRow/Lbl": "UI_SFX_VOLUME",
+		"CenterContainer/Panel/Margin/VBox/Content/DisplayBox/DispTitle": "UI_CONTROL_GUIDE",
+		"CenterContainer/Panel/Margin/VBox/Content/DisplayBox/FullscreenCheck": "UI_FULLSCREEN",
+		"CenterContainer/Panel/Margin/VBox/BottomRow/ConfirmBtn": "UI_DONE",
+		"CenterContainer/Panel/Margin/VBox/BottomRow/ResetSaveBtn": "UI_RESET_SAVE_DATA"
+	}
+	for node_path in text_by_path:
+		var control := get_node_or_null(node_path)
+		if control is Control:
+			control.set("text", tr(str(text_by_path[node_path])))
+	var data_title := content_box.find_child("SettingsDataTitle", true, false) as Label
+	var data_hint := content_box.find_child("SettingsDataHint", true, false) as Label
+	if is_instance_valid(data_title):
+		data_title.text = tr("UI_SAVE_DATA")
+	if is_instance_valid(data_hint):
+		data_hint.text = tr("UI_RESET_SAVE_HINT")
+	var reset_save_button := content_box.find_child("ResetSaveBtn", true, false) as Button
+	if is_instance_valid(reset_save_button):
+		reset_save_button.text = tr("UI_RESET_SAVE_DATA")
 
 func _fit_panel() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
@@ -153,7 +239,7 @@ func _fit_panel() -> void:
 		fullscreen_check.visible = not _portrait_layout
 	if key_guide:
 		key_guide.visible = not _portrait_layout
-		key_guide.text = "이동과 스킬은 게임 화면의 터치 버튼을 사용합니다." if _portrait_layout else "• 이동: 방향키 (PC)\n• 스킬: Q, W, E, R\n• 아이템: 1, 2, 3\n• 메뉴: C, P, I, K, J, B, O, M\n• 상호작용: E / 일시정지: ESC"
+		key_guide.text = tr("UI_TOUCH_CONTROLS_HINT") if _portrait_layout else tr("UI_KEYBOARD_CONTROLS_HINT")
 	if _advanced_hint:
 		_advanced_hint.visible = _portrait_layout
 	var confirm_btn := get_node_or_null("CenterContainer/Panel/Margin/VBox/BottomRow/ConfirmBtn") as Button
@@ -169,7 +255,7 @@ func _style_audio_slider(slider: HSlider, bus: String) -> void:
 	row.custom_minimum_size.y = 52
 	row.add_theme_constant_override("separation", 12)
 	var caption := row.get_node("Lbl") as Label
-	caption.text = {"Master": "전체 음량", "BGM": "음악", "SFX": "효과음"}.get(bus, bus)
+	caption.text = tr("UI_MASTER_VOLUME" if bus == "Master" else ("UI_BGM_VOLUME" if bus == "BGM" else "UI_SFX_VOLUME"))
 	caption.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20))
 	var icon := UiStyle.icon_view("skill" if bus == "BGM" else "settings", 22)
 	row.add_child(icon)
@@ -199,12 +285,12 @@ func _style_audio_slider(slider: HSlider, bus: String) -> void:
 func _build_controls_section():
 	if key_guide:
 		key_guide.visible = not _portrait_layout
-		key_guide.text = "이동과 스킬은 게임 화면의 터치 버튼을 사용합니다." if _portrait_layout else "• 이동: 방향키 (PC)\n• 스킬: Q, W, E, R\n• 아이템: 1, 2, 3\n• 메뉴: C, P, I, K, J, B, O, M\n• 상호작용: E / 일시정지: ESC"
+	key_guide.text = tr("UI_TOUCH_CONTROLS_HINT") if _portrait_layout else tr("UI_KEYBOARD_CONTROLS_HINT")
 
 	var sep := HSeparator.new()
 	content_box.add_child(sep)
 
-	_advanced_button = UiStyle.make_button("조작 설정   ›", Vector2(0, 54))
+	_advanced_button = UiStyle.make_button(tr("UI_CONTROL_SETTINGS"), Vector2(0, 54))
 	UiStyle.button_icon(_advanced_button, "compass")
 	_advanced_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(19))
 	_advanced_button.pressed.connect(func(): _set_advanced_open(not _advanced_box.visible))
@@ -218,7 +304,7 @@ func _build_controls_section():
 	var mode_row := HBoxContainer.new()
 	mode_row.add_theme_constant_override("separation", 10)
 	input_box.add_child(mode_row)
-	var mode_label := UiStyle.make_label("모드", 14)
+	var mode_label := UiStyle.make_label(tr("UI_INPUT_MODE"), 14)
 	mode_label.custom_minimum_size.x = 34
 	mode_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	mode_row.add_child(mode_label)
@@ -229,17 +315,17 @@ func _build_controls_section():
 	_input_mode_option = OptionButton.new()
 	_input_mode_option.custom_minimum_size = Vector2(0, 38)
 	_input_mode_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_input_mode_option.add_item("자동 감지")
-	_input_mode_option.add_item("PC (키보드/마우스)")
-	_input_mode_option.add_item("모바일 (터치)")
+	_input_mode_option.add_item(tr("UI_INPUT_AUTO"))
+	_input_mode_option.add_item(tr("UI_INPUT_PC"))
+	_input_mode_option.add_item(tr("UI_INPUT_MOBILE"))
 	mode_controls.add_child(_input_mode_option)
 	_input_mode_option.item_selected.connect(_on_input_mode_selected)
-	var reset_keys := UiStyle.make_button("초기화", Vector2(82, 38))
+	var reset_keys := UiStyle.make_button(tr("UI_RESET"), Vector2(82, 38))
 	reset_keys.custom_minimum_size.x = 0.0
 	reset_keys.size_flags_horizontal = Control.SIZE_SHRINK_END
 	reset_keys.pressed.connect(func():
 		GameActions.reset_bindings()
-		UiFeedback.show_success("단축키를 기본값으로 되돌렸습니다.")
+		UiFeedback.show_success(tr("UI_KEYS_RESET"))
 	)
 	mode_controls.add_child(reset_keys)
 
@@ -255,6 +341,17 @@ func _build_controls_section():
 
 	_refresh_input_mode()
 	_refresh_key_list()
+	_refresh_input_mode_labels()
+
+func _refresh_input_mode_labels() -> void:
+	if not is_instance_valid(_input_mode_option):
+		return
+	var selected := _input_mode_option.selected
+	_input_mode_option.clear()
+	_input_mode_option.add_item(tr("UI_INPUT_AUTO"))
+	_input_mode_option.add_item(tr("UI_INPUT_PC"))
+	_input_mode_option.add_item(tr("UI_INPUT_MOBILE"))
+	_input_mode_option.select(clampi(selected, 0, 2))
 
 func _build_hud_layout_section() -> void:
 	var separator := HSeparator.new()
@@ -262,11 +359,11 @@ func _build_hud_layout_section() -> void:
 	var section := VBoxContainer.new()
 	section.add_theme_constant_override("separation", 8)
 	content_box.add_child(section)
-	section.add_child(UiStyle.make_label("전투 HUD 버튼 배치", 16, UiStyle.IVORY))
-	_hud_layout_hint = UiStyle.make_label("가로 전투에서 버튼을 드래그해 원하는 위치에 놓고 저장합니다.", 12, UiStyle.MUTED)
+	section.add_child(UiStyle.make_label(tr("UI_BATTLE_HUD_LAYOUT"), 16, UiStyle.IVORY))
+	_hud_layout_hint = UiStyle.make_label(tr("UI_HUD_LAYOUT_AVAILABLE_HINT"), 12, UiStyle.MUTED)
 	_hud_layout_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	section.add_child(_hud_layout_hint)
-	_hud_layout_button = UiStyle.make_button("가로 HUD 버튼 배치 편집", Vector2(0, 50))
+	_hud_layout_button = UiStyle.make_button(tr("UI_EDIT_LANDSCAPE_HUD"), Vector2(0, 50))
 	_hud_layout_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hud_layout_button.pressed.connect(_open_hud_layout_editor)
 	section.add_child(_hud_layout_button)
@@ -284,13 +381,13 @@ func _refresh_hud_layout_controls() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var available := hud != null and GameManager.current_location == GameManager.Location.BATTLE and viewport_size.x > viewport_size.y
 	_hud_layout_button.disabled = not available
-	_hud_layout_button.text = "가로 HUD 버튼 배치 편집" if available else "가로 전투에서 사용 가능"
-	_hud_layout_hint.text = "버튼을 드래그해 원하는 위치에 놓고 저장합니다. 기본값으로 되돌릴 수도 있습니다." if available else "가로 전투를 일시정지한 뒤 환경 설정에서 사용할 수 있습니다."
+	_hud_layout_button.text = tr("UI_EDIT_LANDSCAPE_HUD") if available else tr("UI_AVAILABLE_IN_LANDSCAPE")
+	_hud_layout_hint.text = tr("UI_HUD_LAYOUT_AVAILABLE_HINT") if available else tr("UI_HUD_LAYOUT_UNAVAILABLE_HINT")
 
 func _open_hud_layout_editor() -> void:
 	var hud := _find_battle_hud()
 	if hud == null or not hud.has_method("set_layout_edit_mode"):
-		UiFeedback.show_info("가로 전투에서만 HUD 버튼 배치를 편집할 수 있습니다.")
+		UiFeedback.show_info(tr("UI_HUD_EDIT_LANDSCAPE_ONLY"))
 		return
 	_hud_layout_editor_hud = hud
 	_hud_layout_editor_overlay = Control.new()
@@ -312,26 +409,26 @@ func _open_hud_layout_editor() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	margin.add_child(column)
-	var title := UiStyle.make_label("가로 HUD 버튼 배치 편집", 16, UiStyle.IVORY)
+	var title := UiStyle.make_label(tr("UI_EDIT_LANDSCAPE_HUD"), 16, UiStyle.IVORY)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
-	var hint := UiStyle.make_label("평타·Q/W/E/R 버튼을 드래그하세요.", 12, UiStyle.MUTED)
+	var hint := UiStyle.make_label(tr("UI_DRAG_HUD_BUTTONS"), 12, UiStyle.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(hint)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(actions)
-	var save_button := UiStyle.make_button("저장", Vector2(96, 36), true)
+	var save_button := UiStyle.make_button(tr("UI_SAVE"), Vector2(96, 36), true)
 	save_button.pressed.connect(func(): _finish_hud_layout_editor(true))
 	actions.add_child(save_button)
-	var reset_button := UiStyle.make_button("기본값", Vector2(96, 36))
+	var reset_button := UiStyle.make_button(tr("UI_DEFAULTS"), Vector2(96, 36))
 	reset_button.pressed.connect(func():
 		if is_instance_valid(_hud_layout_editor_hud) and _hud_layout_editor_hud.has_method("reset_layout_edit"):
 			_hud_layout_editor_hud.call("reset_layout_edit")
 	)
 	actions.add_child(reset_button)
-	var cancel_button := UiStyle.make_button("취소", Vector2(96, 36))
+	var cancel_button := UiStyle.make_button(tr("UI_CANCEL"), Vector2(96, 36))
 	cancel_button.pressed.connect(func(): _finish_hud_layout_editor(false))
 	actions.add_child(cancel_button)
 	_hide_pause_surface_for_layout_editor()
@@ -383,33 +480,37 @@ func _build_camera_section():
 	var camera_header := HBoxContainer.new()
 	camera_header.add_theme_constant_override("separation", 8)
 	_camera_box.add_child(camera_header)
-	var camera_title := UiStyle.make_label("🎥 카메라 시점", 16, UiStyle.IVORY)
+	var camera_title := UiStyle.make_label(tr("UI_CAMERA_VIEW"), 16, UiStyle.IVORY)
+	camera_title.name = "CameraTitle"
 	camera_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	camera_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	camera_header.add_child(camera_title)
-	_camera_reset_button = UiStyle.make_button("초기화", Vector2(78, 34))
+	_camera_reset_button = UiStyle.make_button(tr("UI_RESET"), Vector2(78, 34))
 	_camera_reset_button.pressed.connect(_on_camera_reset_pressed)
 	camera_header.add_child(_camera_reset_button)
 	var mode_row := HBoxContainer.new()
 	_camera_box.add_child(mode_row)
-	mode_row.add_child(UiStyle.make_label("시점 방식", 14))
+	var camera_mode_label := UiStyle.make_label(tr("UI_CAMERA_MODE"), 14)
+	camera_mode_label.name = "CameraModeLabel"
+	mode_row.add_child(camera_mode_label)
 	_camera_mode_option = OptionButton.new()
 	_camera_mode_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_camera_mode_option.custom_minimum_size.y = 40
-	_camera_mode_option.add_item("고정 쿼터뷰", 0)
-	_camera_mode_option.add_item("캐릭터 추적 숄더뷰", 1)
+	_camera_mode_option.add_item(tr("UI_CAMERA_QUARTER_VIEW"), 0)
+	_camera_mode_option.add_item(tr("UI_CAMERA_SHOULDER_VIEW"), 1)
 	_camera_mode_option.item_selected.connect(_on_camera_settings_changed)
 	mode_row.add_child(_camera_mode_option)
-	_camera_angle_slider = _add_camera_slider("기울기", 20.0, 75.0, 1.0)
-	_camera_direction_slider = _add_camera_slider("좌우 방향", -180.0, 180.0, 5.0)
-	_camera_distance_slider = _add_camera_slider("거리 / 줌", 4.0, 24.0, 0.5)
+	_camera_angle_slider = _add_camera_slider("UI_CAMERA_ANGLE", 20.0, 75.0, 1.0)
+	_camera_direction_slider = _add_camera_slider("UI_CAMERA_DIRECTION", -180.0, 180.0, 5.0)
+	_camera_distance_slider = _add_camera_slider("UI_CAMERA_DISTANCE_ZOOM", 4.0, 24.0, 0.5)
 	_refresh_camera_controls()
 
 func _add_camera_slider(title: String, min_value: float, max_value: float, step: float) -> HSlider:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_camera_box.add_child(row)
-	var title_label := UiStyle.make_label(title, 13)
+	var title_label := UiStyle.make_label(tr(title), 13)
+	title_label.name = title
 	title_label.custom_minimum_size.x = 90.0
 	row.add_child(title_label)
 	var slider := HSlider.new()
@@ -424,13 +525,35 @@ func _add_camera_slider(title: String, min_value: float, max_value: float, step:
 	value_label.custom_minimum_size.x = 54.0
 	row.add_child(value_label)
 	match title:
-		"기울기":
+		"UI_CAMERA_ANGLE":
 			_camera_angle_value = value_label
-		"좌우 방향":
+		"UI_CAMERA_DIRECTION":
 			_camera_direction_value = value_label
-		"거리 / 줌":
+		"UI_CAMERA_DISTANCE_ZOOM":
 			_camera_distance_value = value_label
 	return slider
+
+func _refresh_camera_texts() -> void:
+	if not is_instance_valid(_camera_box):
+		return
+	var camera_title := _camera_box.find_child("CameraTitle", true, false) as Label
+	var camera_mode_label := _camera_box.find_child("CameraModeLabel", true, false) as Label
+	if is_instance_valid(camera_title):
+		camera_title.text = tr("UI_CAMERA_VIEW")
+	if is_instance_valid(camera_mode_label):
+		camera_mode_label.text = tr("UI_CAMERA_MODE")
+	if is_instance_valid(_camera_reset_button):
+		_camera_reset_button.text = tr("UI_RESET")
+	if is_instance_valid(_camera_mode_option):
+		var selected := _camera_mode_option.selected
+		_camera_mode_option.clear()
+		_camera_mode_option.add_item(tr("UI_CAMERA_QUARTER_VIEW"), 0)
+		_camera_mode_option.add_item(tr("UI_CAMERA_SHOULDER_VIEW"), 1)
+		_camera_mode_option.select(clampi(selected, 0, 1))
+	for key in ["UI_CAMERA_ANGLE", "UI_CAMERA_DIRECTION", "UI_CAMERA_DISTANCE_ZOOM"]:
+		var label := _camera_box.find_child(key, true, false) as Label
+		if is_instance_valid(label):
+			label.text = tr(key)
 
 func _refresh_camera_controls():
 	var player := _get_camera_player()
@@ -461,7 +584,7 @@ func _on_camera_reset_pressed() -> void:
 	GameData.reset_camera_view_settings()
 	_sync_camera_controls()
 	_apply_camera_settings()
-	UiFeedback.show_success("카메라 시점을 기본값으로 되돌렸습니다.")
+	UiFeedback.show_success(tr("UI_CAMERA_RESET_SUCCESS"))
 
 func _sync_camera_controls():
 	var shoulder_view := GameData.camera_view_mode == "shoulder"
@@ -522,7 +645,7 @@ func _set_advanced_open(_is_open: bool):
 	_advanced_box.hide()
 	if _advanced_button:
 		_advanced_button.disabled = true
-		_advanced_button.text = "조작 설정 (비활성)"
+		_advanced_button.text = tr("UI_CONTROL_SETTINGS_DISABLED")
 	if _portrait_layout:
 		var viewport_height := get_viewport().get_visible_rect().size.y
 		panel.custom_minimum_size.y = minf(viewport_height - 48.0, 700.0)
@@ -543,14 +666,14 @@ func _on_input_mode_selected(index: int):
 	elif index == 2:
 		mode = "mobile"
 	GameActions.set_input_mode(mode)
-	UiFeedback.show_info("입력 모드를 변경했습니다. 화면을 다시 열면 적용됩니다.")
+	UiFeedback.show_info(tr("UI_INPUT_MODE_CHANGED"))
 
 func _refresh_key_list():
 	if _key_list == null:
 		return
 	for child in _key_list.get_children():
 		child.queue_free()
-	_key_list.add_child(UiStyle.make_label("변경할 기능의 [변경]을 누른 뒤 새 키를 누르세요.", 12, UiStyle.MUTED))
+	_key_list.add_child(UiStyle.make_label(tr("UI_REBIND_INSTRUCTIONS"), 12, UiStyle.MUTED))
 	for action_id in GameActions.get_rebindable_actions():
 		var def := GameActions.get_action(action_id)
 		var row := HBoxContainer.new()
@@ -565,19 +688,19 @@ func _refresh_key_list():
 		key_label.custom_minimum_size = Vector2(90, 0)
 		row.add_child(key_label)
 
-		var change := UiStyle.make_button("변경", Vector2(90, 34))
+		var change := UiStyle.make_button(tr("UI_CHANGE_KEY"), Vector2(90, 34))
 		var capture_id: String = action_id
 		change.pressed.connect(func(): _start_capture(capture_id, change))
 		row.add_child(change)
 
 func _start_capture(action_id: String, button: Button):
 	if _awaiting_button and is_instance_valid(_awaiting_button):
-		_awaiting_button.text = "변경"
+		_awaiting_button.text = tr("UI_CHANGE_KEY")
 	_awaiting_action = action_id
 	_awaiting_button = button
-	button.text = "키 입력..."
+	button.text = tr("UI_PRESS_NEW_KEY")
 	GameActions.begin_capture(action_id)
-	UiFeedback.show_info("새로 사용할 키를 누르세요. (ESC: 취소)")
+	UiFeedback.show_info(tr("UI_PRESS_NEW_KEY_HINT"))
 
 func _input(event: InputEvent):
 	if not visible or _awaiting_action == "":
@@ -588,17 +711,17 @@ func _input(event: InputEvent):
 	var keycode := int(event.physical_keycode)
 	if keycode == KEY_ESCAPE:
 		_end_capture()
-		UiFeedback.show_info("단축키 변경을 취소했습니다.")
+		UiFeedback.show_info(tr("UI_REBIND_CANCELLED"))
 		return
 	if GameActions.rebind(_awaiting_action, keycode):
-		UiFeedback.show_success("단축키를 %s(으)로 변경했습니다." % GameActions.keycode_to_text(keycode))
+		UiFeedback.show_success(tr("UI_REBIND_SUCCESS").format([GameActions.keycode_to_text(keycode)]))
 	else:
-		UiFeedback.show_error("이미 다른 기능에서 사용 중인 키입니다.")
+		UiFeedback.show_error(tr("UI_KEY_ALREADY_USED"))
 	_end_capture()
 
 func _end_capture():
 	if _awaiting_button and is_instance_valid(_awaiting_button):
-		_awaiting_button.text = "변경"
+		_awaiting_button.text = tr("UI_CHANGE_KEY")
 	_awaiting_action = ""
 	_awaiting_button = null
 	GameActions.end_capture()
@@ -650,13 +773,13 @@ func _on_fullscreen_toggled(button_pressed: bool):
 
 func _on_reset_save_pressed():
 	UiFeedback.confirm(
-		"저장 데이터 초기화",
-		"모든 캐릭터 성장, 장비, 재화, 퀘스트와 스테이지 진행이 삭제됩니다. 초기화 후에는 골드 1,500·다이아 100·플레이 코인 5개로 다시 시작합니다. 이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?",
+		tr("UI_RESET_SAVE_DATA"),
+		tr("UI_RESET_SAVE_CONFIRM"),
 		func():
 			if not GameData.reset_save():
-				UiFeedback.show_error("저장 데이터를 초기화하지 못했습니다.")
+				UiFeedback.show_error(tr("UI_RESET_SAVE_FAILED"))
 				return
-			UiFeedback.show_success("저장 데이터를 초기화했습니다.")
+			UiFeedback.show_success(tr("UI_RESET_SAVE_SUCCESS"))
 			close()
 			GameManager.go_to_title()
 	)

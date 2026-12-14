@@ -70,9 +70,8 @@ func _ready() -> void:
 		GameData.call_deferred("apply_screen_orientation_for_title")
 	if is_instance_valid(RewardedAdService):
 		RewardedAdService.call_deferred("sync_banner_visibility")
-	start_button.text = "게임 시작"
-	settings_button.text = "환경 설정"
-	quit_button.text = "다른 앱 보기"
+	_apply_localized_text()
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
 	var app_version := str(ProjectSettings.get_setting("application/config/version", "0.0.0")).strip_edges()
 	if app_version.is_empty():
 		app_version = "0.0.0"
@@ -91,9 +90,6 @@ func _ready() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		MobileChrome.style_screen_secondary_action(button)
 		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
-	start_button.accessibility_name = "게임 시작"
-	settings_button.accessibility_name = "환경 설정"
-	quit_button.accessibility_name = "다른 앱 보기"
 	_build_title_actions()
 	get_viewport().size_changed.connect(_layout)
 	var ad_service := UiStyle.ad_service()
@@ -128,6 +124,19 @@ func _ready() -> void:
 	UiStyle.polish_screen_in(self)
 	_layout()
 	call_deferred("_maybe_show_daily_login_reward")
+
+
+func _on_locale_changed(_locale: String) -> void:
+	_apply_localized_text()
+
+
+func _apply_localized_text() -> void:
+	start_button.text = tr("UI_TITLE_START")
+	settings_button.text = tr("UI_SETTINGS")
+	quit_button.text = tr("UI_OTHER_APPS")
+	start_button.accessibility_name = tr("UI_TITLE_START")
+	settings_button.accessibility_name = tr("UI_SETTINGS")
+	quit_button.accessibility_name = tr("UI_OTHER_APPS")
 
 
 func _load_title_background_frames() -> Array[Texture2D]:
@@ -224,7 +233,7 @@ func _use_compact_button_padding(button: Button) -> void:
 
 
 func prepare_transition(report_progress: Callable) -> void:
-	await report_progress.call(77.0, "타이틀 화면 준비 중…")
+	await report_progress.call(77.0, tr("UI_TITLE_SCREEN_PREPARING"))
 
 
 func _layout() -> void:
@@ -358,11 +367,11 @@ func _build_daily_login_popup(info: Dictionary) -> void:
 	vbox.add_theme_constant_override("separation", 14)
 	margin.add_child(vbox)
 
-	var title := UiStyle.make_label("일일 접속 보상", 24, UiStyle.GOLD_BRIGHT)
+	var title := UiStyle.make_label(tr("UI_DAILY_LOGIN_REWARD"), 24, UiStyle.GOLD_BRIGHT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
 
-	var subtitle := UiStyle.make_label("오늘의 접속 보상을 받아보세요.", 13, UiStyle.IVORY)
+	var subtitle := UiStyle.make_label(tr("UI_DAILY_LOGIN_HINT"), 13, UiStyle.IVORY)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(subtitle)
@@ -372,17 +381,17 @@ func _build_daily_login_popup(info: Dictionary) -> void:
 	rewards.add_theme_constant_override("separation", 18)
 	vbox.add_child(rewards)
 
-	var diamond_reward := _make_reward_chip("💎", "다이아", int(info.get("diamonds", GameData.DAILY_LOGIN_REWARD_DIAMONDS)))
+	var diamond_reward := _make_reward_chip("💎", tr("UI_GEMS"), int(info.get("diamonds", GameData.DAILY_LOGIN_REWARD_DIAMONDS)))
 	rewards.add_child(diamond_reward)
-	var coin_reward := _make_reward_chip("🪙", "플레이 코인", int(info.get("play_coins", GameData.DAILY_LOGIN_REWARD_PLAY_COINS)))
+	var coin_reward := _make_reward_chip("🪙", tr("UI_PLAY_COINS_NAME"), int(info.get("play_coins", GameData.DAILY_LOGIN_REWARD_PLAY_COINS)))
 	rewards.add_child(coin_reward)
 
-	daily_login_status_label = UiStyle.make_label("KST 기준 1일 1회 수령 가능", 11, UiStyle.MUTED)
+	daily_login_status_label = UiStyle.make_label(tr("UI_DAILY_LOGIN_ONCE_PER_DAY"), 11, UiStyle.MUTED)
 	daily_login_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	daily_login_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(daily_login_status_label)
 
-	daily_login_claim_button = UiStyle.make_button("받기", Vector2(0, 52), true)
+	daily_login_claim_button = UiStyle.make_button(tr("UI_CLAIM"), Vector2(0, 52), true)
 	MobileChrome.style_screen_primary_action(daily_login_claim_button)
 	daily_login_claim_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17))
 	daily_login_claim_button.pressed.connect(_on_daily_login_claim_pressed)
@@ -428,9 +437,9 @@ func _on_daily_login_claim_pressed() -> void:
 	if (not not (result.get("success", false))):
 		var diamonds := int(result.get("diamonds_granted", 0))
 		var coins := int(result.get("play_coins_granted", 0))
-		daily_login_status_label.text = "수령 완료! 다이아 +%d, 플레이 코인 +%d" % [diamonds, coins]
+		daily_login_status_label.text = tr("UI_DAILY_REWARD_CLAIMED").format([diamonds, coins])
 		daily_login_status_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
-		daily_login_claim_button.text = "확인"
+		daily_login_claim_button.text = tr("UI_CONFIRM")
 		daily_login_claim_button.disabled = false
 		if daily_login_claim_button.pressed.is_connected(_on_daily_login_claim_pressed):
 			daily_login_claim_button.pressed.disconnect(_on_daily_login_claim_pressed)
@@ -438,12 +447,12 @@ func _on_daily_login_claim_pressed() -> void:
 	else:
 		var reason := str(result.get("reason", ""))
 		if reason == "already_claimed":
-			daily_login_status_label.text = "오늘 보상은 이미 수령했습니다."
+			daily_login_status_label.text = tr("UI_DAILY_REWARD_ALREADY_CLAIMED")
 		else:
-			daily_login_status_label.text = "보상 수령에 실패했습니다. 다시 시도해 주세요."
+			daily_login_status_label.text = tr("UI_DAILY_REWARD_FAILED")
 			daily_login_claim_button.disabled = false
 			return
-		daily_login_claim_button.text = "닫기"
+		daily_login_claim_button.text = tr("UI_CLOSE")
 		daily_login_claim_button.disabled = false
 		if daily_login_claim_button.pressed.is_connected(_on_daily_login_claim_pressed):
 			daily_login_claim_button.pressed.disconnect(_on_daily_login_claim_pressed)

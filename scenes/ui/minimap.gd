@@ -18,10 +18,19 @@ var compact_display := false
 
 func _ready():
 	custom_minimum_size = Vector2(160, 184)
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
+	_on_locale_changed(LocalizationManager.current_locale)
 	_update_zoom_label()
 	resized.connect(queue_redraw)
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
+
+
+func _on_locale_changed(_locale: String) -> void:
+	$ZoomIn.tooltip_text = tr("UI_MINIMAP_ZOOM_IN")
+	$ZoomOut.tooltip_text = tr("UI_MINIMAP_ZOOM_OUT")
+	if is_instance_valid(portal_distance_label) and not portal_distance_label.visible:
+		portal_distance_label.text = tr("UI_PORTAL_DISTANCE").format([0])
 
 func _on_visibility_changed() -> void:
 	var shown := is_visible_in_tree()
@@ -58,7 +67,7 @@ func _process(delta: float):
 			portal = stage.find_child("BattlePortal", true, false)
 	if portal_distance_label and not compact_display:
 		if portal and is_instance_valid(portal) and player and is_instance_valid(player):
-			portal_distance_label.text = "포털 %.0fm" % player.global_position.distance_to(portal.global_position)
+			portal_distance_label.text = tr("UI_PORTAL_DISTANCE").format([roundi(player.global_position.distance_to(portal.global_position))])
 			portal_distance_label.visible = true
 		else:
 			portal_distance_label.visible = false

@@ -21,7 +21,7 @@ func _ready() -> void:
 	var body_margin := body.get_parent() as MarginContainer
 	if body_margin != null:
 		body_scroll = body_margin.get_parent() as ScrollContainer
-	body.add_child(MobileChrome.heading("전투 결과"))
+	body.add_child(MobileChrome.heading(tr("UI_BATTLE_RESULT")))
 	footer_margin = MarginContainer.new()
 	column.add_child(footer_margin)
 	_fit_footer_margin()
@@ -36,13 +36,23 @@ func _ready() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 6)
 	actions.add_child(footer)
-	character_select_button = MobileChrome.screen_secondary_button("영웅 선택", Vector2(0, 52))
+	character_select_button = MobileChrome.screen_secondary_button(tr("UI_SELECT_HERO"), Vector2(0, 52))
 	character_select_button.pressed.connect(GameManager.go_to_character_select)
 	footer.add_child(character_select_button)
-	retry_button = MobileChrome.screen_primary_button("다시 도전", Vector2(0, 52))
+	retry_button = MobileChrome.screen_primary_button(tr("UI_RETRY"), Vector2(0, 52))
 	retry_button.pressed.connect(GameManager.restart)
 	footer.add_child(retry_button)
 	GameManager.state_changed.connect(_on_state_changed)
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if not is_node_ready():
+		return
+	if is_instance_valid(character_select_button):
+		character_select_button.text = tr("UI_SELECT_HERO")
+	if visible:
+		_render_result(GameData.last_battle_result)
 
 
 func _process(delta: float) -> void:
@@ -59,11 +69,11 @@ func _refresh_result_actions() -> void:
 	var wallet := GameData.get_play_coin_wallet_info()
 	var balance := int(wallet["balance"])
 	var cap := int(wallet["cap"])
-	retry_button.text = "다시 도전 (🪙 1)"
+	retry_button.text = tr("UI_RETRY_COIN")
 	retry_button.disabled = balance == 0
-	retry_info.text = "플레이 코인 %d/%d · 비용 1개" % [balance, cap]
+	retry_info.text = tr("UI_RETRY_COINS").format([balance, cap])
 	if balance < cap:
-		retry_info.text += " · 다음 코인 %s" % UiStyle.format_time(float(wallet["seconds_to_next"]))
+		retry_info.text += " · " + tr("UI_NEXT_COIN_IN").format([UiStyle.format_time(float(wallet["seconds_to_next"]))])
 
 
 func _result_state() -> int:
@@ -104,9 +114,9 @@ func _render_result(result: Dictionary) -> void:
 		body.remove_child(child)
 		child.queue_free()
 	var won := bool(result.get("won", false))
-	var heading := "생존 실패"
+	var heading := tr("UI_SURVIVAL_FAILED")
 	if won:
-		heading = "생존 귀환" if result.get("returned", false) else "생존 성공"
+		heading = tr("UI_SURVIVAL_RETURNED") if result.get("returned", false) else tr("UI_SURVIVAL_SUCCESS")
 	var title := MobileChrome.heading(heading)
 	title.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT if won else UiStyle.DANGER_EDGE)
 	body.add_child(title)
@@ -134,17 +144,17 @@ func _render_result(result: Dictionary) -> void:
 	identity.add_child(UiStyle.make_label("%s  ·  %s" % [result.get("stage_name", ""), result.get("difficulty", "")], 12, UiStyle.MUTED))
 	var rewards := HBoxContainer.new()
 	rewards.add_theme_constant_override("separation", 8)
-	UiStyle.metric_card(rewards, "획득 골드", String.num_int64(int(result.get("gold_earned", 0))))
-	UiStyle.metric_card(rewards, "영웅 EXP", String.num_int64(int(result.get("hero_xp_earned", 0))))
+	UiStyle.metric_card(rewards, tr("UI_GOLD_EARNED"), String.num_int64(int(result.get("gold_earned", 0))))
+	UiStyle.metric_card(rewards, tr("UI_HERO_EXP"), String.num_int64(int(result.get("hero_xp_earned", 0))))
 	body.add_child(rewards)
-	body.add_child(MobileChrome.section_label("전투 기록"))
+	body.add_child(MobileChrome.section_label(tr("UI_BATTLE_RECORD")))
 	var metrics := HBoxContainer.new()
 	metrics.add_theme_constant_override("separation", 8)
 	var time_record := bool(result.get("new_best_time", false)) or bool(result.get("new_stage_record", false))
-	var time_caption := "생존 시간 · 신기록" if time_record else "생존 시간"
-	var level_caption := "전투 레벨 · 신기록" if result.get("new_best_level", false) else "전투 레벨"
+	var time_caption := tr("UI_SURVIVAL_TIME_RECORD") if time_record else tr("UI_SURVIVAL_TIME")
+	var level_caption := tr("UI_BATTLE_LEVEL_RECORD") if result.get("new_best_level", false) else tr("UI_BATTLE_LEVEL")
 	UiStyle.metric_card(metrics, time_caption, UiStyle.format_time(float(result.get("time", 0))))
-	UiStyle.metric_card(metrics, "처치 수", str(result.get("kills", 0)))
+	UiStyle.metric_card(metrics, tr("UI_KILL_COUNT"), str(result.get("kills", 0)))
 	UiStyle.metric_card(metrics, level_caption, str(result.get("survival_level", 1)))
 	body.add_child(metrics)
 	_add_damage_record(result.get("damage_by_source", {}))
@@ -154,7 +164,7 @@ func _render_result(result: Dictionary) -> void:
 
 
 func _add_hero_experience_result(target: Control, result: Dictionary) -> void:
-	target.add_child(MobileChrome.section_label("영웅 경험치"))
+	target.add_child(MobileChrome.section_label(tr("UI_HERO_EXPERIENCE")))
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", MobileChrome.surface())
 	card.custom_minimum_size.y = 124
@@ -176,20 +186,20 @@ func _add_hero_experience_result(target: Control, result: Dictionary) -> void:
 	var survival_level_after := maxi(survival_level_before, int(result.get("survival_level", survival_level_before)))
 	var actual_level_after := GameData.get_character_total_level(result_hero_id)
 	level_after = maxi(level_after, actual_level_after)
-	var level_label := UiStyle.make_label("영웅 레벨  Lv.%d  →  Lv.%d" % [level_before, level_after], 16, UiStyle.IVORY)
+	var level_label := UiStyle.make_label(tr("UI_HERO_LEVEL_CHANGE").format([level_before, level_after]), 16, UiStyle.IVORY)
 	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var contribution := int(result.get("hero_xp_contribution", earned))
 	var clear_bonus := int(result.get("hero_xp_clear_bonus", 0))
-	var earned_text := "+%d EXP  ·  기여 %d" % [earned, contribution]
+	var earned_text := tr("UI_EXP_CONTRIBUTION").format([earned, contribution])
 	if clear_bonus > 0:
-		earned_text += " + 클리어 보너스 %d" % clear_bonus
+		earned_text += " · " + tr("UI_CLEAR_BONUS").format([clear_bonus])
 	var earned_label := UiStyle.make_label(earned_text, 14, UiStyle.GOLD_BRIGHT)
 	var header := HBoxContainer.new()
 	header.add_child(level_label)
 	header.add_child(earned_label)
 	column.add_child(header)
 	var stage_level_label := UiStyle.make_label(
-		"스테이지 레벨  Lv.%d  →  Lv.%d" % [survival_level_before, survival_level_after],
+		tr("UI_STAGE_LEVEL_CHANGE").format([survival_level_before, survival_level_after]),
 		13, UiStyle.MUTED)
 	column.add_child(stage_level_label)
 	var level_up_badge := UiStyle.make_label("LEVEL UP!", 13, UiStyle.GOLD_BRIGHT)
@@ -246,8 +256,8 @@ func _add_result_character_details(target: Control, hero_id: String, result: Dic
 	for stat_key in StatManager.STAT_KEYS:
 		var stat_name := str(stat_key)
 		stats_before.set_stat(stat_name, int(before_stats.get(stat_name, stats_after.get_stat(stat_name))))
-	target.add_child(MobileChrome.section_label("기본 능력치"))
-	target.add_child(UiStyle.make_label("전투 전  →  전투 후", 11, UiStyle.MUTED))
+	target.add_child(MobileChrome.section_label(tr("UI_BASE_STATS")))
+	target.add_child(UiStyle.make_label(tr("UI_BEFORE_AFTER_BATTLE"), 11, UiStyle.MUTED))
 	var stat_grid := GridContainer.new()
 	stat_grid.columns = 3
 	stat_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -268,22 +278,22 @@ func _add_result_character_details(target: Control, hero_id: String, result: Dic
 		stat_card.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
 		stat_grid.add_child(stat_card)
 	var derived := UiStyle.make_label(
-		"HP %.0f → %.0f · 공격 %.1f → %.1f · 이속 x%.2f → x%.2f · 치명타 %.1f%% → %.1f%%" % [
+		tr("UI_DERIVED_STATS_CHANGE").format([
 			stats_before.max_hp(), stats_after.max_hp(), stats_before.phys_atk(), stats_after.phys_atk(),
 			stats_before.move_speed_multiplier(), stats_after.move_speed_multiplier(),
-			stats_before.crit_rate(), stats_after.crit_rate()],
+			stats_before.crit_rate(), stats_after.crit_rate()]),
 		14, UiStyle.MUTED)
 	derived.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	target.add_child(derived)
 
 
 func _add_damage_record(damage: Dictionary) -> void:
-	body.add_child(MobileChrome.section_label("누적 피해"))
+	body.add_child(MobileChrome.section_label(tr("UI_DAMAGE_TOTAL")))
 	var total := 0.0
 	for amount in damage.values():
 		total += float(amount)
-	_stat_row(body, "총 피해량", String.num_int64(roundi(total)))
-	var captions := {"basic": "기본 공격", "card_effect": "카드 효과", "other": "기타"}
+	_stat_row(body, tr("UI_TOTAL_DAMAGE"), String.num_int64(roundi(total)))
+	var captions := {"basic": tr("UI_BASIC_ATTACK"), "card_effect": tr("UI_CARD_EFFECT"), "other": tr("UI_OTHER")}
 	var sources := damage.keys()
 	sources.sort_custom(func(a, b): return float(damage[a]) > float(damage[b]))
 	for source in sources:

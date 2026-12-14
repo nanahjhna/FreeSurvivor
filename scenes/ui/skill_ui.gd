@@ -28,6 +28,7 @@ func _ready():
 	$Panel.add_theme_stylebox_override("panel", UiStyle.modal_panel_style(UiStyle.RUST, Vector2(2, 2)))
 	$Backdrop.color = UiStyle.SCRIM
 	$Panel/Margin/VBox/Header/Title.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
+	$Panel/Margin/VBox/Header/Title.text = tr("UI_SKILL_LOADOUT")
 	UiStyle.apply_button($Panel/Margin/VBox/Header/CloseBtn as Button)
 	$Panel/Margin/VBox/Header/CloseBtn.custom_minimum_size = Vector2(58, 54)
 	feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -44,7 +45,7 @@ func _ready():
 	screen_vbox.add_child(passive_info_label)
 	screen_vbox.move_child(passive_info_label, screen_vbox.get_child_count() - 1)
 	screen_vbox.move_child(skill_preview_panel, 3)
-	skill_slide_hint = UiStyle.make_label("← 좌우로 밀어 다른 스킬 보기 →", 13, UiStyle.MUTED)
+	skill_slide_hint = UiStyle.make_label(tr("UI_SWIPE_SKILLS_HINT"), 13, UiStyle.MUTED)
 	skill_slide_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	screen_vbox.add_child(skill_slide_hint)
 	screen_vbox.move_child(skill_slide_hint, 4)
@@ -54,10 +55,19 @@ func _ready():
 	screen_vbox.move_child(skill_page_dots, 6)
 	GameData.data_updated.connect(_refresh_ui)
 	GameData.skill_shop_updated.connect(_refresh_ui)
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
 	get_viewport().size_changed.connect(_fit_layout)
 	skill_cards_scroll.resized.connect(_layout_skill_cards)
 	skill_cards_scroll.get_h_scroll_bar().value_changed.connect(_on_skill_scroll_changed)
 	_fit_layout()
+
+
+func _on_locale_changed(_locale: String) -> void:
+	$Panel/Margin/VBox/Header/Title.text = tr("UI_SKILL_LOADOUT")
+	if is_instance_valid(skill_slide_hint):
+		skill_slide_hint.text = tr("UI_SWIPE_SKILLS_HINT")
+	if visible:
+		_refresh_ui()
 
 func open():
 	visible = true
@@ -94,7 +104,7 @@ func _refresh_ui():
 			passive = GameData.skill_meta[skill_id]
 			break
 	passive_info_label.visible = not passive.is_empty()
-	passive_info_label.text = "패시브 · %s: %s" % [str(passive.get("name", "")), str(passive.get("desc", ""))]
+	passive_info_label.text = tr("UI_PASSIVE_SKILL").format([str(passive.get("name", "")), str(passive.get("desc", ""))])
 	_update_loadout_controls()
 	var keys: Array[String] = []
 	for skill_id in GameData.skill_meta:
@@ -121,7 +131,7 @@ func _build_skill_preview() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 3)
 	margin.add_child(box)
-	skill_preview_label = UiStyle.make_title("애니메이션 미리보기", 24)
+	skill_preview_label = UiStyle.make_title(tr("UI_ANIMATION_PREVIEW"), 24)
 	skill_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skill_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(skill_preview_label)
@@ -202,15 +212,16 @@ func _set_skill_preview(skill_id: String) -> void:
 	if skill_preview == null:
 		return
 	if skill_id.is_empty():
-		skill_preview_label.text = "표시할 액티브 스킬이 없습니다."
+		skill_preview_label.text = tr("UI_NO_ACTIVE_SKILLS")
 		skill_preview.clear_clip_preview()
 		return
 	var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
-	skill_preview_label.text = "%s  ·  애니메이션 미리보기" % str(meta.get("name", "스킬"))
+	var preview_name := LocalizationManager.translate_content("UI_SKILL", skill_id, "NAME", str(meta.get("name", tr("UI_SKILL"))))
+	skill_preview_label.text = tr("UI_SKILL_ANIMATION_PREVIEW").format([preview_name])
 	skill_preview.show_character(GameData.get_leader_id())
 	skill_preview.set_portrait_active(true)
 	if not skill_preview.preview_skill(skill_id):
-		skill_preview_label.text = "%s  ·  애니메이션 준비 중" % str(meta.get("name", "스킬"))
+		skill_preview_label.text = tr("UI_SKILL_ANIMATION_PREPARING").format([preview_name])
 
 func _on_skill_preview_requested(skill_id: String) -> void:
 	_preview_skill_id = skill_id
@@ -223,7 +234,7 @@ func _build_loadout_controls():
 	plate.add_child(row)
 	row.add_theme_constant_override("separation", 8)
 	var title := Label.new()
-	title.text = "스킬 선택 → 장착할 슬롯 누르기"
+	title.text = tr("UI_CHOOSE_SKILL_THEN_SLOT")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title)
 	var slots := GridContainer.new()
@@ -251,29 +262,30 @@ func _update_loadout_controls():
 		var skill_id := GameData.get_equipped_skill(str(slot))
 		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
 		var button: Button = slot_buttons[slot]
-		button.text = "%s\n%s" % [str(meta.get("icon", "—")), "R · 필살" if str(slot) == "r" else str(slot).to_upper()]
+		button.text = "%s\n%s" % [str(meta.get("icon", "—")), tr("UI_SLOT_ULTIMATE") if str(slot) == "r" else str(slot).to_upper()]
 		button.button_pressed = str(slot) == selected_slot
 		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
 		UiStyle.skin_button(button, UiStyle.SELECTED if button.button_pressed else UiStyle.INK_SOFT,
 			UiStyle.AMBER if button.button_pressed else UiStyle.STEEL, UiStyle.IVORY)
-		button.tooltip_text = "현재 장착: %s. 선택한 스킬을 장착하거나 교체합니다." % str(meta.get("name", ""))
+		button.tooltip_text = tr("UI_CURRENTLY_EQUIPPED").format([LocalizationManager.translate_content("UI_SKILL", skill_id, "NAME", str(meta.get("name", "")))])
 	loadout_hint.visible = not selected_skill.is_empty() or _slot_target_chosen
 	if not selected_skill.is_empty():
-		loadout_hint.text = "%s를 넣을 슬롯을 누르세요" % str(GameData.skill_meta.get(selected_skill, {}).get("name", "스킬"))
+		var selected_meta: Dictionary = GameData.skill_meta.get(selected_skill, {})
+		loadout_hint.text = tr("UI_TAP_SLOT_FOR_SKILL").format([LocalizationManager.translate_content("UI_SKILL", selected_skill, "NAME", str(selected_meta.get("name", tr("UI_SKILL"))))])
 	elif _slot_target_chosen:
-		loadout_hint.text = "%s에 넣을 스킬을 고르세요" % selected_slot.to_upper()
+		loadout_hint.text = tr("UI_CHOOSE_SKILL_FOR_SLOT").format([selected_slot.to_upper()])
 
 func _on_loadout_slot_pressed(slot: String):
 	selected_slot = slot
 	if selected_skill != "":
 		if GameData.equip_skill(slot, selected_skill):
-			feedback_label.text = "%s 스킬을 %s 슬롯에 장착했습니다." % [
-				str(GameData.skill_meta[selected_skill].get("name", "")), slot.to_upper()
-			]
+			feedback_label.text = tr("UI_SKILL_EQUIPPED").format([
+				LocalizationManager.translate_content("UI_SKILL", selected_skill, "NAME", str(GameData.skill_meta[selected_skill].get("name", ""))), slot.to_upper()
+			])
 			selected_skill = ""
 			_slot_target_chosen = false
 		else:
-			feedback_label.text = "전투 중에는 스킬 슬롯을 변경할 수 없습니다."
+			feedback_label.text = tr("UI_CANNOT_CHANGE_SKILL_DURING_BATTLE")
 			feedback_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
 	else:
 		_slot_target_chosen = true
@@ -323,10 +335,11 @@ func _create_skill_card(key: String, meta: Dictionary, lvl: int) -> PanelContain
 	identity.alignment = BoxContainer.ALIGNMENT_CENTER
 	identity.add_theme_constant_override("separation", 1)
 	identity_row.add_child(identity)
-	var name_lbl := UiStyle.make_title(str(meta.get("name", "")), 22 if compact_row else 25)
+	var localized_name := LocalizationManager.translate_content("UI_SKILL", skill_id, "NAME", str(meta.get("name", "")))
+	var name_lbl := UiStyle.make_title(localized_name, 22 if compact_row else 25)
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(name_lbl)
-	identity.add_child(UiStyle.make_label("강화 Lv.%d" % lvl, 12 if compact_row else 14, UiStyle.MUTED))
+	identity.add_child(UiStyle.make_label(tr("UI_UPGRADE_LEVEL").format([lvl]), 12 if compact_row else 14, UiStyle.MUTED))
 
 	var metrics := HBoxContainer.new()
 	metrics.add_theme_constant_override("separation", 3)
@@ -334,12 +347,12 @@ func _create_skill_card(key: String, meta: Dictionary, lvl: int) -> PanelContain
 	heading.add_child(metrics)
 	var cd = max(0.5, meta.base_cd - (meta.cd_step * (lvl - 1)))
 	var dmg = meta.base_dmg_ratio + (meta.dmg_step * (lvl - 1))
-	UiStyle.metric(metrics, "재사용", "%.1f초" % cd)
+	UiStyle.metric(metrics, tr("UI_COOLDOWN"), "%.1f %s" % [cd, tr("UI_SECONDS")])
 	if str(meta.get("cast_type", "")) == "heal":
-		UiStyle.metric(metrics, "최대 HP 회복", "%.0f%%" % (float(meta.get("heal_ratio", 0.2)) * 100.0))
+		UiStyle.metric(metrics, tr("UI_MAX_HP_HEAL"), "%.0f%%" % (float(meta.get("heal_ratio", 0.2)) * 100.0))
 	else:
-		UiStyle.metric(metrics, "계수", "× %.2f" % dmg)
-		UiStyle.metric(metrics, "사거리", "%.1fm" % float(meta.get("range", 0.0)))
+		UiStyle.metric(metrics, tr("UI_DAMAGE_RATIO"), "× %.2f" % dmg)
+		UiStyle.metric(metrics, tr("UI_RANGE"), "%.1f m" % float(meta.get("range", 0.0)))
 	var damage_summary := UiStyle.make_label(_damage_summary_text(meta, lvl), 15 if compact_row else 18, UiStyle.GOLD_BRIGHT)
 	damage_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	damage_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -350,24 +363,24 @@ func _create_skill_card(key: String, meta: Dictionary, lvl: int) -> PanelContain
 	UiStyle.divider(vbox)
 	var unlock_level := GameData.get_skill_unlock_level(key)
 	var unlock_label := Label.new()
-	unlock_label.text = "스테이지 시작 시 습득" if unlock_level == 1 else "서바이벌 Lv.%d에 습득" % unlock_level
+	unlock_label.text = tr("UI_UNLOCK_AT_STAGE_START") if unlock_level == 1 else tr("UI_UNLOCK_AT_SURVIVAL_LEVEL").format([unlock_level])
 	unlock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	unlock_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(14 if compact_row else 16))
 	unlock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(unlock_label)
 	
 	var desc = Label.new()
-	desc.text = meta.get("desc", "")
+	desc.text = LocalizationManager.translate_content("UI_SKILL", skill_id, "DESCRIPTION", str(meta.get("desc", "")))
 	desc.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17 if compact_row else 19))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(desc)
 
 	var select_button := Button.new()
-	select_button.text = "스킬 선택"
+	select_button.text = tr("UI_SELECT_SKILL")
 	select_button.custom_minimum_size = Vector2(0, 52 if compact_row else 58)
 	select_button.disabled = false
-	select_button.tooltip_text = "스킬을 선택한 후 원하는 슬롯을 눌러 장착합니다."
+	select_button.tooltip_text = tr("UI_SELECT_SKILL_TOOLTIP")
 	UiStyle.apply_button(select_button, true)
 	select_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
 	select_button.pressed.connect(_on_skill_selected.bind(key))
@@ -378,7 +391,7 @@ func _create_skill_card(key: String, meta: Dictionary, lvl: int) -> PanelContain
 
 func _damage_summary_text(meta: Dictionary, lvl: int) -> String:
 	if str(meta.get("cast_type", "")) == "heal":
-		return "최대 HP의 %.0f%% 회복" % (float(meta.get("heal_ratio", 0.2)) * 100.0)
+		return tr("UI_MAX_HP_PERCENT_HEAL").format([float(meta.get("heal_ratio", 0.2)) * 100.0])
 	var stats := GameData.get_character_stat_manager(GameData.get_leader_id())
 	var uses_magic: bool = (not not (meta.get("uses_magic_power", false)))
 	var base_power := stats.mag_atk() if uses_magic else stats.phys_atk()
@@ -386,7 +399,7 @@ func _damage_summary_text(meta: Dictionary, lvl: int) -> String:
 	var current_ratio := float(meta.get("base_dmg_ratio", 0.0)) + float(meta.get("dmg_step", 0.0)) * float(lvl - 1)
 	var damage_multiplier := _preview_skill_bonus_multiplier(meta)
 	var sequence := PackedFloat32Array(meta.get("effect_sequence_damage_ratios", PackedFloat32Array()))
-	var power_name := "마법 공격력" if uses_magic else "물리 공격력"
+	var power_name := tr("UI_LINKED_STAT_INT") if uses_magic else tr("UI_LINKED_STAT_STR")
 
 	if sequence.size() > 0:
 		var base_ratio := maxf(0.001, float(meta.get("base_dmg_ratio", 1.0)))
@@ -397,16 +410,14 @@ func _damage_summary_text(meta: Dictionary, lvl: int) -> String:
 			sequence_total += resolved_ratio
 			ratio_text.append("%.2f" % resolved_ratio)
 		var total_damage := effective_power * sequence_total * damage_multiplier
-		var bonus_text := " × 보너스 %.2f" % damage_multiplier if not is_equal_approx(damage_multiplier, 1.0) else ""
-		return "%d회 · 피해 공식: %s %.1f × 계수(%s)%s = 총 %.1f" % [
+		var bonus_text := tr("UI_SKILL_BONUS_MULTIPLIER").format([damage_multiplier]) if not is_equal_approx(damage_multiplier, 1.0) else ""
+		return tr("UI_SKILL_DAMAGE_SEQUENCE_FORMULA").format([
 			sequence.size(), power_name, effective_power, " / ".join(ratio_text), bonus_text, total_damage
-		]
+		])
 
 	var total_damage := effective_power * current_ratio * damage_multiplier
-	var bonus_text := " × 보너스 %.2f" % damage_multiplier if not is_equal_approx(damage_multiplier, 1.0) else ""
-	return "피해 공식: %s %.1f × %.2f%s = %.1f" % [
-		power_name, effective_power, current_ratio, bonus_text, total_damage
-	]
+	var bonus_text := tr("UI_SKILL_BONUS_MULTIPLIER").format([damage_multiplier]) if not is_equal_approx(damage_multiplier, 1.0) else ""
+	return tr("UI_SKILL_DAMAGE_FORMULA").format([power_name, effective_power, current_ratio, bonus_text, total_damage])
 
 func _preview_skill_bonus_multiplier(meta: Dictionary) -> float:
 	var multiplier := 1.0
@@ -424,7 +435,7 @@ func _preview_skill_bonus_multiplier(meta: Dictionary) -> float:
 	return multiplier
 
 func _on_upgrade_skill(key: String):
-	feedback_label.text = "스킬 강화는 서바이벌 스테이지의 레벨업 카드에서 획득합니다."
+	feedback_label.text = tr("UI_SKILL_UPGRADE_FROM_LEVELUP")
 
 func _on_close_pressed():
 	close()

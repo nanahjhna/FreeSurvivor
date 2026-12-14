@@ -1,0 +1,557 @@
+keys,ko,en,zh_CN
+UI_TITLE_START,게임 시작,Start Game,开始游戏
+UI_SETTINGS,환경 설정,Settings,设置
+UI_OTHER_APPS,다른 앱 보기,More Games,更多游戏
+UI_LANGUAGE,언어,Language,语言
+UI_SETTINGS_TITLE,환경 설정,Settings,设置
+UI_DUNGEON_SELECT,던전 선택,Dungeon Select,地牢选择
+UI_CLOSE,닫기,Close,关闭
+UI_BACK,뒤로,Back,返回
+UI_BACK_TO_DEPLOY,출격으로,Back to Deployment,返回出击准备
+UI_CHAPTER_GRASSLAND,제1장 · 초원,Chapter 1 · Grassland,第1章 · 草原
+UI_ENTRY_OBJECTIVE_REWARDS,입장 조건 · 목표 · 보상,Entry · Objective · Rewards,入场条件 · 目标 · 奖励
+UI_OBJECTIVE,목표,Objective,目标
+UI_ENEMIES,등장 적,Enemies,登场敌人
+UI_REWARDS,보상,Rewards,奖励
+UI_BEST_RECORD,최고 기록,Best Record,最佳纪录
+UI_ENTER_DUNGEON,던전 입장,Enter Dungeon,进入地牢
+UI_HERO_GROWTH,영웅 강화,Hero Growth,英雄强化
+UI_GROW_HERO_BY_AD,광고 시청으로 선택한 영웅의 경험치를 강화합니다.,Watch an ad to grant experience to the selected hero.,观看广告可提升所选英雄的经验值。
+UI_SELECT_STAGE,스테이지 선택,Select Stage,选择关卡
+UI_GO_TO_DUNGEON_PREP,선택한 영웅의 던전 출격 준비 화면으로 이동합니다.,Prepare the selected hero for a dungeon run.,前往所选英雄的地牢出击准备界面。
+UI_TITLE_SCREEN,타이틀 화면,Title Screen,标题画面
+UI_BASE_STATS,기본 능력치,Base Stats,基础属性
+UI_OWNED_SKILLS,보유 스킬,Equipped Skills,已装备技能
+UI_PLAY_COINS,플레이 코인 {0}/{1},Play Coins {0}/{1},游玩币 {0}/{1}
+UI_NEXT_COIN_IN,다음 코인까지 {0},Next coin in {0},距离下一枚硬币 {0}
+UI_DUNGEON_LOCKED,잠긴 던전,Dungeon Locked,地牢未解锁
+UI_AD_IN_PROGRESS,광고 진행 중…,Ad in Progress…,广告播放中…
+UI_WATCH_AD,광고 시청,Watch Ad,观看广告
+UI_ENTER_DUNGEON_COIN,던전 입장 · 코인 1개,Enter Dungeon · 1 Coin,进入地牢 · 1枚游玩币
+UI_WALLET,골드 {0} · 젬 {1},Gold {0} · Gems {1},金币 {0} · 宝石 {1}
+UI_AD_REWARD_SAVE_FAILED,광고 보상을 저장하지 못했습니다. 다시 시도해 주세요.,Could not save the ad reward. Please try again.,无法保存广告奖励。请重试。
+UI_AD_REWARD_RECEIVED,광고 보상 획득!,Ad Reward Received!,获得广告奖励！
+UI_PLAY_COIN_PLUS_3,플레이 코인 +3,Play Coins +3,游玩币 +3
+UI_AD_NOT_COMPLETED,광고 시청이 완료되지 않아 보상을 지급하지 않았습니다.,The ad was not completed. No reward was granted.,广告未播放完成，未发放奖励。
+UI_STAGE_PREVIEW,실제 스테이지 미리보기 · {0},Stage Preview · {0},关卡预览 · {0}
+UI_SURVIVE_FIRST_BOSS_RECOMMENDED,생존 · 첫 보스 {0} · 권장 Lv.{1},Survive · First Boss {0} · Recommended Lv. {1},生存 · 首领出现 {0} · 推荐等级 {1}
+UI_REPEAT_CLEAR_EXP,반복 클리어 EXP {0},Repeat Clear EXP {0},重复通关经验 {0}
+UI_FIRST_CLEAR_EXP,첫 클리어 EXP {0},First Clear EXP {0},首次通关经验 {0}
+UI_LATER_REPEAT_EXP,이후 반복 {0},Later Clears {0},后续重复通关 {0}
+UI_DEATH_RETURN_EXP_HALF,사망·귀환 시 기여 EXP 50%,50% contribution EXP on death or return,死亡或返回时获得50%贡献经验
+UI_ELITE_HINT,정예 후보 {0}초부터 · 창 투척자 혼합,Elite candidates from {0}s · Spear throwers mixed in,{0}秒起可能出现精英 · 混合投矛手
+UI_CLEARED,클리어,Cleared,已通关
+UI_NOT_CLEARED,미클리어,Not Cleared,未通关
+UI_NEXT_CHALLENGE,다음 도전,Next Challenge,下一挑战
+UI_ENTRY_AVAILABLE,입장 가능,Available,可进入
+UI_LOCKED,잠김,Locked,未解锁
+UI_GROWTH_LEVEL,성장 Lv.{0},Growth Lv. {0},成长等级 {0}
+UI_NEXT_LEVEL_STATS,다음 성장 레벨 능력치,Next Growth Level Stats,下一级成长属性
+UI_MAX_HP,최대 체력,Max HP,最大生命值
+UI_ATTACK,공격력,Attack,攻击力
+UI_MOVE_SPEED,이동 속도,Move Speed,移动速度
+UI_AD_EXP,광고 EXP,Ad EXP,广告经验
+UI_GOLD_EXP,골드 EXP,Gold EXP,金币经验
+UI_GROWTH_EXP_HINT,현재 레벨의 전체 필요 EXP를 지급 · 광고/골드 중 선택,Grant the full EXP needed for this level · choose ad or gold,获得当前等级所需的全部经验 · 选择广告或金币
+UI_CHARACTER_GROWTH,캐릭터 성장,Character Growth,角色成长
+UI_CHARACTER_INFO,캐릭터 정보,Character Info,角色信息
+UI_EXPERIENCE,경험치,Experience,经验
+UI_AD_PLAYING,광고 재생 중...,Ad Playing...,广告播放中...
+UI_AD_PREPARING,광고 준비 중...,Preparing Ad...,广告准备中...
+UI_AD_PREPARING_XP,광고 준비 중 · +{0} EXP,Preparing Ad · +{0} EXP,广告准备中 · +{0}经验
+UI_AD_XP_COUNT,광고 +{0} EXP · {1}/{2},Ad +{0} EXP · {1}/{2},广告 +{0}经验 · {1}/{2}
+UI_AD_GROWTH_LIMIT_REACHED,오늘 광고 강화 한도 소진,Daily ad growth limit reached,今日广告强化次数已用完
+UI_FULL_LEVEL_EXP_TOOLTIP,현재 레벨의 전체 필요 EXP {0}를 지급합니다.,Grants the full {0} EXP needed for this level.,获得当前等级所需的全部经验 {0}。
+UI_GOLD_XP_COST,골드 +{0} EXP · {1}G,Gold +{0} EXP · {1}G,金币 +{0}经验 · {1}G
+UI_GOLD_FULL_LEVEL_EXP_TOOLTIP,골드로 현재 레벨의 전체 필요 EXP {0}를 지급합니다.,Spend gold to grant the full {0} EXP needed for this level.,消耗金币获得当前等级所需的全部经验 {0}。
+UI_GROWTH_ACTION_HINT,현재 레벨 필요 EXP {0} 지급 · 광고 {1}/{2}회 사용 · 골드 비용 {3}G,Grant {0} EXP for this level · ads used {1}/{2} · gold cost {3}G,获得当前等级所需经验 {0} · 已用广告 {1}/{2}次 · 金币花费 {3}G
+UI_STATS_BEFORE_AFTER,기본 능력치 · 강화 전 → 후,Base Stats · Before → After,基础属性 · 强化前 → 后
+UI_SKILLS_DAMAGE_COMPARE,보유 스킬 · 예상 피해 비교,Equipped Skills · Estimated Damage,已装备技能 · 预计伤害对比
+UI_NO_EQUIPPED_SKILLS,장착된 스킬이 없습니다.,No skills equipped.,没有已装备的技能。
+UI_RESUME_BATTLE,전투 계속,Resume Battle,继续战斗
+UI_RESTART_COIN,다시 시작 (🪙 1),Restart (🪙 1),重新开始（🪙 1）
+UI_SELECT_HERO,영웅 선택,Select Hero,选择英雄
+UI_PAUSED,일시정지,Paused,已暂停
+UI_ORIENTATION_HINT,자동 시전은 세로 · 수동 전투는 가로 · 수동 처치 골드·경험치 +25%,Auto battle is portrait · manual battle is landscape · manual kills grant +25% gold and EXP,自动战斗使用竖屏 · 手动战斗使用横屏 · 手动击杀可获得额外25%金币和经验
+UI_MANUAL_LANDSCAPE,수동 전투 · 가로,Manual Battle · Landscape,手动战斗 · 横屏
+UI_AUTO_PORTRAIT,자동 시전 · 세로,Auto Battle · Portrait,自动战斗 · 竖屏
+UI_SKILL_TREE_POINTS,스킬 트리 · {0},Skill Tree · {0},技能树 · {0}
+UI_NOT_ENOUGH_PLAY_COINS,플레이 코인이 부족합니다. 코인 회복을 기다리거나 광고로 충전해 주세요.,Not enough Play Coins. Wait for a coin to recharge or watch an ad.,游玩币不足。请等待恢复或观看广告补充。
+UI_RESTART_CONFIRM,현재 전투를 처음부터 다시 시작합니다. 플레이 코인 1개를 사용하며 진행 중인 보상은 사라집니다. 현재 보유: 플레이 코인 {0}개,Restart this battle from the beginning? This uses 1 Play Coin and forfeits current rewards. Current balance: {0} Play Coins,要从头重新开始本场战斗吗？这将消耗1枚游玩币并放弃当前奖励。当前持有：{0}枚游玩币
+UI_GO_TO_HERO_SELECT,영웅 선택으로 이동,Go to Hero Select,前往英雄选择
+UI_GIVE_UP_TO_HERO_SELECT,전투를 포기하고 영웅 선택 화면으로 이동하시겠습니까?,Give up this battle and return to Hero Select?,要放弃本场战斗并返回英雄选择界面吗？
+UI_PAUSE_BATTLE_TOOLTIP,전투 일시정지 [ESC],Pause Battle [ESC],暂停战斗 [ESC]
+UI_BATTLE_SPEED_TOOLTIP,전투 배속 전환,Change Battle Speed,切换战斗速度
+UI_BATTLE_SETTINGS_TOOLTIP,전투 설정,Battle Settings,战斗设置
+UI_MANUAL_BONUS,수동 +25%,Manual +25%,手动 +25%
+UI_MANUAL_REWARD_BONUS,가로 모드 수동 전투 보상 +25%,Manual battle rewards +25% in landscape mode,横屏手动战斗奖励 +25%
+UI_AUTO_CAST_TOOLTIP,준비된 액티브 스킬을 자동 시전합니다.,Automatically casts ready active skills.,自动施放已准备好的主动技能。
+UI_SKILL_POINTS_COUNT,스킬 포인트 {0},Skill Points {0},技能点数 {0}
+UI_ACTIVE_BUFFS_COUNT,활성 버프 {0},Active Buffs {0},生效中的增益 {0}
+UI_ACTIVE_BUFFS,활성 버프,Active Buffs,生效中的增益
+UI_BUFFS,버프,Buffs,增益
+UI_SHOW_ACTIVE_BUFFS,활성 버프 상세 표시,Show active buff details,显示生效中的增益详情
+UI_BUFFS_TOGGLE,버프 {0} · {1},Buffs {0} · {1},增益 {0} · {1}
+UI_COLLAPSE,접기,Collapse,收起
+UI_DETAILS,상세,Details,详情
+UI_BOSS_FIGHTING,보스 전투 중,Boss Fight,首领战斗中
+UI_BOSS_DEFEATED,보스 처치,Boss Defeated,首领已击败
+UI_NEXT_BOSS_TIME,다음 보스 {0},Next Boss {0},下一首领 {0}
+UI_AUTO_ON,자동 ON,Auto ON,自动 ON
+UI_AUTO_OFF,자동 OFF,Auto OFF,自动 OFF
+UI_CURRENT_BATTLE_SPEED,현재 전투 배속: {0},Current Battle Speed: {0},当前战斗速度：{0}
+UI_REROLL,다시 뽑기,Reroll,重新抽取
+UI_REROLL_TIMES,다시 뽑기 · {0}회,Reroll · {0} left,重新抽取 · 剩余 {0} 次
+UI_AUGMENT_SELECT,증강 선택,Choose an Augment,选择强化
+UI_PICK_ONE_CARD,카드 한 장을 고르세요,Choose one card,选择一张卡
+UI_CHOICES_REMAINING,남은 선택 {0}회,{0} choices remaining,还可选择 {0} 次
+UI_NEXT_CARD_PAGE,다음 카드 · {0}/{1},Next Cards · {0}/{1},下一组卡牌 · {0}/{1}
+UI_BRANCH_SELECT,계열 선택,Choose a Branch,选择流派
+UI_SKILL_EVOLUTION,스킬 진화,Skill Evolution,技能进化
+UI_ALL_SKILLS_EVOLVED,모든 스킬 진화 완료,All Skills Evolved,所有技能均已进化
+UI_BATTLE_RESULT,전투 결과,Battle Results,战斗结果
+UI_RETRY,다시 도전,Retry,再次挑战
+UI_RETRY_COIN,다시 도전 (🪙 1),Retry (🪙 1),再次挑战（🪙 1）
+UI_RETRY_COINS,플레이 코인 {0}/{1} · 비용 1개,Play Coins {0}/{1} · Cost: 1,游玩币 {0}/{1} · 消耗1枚
+UI_SURVIVAL_FAILED,생존 실패,Survival Failed,生存失败
+UI_SURVIVAL_RETURNED,생존 귀환,Returned Alive,生存归来
+UI_SURVIVAL_SUCCESS,생존 성공,Survival Success,生存成功
+UI_GOLD_EARNED,획득 골드,Gold Earned,获得金币
+UI_HERO_EXP,영웅 EXP,Hero EXP,英雄经验
+UI_BATTLE_RECORD,전투 기록,Battle Record,战斗记录
+UI_SURVIVAL_TIME_RECORD,생존 시간 · 신기록,Survival Time · New Record,生存时间 · 新纪录
+UI_SURVIVAL_TIME,생존 시간,Survival Time,生存时间
+UI_BATTLE_LEVEL_RECORD,전투 레벨 · 신기록,Battle Level · New Record,战斗等级 · 新纪录
+UI_BATTLE_LEVEL,전투 레벨,Battle Level,战斗等级
+UI_KILL_COUNT,처치 수,Kills,击杀数
+UI_HERO_EXPERIENCE,영웅 경험치,Hero Experience,英雄经验
+UI_HERO_LEVEL_CHANGE,영웅 레벨 Lv.{0} → Lv.{1},Hero Level Lv. {0} → Lv. {1},英雄等级 {0}级 → {1}级
+UI_EXP_CONTRIBUTION,+{0} EXP · 기여 {1},+{0} EXP · Contribution {1},+{0}经验 · 贡献 {1}
+UI_CLEAR_BONUS,클리어 보너스 {0},Clear Bonus {0},通关奖励 {0}
+UI_STAGE_LEVEL_CHANGE,스테이지 레벨 Lv.{0} → Lv.{1},Stage Level Lv. {0} → Lv. {1},关卡等级 {0}级 → {1}级
+UI_BEFORE_AFTER_BATTLE,전투 전 → 전투 후,Before Battle → After Battle,战斗前 → 战斗后
+UI_DERIVED_STATS_CHANGE,HP {0} → {1} · 공격 {2} → {3} · 이속 ×{4} → ×{5} · 치명타 {6}% → {7}%,HP {0} → {1} · Attack {2} → {3} · Move Speed ×{4} → ×{5} · Crit {6}% → {7}%,生命值 {0} → {1} · 攻击 {2} → {3} · 移速 ×{4} → ×{5} · 暴击 {6}% → {7}%
+UI_DAMAGE_TOTAL,누적 피해,Total Damage,累计伤害
+UI_TOTAL_DAMAGE,총 피해량,Total Damage,总伤害
+UI_BASIC_ATTACK,기본 공격,Basic Attack,普通攻击
+UI_CARD_EFFECT,카드 효과,Card Effects,卡牌效果
+UI_OTHER,기타,Other,其他
+UI_SWIPE_SKILLS_HINT,← 좌우로 밀어 다른 스킬 보기 →,Swipe left or right to browse skills,左右滑动以浏览其他技能
+UI_SKILL_LOADOUT,스킬 장착,Skill Loadout,技能配置
+UI_PASSIVE_SKILL,패시브 · {0}: {1},Passive · {0}: {1},被动技能 · {0}：{1}
+UI_ANIMATION_PREVIEW,애니메이션 미리보기,Animation Preview,动画预览
+UI_NO_ACTIVE_SKILLS,표시할 액티브 스킬이 없습니다.,No active skills to display.,没有可显示的主动技能。
+UI_SKILL_ANIMATION_PREVIEW,{0} · 애니메이션 미리보기,{0} · Animation Preview,{0} · 动画预览
+UI_SKILL_ANIMATION_PREPARING,{0} · 애니메이션 준비 중,{0} · Preparing Animation,{0} · 正在准备动画
+UI_SKILL,스킬,Skill,技能
+UI_CHOOSE_SKILL_THEN_SLOT,스킬 선택 → 장착할 슬롯 누르기,Choose a skill → tap a slot to equip,选择技能 → 点击技能槽进行装备
+UI_SLOT_ULTIMATE,R · 필살,R · Ultimate,R · 终极技
+UI_CURRENTLY_EQUIPPED,현재 장착: {0}. 선택한 스킬을 장착하거나 교체합니다.,Equipped: {0}. Tap a skill to equip or replace it.,当前装备：{0}。选择技能后即可装备或替换。
+UI_TAP_SLOT_FOR_SKILL,{0}을(를) 넣을 슬롯을 누르세요,Tap a slot for {0},点击要装备 {0} 的技能槽
+UI_CHOOSE_SKILL_FOR_SLOT,{0}에 넣을 스킬을 고르세요,Choose a skill for slot {0},选择要放入 {0} 槽位的技能
+UI_SKILL_EQUIPPED,{0} 스킬을 {1} 슬롯에 장착했습니다.,Equipped {0} in slot {1}.,已将技能 {0} 装备到 {1} 槽位。
+UI_CANNOT_CHANGE_SKILL_DURING_BATTLE,전투 중에는 스킬 슬롯을 변경할 수 없습니다.,Skill slots cannot be changed during battle.,战斗中无法更改技能槽。
+UI_UPGRADE_LEVEL,강화 Lv.{0},Upgrade Lv. {0},强化等级 {0}
+UI_COOLDOWN,재사용,Cooldown,冷却
+UI_SECONDS,초,sec,s
+UI_MAX_HP_HEAL,최대 HP 회복,Max HP Healed,最大生命值恢复
+UI_DAMAGE_RATIO,계수,Ratio,倍率
+UI_RANGE,사거리,Range,范围
+UI_UNLOCK_AT_STAGE_START,스테이지 시작 시 습득,Unlocked at Stage Start,关卡开始时解锁
+UI_UNLOCK_AT_SURVIVAL_LEVEL,서바이벌 Lv.{0}에 습득,Unlocked at Survival Lv. {0},生存等级 {0} 解锁
+UI_SELECT_SKILL,스킬 선택,Select Skill,选择技能
+UI_SELECT_SKILL_TOOLTIP,스킬을 선택한 후 원하는 슬롯을 눌러 장착합니다.,Select a skill then tap the slot where you want to equip it.,选择技能后点击要装备的技能槽。
+UI_SKILL_UPGRADE_FROM_LEVELUP,스킬 강화는 서바이벌 스테이지의 레벨업 카드에서 획득합니다.,Skill upgrades come from level-up cards in Survival stages.,技能强化可通过生存关卡的升级卡牌获得。
+UI_DAILY_LOGIN_REWARD,일일 접속 보상,Daily Login Reward,每日登录奖励
+UI_DAILY_LOGIN_HINT,오늘의 접속 보상을 받아보세요.,Claim today's login reward.,领取今日登录奖励。
+UI_GEMS,다이아,Gems,宝石
+UI_PLAY_COINS_NAME,플레이 코인,Play Coins,游玩币
+UI_DAILY_LOGIN_ONCE_PER_DAY,KST 기준 1일 1회 수령 가능,Available once per day (KST),每日可领取一次（韩国标准时间）
+UI_CLAIM,받기,Claim,领取
+UI_DAILY_REWARD_CLAIMED,수령 완료! 다이아 +{0} · 플레이 코인 +{1},Claimed! Gems +{0} · Play Coins +{1},领取成功！宝石 +{0} · 游玩币 +{1}
+UI_CONFIRM,확인,Confirm,确认
+UI_DAILY_REWARD_ALREADY_CLAIMED,오늘 보상은 이미 수령했습니다.,Today's reward has already been claimed.,今日奖励已领取。
+UI_DAILY_REWARD_FAILED,보상 수령에 실패했습니다. 다시 시도해 주세요.,Could not claim the reward. Please try again.,领取奖励失败，请重试。
+UI_BOSS_DOWN,BOSS DOWN,BOSS DOWN,首领已倒下
+UI_BOSS_DEFEATED_EXCLAIM,보스 처치!,Boss Defeated!,击败首领！
+UI_BOSS_STREAK_NEXT_REWARD,연속 처치 · 다음 보상,Boss Streak · Next Reward,连续击败 · 下一奖励
+UI_BOSS_STREAK,연속 처치,Boss Streak,连续击败
+UI_NEXT_REWARD,다음 보상,Next Reward,下一奖励
+UI_NEXT_BOSS,다음 보스,Next Boss,下一首领
+UI_GOLD_SECURED_ON_RETURN,귀환 시 확정,Secured on Return,返回时结算
+UI_RETURN_WITH_LOOT,전리품 챙기고 귀환,Return with Loot,带着战利品返回
+UI_CONTINUE_CHALLENGE,계속 도전,Continue Challenge,继续挑战
+UI_BOSS_CONTINUE_HINT,다음 보스 간격과 보상 배율을 확인하세요.,Check the next boss interval and reward multiplier.,查看下一首领间隔和奖励倍率。
+UI_TIMES_COUNT,{0}회,{0} times,{0}次
+UI_SECONDS_FORMAT,{0}초,{0} sec,{0}秒
+UI_BOSS_STREAK_MULTIPLIER,연속 처치 {0}회 · 다음 보상 ×{1},Boss streak {0} · Next reward ×{1},连续击败 {0} 次 · 下一奖励 ×{1}
+UI_NEXT_BOSS_MULTIPLIER,다음 보스까지 {0} · 보상 배율 ×{1},Next boss in {0} · Reward ×{1},距离下一首领 {0} · 奖励倍率 ×{1}
+UI_CONTROL_SETTINGS,조작 설정,Controls,操作设置
+UI_CONTROL_SETTINGS_DISABLED,조작 설정 (비활성),Controls (Unavailable),操作设置（不可用）
+UI_MANUAL_LANDSCAPE_ONLY,가로 모드 수동 전투에서 지원합니다.,Available during manual landscape battles.,仅在横屏手动战斗中可用。
+UI_CONTROL_SETTINGS_LANDSCAPE_HINT,조작 설정은 가로 모드 수동 전투에서 지원됩니다.,Controls are available during manual landscape battles.,操作设置仅支持横屏手动战斗。
+UI_AUDIO_VOLUME,🔊 오디오 볼륨,🔊 Audio Volume,🔊 音量
+UI_MASTER_VOLUME,전체 볼륨,Master,主音量
+UI_BGM_VOLUME,배경음 (BGM),Music (BGM),音乐（BGM）
+UI_SFX_VOLUME,효과음 (SFX),Sound Effects (SFX),音效（SFX）
+UI_STAGE_LOCK_LEVEL,캐릭터 Lv.{0} 필요,Character Lv. {0} required,需要角色等级 {0}
+UI_STAGE_LOCK_CLEAR,{0} 클리어 필요,Clear {0} first,需要先通关{0}
+UI_STAGE_STAGE_1_NAME,평화로운 초원 외곽,Pleasant Grassland Outskirts,宁静的草原外围
+UI_STAGE_STAGE_2_NAME,초원 외곽 · 2단계,Grassland Outskirts · Stage 2,草原外围 · 第2阶段
+UI_STAGE_STAGE_3_NAME,초원 외곽 · 3단계,Grassland Outskirts · Stage 3,草原外围 · 第3阶段
+UI_STAGE_STAGE_4_NAME,초원 외곽 · 4단계,Grassland Outskirts · Stage 4,草原外围 · 第4阶段
+UI_STAGE_STAGE_5_NAME,초원 외곽 · 5단계,Grassland Outskirts · Stage 5,草原外围 · 第5阶段
+UI_STAGE_STAGE_6_NAME,초원 외곽 · 6단계,Grassland Outskirts · Stage 6,草原外围 · 第6阶段
+UI_STAGE_STAGE_7_NAME,초원 외곽 · 7단계,Grassland Outskirts · Stage 7,草原外围 · 第7阶段
+UI_STAGE_STAGE_8_NAME,초원 외곽 · 8단계,Grassland Outskirts · Stage 8,草原外围 · 第8阶段
+UI_STAGE_STAGE_9_NAME,초원 외곽 · 9단계,Grassland Outskirts · Stage 9,草原外围 · 第9阶段
+UI_STAGE_STAGE_10_NAME,초원 외곽 · 10단계,Grassland Outskirts · Stage 10,草原外围 · 第10阶段
+UI_STAGE_STAGE_1_CHAPTER,제1장 · 모험의 서막,Chapter 1 · Prologue to Adventure,第1章 · 冒险序幕
+UI_STAGE_STAGE_2_CHAPTER,제1장 · 초원 수색,Chapter 1 · Grassland Search,第1章 · 草原搜索
+UI_STAGE_STAGE_3_CHAPTER,제1장 · 초원 수색,Chapter 1 · Grassland Search,第1章 · 草原搜索
+UI_STAGE_STAGE_4_CHAPTER,제1장 · 초원 수색,Chapter 1 · Grassland Search,第1章 · 草原搜索
+UI_STAGE_STAGE_5_CHAPTER,제1장 · 초원 수색,Chapter 1 · Grassland Search,第1章 · 草原搜索
+UI_STAGE_STAGE_6_CHAPTER,제1장 · 초원 수색,Chapter 1 · Grassland Search,第1章 · 草原搜索
+UI_STAGE_STAGE_7_CHAPTER,제1장 · 초원 수색,Chapter 1 · Grassland Search,第1章 · 草原搜索
+UI_STAGE_STAGE_8_CHAPTER,제1장 · 초원 수색,Chapter 1 · Grassland Search,第1章 · 草原搜索
+UI_STAGE_STAGE_9_CHAPTER,제1장 · 초원 수색,Chapter 1 · Grassland Search,第1章 · 草原搜索
+UI_STAGE_STAGE_10_CHAPTER,제1장 · 초원 수색,Chapter 1 · Grassland Search,第1章 · 草原搜索
+UI_STAGE_STAGE_1_HINT,감염자 무리를 피하고 미니맵에서 성소를 찾으세요.,Avoid infected hordes and find the shrine on the minimap.,避开感染者群，并在小地图上寻找圣坛。
+UI_STAGE_STAGE_2_HINT,창 투척자가 측면에서 압박하고 공격 방향이 바뀝니다.,Spear throwers attack from the sides and change their attack direction.,投矛者会从侧面施压并改变攻击方向。
+UI_MONSTER_INFECTED,감염자,Infected,感染者
+UI_MONSTER_SPEAR_THROWER,창 투척자,Spear Thrower,投矛者
+UI_MONSTER_RAGING_ELITE,광폭형 정예,Raging Elite,狂暴精英
+UI_MONSTER_VIKING_CONQUEROR,바이킹 정복자 (보스),Viking Conqueror (Boss),维京征服者（首领）
+UI_MONSTER_GIANT_INFECTED,거대 감염자 (보스),Giant Infected (Boss),巨型感染者（首领）
+UI_TITLE_SCREEN_PREPARING,타이틀 화면 준비 중…,Preparing Title Screen…,正在准备标题画面…
+UI_UPGRADE,강화,Upgrade,强化
+UI_UPGRADE_SELECTED_TOAST,{0} 강화!,{0} upgraded!,{0} 已强化！
+UI_GRADE_COMMON,일반,Common,普通
+UI_GRADE_RARE,희귀,Rare,稀有
+UI_GRADE_HEROIC,영웅,Epic,史诗
+UI_COOLDOWN_SECONDS,쿨다운 {0}초,Cooldown {0}s,冷却时间 {0}秒
+UI_BOSS,보스,Boss,首领
+UI_MONSTER_NAME_INFECTED,감염자,Infected,感染者
+UI_MONSTER_NAME_INFECTED_BOSS,거대 감염자,Giant Infected,巨型感染者
+UI_MONSTER_NAME_BOSS01,바이킹 정복자,Viking Conqueror,维京征服者
+UI_MONSTER_NAME_ZOMBIE,좀비,Zombie,僵尸
+UI_MONSTER_NAME_MUTANT,뮤턴트,Mutant,变异体
+UI_MONSTER_NAME_SKELETON,스켈레톤,Skeleton,骷髅
+UI_MONSTER_NAME_FAST_ZOMBIE,빠른 좀비,Fast Zombie,快速僵尸
+UI_MONSTER_NAME_SPEAR_THROWER,창 투척자,Spear Thrower,投矛者
+UI_MONSTER_NAME_ELITE,정예 뮤턴트,Elite Mutant,精英变异体
+UI_MONSTER_NAME_MUTANT_LORD,뮤턴트 군주,Mutant Lord,变异领主
+UI_CHARACTER_CHAR01_NAME,마리아,Maria,玛丽亚
+UI_CHARACTER_CHAR01_TITLE,황야의 마리아,Maria of the Wastes,荒野玛丽亚
+UI_CHARACTER_CHAR01_ROLE,근접 전투가,Frontline Fighter,近战斗士
+UI_CHARACTER_CHAR01_STYLE,"대검으로 무리를 베고, 둘러싸이기 전에 빠져나오세요.",Cut through groups with your greatsword and escape before they surround you.,用巨剑斩击敌群，并在被包围前脱身。
+UI_CHARACTER_CHAR01_DESCRIPTION,검술로 주변의 적을 상대하는 근접 전투가.,A close-range fighter who uses swordsmanship against nearby enemies.,以剑术对付周围敌人的近战斗士。
+UI_CHARACTER_CHAR02_NAME,레이나,Reina,蕾娜
+UI_CHARACTER_CHAR02_TITLE,폭풍의 레이나,Reina of the Storm,风暴蕾娜
+UI_CHARACTER_CHAR02_ROLE,무도가,Martial Artist,格斗家
+UI_CHARACTER_CHAR02_STYLE,공유 무도가 동작을 리타게팅해 킥과 펀치로 싸우는 레이나입니다.,Reina fights with kicks and punches using retargeted martial arts animations.,蕾娜通过重定向的格斗动作，以踢击和拳击战斗。
+UI_CHARACTER_CHAR02_DESCRIPTION,킥과 펀치를 조합해 적을 제압하는 무도가.,A martial artist who combines kicks and punches to defeat enemies.,以踢拳组合击败敌人的格斗家。
+UI_SKILL_CHAR02_FLYING_KICK_NAME,인사이드 크레센트,Inside Crescent,内弧踢
+UI_SKILL_CHAR02_FLYING_KICK_DESCRIPTION,안쪽으로 크게 휘어지는 발차기로 적을 공격하고 마지막 타격으로 공기를 터뜨립니다.,Strike with a wide inward-curving kick and burst the air with the final hit.,以大幅内旋踢攻击敌人，并以最后一击引爆气流。
+UI_SKILL_CHAR02_HURRICANE_KICK_NAME,허리케인 발차기,Hurricane Kick,飓风踢
+UI_SKILL_CHAR02_HURRICANE_KICK_DESCRIPTION,몸을 회전시켜 주변의 적을 연속으로 걷어찹니다.,Spin and deliver a rapid series of kicks to nearby enemies.,旋转身体，连续踢击周围的敌人。
+UI_SKILL_CHAR02_INSIDE_CRESCENT_NAME,뒤돌려차기,Back Kick,回旋踢
+UI_SKILL_CHAR02_INSIDE_CRESCENT_DESCRIPTION,안쪽으로 크게 휘어지는 발차기로 전방을 쓸어냅니다.,Sweep the area ahead with a wide inward-curving kick.,以大幅内旋踢横扫前方。
+UI_SKILL_CHAR02_FLYING_KNEE_PUNCH_NAME,날아차기,Flying Kick,飞踢
+UI_SKILL_CHAR02_FLYING_KNEE_PUNCH_DESCRIPTION,앞으로 뛰어들며 강하게 차서 전방의 적을 밀어냅니다.,Leap forward with a powerful kick that knocks back enemies.,向前跃起并强力踢击，将敌人击退。
+UI_SKILL_CHAR02_PUNCH_COMBO_NAME,펀치 콤보,Punch Combo,连环拳
+UI_SKILL_CHAR02_PUNCH_COMBO_DESCRIPTION,짧고 빠른 펀치를 연속으로 몰아칩니다.,Unleash a rapid series of short punches.,连续打出短促迅猛的拳击。
+UI_SKILL_CHAR02_PUNCH_ELBOW_COMBO_NAME,펀치 엘보 연계,Punch and Elbow Combo,拳肘连击
+UI_SKILL_CHAR02_PUNCH_ELBOW_COMBO_DESCRIPTION,주먹에서 팔꿈치로 이어지는 근거리 연속기입니다.,A close-range combo that chains punches into an elbow strike.,以近距离连招从拳击衔接至肘击。
+UI_SKILL_GREAT_SWORD_KICK_ATTACK_NAME,대검 킥,Greatsword Kick,巨剑踢击
+UI_SKILL_GREAT_SWORD_KICK_ATTACK_DESCRIPTION,전방에 발차기 충격파를 날려 적을 밀어냅니다.,Send a shockwave kick forward to knock enemies back.,向前踢出冲击波，将敌人击退。
+UI_SKILL_TWO_HAND_SWORD_COMBO_NAME,양손 검 콤보,Two-Handed Sword Combo,双手剑连斩
+UI_SKILL_TWO_HAND_SWORD_COMBO_DESCRIPTION,양손 검으로 여러 차례 베기를 연속으로 연결해 전방을 공격합니다.,Chain several greatsword slashes to attack enemies ahead.,连续挥动双手巨剑，多次斩击前方敌人。
+UI_SKILL_SWORD_DASH_RM_NAME,검 대시,Sword Dash,剑刃突进
+UI_SKILL_SWORD_DASH_RM_DESCRIPTION,"검을 내밀고 돌진한 뒤, 도착 지점에서 전방을 베어냅니다.","Dash forward with your sword extended, then slash ahead at the destination.",持剑向前突进，并在抵达后斩击前方。
+UI_SKILL_GREAT_SWORD_JUMP_ATTACK_NAME,대검 도약 참격,Greatsword Leap Slash,巨剑跃斩
+UI_SKILL_GREAT_SWORD_JUMP_ATTACK_DESCRIPTION,도약한 뒤 착지하며 대검을 내려쳐 주변에 충격파를 일으킵니다.,"Leap and slam your greatsword down on landing, creating a shockwave.",跃起后落地挥下巨剑，产生冲击波。
+UI_SKILL_GREAT_SWORD_SLIDE_ATTACK_NAME,대검 슬라이드 공격,Greatsword Slide,巨剑滑斩
+UI_SKILL_GREAT_SWORD_SLIDE_ATTACK_DESCRIPTION,미끄러지듯 전진하며 대검을 크게 베어 전방의 적들을 가릅니다.,Slide forward and sweep your greatsword through enemies ahead.,向前滑行并挥动巨剑，斩击前方敌人。
+UI_SKILL_SWORD_AND_SHIELD_CASTING_NAME,수호의 오오라,Guardian Aura,守护光环
+UI_SKILL_SWORD_AND_SHIELD_CASTING_DESCRIPTION,발밑에 붉은 오오라를 펼쳐 일정 시간 방어력을 높입니다.,Create a red aura beneath you to increase defense for a short time.,在脚下展开红色光环，短时间内提高防御力。
+UI_CONTROL_GUIDE,🎮 조작 안내,🎮 Controls,🎮 操作说明
+UI_FULLSCREEN,전체 화면 모드,Fullscreen,全屏模式
+UI_DONE,완료,Done,完成
+UI_RESET_SAVE_DATA,저장 데이터 초기화,Reset Save Data,重置存档
+UI_SAVE_DATA,저장 데이터,Save Data,存档数据
+UI_RESET_SAVE_HINT,캐릭터 성장·장비·퀘스트·스테이지 진행을 처음부터 다시 시작합니다.,Resets hero growth gear quests and stage progress.,将角色成长、装备、任务和关卡进度重置为初始状态。
+UI_TOUCH_CONTROLS_HINT,이동과 스킬은 게임 화면의 터치 버튼을 사용합니다.,Use the on-screen touch controls to move and use skills.,使用屏幕上的触控按钮移动和释放技能。
+UI_KEYBOARD_CONTROLS_HINT,"이동: 방향키 (PC) · 스킬: Q, W, E, R · 아이템: 1, 2, 3 · 메뉴: C, P, I, K, J, B, O, M · 상호작용: E · 일시정지: ESC","Move: Arrow Keys (PC) · Skills: Q, W, E, R · Items: 1, 2, 3 · Menus: C, P, I, K, J, B, O, M · Interact: E · Pause: ESC","移动：方向键（PC）· 技能：Q、W、E、R · 道具：1、2、3 · 菜单：C、P、I、K、J、B、O、M · 交互：E · 暂停：ESC"
+UI_INPUT_MODE,모드,Input Mode,输入模式
+UI_INPUT_AUTO,자동 감지,Auto Detect,自动检测
+UI_INPUT_PC,PC (키보드/마우스),PC (Keyboard/Mouse),PC（键盘/鼠标）
+UI_INPUT_MOBILE,모바일 (터치),Mobile (Touch),移动设备（触控）
+UI_RESET,초기화,Reset,重置
+UI_KEYS_RESET,단축키를 기본값으로 되돌렸습니다.,Key bindings were reset to defaults.,按键已恢复默认设置。
+UI_BATTLE_HUD_LAYOUT,전투 HUD 버튼 배치,Battle HUD Layout,战斗 HUD 布局
+UI_HUD_LAYOUT_AVAILABLE_HINT,가로 전투에서 버튼을 드래그해 원하는 위치에 놓고 저장합니다.,Drag buttons to move them and save your layout during landscape battles.,横屏战斗时可拖动按钮调整位置并保存布局。
+UI_EDIT_LANDSCAPE_HUD,가로 HUD 버튼 배치 편집,Edit Landscape HUD Layout,编辑横屏 HUD 布局
+UI_AVAILABLE_IN_LANDSCAPE,가로 전투에서 사용 가능,Available in Landscape Battle,横屏战斗时可用
+UI_HUD_LAYOUT_UNAVAILABLE_HINT,가로 전투를 일시정지한 뒤 환경 설정에서 사용할 수 있습니다.,Pause a landscape battle to edit this in Settings.,在横屏战斗中暂停后可于设置中编辑。
+UI_HUD_EDIT_LANDSCAPE_ONLY,가로 전투에서만 HUD 버튼 배치를 편집할 수 있습니다.,HUD layout can only be edited during landscape battles.,仅可在横屏战斗中编辑 HUD 布局。
+UI_DRAG_HUD_BUTTONS,평타와 Q/W/E/R 버튼을 드래그하세요.,Drag the basic attack and Q/W/E/R buttons.,拖动普通攻击和 Q/W/E/R 按钮。
+UI_SAVE,저장,Save,保存
+UI_DEFAULTS,기본값,Defaults,默认值
+UI_CANCEL,취소,Cancel,取消
+UI_CAMERA_VIEW,🎥 카메라 시점,🎥 Camera View,🎥 摄像机视角
+UI_CAMERA_MODE,시점 방식,View Mode,视角模式
+UI_CAMERA_QUARTER_VIEW,고정 쿼터뷰,Fixed Quarter View,固定四分之三视角
+UI_CAMERA_SHOULDER_VIEW,캐릭터 추적 숄더뷰,Follow Shoulder View,跟随肩后视角
+UI_CAMERA_ANGLE,기울기,Elevation,俯仰角
+UI_CAMERA_DIRECTION,좌우 방향,Horizontal Direction,水平方向
+UI_CAMERA_DISTANCE_ZOOM,거리 / 줌,Distance / Zoom,距离 / 缩放
+UI_CAMERA_RESET_SUCCESS,카메라 시점을 기본값으로 되돌렸습니다.,Camera view was reset to defaults.,摄像机视角已恢复默认设置。
+UI_INPUT_MODE_CHANGED,입력 모드를 변경했습니다. 화면을 다시 열면 적용됩니다.,Input mode changed. Reopen the screen to apply it.,输入模式已更改。重新打开界面后生效。
+UI_REBIND_INSTRUCTIONS,[변경]을 누른 뒤 새 키를 누르세요.,Select Change and press the new key.,点击“更改”后按下新按键。
+UI_CHANGE_KEY,변경,Change,更改
+UI_PRESS_NEW_KEY,키 입력...,Press a Key...,按下按键...
+UI_PRESS_NEW_KEY_HINT,새로 사용할 키를 누르세요. (ESC: 취소),Press the new key. (ESC: Cancel),请按下新按键。（ESC：取消）
+UI_REBIND_CANCELLED,단축키 변경을 취소했습니다.,Key change cancelled.,已取消按键更改。
+UI_REBIND_SUCCESS,단축키를 {0}(으)로 변경했습니다.,Key binding changed to {0}.,按键已更改为 {0}。
+UI_KEY_ALREADY_USED,이미 다른 기능에서 사용 중인 키입니다.,That key is already assigned to another action.,该按键已分配给其他功能。
+UI_RESET_SAVE_CONFIRM,"모든 성장·장비·재화·퀘스트·스테이지 진행이 삭제됩니다. 골드 1,500 · 다이아 100 · 플레이 코인 5개로 다시 시작합니다. 되돌릴 수 없습니다. 계속하시겠습니까?","All growth gear currency quests and stage progress will be deleted. You will restart with 1,500 gold 100 gems and 5 Play Coins. This cannot be undone. Continue?","所有成长、装备、货币、任务和关卡进度都将删除。重置后将获得1,500金币、100宝石和5枚游玩币。此操作无法撤销。要继续吗？"
+UI_RESET_SAVE_FAILED,저장 데이터를 초기화하지 못했습니다.,Could not reset save data.,无法重置存档数据。
+UI_RESET_SAVE_SUCCESS,저장 데이터를 초기화했습니다.,Save data was reset.,存档数据已重置。
+UI_PREVIOUS_HERO_PAGE,이전 영웅 페이지,Previous Hero Page,上一页英雄
+UI_NEXT_HERO_PAGE,다음 영웅 페이지,Next Hero Page,下一页英雄
+UI_PAGE_NUMBER,{0} 페이지,Page {0},第{0}页
+UI_PAGE_OF,{0} / {1} 페이지,Page {0} / {1},第{0} / {1}页
+UI_SKILL_PREVIEW,{0} 스킬 미리보기,Preview {0},预览技能 {0}
+UI_SKILL_PREVIEW_LOCKED,{0} 스킬 미리보기 (잠금 상태에서도 확인 가능),Preview {0} (available while locked),预览技能 {0}（锁定时也可查看）
+UI_SKILL_DETAILS,{0} 상세 설명,Details for {0},{0}详情
+UI_EMPTY_SKILL_SLOT,{0} 슬롯은 비어 있습니다. 스킬 화면에서 장착하세요.,Slot {0} is empty. Equip a skill in the Skills screen.,{0}槽位为空。请在技能界面装备技能。
+UI_GEMS_SHORT,다이아 부족,Not Enough Gems,宝石不足
+UI_SKILL_SLOT_PURCHASE_GEMS_SHORT,이 스킬을 구매하려면 다이아 {0}개가 필요합니다. 광고를 시청하고 다이아 {1}개를 받으시겠습니까?,This skill slot costs {0} Gems. Watch an ad to receive {1} Gems?,解锁此技能槽需要{0}颗宝石。要观看广告获得{1}颗宝石吗？
+UI_BUY_SKILL,스킬 구매,Buy Skill,购买技能
+UI_CONFIRM_BUY_SKILL_SLOT,{0} 슬롯 스킬을 다이아 {1}개로 구매하시겠습니까?,Buy the skill slot {0} for {1} Gems?,要花费{1}颗宝石购买{0}技能槽吗？
+UI_NOT_ENOUGH_GEMS,다이아가 부족합니다.,Not enough Gems.,宝石不足。
+UI_SKILL_SLOT_UNLOCKED,{0} 슬롯 스킬을 해금했습니다. 이제 슬롯에서 미리보기와 장착이 가능합니다.,Skill slot {0} unlocked. You can now preview and equip a skill.,{0}技能槽已解锁。现在可以预览和装备技能。
+UI_AD_WAITING_AUTO,광고 준비 중 · 준비되면 자동 재생됩니다.,Preparing ad · it will play automatically when ready.,广告准备中 · 就绪后将自动播放。
+UI_LOAD_PREVIEW_FIRST,미리보기를 먼저 불러와야 합니다.,Load the preview first.,请先加载预览。
+UI_MOTION_NOT_FOUND,{0} 모션을 찾을 수 없습니다.,Could not find the {0} animation.,找不到 {0} 动作。
+UI_BASIC_SKILL_PREVIEW,{0} · 기본 스킬 미리보기,{0} · Basic Skill Preview,{0} · 基础技能预览
+UI_DRAG_TO_ROTATE,드래그로 회전,Drag to Rotate,拖动以旋转
+UI_BACK_TO_PREVIOUS,이전 화면으로 돌아갑니다. [Esc],Return to the previous screen. [Esc],返回上一界面。[Esc]
+UI_HERO_LOCKED_BUY_FIRST,잠긴 영웅입니다. 먼저 구매해 주세요.,This hero is locked. Purchase it first.,该英雄尚未解锁。请先购买。
+UI_HERO_ACTIVATION_FAILED,선택한 영웅을 활성화하지 못했습니다.,Could not activate the selected hero.,无法启用所选英雄。
+UI_FIXED_HERO,고정 영웅 {0},Default Hero: {0},默认英雄：{0}
+UI_LOCKED_GEM_PRICE,🔒 잠금 · 💎 {0},🔒 Locked · 💎 {0},🔒 未解锁 · 💎 {0}
+UI_LOCKED_CHARACTER_TOOLTIP,{0} · 잠금 · 다이아 {1}개로 구매,{0} · Locked · Buy for {1} Gems,{0} · 未解锁 · 花费{1}颗宝石购买
+UI_COMING_SOON,업데이트 예정,Coming Soon,即将推出
+UI_NEW_HERO_PREPARING,새 영웅 준비 중,New hero in preparation,新英雄正在准备中
+UI_NEW_HERO_TOOLTIP,새 영웅이 준비 중입니다.,A new hero is in the works.,新英雄正在制作中。
+UI_CHARACTER_SELECT_SAVE_FAILED,캐릭터 선택을 저장하지 못했습니다.,Could not save hero selection.,无法保存英雄选择。
+UI_NO_HERO_SELECTED,선택된 영웅이 없습니다.,No hero selected.,未选择英雄。
+UI_HERO_SAVE_MISSING,선택한 영웅의 저장 데이터를 찾을 수 없습니다.,Could not find saved data for the selected hero.,找不到所选英雄的存档数据。
+UI_BUY_HERO_GEMS,💎 {0} 영웅 구매,Buy Hero · 💎 {0},购买英雄 · 💎 {0}
+UI_BUY_HERO_GEMS_TOOLTIP,다이아 {0}개로 선택한 영웅을 구매합니다. 보유: {1},Buy the selected hero for {0} Gems. Balance: {1},花费{0}颗宝石购买所选英雄。持有：{1}
+UI_WATCH_AD_TO_BUY,📺 광고 보고 구매,Watch Ad to Buy,观看广告后购买
+UI_GEMS_LOW_WATCH_AD,다이아가 부족합니다. 광고를 보고 보석을 받아 구매를 계속하세요.,Not enough Gems. Watch an ad to receive Gems and continue.,宝石不足。观看广告获得宝石后继续购买。
+UI_GEMS_LOW,보석 부족,Not enough Gems,宝石不足
+UI_HERO_LOCK_STATUS,🔒 잠금 · 💎 {0} · 보유 {1}{2},🔒 Locked · 💎 {0} · Owned {1}{2},🔒 未解锁 · 💎 {0} · 持有 {1}{2}
+UI_NO_SAVED_HERO,저장된 영웅 없음,No Saved Hero,没有已保存的英雄
+UI_HERO_PROFILE_LOAD_FAILED,등록된 영웅 프로필을 불러오지 못했습니다.,Could not load the registered hero profile.,无法加载已注册的英雄档案。
+UI_CHARACTER,캐릭터,Character,角色
+UI_COMBAT_STATS_SUMMARY,체력 {0} · 공격력 {1} · 이동 속도 {2},HP {0} · Attack {1} · Move Speed {2},生命值 {0} · 攻击力 {1} · 移动速度 {2}
+UI_HERO_PROGRESS_SUMMARY,최고 생존 시간 {0} · 최고 서바이벌 레벨 {1} · 총 플레이 시간 {2} · 마지막 접속 {3},Best Survival Time {0} · Best Survival Level {1} · Total Play Time {2} · Last Played {3},最佳生存时间 {0} · 最高生存等级 {1} · 总游戏时间 {2} · 上次登录 {3}
+UI_HERO_DATA_MISSING,영웅 데이터를 찾을 수 없습니다.,Could not find hero data.,找不到英雄数据。
+UI_HERO_DATA_LOAD_FAILED,영웅 데이터를 불러오지 못했습니다.,Could not load hero data.,无法加载英雄数据。
+UI_OPENING_DUNGEON_PREP,던전 출격 준비 화면으로 이동 중...,Opening dungeon preparation...,正在打开地牢出击准备界面...
+UI_STAT_DETAILS,{0} 상세 능력치,{0} Stat Details,{0}属性详情
+UI_HERO_BUY_GEMS_SHORT_CONFIRM,{0}을(를) 구매하려면 다이아 {1}개가 필요합니다. 보유: {2}개. 광고로 {3}개를 받으시겠습니까?,{0} costs {1} Gems. Balance: {2}. Watch an ad to receive {3} Gems?,购买{0}需要{1}颗宝石。持有：{2}颗。要观看广告获得{3}颗宝石吗？
+UI_BUY_HERO,영웅 구매,Buy Hero,购买英雄
+UI_HERO_BUY_GEMS_CONFIRM,{0}을(를) 다이아 {1}개로 구매하시겠습니까? 보유: {2}개,Buy {0} for {1} Gems? Balance: {2},要花费{1}颗宝石购买{0}吗？持有：{2}颗
+UI_BUY_WITH_GEMS,다이아로 구매,Buy with Gems,使用宝石购买
+UI_HERO_PURCHASE_SUCCESS,{0} 영웅을 구매했습니다. 이제 출격할 수 있습니다.,{0} purchased. You can now deploy.,已购买英雄 {0}。现在可以出击。
+UI_HERO_PURCHASED,{0} 구매 완료,{0} Purchased,已购买 {0}
+UI_FILTER_ALL,전체,All,全部
+UI_FILTER_OWNED,보유,Owned,已拥有
+UI_FILTER_MELEE,근접,Melee,近战
+UI_FILTER_RANGED,원거리,Ranged,远程
+UI_STAT_EXPLANATION_STR,힘은 물리 공격력을 높입니다. 현재 적용되는 공격력에는 증강 보너스도 반영됩니다.,Strength increases physical attack. Current attack also includes augment bonuses.,力量可提高物理攻击力。当前攻击力也包含强化加成。
+UI_STAT_EXPLANATION_AGI,민첩은 이동 속도를 높여 전투에서 이동과 회피에 영향을 줍니다.,Agility increases move speed and affects movement and evasion in battle.,敏捷可提高移动速度，并影响战斗中的移动和闪避。
+UI_STAT_EXPLANATION_VIT,체력은 최대 HP를 높여 생존력을 높입니다.,Vitality increases max HP and survivability.,体质可提高最大生命值和生存能力。
+UI_STAT_EXPLANATION_INT,지능은 마법 공격력을 높이며 마법 계열 스킬 피해에 사용됩니다.,Intelligence increases magic attack and damage from magic skills.,智力可提高魔法攻击力，并影响魔法技能伤害。
+UI_STAT_EXPLANATION_DEX,손재주는 스킬 시전 속도를 높입니다. 쿨다운 감소와는 별도 능력치입니다.,Dexterity increases skill cast speed. It is separate from cooldown reduction.,技巧可提高技能施放速度，与冷却缩减是不同属性。
+UI_STAT_EXPLANATION_LUK,행운은 치명타 확률을 높입니다. 치명타가 발생하면 피해가 증가합니다.,Luck increases critical chance. Critical hits deal more damage.,幸运可提高暴击率。暴击时造成更高伤害。
+UI_ATTRIBUTE_STR,힘,Strength,力量
+UI_ATTRIBUTE_AGI,민첩,Agility,敏捷
+UI_ATTRIBUTE_VIT,체력,Vitality,体质
+UI_ATTRIBUTE_INT,지능,Intelligence,智力
+UI_ATTRIBUTE_DEX,손재주,Dexterity,技巧
+UI_ATTRIBUTE_LUK,행운,Luck,幸运
+UI_LINKED_STAT_STR,물리 공격력,Physical Attack,物理攻击力
+UI_LINKED_STAT_AGI,이동 속도,Move Speed,移动速度
+UI_LINKED_STAT_VIT,최대 체력,Max HP,最大生命值
+UI_LINKED_STAT_INT,마법 공격력,Magic Attack,魔法攻击力
+UI_LINKED_STAT_DEX,시전 속도,Cast Speed,施放速度
+UI_LINKED_STAT_LUK,치명타 확률,Critical Chance,暴击率
+UI_CURRENT_APPLIED,현재 적용,Current Value,当前效果
+UI_STAT_CALCULATION,능력치 계산,Stat Formula,属性计算
+UI_IF_PLUS_ONE,+1 올리면,If Increased by 1,提升1点时
+UI_CURRENT_VALUE_NUMBER,현재 수치: {0},Current Value: {0},当前数值：{0}
+UI_SAVING,💾 저장 중...,💾 Saving...,💾 正在保存...
+UI_SAVED,✅ 저장 완료,✅ Saved,✅ 已保存
+UI_SAVE_FAILED,⛔ 저장 실패,⛔ Save Failed,⛔ 保存失败
+UI_SAVE_FAILED_WITH_BACKUP,저장하지 못했습니다. 기존 백업은 유지됩니다. 다시 시도해 주세요.,Could not save. Your existing backup is safe. Please try again.,保存失败，原有备份仍然安全。请重试。
+UI_UPGRADE_COMPLETE,강화 완료!,Upgrade Complete!,强化完成！
+UI_UPGRADE_COMPLETE_NAME,강화 완료! · {0},Upgrade Complete! · {0},强化完成！· {0}
+UI_STAT_DESCRIPTION,능력치 설명,Stat Details,属性说明
+UI_DESCRIPTION,설명,Description,说明
+UI_CONFIRM_ACTION,진행 여부 확인,Confirm Action,确认操作
+UI_NO,아니오,No,否
+UI_YES,예,Yes,是
+UI_AUGMENT_BRANCH_AREA,광역형,Area,范围型
+UI_AUGMENT_BRANCH_FOCUS,집중형,Focus,专注型
+UI_AUGMENT_BRANCH_UTILITY,유틸형,Utility,辅助型
+UI_AUTO_SKILL_CAST,자동 스킬 시전,Auto Skill Cast,自动施放技能
+UI_AUTO_SKILL_CAST_HINT,준비된 액티브 스킬을 자동 시전합니다. HP 70% 이하에서는 회복 스킬을 우선 사용합니다.,Automatically casts ready active skills. Prioritizes healing below 70% HP.,自动施放已准备好的主动技能。生命值低于70%时优先使用恢复技能。
+UI_BUFF_APPLIED,버프 적용,Buff Active,增益生效
+UI_SKILL_SYSTEM_MISSING,스킬 시스템을 찾을 수 없습니다.,Could not find the skill system.,找不到技能系统。
+UI_EMPTY_SKILL_SLOT_TITLE,빈 스킬 슬롯,Empty Skill Slot,空技能槽
+UI_SKILL_COOLDOWN_FORMAT,{0} · 쿨다운 {1}초,{0} · Cooldown {1}s,{0} · 冷却 {1}秒
+UI_SKILL_EVOLUTION_TOOLTIP,{0} {1}/{2} · {3} · 쿨다운 {4}초 · {5},{0} {1}/{2} · {3} · Cooldown {4}s · {5},{0} {1}/{2} · {3} · 冷却 {4}秒 · {5}
+UI_DAMAGE_RANGE_TOOLTIP,피해 계수 ×{0} · 범위 {1},Damage ×{0} · Range {1},伤害倍率 ×{0} · 范围 {1}
+UI_UNLOCK_SURVIVAL_LEVEL,서바이벌 Lv.{0}에 해금,Unlocks at Survival Lv. {0},生存等级 {0} 解锁
+UI_COOLDOWN_REMAINING,남은 쿨다운 {0}초,{0}s Cooldown Remaining,剩余冷却 {0}秒
+UI_ULTIMATE_MANUAL_READY,게이지 100%에서 직접 시전 가능,Can cast manually at 100%,能量达到100%时可手动施放
+UI_ULTIMATE_AUTO_ONLY,자동 필살 전용,Auto Ultimate Only,仅自动施放终极技
+UI_ULTIMATE_GAUGE,{0} · 게이지 {1}%,{0} · Gauge {1}%,{0} · 能量 {1}%
+UI_AUTO_USE_TOGGLE,자동 사용 {0} · 길게 눌러 전환,Auto {0} · Hold to toggle,自动 {0} · 长按切换
+UI_SKILL_UNLOCKED_TOAST,{0} 스킬 해금 · {1},{0} skill unlocked · {1},{0}技能槽已解锁 · {1}
+UI_BASIC_ATTACK_COMBO_TOOLTIP,가로 모드 전용 기본 공격 콤보,Landscape-only basic attack combo,仅限横屏使用的普通攻击连招
+UI_BASIC_ATTACK_SHORT,공격,Attack,攻击
+UI_BASIC_ATTACK_COMBO_STEP,가로 모드 기본 공격 콤보 · 다음 동작 {0}/{1},Landscape basic attack combo · Next {0}/{1},横屏普通攻击连招 · 下一招 {0}/{1}
+UI_ULTIMATE_R,필살 R,Ultimate R,终极技 R
+UI_TRIGGERED,발동,Active,已触发
+UI_WAITING,대기,Ready,待机
+UI_MINIMAP_ZOOM_IN,미니맵 확대,Zoom In Minimap,放大小地图
+UI_MINIMAP_ZOOM_OUT,미니맵 축소,Zoom Out Minimap,缩小小地图
+UI_PORTAL_DISTANCE,포털 {0}m,Portal {0}m,传送门 {0}米
+UI_LEARNED_SKILLS,습득 {0},Learned {0},已习得 {0}
+UI_LIMIT_BREAKTHROUGH,한계 돌파 {0}/5,Limit Break {0}/5,突破上限 {0}/5
+UI_STAR_GRADE,별 등급 {0},Star Grade {0},星级 {0}
+UI_FIXED_EFFECT,고정 효과,Fixed Effect,固定效果
+UI_COOLDOWN_CHANGE,쿨다운 {0}초 → {1}초,Cooldown {0}s → {1}s,冷却 {0}秒 → {1}秒
+UI_CORE_EFFECT_HINT,핵심 효과 수치는 아래에 표시됩니다.,Core effect values are shown below.,核心效果数值显示如下。
+UI_MAX_VALUE,최대 {0},Max {0},上限 {0}
+UI_RECOMMENDED,추천,Recommended,推荐
+UI_BRANCH_CHOICE,분기 선택,Choose a Branch,选择分支
+UI_CARD_IMAGE_SIZE,{0} · 이미지 크기 512×512,{0} · Image Size 512×512,{0} · 图片尺寸 512×512
+UI_SKILL_CARD,스킬 카드,Skill Card,技能卡
+UI_3D_PREVIEW_DRAG,3D 미리보기 · 드래그로 회전,3D Preview · Drag to Rotate,3D预览 · 拖动以旋转
+UI_SELECTED,선택,Selected,已选择
+UI_SKILL_LOCKED_TITLE,{0} · 잠김,{0} · Locked,{0} · 未解锁
+UI_UNEQUIPPED_SKILL,미장착 스킬,Unequipped Skill,未装备技能
+UI_SKILL_TREE_TITLE,스킬 트리,Skill Tree,技能树
+UI_SKILL_TREE_RECOMMEND,추천 경로,Recommended Path,推荐路线
+UI_SKILL_TREE_SELECT_NODE,노드를 선택하세요,Select a Node,请选择节点
+UI_SKILL_TREE_HINT,아이콘을 눌러 스킬 효과와 실제 타격 변화를 확인하세요.,Tap an icon to review skill effects and changes to attacks.,点击图标查看技能效果和攻击变化。
+UI_SKILL_TREE_RECOMMENDED_PATH,추천 경로 · {0} {1},Recommended Path · {0} {1},推荐路线 · {0} {1}
+UI_SKILL_TREE_UNLOCK_LEVEL_CURRENT,전투 Lv.{0}에 해금됩니다. 현재 Lv.{1},Unlocks at Battle Lv. {0}. Current Lv. {1},战斗等级 {0} 解锁。当前等级 {1}
+UI_SKILL_TREE_UNLOCK_HINT,해금 조건을 충족하면 이 스킬의 트리가 표시됩니다.,This skill tree appears when its unlock requirement is met.,满足解锁条件后将显示该技能树。
+UI_SKILL_TREE_EFFECT_STAGE1,피해 +12% · 범위 +8%,Damage +12% · Range +8%,伤害 +12% · 范围 +8%
+UI_SKILL_TREE_EFFECT_STAGE2,타격 방식 변화 · 이펙트 변화,Attack Pattern Changed · Effect Changed,攻击方式变化 · 特效变化
+UI_SKILL_TREE_EFFECT_STAGE3,선택 스타일 완성 · 추가 타격,Complete the Chosen Style · Bonus Hit,完成所选风格 · 追加攻击
+UI_SKILL_TREE_UNLOCK_LEVEL,전투 Lv.{0}에 해금,Unlocks at Battle Lv. {0},战斗等级 {0} 解锁
+UI_SKILL_TREE_CAN_INVEST,투자 가능,Available to Upgrade,可投入点数
+UI_SKILL_TREE_UNLOCK_LEVEL_FULL,전투 Lv.{0}에 해금됩니다.,Unlocks at Battle Lv. {0}.,战斗等级 {0} 解锁。
+UI_SKILL_TREE_ALREADY_LEARNED,이미 습득한 특성입니다.,This trait has already been learned.,已学习此特性。
+UI_SKILL_TREE_OTHER_STYLE_LOCK,다른 스타일을 선택해 더 이상 선택할 수 없습니다.,"You chose another style, so this option is unavailable.",已选择其他风格，无法再选择此项。
+UI_SKILL_TREE_OTHER_SPECIALIZATION_LOCK,다른 특화를 선택해 더 이상 선택할 수 없습니다.,"You chose another specialization, so this option is unavailable.",已选择其他专精，无法再选择此项。
+UI_SKILL_TREE_NEED_STAGE1,먼저 1단계 기본 강화를 습득하세요.,Learn the Stage 1 basic upgrade first.,请先学习第1阶段基础强化。
+UI_SKILL_TREE_NEED_STAGE2,먼저 2단계 스타일을 선택하세요.,Choose a Stage 2 style first.,请先选择第2阶段风格。
+UI_SKILL_TREE_UNAVAILABLE,지금은 선택할 수 없습니다.,This option is currently unavailable.,当前无法选择。
+UI_SKILL_TREE_LEARNED,습득,Learned,已学习
+UI_SKILL_TREE_NO_NODES,이 스킬에는 투자할 수 있는 노드가 없습니다.,There are no upgrade nodes available for this skill.,此技能没有可投入点数的节点。
+UI_SKILL_TREE_ALREADY_LEARNED_SHORT,이미 습득,Already Learned,已学习
+UI_SKILL_TREE_POINTS_INSUFFICIENT,포인트 부족,Not Enough Points,点数不足
+UI_SKILL_TREE_CONFIRM_COST,확정 시 1포인트,Costs 1 point to confirm,确认后消耗1点
+UI_SKILL_TREE_REASON_MAIN,추천 이유: 주력 경로를 먼저 열 수 있습니다.,Recommended: unlocks a core path early.,推荐理由：可优先解锁核心路线。
+UI_SKILL_TREE_REASON_BASE,추천 이유: 모든 스킬의 기본 효과를 먼저 부여합니다.,Recommended: improves the base effect of every skill first.,推荐理由：优先提升所有技能的基础效果。
+UI_SKILL_TREE_REASON_EASY,추천 이유: 발동 조건을 맞추기 쉬운 경로입니다.,Recommended: this path has an easier activation condition.,推荐理由：此路线的触发条件更容易满足。
+UI_SKILL_TREE_REASON_FINISH,추천 이유: 선택한 스타일을 완성합니다.,Recommended: completes the chosen style.,推荐理由：完成所选风格。
+UI_CURRENTLY_APPLIED,현재 적용,Current,当前生效
+UI_STAT_PREVIEW_DELTA,{0} (+{1}),{0} (+{1}),{0} (+{1})
+UI_ERROR_NOT_ENOUGH_GOLD,골드가 부족합니다.,Not enough gold.,金币不足。
+UI_ERROR_GOLD_PURCHASE_FAILED,골드 구매에 실패했습니다.,The gold purchase failed.,金币购买失败。
+UI_GOLD_HERO_EXP_GRANTED,골드로 영웅 EXP +{0} 지급,Granted Hero EXP +{0} with gold,使用金币获得英雄经验 +{0}
+UI_HERO_AD_LIMIT_REACHED,오늘 영웅 강화 광고 한도({0}회)를 모두 사용했습니다.,You have reached today's hero growth ad limit ({0}).,今日英雄成长广告次数已达上限（{0}次）。
+UI_AD_PREPARE_FAILED,광고를 준비할 수 없습니다. 잠시 후 다시 시도해 주세요.,Could not prepare the ad. Please try again shortly.,无法准备广告，请稍后重试。
+UI_HERO_EXP_SAVE_FAILED,영웅 강화 경험치를 저장하지 못했습니다. 다시 시도해 주세요.,Could not save hero growth experience. Please try again.,无法保存英雄成长经验，请重试。
+UI_HERO_EXP_LEVEL_REWARD,영웅 EXP +{0} · 레벨 +{1},Hero EXP +{0} · Levels +{1},英雄经验 +{0} · 等级 +{1}
+UI_HERO_EXP_AD_NOT_COMPLETED,광고 시청이 완료되지 않아 영웅 경험치를 지급하지 않았습니다.,"The ad was not completed, so no hero EXP was granted.",广告未播放完成，未发放英雄经验。
+UI_HEAL_SKILL,회복 스킬,Healing Skill,治疗技能
+UI_PASSIVE_SKILL_TYPE,패시브,Passive,被动
+UI_GROWTH_DAMAGE_COMPARE,{0} 공격력 {1} → {2},{0} Attack {1} → {2},{0}攻击力 {1} → {2}
+UI_DAMAGE_TYPE_MAGIC,마법,Magic,魔法
+UI_DAMAGE_TYPE_PHYSICAL,물리,Physical,物理
+UI_EMPTY,비어 있음,Empty,空
+UI_SKILL_EMPTY_SLOT_TOOLTIP,{0} 슬롯이 비어 있습니다. 스킬 화면에서 장착할 수 있습니다.,Slot {0} is empty. Equip a skill in the Skills screen.,{0}槽位为空。可在技能界面装备技能。
+UI_ACTIVE_SKILL_TYPE,액티브,Active,主动
+UI_HEAL_SKILL_TYPE,회복,Healing,治疗
+UI_SKILL_PREVIEW_SLOT_TOOLTIP,{0} · {1} · 피해 수치 옆 ▶ 버튼으로 모션과 사운드를 미리 볼 수 있습니다.,{0} · {1} · Preview the motion and sound with the ▶ button beside the damage value.,{0} · {1} · 点击伤害数值旁的 ▶ 按钮预览动作和音效。
+UI_SKILL_LOCKED_SLOT_TOOLTIP,{0} 슬롯 · 잠김 · ▶로 미리보기 · {1} 다이아로 해금 · ?에서 상세 설명,{0} Slot · Locked · ▶ Preview · Unlock for {1} Gems · ? Details,{0}槽位 · 未解锁 · ▶预览 · {1}宝石解锁 · ?查看详情
+UI_ULTIMATE_SLOT_TOOLTIP,필살 슬롯 · {0} · {1},Ultimate Slot · {0} · {1},必杀技槽位 · {0} · {1}
+UI_SKILL_SLOT_CAPTION_LOCKED,{0} · 잠김 · {1},{0} · Locked · {1},{0} · 未解锁 · {1}
+UI_SKILL_SLOT_CAPTION,{0} · {1},{0} · {1},{0} · {1}
+UI_SKILL_EQUIP_REQUIRED,스킬 장착 필요,Equip a skill,需要装备技能
+UI_SKILL_UNLOCK_GEM_SHORT,🔒 {0} 💎로 해금,🔒 Unlock for {0} 💎,🔒 花费 {0} 💎 解锁
+UI_SKILL_HEAL_PERCENT,회복 {0}%,Heal {0}%,治疗 {0}%
+UI_PASSIVE_EFFECT,패시브 효과,Passive Effect,被动效果
+UI_SKILL_DAMAGE_SUMMARY,{0} 피해 {1},{0} Damage {1},{0}伤害 {1}
+UI_SKILL_DATA_MISSING,스킬 데이터 없음,Skill data unavailable,无技能数据
+UI_STAT_EFFECT_STR,물리 공격력 {0},Physical Attack {0},物理攻击力 {0}
+UI_STAT_EFFECT_AGI,이동 속도 {0} m/s,Move Speed {0} m/s,移动速度 {0} 米/秒
+UI_STAT_EFFECT_VIT,최대 HP {0},Max HP {0},最大生命值 {0}
+UI_STAT_EFFECT_INT,마법 공격력 {0},Magic Attack {0},魔法攻击力 {0}
+UI_STAT_EFFECT_DEX,시전 속도 {0}%,Cast Speed {0}%,施放速度 {0}%
+UI_STAT_EFFECT_LUK,치명타 확률 {0}%,Critical Chance {0}%,暴击率 {0}%
+UI_STAT_FORMULA_STR,기본 공격력 {0} + (STR {1} - 기준 {2}) × {3},Base Attack {0} + (STR {1} - Base {2}) × {3},基础攻击力 {0} + (STR {1} - 基准 {2}) × {3}
+UI_STAT_FORMULA_AGI,기본 이동 속도 {0} × [1 + (AGI {1} - 기준 {2}) × {3}],Base Move Speed {0} × [1 + (AGI {1} - Base {2}) × {3}],基础移动速度 {0} × [1 + (AGI {1} - 基准 {2}) × {3}]
+UI_STAT_FORMULA_VIT,기본 HP {0} + (VIT {1} - 기준 {2}) × {3},Base HP {0} + (VIT {1} - Base {2}) × {3},基础生命值 {0} + (VIT {1} - 基准 {2}) × {3}
+UI_STAT_FORMULA_INT,기본 마법 공격력 + (INT {0} - 기준 {1}) × {2},Base Magic Attack + (INT {0} - Base {1}) × {2},基础魔法攻击力 + (INT {0} - 基准 {1}) × {2}
+UI_STAT_FORMULA_DEX,1.0 + (DEX {0} - 기준 {1}) × {2},1.0 + (DEX {0} - Base {1}) × {2},1.0 + (DEX {0} - 基准 {1}) × {2}
+UI_STAT_FORMULA_LUK,기준 치명타 + (LUK {0} - 기준 {1}) × {2}% (최대 75%),Base Crit + (LUK {0} - Base {1}) × {2}% (Max 75%),基础暴击率 + (LUK {0} - 基准 {1}) × {2}%（上限75%）
+UI_EQUIPPED_SLOT,장착 슬롯,Equipped Slot,装备槽位
+UI_SKILL_TYPE_LABEL,스킬 종류,Skill Type,技能类型
+UI_SKILL_LEVEL_LABEL,스킬 레벨,Skill Level,技能等级
+UI_BASE_STAT_VALUE,기본 {0},Base {0},基础{0}
+UI_BATTLE_ATTACK_BONUS,전투 공격 보정,Battle Attack Bonus,战斗攻击加成
+UI_CURRENT_LEVEL_COEFFICIENT,현재 레벨 계수,Current Level Coefficient,当前等级倍率
+UI_TOTAL_SKILL_COEFFICIENT,스킬 계수(총합),Total Skill Coefficient,技能总倍率
+UI_ATTACK_BONUS_TOTAL,공격 보정 합계,Total Attack Bonus,攻击加成总计
+UI_BATTLE_DAMAGE_BONUS,전투 피해 보정,Battle Damage Bonus,战斗伤害加成
+UI_DAMAGE_CALCULATION,피해 계산,Damage Calculation,伤害计算
+UI_FINAL_EXPECTED_DAMAGE,최종 예상 피해,Final Estimated Damage,预计最终伤害
+UI_HEAL_DELAY,회복 지연,Healing Delay,治疗延迟
+UI_HEAL_PER_SECOND,초당 회복,Healing per Second,每秒治疗
+UI_MAX_HP_PERCENT,최대 HP의 {0}%,{0}% of Max HP,最大生命值的 {0}%
+UI_SKILL_SLOT_LEVEL_SUMMARY,슬롯 {0} · {1} · Lv.{2},Slot {0} · {1} · Lv. {2},槽位 {0} · {1} · 等级 {2}
+UI_SKILL_TYPE_NAMED,{0} 스킬,{0} Skill,{0}技能
+UI_MAX_HP_PERCENT_HEAL,최대 HP의 {0}% 회복,Restore {0}% of Max HP,恢复最大生命值的 {0}%
+UI_PASSIVE_EFFECT_APPLIED,지속 효과 적용,Passive effect applied,已应用被动效果
+UI_RANGE_METER,사거리 {0}m,Range {0}m,范围 {0}米
+UI_SKILL_FALLBACK_DESCRIPTION,등록된 설명이 없어 효과 수치로 표시합니다.,No description is available; effect values are shown.,暂无技能说明，显示效果数值。
+UI_SKILL_BONUS_MULTIPLIER, × 보너스 {0}, × Bonus {0}, × 加成 {0}
+UI_SKILL_DAMAGE_SEQUENCE_FORMULA,{0}회 · 피해 공식: {1} {2} × 계수({3}){4} = 총 {5},{0} hits · Damage: {1} {2} × Ratio ({3}){4} = {5} total,{0}次 · 伤害公式：{1} {2} × 系数（{3}）{4} = 总计 {5}
+UI_SKILL_DAMAGE_FORMULA,피해 공식: {0} {1} × {2}{3} = {4},Damage: {0} {1} × {2}{3} = {4},伤害公式：{0} {1} × {2}{3} = {4}
+UI_GEMS_PLUS_COUNT,다이아 +{0},Gems +{0},宝石 +{0}
+UI_SKILL_SLOT_UNLOCKED_SHORT,{0} 슬롯 스킬을 해금했습니다.,Skill slot {0} unlocked.,已解锁 {0} 技能槽。
+UI_SKILL_SLOT_NEED_GEMS,다이아가 모이면 {0} 슬롯을 구매할 수 있습니다.,You can unlock slot {0} when you have enough Gems.,宝石足够后即可解锁 {0} 槽位。
+UI_AD_WATCH_CANCELLED,광고 시청을 취소했습니다.,Ad viewing was cancelled.,已取消观看广告。
+UI_NOT_PLAYED_YET,아직 접속하지 않음,Not played yet,尚未游玩
+UI_UNIQUE_PASSIVE_NAMED,고유 패시브 {0},Unique Passive: {0},专属被动：{0}
+UI_PREVIEW_ZOOM_OUT,캐릭터 미리보기 축소,Zoom out character preview,缩小角色预览
+UI_PREVIEW_ZOOM_RESET,미리보기 배율을 기본값으로 되돌립니다.,Reset preview zoom to default.,将预览缩放恢复为默认值。
+UI_PREVIEW_ZOOM_IN,캐릭터 미리보기 확대,Zoom in character preview,放大角色预览
+UI_DESCRIPTION_NOT_AVAILABLE,설명이 등록되지 않았습니다.,No description available.,暂无说明。
+UI_EXPECTED_DAMAGE,예상 피해 {0},Expected Damage {0},预计伤害 {0}
+UI_DAMAGE_TYPE_VALUE,{0} {1},{0} {1},{0} {1}
+UI_SKILL_DAMAGE_HEAL_PERCENT,회복 {0}%,Heal {0}%,治疗 {0}%

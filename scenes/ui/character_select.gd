@@ -3,17 +3,6 @@ extends Control
 const PLAYER_SCENE_PATH := "res://scenes/player/player.tscn"
 const SKILL_SLOT_FONT_SIZE := 13
 const ROSTER_PAGE_SIZE := 4
-const STAT_EXPLANATIONS := {
-	"STR": "힘은 물리 공격력을 높입니다. 현재 적용되는 공격력에는 증강 보너스도 반영됩니다.",
-	"AGI": "민첩은 이동 속도를 높입니다. 전투에서 이동과 회피에 영향을 줍니다.",
-	"VIT": "체력은 최대 HP를 높입니다. 생존에 직접 영향을 주는 능력치입니다.",
-	"INT": "지능은 마법 공격력을 높입니다. 마법 계열 스킬의 피해 계산에 사용됩니다.",
-	"DEX": "손재주는 스킬 시전 속도를 높입니다. 쿨다운 감소와는 별도 능력치입니다.",
-	"LUK": "행운은 치명타 확률을 높입니다. 치명타가 발생하면 피해가 증가합니다."
-}
-const ATTRIBUTE_NAMES := {
-	"STR": "힘", "AGI": "민첩", "VIT": "체력", "INT": "지능", "DEX": "손재주", "LUK": "행운",
-}
 const ATTRIBUTE_ICONS := {
 	"STR": "💪", "AGI": "⚡", "VIT": "❤️", "INT": "📘", "DEX": "🎯", "LUK": "🍀",
 }
@@ -98,6 +87,7 @@ var _character_unlock_ad_id := ""
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameManager.current_location = GameManager.Location.CHARACTER_SELECT
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
 	if is_instance_valid(RewardedAdService):
 		RewardedAdService.call_deferred("sync_banner_visibility")
 		if not RewardedAdService.reward_completed.is_connected(_on_skill_slot_ad_completed):
@@ -131,6 +121,14 @@ func _ready():
 		_show_roster()
 
 
+func _on_locale_changed(_locale: String) -> void:
+	_refresh_wallet()
+	if screen_mode == "roster":
+		_show_roster()
+	else:
+		_update_selected_profile()
+
+
 func _on_currency_changed(_gold: int, _gems: int) -> void:
 	_refresh_wallet()
 	if screen_mode == "intro":
@@ -156,10 +154,10 @@ func _refresh_wallet() -> void:
 	if is_instance_valid(wallet_box):
 		MobileChrome.update_wallet(wallet_box)
 	elif is_instance_valid(wallet_label):
-		wallet_label.text = "골드 %s  ·  젬 %s" % [
+		wallet_label.text = tr("UI_WALLET").format([
 			String.num_int64(GameData.player_gold),
 			String.num_int64(GameData.player_gems)
-		]
+		])
 
 
 func _style_character_select_hud(hud: HBoxContainer) -> void:
@@ -172,7 +170,7 @@ func _show_roster() -> void:
 	_clear_screen()
 	screen_mode = "roster"
 	var column := _mount_chrome()
-	var hud := MobileChrome.add_hud(column, "타이틀 화면", GameManager.go_to_title)
+	var hud := MobileChrome.add_hud(column, tr("UI_TITLE_SCREEN"), GameManager.go_to_title)
 	wallet_box = MobileChrome.wallet_in(hud)
 	_style_character_select_hud(hud)
 	_refresh_wallet()
@@ -190,7 +188,7 @@ func _show_roster() -> void:
 	var filters := HBoxContainer.new()
 	filters.add_theme_constant_override("separation", 3)
 	filter_frame.add_child(filters)
-	for entry in [["ALL", "전체"], ["OWNED", "보유"], ["MELEE", "근접"], ["RANGED", "원거리"]]:
+	for entry in [["ALL", tr("UI_FILTER_ALL")], ["OWNED", tr("UI_FILTER_OWNED")], ["MELEE", tr("UI_FILTER_MELEE")], ["RANGED", tr("UI_FILTER_RANGED")]]:
 		var chip := MobileChrome.filter_chip(entry[1], roster_filter == entry[0])
 		chip.pressed.connect(_set_roster_filter.bind(str(entry[0])))
 		filters.add_child(chip)
@@ -213,17 +211,17 @@ func _show_roster() -> void:
 	roster_pager.add_theme_constant_override("separation", 8)
 	roster_pager.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var pager_previous := UiStyle.make_button("‹", Vector2(48, 38))
-	pager_previous.tooltip_text = "이전 영웅 페이지"
+	pager_previous.tooltip_text = tr("UI_PREVIOUS_HERO_PAGE")
 	pager_previous.pressed.connect(_on_roster_previous_pressed)
 	roster_previous_button = pager_previous
 	roster_pager.add_child(pager_previous)
-	roster_page_label = UiStyle.make_label("1 페이지", 13, UiStyle.GOLD_BRIGHT)
+	roster_page_label = UiStyle.make_label(tr("UI_PAGE_NUMBER").format([1]), 13, UiStyle.GOLD_BRIGHT)
 	roster_page_label.custom_minimum_size.x = 96
 	roster_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	roster_page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	roster_pager.add_child(roster_page_label)
 	var pager_next := UiStyle.make_button("›", Vector2(48, 38))
-	pager_next.tooltip_text = "다음 영웅 페이지"
+	pager_next.tooltip_text = tr("UI_NEXT_HERO_PAGE")
 	pager_next.pressed.connect(_on_roster_next_pressed)
 	roster_next_button = pager_next
 	roster_pager.add_child(pager_next)
@@ -238,7 +236,7 @@ func _show_intro() -> void:
 	open_intro = false
 	screen_mode = "intro"
 	var column := _mount_chrome()
-	var hud := MobileChrome.add_hud(column, "뒤로", _show_roster)
+	var hud := MobileChrome.add_hud(column, tr("UI_BACK"), _show_roster)
 	wallet_box = MobileChrome.wallet_in(hud)
 	_style_character_select_hud(hud)
 	_refresh_wallet()
@@ -279,7 +277,7 @@ func _show_intro() -> void:
 	var stats_heading := HBoxContainer.new()
 	stats_heading.add_theme_constant_override("separation", 6)
 	stats_section.add_child(stats_heading)
-	stats_heading.add_child(MobileChrome.section_label("기본 능력치"))
+	stats_heading.add_child(MobileChrome.section_label(tr("UI_BASE_STATS")))
 	# The headline combat values get their own larger summary card above the
 	# six ability chips so HP/ATK/speed read at a glance.
 	var summary_card := PanelContainer.new()
@@ -319,7 +317,7 @@ func _show_intro() -> void:
 	var skills_heading := HBoxContainer.new()
 	skills_heading.add_theme_constant_override("separation", 6)
 	skills_section.add_child(skills_heading)
-	skills_heading.add_child(MobileChrome.section_label("보유 스킬"))
+	skills_heading.add_child(MobileChrome.section_label(tr("UI_OWNED_SKILLS")))
 	detail_skill_count_label = UiStyle.make_label("", 12, UiStyle.MUTED)
 	detail_skill_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	skills_heading.add_child(detail_skill_count_label)
@@ -395,19 +393,19 @@ func _fill_skill_row(row: GridContainer) -> void:
 		var preview_skill_id := equipped_skill_id
 		var skill: SkillData = skill_map.get(preview_skill_id) as SkillData
 		var locked := false
-		var tooltip := "%s 슬롯 · 비어 있습니다. 스킬 화면에서 장착할 수 있습니다." % slot.to_upper()
-		var skill_name := "비어 있음"
+		var tooltip := tr("UI_SKILL_EMPTY_SLOT_TOOLTIP").format([slot.to_upper()])
+		var skill_name := tr("UI_EMPTY")
 		if skill != null:
-			skill_name = skill.display_name if not skill.display_name.is_empty() else skill.reference_name
+			skill_name = _localized_skill_value(skill, "NAME", skill.display_name if not skill.display_name.is_empty() else skill.reference_name)
 			if not locked:
 				equipped_count += 1
-			var kind := "Passive" if skill.cast_type == "passive" else "Active"
-			tooltip = "%s · %s · 데미지 설명 옆 ▶ 버튼에서 미리보기 모션과 스킬 사운드를 재생합니다." % [slot.to_upper(), kind]
+			var kind := tr("UI_PASSIVE_SKILL_TYPE") if skill.cast_type == "passive" else tr("UI_ACTIVE_SKILL_TYPE")
+			tooltip = tr("UI_SKILL_PREVIEW_SLOT_TOOLTIP").format([slot.to_upper(), kind])
 			if locked:
-				tooltip = "%s 슬롯 · 잠금 · 데미지 설명 옆 ▶에서 미리보기, 카드 본문에서 %d 다이아 해금, ?에서 상세 설명을 이용합니다." % [slot.to_upper(), GameData.CHARACTER_SKILL_SLOT_PRICE]
+				tooltip = tr("UI_SKILL_LOCKED_SLOT_TOOLTIP").format([slot.to_upper(), GameData.CHARACTER_SKILL_SLOT_PRICE])
 			if slot == "r":
-				var cast_hint := "게이지 100%에서 직접 시전 가능" if skill.manual_ultimate else "게이지 100%에서 전투 조건 충족 시 자동 시전"
-				tooltip = "필살 슬롯 · " + cast_hint + " · " + tooltip
+				var cast_hint := tr("UI_ULTIMATE_MANUAL_READY") if skill.manual_ultimate else tr("UI_ULTIMATE_AUTO_ONLY")
+				tooltip = tr("UI_ULTIMATE_SLOT_TOOLTIP").format([cast_hint, tooltip])
 		var card := Control.new()
 		card.name = "SkillCard_%s" % slot.to_upper()
 		card.custom_minimum_size = Vector2(0, 112)
@@ -462,13 +460,13 @@ func _fill_skill_row(row: GridContainer) -> void:
 		text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		main_row.add_child(text_column)
-		var caption_text := "%s · %s%s" % [slot.to_upper(), "잠금 · " if locked else "", skill_name]
+		var caption_text := tr("UI_SKILL_SLOT_CAPTION_LOCKED").format([slot.to_upper(), skill_name]) if locked else tr("UI_SKILL_SLOT_CAPTION").format([slot.to_upper(), skill_name])
 		var caption := UiStyle.make_label(caption_text, SKILL_SLOT_FONT_SIZE, UiStyle.GOLD_BRIGHT if locked else (UiStyle.IVORY if skill != null else UiStyle.MUTED))
 		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		text_column.add_child(caption)
 		if skill != null:
-			var description_text := skill.description if not skill.description.is_empty() else skill.reference_description
+			var description_text := _localized_skill_value(skill, "DESCRIPTION", skill.description if not skill.description.is_empty() else skill.reference_description)
 			var description := UiStyle.make_label(description_text, 11, UiStyle.MUTED)
 			# Skill descriptions finish on a single line. clip_text keeps the
 			# long description from widening the 3-column skill grid.
@@ -478,7 +476,7 @@ func _fill_skill_row(row: GridContainer) -> void:
 			description.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			description.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			text_column.add_child(description)
-		var damage_text := "스킬 장착 필요" if skill == null else ("🔒 %d 💎로 해금" % GameData.CHARACTER_SKILL_SLOT_PRICE if locked else _skill_damage_text(skill, preview_skill_id))
+		var damage_text := tr("UI_SKILL_EQUIP_REQUIRED") if skill == null else (tr("UI_SKILL_UNLOCK_GEM_SHORT").format([GameData.CHARACTER_SKILL_SLOT_PRICE]) if locked else _skill_damage_text(skill, preview_skill_id))
 		var damage_row := HBoxContainer.new()
 		damage_row.add_theme_constant_override("separation", 5)
 		damage_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -496,8 +494,8 @@ func _fill_skill_row(row: GridContainer) -> void:
 			preview_button.name = "PreviewButton"
 			preview_button.text = "▶"
 			preview_button.custom_minimum_size = Vector2(28, 22)
-			preview_button.tooltip_text = "%s 스킬 미리보기%s" % [skill_name, " (잠금 상태에서도 확인 가능)" if locked else ""]
-			preview_button.accessibility_name = "%s 스킬 미리보기" % skill_name
+			preview_button.tooltip_text = tr("UI_SKILL_PREVIEW_LOCKED").format([skill_name]) if locked else tr("UI_SKILL_PREVIEW").format([skill_name])
+			preview_button.accessibility_name = tr("UI_SKILL_PREVIEW").format([skill_name])
 			UiStyle.skin_button(preview_button, UiStyle.TEXT_SURFACE_DARK if locked else UiStyle.INK_SOFT, UiStyle.STEEL, UiStyle.GOLD_BRIGHT)
 			preview_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(11))
 			preview_button.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -521,8 +519,8 @@ func _fill_skill_row(row: GridContainer) -> void:
 			info_button.offset_right = -4.0
 			info_button.offset_bottom = 36.0
 			info_button.pivot_offset = Vector2(16, 16)
-			info_button.tooltip_text = "%s 상세 설명" % skill_name
-			info_button.accessibility_name = "%s 상세 설명" % skill_name
+			info_button.tooltip_text = tr("UI_SKILL_DETAILS").format([skill_name])
+			info_button.accessibility_name = tr("UI_SKILL_DETAILS").format([skill_name])
 			UiStyle.skin_button(info_button, UiStyle.TEXT_SURFACE_DARK, UiStyle.STEEL, UiStyle.GOLD_BRIGHT)
 			info_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 			info_button.pressed.connect(_show_skill_info.bind(skill, preview_skill_id, slot))
@@ -538,13 +536,13 @@ func _skill_damage_text(skill: SkillData, skill_id: String) -> String:
 	var breakdown := _skill_damage_breakdown(skill, skill_id)
 	match str(breakdown.get("kind", "")):
 		"heal":
-			return "회복 %.0f%%" % (float(breakdown.get("heal_ratio", 0.0)) * 100.0)
+			return tr("UI_SKILL_HEAL_PERCENT").format([float(breakdown.get("heal_ratio", 0.0)) * 100.0])
 		"passive":
-			return "패시브 효과"
+			return tr("UI_PASSIVE_EFFECT")
 		"damage":
-			var damage_type := "마법" if (not not (breakdown.get("uses_magic", false))) else "물리"
-			return "%s 데미지 %d" % [damage_type, roundi(float(breakdown.get("damage", 0.0)))]
-	return "스킬 데이터 없음"
+			var damage_type := tr("UI_DAMAGE_TYPE_MAGIC") if (not not (breakdown.get("uses_magic", false))) else tr("UI_DAMAGE_TYPE_PHYSICAL")
+			return tr("UI_SKILL_DAMAGE_SUMMARY").format([damage_type, roundi(float(breakdown.get("damage", 0.0)))])
+	return tr("UI_SKILL_DATA_MISSING")
 
 
 func _skill_damage_breakdown(skill: SkillData, skill_id: String) -> Dictionary:
@@ -609,93 +607,93 @@ func _stat_effect_value(stats: StatManager, stat_name: String) -> float:
 
 func _stat_effect_format(stat_name: String, value: float) -> String:
 	match stat_name:
-		"STR": return "물리 공격력 %.1f" % value
-		"AGI": return "이동 속도 %.2f m/s" % value
-		"VIT": return "최대 HP %.0f" % value
-		"INT": return "마법 공격력 %.1f" % value
-		"DEX": return "시전 속도 %.0f%%" % value
-		"LUK": return "치명타 확률 %.0f%%" % value
+		"STR": return tr("UI_STAT_EFFECT_STR").format([value])
+		"AGI": return tr("UI_STAT_EFFECT_AGI").format([value])
+		"VIT": return tr("UI_STAT_EFFECT_VIT").format([value])
+		"INT": return tr("UI_STAT_EFFECT_INT").format([value])
+		"DEX": return tr("UI_STAT_EFFECT_DEX").format([value])
+		"LUK": return tr("UI_STAT_EFFECT_LUK").format([value])
 	return "%.1f" % value
 
 
 func _stat_formula_text(stats: StatManager, stat_name: String) -> String:
 	match stat_name:
-		"STR": return "기본 공격력 %.1f + (STR %d - 기준 %d) × %.1f" % [stats.base_atk, stats.get_stat("STR"), int(stats.base_stats.STR), StatManager.STR_ATTACK_PER_POINT]
-		"AGI": return "기본 이동속도 %.2f × [1 + (AGI %d - 기준 %d) × %.2f]" % [stats.base_spd, stats.get_stat("AGI"), int(stats.base_stats.AGI), StatManager.AGI_MOVE_SPEED_PER_POINT]
-		"VIT": return "기본 HP %.0f + (VIT %d - 기준 %d) × %.0f" % [stats.base_hp, stats.get_stat("VIT"), int(stats.base_stats.VIT), StatManager.VIT_HP_PER_POINT]
-		"INT": return "기본 마법 공격력 + (INT %d - 기준 %d) × %.1f" % [stats.get_stat("INT"), int(stats.base_stats.INT), StatManager.INT_MAGIC_ATTACK_PER_POINT]
-		"DEX": return "1.0 + (DEX %d - 기준 %d) × %.2f" % [stats.get_stat("DEX"), int(stats.base_stats.DEX), StatManager.DEX_CAST_SPEED_PER_POINT]
-		"LUK": return "기준 치명타 + (LUK %d - 기준 %d) × %.1f%% (최대 75%%)" % [stats.get_stat("LUK"), int(stats.base_stats.LUK), StatManager.LUK_CRIT_PER_POINT]
+		"STR": return tr("UI_STAT_FORMULA_STR").format([stats.base_atk, stats.get_stat("STR"), int(stats.base_stats.STR), StatManager.STR_ATTACK_PER_POINT])
+		"AGI": return tr("UI_STAT_FORMULA_AGI").format([stats.base_spd, stats.get_stat("AGI"), int(stats.base_stats.AGI), StatManager.AGI_MOVE_SPEED_PER_POINT])
+		"VIT": return tr("UI_STAT_FORMULA_VIT").format([stats.base_hp, stats.get_stat("VIT"), int(stats.base_stats.VIT), StatManager.VIT_HP_PER_POINT])
+		"INT": return tr("UI_STAT_FORMULA_INT").format([stats.get_stat("INT"), int(stats.base_stats.INT), StatManager.INT_MAGIC_ATTACK_PER_POINT])
+		"DEX": return tr("UI_STAT_FORMULA_DEX").format([stats.get_stat("DEX"), int(stats.base_stats.DEX), StatManager.DEX_CAST_SPEED_PER_POINT])
+		"LUK": return tr("UI_STAT_FORMULA_LUK").format([stats.get_stat("LUK"), int(stats.base_stats.LUK), StatManager.LUK_CRIT_PER_POINT])
 	return ""
 
 
 func _show_skill_info(skill: SkillData, skill_id: String, slot: String) -> void:
 	if skill == null:
 		return
-	var skill_name := skill.display_name if not skill.display_name.is_empty() else skill.reference_name
-	var description := skill.description.strip_edges()
+	var skill_name := _localized_skill_value(skill, "NAME", skill.display_name if not skill.display_name.is_empty() else skill.reference_name)
+	var description := _localized_skill_value(skill, "DESCRIPTION", skill.description.strip_edges()).strip_edges()
 	if description.is_empty():
-		description = skill.reference_description.strip_edges()
-	var skill_type := "패시브" if skill.cast_type == "passive" else ("회복" if skill.cast_type == "heal" else "액티브")
+		description = _localized_skill_value(skill, "DESCRIPTION", skill.reference_description.strip_edges()).strip_edges()
+	var skill_type := tr("UI_PASSIVE_SKILL_TYPE") if skill.cast_type == "passive" else (tr("UI_HEAL_SKILL_TYPE") if skill.cast_type == "heal" else tr("UI_ACTIVE_SKILL_TYPE"))
 	var level := int(GameData.skill_levels.get(skill_id, 1))
 	if description.is_empty():
 		description = _fallback_skill_description(skill, skill_id, skill_type)
 	var details: Array[Dictionary] = [
-		{"label": "장착 슬롯", "value": slot.to_upper()},
-		{"label": "스킬 종류", "value": skill_type},
-		{"label": "스킬 레벨", "value": "Lv.%d" % level},
+		{"label": tr("UI_EQUIPPED_SLOT"), "value": slot.to_upper()},
+		{"label": tr("UI_SKILL_TYPE_LABEL"), "value": skill_type},
+		{"label": tr("UI_SKILL_LEVEL_LABEL"), "value": "Lv.%d" % level},
 	]
 	if skill.cooldown > 0.0:
-		details.append({"label": "쿨다운", "value": "%.1fs" % skill.cooldown})
+		details.append({"label": tr("UI_COOLDOWN"), "value": "%.1fs" % skill.cooldown})
 	if skill.range > 0.0:
-		details.append({"label": "사거리", "value": "%.1fm" % skill.range})
+		details.append({"label": tr("UI_RANGE"), "value": "%.1fm" % skill.range})
 
 	var breakdown := _skill_damage_breakdown(skill, skill_id)
 	match str(breakdown.get("kind", "")):
 		"damage":
-			var attack_type := "마법 공격력" if (not not (breakdown.get("uses_magic", false))) else "물리 공격력"
+			var attack_type := tr("UI_LINKED_STAT_INT") if (not not (breakdown.get("uses_magic", false))) else tr("UI_LINKED_STAT_STR")
 			var power := float(breakdown.get("power", 0.0))
 			var total_ratio := float(breakdown.get("total_ratio", 0.0))
 			var attack_multiplier := float(breakdown.get("attack_damage_mult", 1.0))
 			var run_attack_bonus := float(breakdown.get("run_attack_bonus", 0.0))
 			var bonus_multiplier := float(breakdown.get("bonus_multiplier", 1.0))
 			var damage := roundi(float(breakdown.get("damage", 0.0)))
-			details.append({"label": "기본 %s" % attack_type, "value": "%.1f" % power})
+			details.append({"label": tr("UI_BASE_STAT_VALUE").format([attack_type]), "value": "%.1f" % power})
 			if absf(run_attack_bonus) > 0.001:
-				details.append({"label": "전투 공격 보정", "value": "+%.0f%%" % (run_attack_bonus * 100.0)})
-			details.append({"label": "현재 레벨 계수", "value": "×%.3f" % float(breakdown.get("ratio", 0.0))})
-			details.append({"label": "스킬 계수(총합)", "value": "×%.3f" % total_ratio})
-			details.append({"label": "공격 보정 합계", "value": "×%.2f" % attack_multiplier})
-			details.append({"label": "전투 피해 보정", "value": "×%.2f" % bonus_multiplier})
+				details.append({"label": tr("UI_BATTLE_ATTACK_BONUS"), "value": "+%.0f%%" % (run_attack_bonus * 100.0)})
+			details.append({"label": tr("UI_CURRENT_LEVEL_COEFFICIENT"), "value": "×%.3f" % float(breakdown.get("ratio", 0.0))})
+			details.append({"label": tr("UI_TOTAL_SKILL_COEFFICIENT"), "value": "×%.3f" % total_ratio})
+			details.append({"label": tr("UI_ATTACK_BONUS_TOTAL"), "value": "×%.2f" % attack_multiplier})
+			details.append({"label": tr("UI_BATTLE_DAMAGE_BONUS"), "value": "×%.2f" % bonus_multiplier})
 			details.append({
-				"label": "피해 계산",
+				"label": tr("UI_DAMAGE_CALCULATION"),
 				"value": "%.1f × %.2f × %.3f × %.2f = %d" % [
 					power, attack_multiplier, total_ratio, bonus_multiplier, damage
 				],
 			})
-			details.append({"label": "최종 예상 피해", "value": "%d" % damage})
+			details.append({"label": tr("UI_FINAL_EXPECTED_DAMAGE"), "value": "%d" % damage})
 		"heal":
 			details.append({
-				"label": "최대 HP 회복",
+				"label": tr("UI_MAX_HP_HEAL"),
 				"value": "%.0f%%" % (float(breakdown.get("heal_ratio", 0.0)) * 100.0),
 			})
 		"passive":
 			if str(breakdown.get("handler", "")) == "regen_after_damage":
 				details.append({
-					"label": "회복 지연",
+					"label": tr("UI_HEAL_DELAY"),
 					"value": "%.1fs" % float(breakdown.get("regen_delay", 0.0)),
 				})
 				details.append({
-					"label": "초당 회복",
-					"value": "최대 HP의 %.1f%%" % (float(breakdown.get("hp_regen_ratio", 0.0)) * 100.0),
+					"label": tr("UI_HEAL_PER_SECOND"),
+					"value": tr("UI_MAX_HP_PERCENT").format([float(breakdown.get("hp_regen_ratio", 0.0)) * 100.0]),
 				})
 			elif not description.is_empty():
-				details.append({"label": "패시브 효과", "value": description})
+				details.append({"label": tr("UI_PASSIVE_EFFECT"), "value": description})
 	UiFeedback.show_detail_popup(
 		skill_name,
 		description,
 		skill.icon,
-		"슬롯 %s · %s · Lv.%d" % [slot.to_upper(), skill_type, level],
+		tr("UI_SKILL_SLOT_LEVEL_SUMMARY").format([slot.to_upper(), skill_type, level]),
 		details
 	)
 
@@ -704,21 +702,21 @@ func _show_skill_info(skill: SkillData, skill_id: String, slot: String) -> void:
 ## characters may only have gameplay values. Summarize them so the popup never
 ## opens with an empty description area.
 func _fallback_skill_description(skill: SkillData, skill_id: String, skill_type: String) -> String:
-	var parts: Array[String] = ["%s 스킬" % skill_type]
+	var parts: Array[String] = [tr("UI_SKILL_TYPE_NAMED").format([skill_type])]
 	var breakdown := _skill_damage_breakdown(skill, skill_id)
 	match str(breakdown.get("kind", "")):
 		"damage":
-			var damage_type := "마법" if (not not (breakdown.get("uses_magic", false))) else "물리"
-			parts.append("%s 피해 %d" % [damage_type, roundi(float(breakdown.get("damage", 0.0)))])
+			var damage_type := tr("UI_DAMAGE_TYPE_MAGIC") if (not not (breakdown.get("uses_magic", false))) else tr("UI_DAMAGE_TYPE_PHYSICAL")
+			parts.append(tr("UI_SKILL_DAMAGE_SUMMARY").format([damage_type, roundi(float(breakdown.get("damage", 0.0)))]))
 		"heal":
-			parts.append("최대 HP의 %.0f%% 회복" % (float(breakdown.get("heal_ratio", 0.0)) * 100.0))
+			parts.append(tr("UI_MAX_HP_PERCENT_HEAL").format([float(breakdown.get("heal_ratio", 0.0)) * 100.0]))
 		"passive":
-			parts.append("지속 효과 적용")
+			parts.append(tr("UI_PASSIVE_EFFECT_APPLIED"))
 	if skill.cooldown > 0.0:
-		parts.append("Cooldown %.1fs" % skill.cooldown)
+		parts.append(tr("UI_COOLDOWN_SECONDS").format([skill.cooldown]))
 	if skill.range > 0.0:
-		parts.append("사거리 %.1fm" % skill.range)
-	parts.append("등록된 설명이 없어 수치로 요약했습니다")
+		parts.append(tr("UI_RANGE_METER").format([skill.range]))
+	parts.append(tr("UI_SKILL_FALLBACK_DESCRIPTION"))
 	var result := ""
 	for part in parts:
 		result = part if result.is_empty() else result + " · " + part
@@ -727,7 +725,7 @@ func _fallback_skill_description(skill: SkillData, skill_id: String, skill_type:
 
 func _on_empty_skill_slot_pressed(slot: String) -> void:
 	if feedback_label:
-		feedback_label.text = "%s 슬롯은 비어 있습니다. 스킬 화면에서 장착하세요." % slot.to_upper()
+		feedback_label.text = tr("UI_EMPTY_SKILL_SLOT").format([slot.to_upper()])
 
 
 func _buy_locked_skill_slot(slot: String, _skill_id: String) -> void:
@@ -735,14 +733,14 @@ func _buy_locked_skill_slot(slot: String, _skill_id: String) -> void:
 		return
 	if GameData.player_gems < GameData.CHARACTER_SKILL_SLOT_PRICE:
 		UiFeedback.confirm_yes_no(
-			"다이아 부족",
-			"이 스킬을 구매하려면 %d 다이아가 필요합니다.\n광고를 시청하고 다이아 %d개를 받으시겠습니까?" % [GameData.CHARACTER_SKILL_SLOT_PRICE, GameData.SKILL_SLOT_AD_GEM_REWARD],
+			tr("UI_GEMS_SHORT"),
+			tr("UI_SKILL_SLOT_PURCHASE_GEMS_SHORT").format([GameData.CHARACTER_SKILL_SLOT_PRICE, GameData.SKILL_SLOT_AD_GEM_REWARD]),
 			Callable(self, "_request_skill_slot_ad").bind(slot)
 		)
 		return
 	UiFeedback.confirm_yes_no(
-		"스킬 구매",
-		"%s 슬롯 스킬을 %d다이아로 구매하시겠습니까?" % [slot.to_upper(), GameData.CHARACTER_SKILL_SLOT_PRICE],
+		tr("UI_BUY_SKILL"),
+		tr("UI_CONFIRM_BUY_SKILL_SLOT").format([slot.to_upper(), GameData.CHARACTER_SKILL_SLOT_PRICE]),
 		Callable(self, "_confirm_buy_locked_skill_slot").bind(slot)
 	)
 
@@ -752,7 +750,7 @@ func _confirm_buy_locked_skill_slot(slot: String) -> void:
 		return
 	if GameData.player_gems < GameData.CHARACTER_SKILL_SLOT_PRICE:
 		if feedback_label:
-			feedback_label.text = "다이아가 부족합니다."
+			feedback_label.text = tr("UI_NOT_ENOUGH_GEMS")
 			feedback_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
 		return
 	var error_text := GameData.buy_character_skill_slot(selected_character_id, slot)
@@ -762,7 +760,7 @@ func _confirm_buy_locked_skill_slot(slot: String) -> void:
 			feedback_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT if GameData.player_gems >= GameData.CHARACTER_SKILL_SLOT_PRICE else Color(1.0, 0.45, 0.35))
 		return
 	if feedback_label:
-		feedback_label.text = "%s 슬롯 스킬을 해금했습니다. 이제 슬롯에서 미리보기와 장착이 가능합니다." % slot.to_upper()
+		feedback_label.text = tr("UI_SKILL_SLOT_UNLOCKED").format([slot.to_upper()])
 		feedback_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	_refresh_wallet()
 	_update_selected_profile()
@@ -775,10 +773,10 @@ func _request_skill_slot_ad(slot: String) -> void:
 	if RewardedAdService.request_rewarded_ad("skill_slot_diamonds", selected_character_id):
 		_awaiting_skill_slot_ad = true
 		if is_instance_valid(feedback_label):
-			feedback_label.text = "광고 준비 중 · 준비되면 자동 재생됩니다."
+			feedback_label.text = tr("UI_AD_WAITING_AUTO")
 		return
 	_skill_slot_ad_slot = ""
-	UiFeedback.show_error("광고를 준비할 수 없습니다. 잠시 후 다시 시도해 주세요.")
+	UiFeedback.show_error(tr("UI_AD_PREPARE_FAILED"))
 
 
 func _on_skill_slot_ad_completed(reward_type: String, request_id: int) -> void:
@@ -788,7 +786,7 @@ func _on_skill_slot_ad_completed(reward_type: String, request_id: int) -> void:
 	var slot := _skill_slot_ad_slot
 	_skill_slot_ad_slot = ""
 	if not GameData.grant_rewarded_ad_reward(reward_type, request_id):
-		UiFeedback.show_error("광고 보상을 저장하지 못했습니다. 다시 시도해 주세요.")
+		UiFeedback.show_error(tr("UI_AD_REWARD_SAVE_FAILED"))
 		return
 	var gems_before_purchase := GameData.player_gems
 	# Always run the purchase transaction after the ad reward. The GameData
@@ -796,11 +794,11 @@ func _on_skill_slot_ad_completed(reward_type: String, request_id: int) -> void:
 	# charged and unlocked instead of being left in a preview-only state.
 	var purchase_error := GameData.buy_character_skill_slot(selected_character_id, slot)
 	var purchased := purchase_error.is_empty() and GameData.player_gems < gems_before_purchase
-	UiFeedback.show_reward("광고 보상 획득!", ["다이아 +%d" % GameData.SKILL_SLOT_AD_GEM_REWARD])
+	UiFeedback.show_reward(tr("UI_AD_REWARD_RECEIVED"), [tr("UI_GEMS_PLUS_COUNT").format([GameData.SKILL_SLOT_AD_GEM_REWARD])])
 	if purchased:
-		UiFeedback.show_success("%s 슬롯 스킬을 해금했습니다." % slot.to_upper())
+		UiFeedback.show_success(tr("UI_SKILL_SLOT_UNLOCKED_SHORT").format([slot.to_upper()]))
 	elif not purchase_error.is_empty() or GameData.player_gems < GameData.CHARACTER_SKILL_SLOT_PRICE:
-		UiFeedback.show_info("다이아가 모이면 %s 슬롯을 구매할 수 있습니다." % slot.to_upper())
+		UiFeedback.show_info(tr("UI_SKILL_SLOT_NEED_GEMS").format([slot.to_upper()]))
 	_refresh_wallet()
 	_update_selected_profile()
 
@@ -810,7 +808,7 @@ func _on_skill_slot_ad_cancelled(_request_id: int) -> void:
 		return
 	_awaiting_skill_slot_ad = false
 	_skill_slot_ad_slot = ""
-	UiFeedback.show_info("광고 시청을 취소했습니다.")
+	UiFeedback.show_info(tr("UI_AD_WATCH_CANCELLED"))
 
 
 func _on_skill_slot_ad_failed(message: String) -> void:
@@ -825,9 +823,9 @@ func _on_skill_slot_ad_state_changed(state: String) -> void:
 	if not _awaiting_skill_slot_ad or not is_instance_valid(feedback_label):
 		return
 	if state == "showing":
-		feedback_label.text = "광고 재생 중..."
+		feedback_label.text = tr("UI_AD_PLAYING")
 	elif state == "loading" or state == "initializing":
-		feedback_label.text = "광고 준비 중 · 준비되면 자동 재생됩니다."
+		feedback_label.text = tr("UI_AD_WAITING_AUTO")
 
 
 func _refresh_detail_skill_row() -> void:
@@ -885,10 +883,10 @@ func _connect_preview_animation_finished() -> void:
 func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: String = "") -> void:
 	if skill == null:
 		return
-	var skill_name := skill.display_name if not skill.display_name.is_empty() else skill.reference_name
+	var skill_name := _localized_skill_value(skill, "NAME", skill.display_name if not skill.display_name.is_empty() else skill.reference_name)
 	if preview_player == null or not is_instance_valid(preview_player.model_animation_player):
 		if feedback_label:
-			feedback_label.text = "미리보기를 먼저 불러와야 합니다."
+			feedback_label.text = tr("UI_LOAD_PREVIEW_FIRST")
 		return
 	var player: AnimationPlayer = preview_player.model_animation_player
 	var clips: Dictionary = preview_player.model_clips
@@ -908,7 +906,7 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: 
 			sequence.append(clip_key)
 	if sequence.is_empty():
 		if feedback_label:
-			feedback_label.text = "%s 모션을 찾을 수 없습니다." % skill_name
+			feedback_label.text = tr("UI_MOTION_NOT_FOUND").format([skill_name])
 		return
 	preview_skill_clips = sequence
 	preview_skill_index = 0
@@ -917,7 +915,7 @@ func _play_skill_preview(skill: SkillData, loadout_skill_id: String = "", slot: 
 	preview_player.ensure_preview_idle()
 	_set_preview_skill_card(loadout_skill_id)
 	if preview_model_label != null:
-		preview_model_label.text = "%s · 기본 스킬 미리보기" % skill_name
+		preview_model_label.text = tr("UI_BASIC_SKILL_PREVIEW").format([skill_name])
 		preview_model_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	_play_preview_skill_clip()
 	var pack := _preview_pack_skill(skill, slot.to_lower())
@@ -1125,7 +1123,7 @@ func _set_preview_skill_card(skill_id: String) -> void:
 func _reset_preview_model_label() -> void:
 	if not is_instance_valid(preview_model_label):
 		return
-	preview_model_label.text = "드래그로 회전"
+	preview_model_label.text = tr("UI_DRAG_TO_ROTATE")
 	preview_model_label.add_theme_color_override("font_color", UiStyle.MUTED)
 
 
@@ -1228,7 +1226,7 @@ func _build_shell(title_text: String, back_text: String, back_action: Callable) 
 		header.add_child(title)
 	if not back_text.is_empty():
 		var back := UiStyle.make_button(back_text, Vector2(96, 52))
-		back.tooltip_text = "이전 화면으로 돌아갑니다. [Esc]"
+		back.tooltip_text = tr("UI_BACK_TO_PREVIOUS")
 		back.pressed.connect(back_action)
 		header.add_child(back)
 		header.move_child(back, 0)
@@ -1280,15 +1278,15 @@ func _build_character_section(parent: Control):
 
 
 func _create_growth_button() -> Button:
-	var button := MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
-	button.tooltip_text = "광고 시청으로 선택한 영웅의 영웅 경험치를 강화합니다."
+	var button := MobileChrome.screen_secondary_button(tr("UI_HERO_GROWTH"), Vector2(0, 52))
+	button.tooltip_text = tr("UI_GROW_HERO_BY_AD")
 	button.pressed.connect(_open_growth)
 	return button
 
 
 func _create_deploy_button() -> Button:
-	var button := MobileChrome.screen_primary_button("스테이지 선택", Vector2(0, 52))
-	button.tooltip_text = "선택한 영웅의 던전 출격 준비 화면으로 이동합니다."
+	var button := MobileChrome.screen_primary_button(tr("UI_SELECT_STAGE"), Vector2(0, 52))
+	button.tooltip_text = tr("UI_GO_TO_DUNGEON_PREP")
 	button.pressed.connect(_on_primary_action_pressed)
 	return button
 
@@ -1309,29 +1307,27 @@ func _request_buy_selected_character(class_id: String) -> void:
 		return
 	var character := CharacterRegistry.get_by_id(class_id)
 	if character == null:
-		UiFeedback.show_error("캐릭터 정보를 찾을 수 없습니다.")
+		UiFeedback.show_error(tr("UI_HERO_DATA_MISSING"))
 		return
 	var cost := GameData.get_character_unlock_cost(class_id)
 	var error_text := GameData.get_character_purchase_error(class_id)
 	if not error_text.is_empty():
 		if GameData.player_gems < cost:
 			UiFeedback.confirm_with_buttons(
-				"다이아 부족",
-				"%s을(를) 구매하려면 다이아 %d개가 필요합니다. 현재 보유: 다이아 %d개\n광고를 시청하고 다이아 %d개를 받으시겠습니까?"
-				% [character.display_name, cost, GameData.player_gems, GameData.CHARACTER_UNLOCK_AD_GEM_REWARD],
-				"광고 보기",
-				"닫기",
+				tr("UI_GEMS_SHORT"),
+				tr("UI_HERO_BUY_GEMS_SHORT_CONFIRM").format([character.display_name, cost, GameData.player_gems, GameData.CHARACTER_UNLOCK_AD_GEM_REWARD]),
+				tr("UI_WATCH_AD"),
+				tr("UI_CLOSE"),
 				Callable(self, "_request_character_unlock_ad").bind(class_id)
 			)
 		else:
 			UiFeedback.show_error(error_text)
 		return
 	UiFeedback.confirm_with_buttons(
-		"캐릭터 구매",
-		"%s을(를) 다이아 %d개로 구매하시겠습니까?\n현재 보유: 다이아 %d개"
-		% [character.display_name, cost, GameData.player_gems],
-		"다이아로 구매",
-		"취소",
+		tr("UI_BUY_HERO"),
+		tr("UI_HERO_BUY_GEMS_CONFIRM").format([character.display_name, cost, GameData.player_gems]),
+		tr("UI_BUY_WITH_GEMS"),
+		tr("UI_CANCEL"),
 		Callable(self, "_confirm_buy_selected_character").bind(class_id)
 	)
 
@@ -1347,10 +1343,10 @@ func _confirm_buy_selected_character(class_id: String) -> void:
 		return
 	_refresh_wallet()
 	_update_selected_profile()
-	var display_name := character.display_name if character != null else class_id
-	UiFeedback.show_success("%s을(를) 구매했습니다. 이제 출격할 수 있습니다." % display_name)
+	var display_name := _localized_character_value(class_id, "NAME", character.display_name if character != null else class_id)
+	UiFeedback.show_success(tr("UI_HERO_PURCHASE_SUCCESS").format([display_name]))
 	if feedback_label:
-		feedback_label.text = "%s 구매 완료" % display_name
+		feedback_label.text = tr("UI_HERO_PURCHASED").format([display_name])
 		feedback_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 
 
@@ -1361,10 +1357,10 @@ func _request_character_unlock_ad(class_id: String) -> void:
 	if RewardedAdService.request_rewarded_ad("character_unlock_diamonds", class_id):
 		_awaiting_character_unlock_ad = true
 		if is_instance_valid(feedback_label):
-			feedback_label.text = "광고 준비 중 · 준비되면 자동 재생됩니다."
+			feedback_label.text = tr("UI_AD_WAITING_AUTO")
 		return
 	_character_unlock_ad_id = ""
-	UiFeedback.show_error("광고를 준비할 수 없습니다. 잠시 후 다시 시도해 주세요.")
+	UiFeedback.show_error(tr("UI_AD_PREPARE_FAILED"))
 
 
 func _on_character_unlock_ad_completed(reward_type: String, request_id: int) -> void:
@@ -1374,9 +1370,9 @@ func _on_character_unlock_ad_completed(reward_type: String, request_id: int) -> 
 	var class_id := _character_unlock_ad_id
 	_character_unlock_ad_id = ""
 	if not GameData.grant_rewarded_ad_reward(reward_type, request_id):
-		UiFeedback.show_error("광고 보상을 저장하지 못했습니다. 다시 시도해 주세요.")
+		UiFeedback.show_error(tr("UI_AD_REWARD_SAVE_FAILED"))
 		return
-	UiFeedback.show_reward("광고 보상 획득!", ["다이아 +%d" % GameData.CHARACTER_UNLOCK_AD_GEM_REWARD])
+	UiFeedback.show_reward(tr("UI_AD_REWARD_RECEIVED"), [tr("UI_GEMS_PLUS_COUNT").format([GameData.CHARACTER_UNLOCK_AD_GEM_REWARD])])
 	_refresh_wallet()
 	_refresh_selected_unlock_actions()
 	# 광고 시청만으로 구매를 확정하지 않고, 보상 후 같은 구매 확인을
@@ -1389,7 +1385,7 @@ func _on_character_unlock_ad_cancelled(_request_id: int) -> void:
 		return
 	_awaiting_character_unlock_ad = false
 	_character_unlock_ad_id = ""
-	UiFeedback.show_info("광고 시청을 취소했습니다.")
+	UiFeedback.show_info(tr("UI_AD_WATCH_CANCELLED"))
 
 
 func _on_character_unlock_ad_failed(message: String) -> void:
@@ -1404,9 +1400,9 @@ func _on_character_unlock_ad_state_changed(state: String) -> void:
 	if not _awaiting_character_unlock_ad or not is_instance_valid(feedback_label):
 		return
 	if state == "showing":
-		feedback_label.text = "광고 재생 중..."
+		feedback_label.text = tr("UI_AD_PLAYING")
 	elif state == "loading" or state == "initializing":
-		feedback_label.text = "광고 준비 중 · 준비되면 자동 재생됩니다."
+		feedback_label.text = tr("UI_AD_WAITING_AUTO")
 
 
 func _open_growth() -> void:
@@ -1415,10 +1411,10 @@ func _open_growth() -> void:
 	var profile := GameData.get_character_profile(selected_character_id)
 	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID))
 	if not GameData.is_character_unlocked(class_id):
-		UiFeedback.show_info("잠긴 캐릭터입니다. 먼저 캐릭터를 구매해 주세요.")
+		UiFeedback.show_info(tr("UI_HERO_LOCKED_BUY_FIRST"))
 		return
 	if not GameData.activate_character_profile(selected_character_id):
-		feedback_label.text = "선택한 영웅을 활성화하지 못했습니다."
+		feedback_label.text = tr("UI_HERO_ACTIVATION_FAILED")
 		return
 	GameManager.go_to_growth()
 
@@ -1505,7 +1501,7 @@ func _populate_stat_grid(stats: StatManager) -> void:
 		button.name = "Stat_%s" % stat_name
 		button.custom_minimum_size = Vector2(0, 46)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.tooltip_text = "%s 상세" % ATTRIBUTE_NAMES.get(stat_name, stat_name)
+		button.tooltip_text = tr("UI_STAT_DETAILS").format([_attribute_name(stat_name)])
 		UiStyle.skin_button(button, Color("#263039"), Color("#a47b3d"), UiStyle.IVORY)
 		button.pressed.connect(_show_stat_info.bind(stat_name))
 		detail_stats_grid.add_child(button)
@@ -1530,7 +1526,7 @@ func _populate_stat_grid(stats: StatManager) -> void:
 		icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(icon)
-		var name_label := UiStyle.make_label(str(ATTRIBUTE_NAMES.get(stat_name, stat_name)), 12, UiStyle.GOLD_BRIGHT)
+		var name_label := UiStyle.make_label(_attribute_name(stat_name), 12, UiStyle.GOLD_BRIGHT)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1569,17 +1565,21 @@ func _show_stat_info(stat_name: String) -> void:
 	var preview_value := _stat_effect_value(preview_stats, stat_name)
 	var delta := preview_value - current_value
 	var details: Array[Dictionary] = [
-		{"label": "현재 적용", "value": _stat_effect_format(stat_name, current_value)},
-		{"label": "능력치 계산", "value": _stat_formula_text(stats, stat_name)},
-		{"label": "+1 올리면", "value": "%s (+%.2f)" % [_stat_effect_format(stat_name, preview_value), delta]},
+		{"label": tr("UI_CURRENT_APPLIED"), "value": _stat_effect_format(stat_name, current_value)},
+		{"label": tr("UI_STAT_CALCULATION"), "value": _stat_formula_text(stats, stat_name)},
+		{"label": tr("UI_IF_PLUS_ONE"), "value": "%s (+%.2f)" % [_stat_effect_format(stat_name, preview_value), delta]},
 	]
 	UiFeedback.show_detail_popup(
-		"%s · %s" % [stat_name, str(ATTRIBUTE_NAMES.get(stat_name, stat_name))],
-		str(STAT_EXPLANATIONS.get(stat_name, "")),
+		"%s · %s" % [stat_name, _attribute_name(stat_name)],
+		tr("UI_STAT_EXPLANATION_" + stat_name),
 		stat_icon,
-		"현재 수치: %d" % value,
+		tr("UI_CURRENT_VALUE_NUMBER").format([value]),
 		details
 	)
+
+
+func _attribute_name(stat_name: String) -> String:
+	return tr("UI_ATTRIBUTE_" + stat_name)
 
 func _add_feedback(layout: VBoxContainer, text: String) -> Label:
 	var label := UiStyle.make_label(text, 13, UiStyle.MUTED)
@@ -1634,7 +1634,7 @@ func _populate_characters() -> void:
 	roster_page = clampi(roster_page, 0, page_count - 1)
 	if is_instance_valid(roster_pager):
 		roster_pager.visible = page_count > 1
-		roster_page_label.text = "%d / %d 페이지" % [roster_page + 1, page_count]
+		roster_page_label.text = tr("UI_PAGE_OF").format([roster_page + 1, page_count])
 		roster_previous_button.disabled = roster_page <= 0
 		roster_next_button.disabled = roster_page >= page_count - 1
 	for child in character_list.get_children():
@@ -1645,16 +1645,16 @@ func _populate_characters() -> void:
 	for index in range(first_index, last_index):
 		var character: CharacterData = visible_characters[index] as CharacterData
 		var id := character.id
-		var display_name := character.display_name if not character.display_name.is_empty() else character.id
+		var display_name := _localized_character_value(character.id, "NAME", character.display_name if not character.display_name.is_empty() else character.id)
 		var unlocked := GameData.is_character_unlocked(id)
 		var subtitle := ""
 		if not unlocked:
-			subtitle = "🔒 잠금 · 💎 %d" % GameData.get_character_unlock_cost(id)
+			subtitle = tr("UI_LOCKED_GEM_PRICE").format([GameData.get_character_unlock_cost(id)])
 		var button := _build_character_card(character, character.icon, display_name, _character_level(id), subtitle, id == selected_character_id, not unlocked)
 		if unlocked:
-			button.tooltip_text = "고정 영웅 %s" % display_name
+			button.tooltip_text = tr("UI_FIXED_HERO").format([display_name])
 		else:
-			button.tooltip_text = "%s · 잠금 · 다이아 %d개로 구매" % [display_name, GameData.get_character_unlock_cost(id)]
+			button.tooltip_text = tr("UI_LOCKED_CHARACTER_TOOLTIP").format([display_name, GameData.get_character_unlock_cost(id)])
 		button.pressed.connect(_on_fixed_character_pressed.bind(id))
 		character_list.add_child(button)
 		# 카드 3D 모델과 GLB 애니메이션 리소스를 함께 로드하면
@@ -1676,13 +1676,13 @@ func _roster_card_height() -> float:
 
 
 func _build_roster_placeholder_card() -> Button:
-	var button := MobileChrome.hero_card("✦", "업데이트 예정", "새 영웅 준비 중", false)
+	var button := MobileChrome.hero_card("✦", tr("UI_COMING_SOON"), tr("UI_NEW_HERO_PREPARING"), false)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size = Vector2(0, _roster_card_height())
 	button.disabled = true
 	button.focus_mode = Control.FOCUS_NONE
-	button.tooltip_text = "새 영웅이 준비 중입니다."
+	button.tooltip_text = tr("UI_NEW_HERO_TOOLTIP")
 	return button
 
 
@@ -1875,7 +1875,7 @@ func _on_fixed_character_pressed(id: String) -> void:
 	if selected_character_id != id:
 		selected_character_id = id
 		if not GameData.select_character_profile(id):
-			feedback_label.text = "캐릭터 선택을 저장하지 못했습니다."
+			feedback_label.text = tr("UI_CHARACTER_SELECT_SAVE_FAILED")
 			return
 	_open_intro_for_selected()
 	var profile := GameData.get_character_profile(selected_character_id)
@@ -1887,11 +1887,11 @@ func _on_fixed_character_pressed(id: String) -> void:
 func _open_intro_for_selected() -> void:
 	if selected_character_id.is_empty():
 		if feedback_label:
-			feedback_label.text = "선택된 캐릭터가 없습니다."
+			feedback_label.text = tr("UI_NO_HERO_SELECTED")
 		return
 	if GameData.get_character_profile(selected_character_id).is_empty():
 		if feedback_label:
-			feedback_label.text = "선택한 캐릭터의 저장 데이터를 찾을 수 없습니다."
+			feedback_label.text = tr("UI_HERO_SAVE_MISSING")
 		return
 	_show_intro()
 
@@ -1911,27 +1911,27 @@ func _refresh_unlock_actions(exists: bool, unlocked: bool, unlock_cost: int) -> 
 		deploy_button.visible = true
 		if not exists:
 			deploy_button.disabled = true
-			deploy_button.text = "스테이지 선택"
-			deploy_button.tooltip_text = "선택한 영웅의 던전 출격 준비 화면으로 이동합니다."
+			deploy_button.text = tr("UI_SELECT_STAGE")
+			deploy_button.tooltip_text = tr("UI_GO_TO_DUNGEON_PREP")
 		elif unlocked:
 			deploy_button.disabled = false
-			deploy_button.text = "스테이지 선택"
-			deploy_button.tooltip_text = "선택한 영웅의 던전 출격 준비 화면으로 이동합니다."
+			deploy_button.text = tr("UI_SELECT_STAGE")
+			deploy_button.tooltip_text = tr("UI_GO_TO_DUNGEON_PREP")
 		else:
 			# A locked hero opens the same purchase dialog from the detail CTA.
 			# When diamonds are short, the dialog's primary action becomes an ad.
 			deploy_button.disabled = false
 			if affordable:
-				deploy_button.text = "💎 %d 캐릭터 구매" % unlock_cost
-				deploy_button.tooltip_text = "다이아 %d개로 선택한 캐릭터를 구매합니다. 현재 보유: 다이아 %d개" % [unlock_cost, GameData.player_gems]
+				deploy_button.text = tr("UI_BUY_HERO_GEMS").format([unlock_cost])
+				deploy_button.tooltip_text = tr("UI_BUY_HERO_GEMS_TOOLTIP").format([unlock_cost, GameData.player_gems])
 			else:
-				deploy_button.text = "📺 광고 보고 구매"
-				deploy_button.tooltip_text = "다이아가 부족합니다. 광고를 시청해 다이아를 받고 구매를 계속합니다."
+				deploy_button.text = tr("UI_WATCH_AD_TO_BUY")
+				deploy_button.tooltip_text = tr("UI_GEMS_LOW_WATCH_AD")
 	if is_instance_valid(detail_lock_label):
 		detail_lock_label.visible = exists and not unlocked
 		if exists and not unlocked:
-			var suffix := " (다이아 부족)" if not affordable else ""
-			detail_lock_label.text = "🔒 잠금 · 💎 %d · 보유 %d%s" % [unlock_cost, GameData.player_gems, suffix]
+			var suffix := " · " + tr("UI_GEMS_LOW") if not affordable else ""
+			detail_lock_label.text = tr("UI_HERO_LOCK_STATUS").format([unlock_cost, GameData.player_gems, suffix])
 		else:
 			detail_lock_label.text = ""
 
@@ -1949,15 +1949,15 @@ func _update_selected_profile():
 		MobileChrome.update_hero_growth_attention(growth_button, class_id if unlocked else "")
 	_refresh_unlock_actions(exists, unlocked, unlock_cost)
 	if not exists:
-		detail_name.text = "저장된 캐릭터 없음"
+		detail_name.text = tr("UI_NO_SAVED_HERO")
 		detail_class_icon.text = ""
 		detail_level_label.text = ""
-		detail_subtitle.text = "등록된 캐릭터 프로필을 불러오지 못했습니다."
+		detail_subtitle.text = tr("UI_HERO_PROFILE_LOAD_FAILED")
 		detail_subtitle.visible = true
 		if detail_combat_summary != null:
 			detail_combat_summary.text = ""
 		if preview_model_label != null:
-			preview_model_label.text = "캐릭터"
+			preview_model_label.text = tr("UI_CHARACTER")
 		for detail_stat_grid_child in detail_stats_grid.get_children():
 			detail_stats_grid.remove_child(detail_stat_grid_child)
 			detail_stat_grid_child.queue_free()
@@ -1974,35 +1974,35 @@ func _update_selected_profile():
 	if selected_character_id == GameData.active_character_id and class_id == GameData.get_leader_id():
 		saved_level = GameData.get_character_total_level(class_id)
 	var registered := CharacterRegistry.get_by_id(class_id)
-	var canonical_name := registered.display_name if registered != null and not registered.display_name.is_empty() else str(class_data.get("name", profile.get("name", "캐릭터")))
+	var canonical_name := _localized_character_value(class_id, "NAME", registered.display_name if registered != null and not registered.display_name.is_empty() else str(class_data.get("name", profile.get("name", tr("UI_CHARACTER")))))
 	var icon_text := str(class_data.get("icon", "⚔️"))
 	detail_class_icon.text = icon_text
 	detail_class_icon.visible = not icon_text.is_empty()
 	detail_name.text = canonical_name
 	var role_text := ""
 	if registered != null:
-		role_text = registered.role.strip_edges()
+		role_text = _localized_character_value(class_id, "ROLE", registered.role.strip_edges())
 	if role_text.is_empty():
 		role_text = str(class_data.get("role", "")).strip_edges()
 	if role_text.is_empty():
 		role_text = _detail_description_text(class_id)
 	detail_level_label.text = "LV.%d" % maxi(1, saved_level)
-	detail_subtitle.text = registered.combat_style if registered != null and not registered.combat_style.is_empty() else role_text
+	detail_subtitle.text = _localized_character_value(class_id, "STYLE", registered.combat_style) if registered != null and not registered.combat_style.is_empty() else role_text
 	detail_subtitle.visible = true
 	if detail_combat_summary != null:
-		detail_combat_summary.text = "체력 %d · 공격력 %.1f · 이동속도 %.2f" % [
-			int(round(stats.max_hp())), stats.phys_atk(), stats.base_spd * stats.move_speed_multiplier()]
+		detail_combat_summary.text = tr("UI_COMBAT_STATS_SUMMARY").format([
+			int(round(stats.max_hp())), stats.phys_atk(), stats.base_spd * stats.move_speed_multiplier()])
 	if preview_model_label != null:
-		preview_model_label.text = "드래그로 회전"
+		preview_model_label.text = tr("UI_DRAG_TO_ROTATE")
 	_populate_stat_grid(stats)
 	_refresh_detail_skill_row()
 	if _is_portrait_layout():
 		detail_progress.text = ""
 		detail_progress_block.visible = false
 	else:
-		detail_progress.text = "최고 생존 시간 %s · 최고 서바이벌 레벨 %d · 총 플레이 시간 %s · 마지막 접속 %s" % [
+		detail_progress.text = tr("UI_HERO_PROGRESS_SUMMARY").format([
 			_format_survival_time(float(profile.get("best_survival_time", 0.0))), int(profile.get("best_survival_level", 1)),
-			_format_play_time(int(profile.get("play_time_seconds", 0))), str(profile.get("last_played_at", "아직 접속하지 않음"))]
+			_format_play_time(int(profile.get("play_time_seconds", 0))), str(profile.get("last_played_at", tr("UI_NOT_PLAYED_YET")))])
 	_set_preview_class(class_id, class_data)
 
 
@@ -2014,17 +2014,25 @@ func _detail_description_text(class_id: String) -> String:
 	for skill in character.skills:
 		if skill != null and skill.cast_type == "passive":
 			var skill_name := skill.display_name if not skill.display_name.is_empty() else skill.reference_name
-			parts.append("고유 패시브 %s" % skill_name)
+			parts.append(tr("UI_UNIQUE_PASSIVE_NAMED").format([skill_name]))
 			break
-	var description := character.description.strip_edges()
+	var description := _localized_character_value(class_id, "DESCRIPTION", character.description.strip_edges())
 	if description.is_empty():
-		description = character.combat_style.strip_edges()
+		description = _localized_character_value(class_id, "STYLE", character.combat_style.strip_edges())
 	if not description.is_empty():
 		parts.append(_linebreak_after_periods(description))
 	var result := ""
 	for part in parts:
 		result = part if result.is_empty() else result + "\n" + part
 	return result
+
+
+func _localized_character_value(class_id: String, content_field: String, fallback: String) -> String:
+	return LocalizationManager.translate_content("UI_CHARACTER", class_id, content_field, fallback)
+
+
+func _localized_skill_value(skill: SkillData, content_field: String, fallback: String) -> String:
+	return LocalizationManager.translate_content("UI_SKILL", skill.id, content_field, fallback)
 
 
 func _linebreak_after_periods(text: String) -> String:
@@ -2061,24 +2069,24 @@ func _first_profile_id() -> String:
 func _enter_selected_character():
 	if selected_character_id.is_empty():
 		if feedback_label:
-			feedback_label.text = "선택된 캐릭터가 없습니다."
+			feedback_label.text = tr("UI_NO_HERO_SELECTED")
 		return
 	var profile := GameData.get_character_profile(selected_character_id)
 	if profile.is_empty():
 		if feedback_label:
-			feedback_label.text = "캐릭터 데이터를 찾을 수 없습니다."
+			feedback_label.text = tr("UI_HERO_DATA_MISSING")
 		return
 	var class_id := str(profile.get("class_id", GameData.FIGHTER_ID))
 	if not GameData.is_character_unlocked(class_id):
-		UiFeedback.show_info("잠긴 캐릭터입니다. 먼저 캐릭터를 구매해 주세요.")
+		UiFeedback.show_info(tr("UI_HERO_LOCKED_BUY_FIRST"))
 		return
 	if not GameData.activate_character_profile(selected_character_id):
 		if feedback_label:
-			feedback_label.text = "캐릭터 데이터를 불러오지 못했습니다."
+			feedback_label.text = tr("UI_HERO_DATA_LOAD_FAILED")
 			feedback_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
 		return
 	if feedback_label:
-		feedback_label.text = "출격 준비 화면으로 이동 중..."
+		feedback_label.text = tr("UI_OPENING_DUNGEON_PREP")
 		feedback_label.add_theme_color_override("font_color", UiStyle.GOLD_BRIGHT)
 	GameManager.go_to_deploy()
 
@@ -2105,7 +2113,7 @@ func _build_preview(parent: Control):
 	parent.add_child(preview_frame)
 	preview_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	preview_frame.add_child(preview_container)
-	preview_model_label = UiStyle.make_label("3D 미리보기 · 드래그로 회전", 12, UiStyle.MUTED)
+	preview_model_label = UiStyle.make_label(tr("UI_3D_PREVIEW_DRAG"), 12, UiStyle.MUTED)
 	preview_model_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	preview_model_label.offset_left = -190.0
 	preview_model_label.offset_top = 8.0
@@ -2134,15 +2142,15 @@ func _build_preview(parent: Control):
 	zoom_row.add_theme_constant_override("separation", 2)
 	zoom_box.add_child(zoom_row)
 	var zoom_out := UiStyle.make_button("-", Vector2(28, 26))
-	zoom_out.tooltip_text = "캐릭터 미리보기 축소"
+	zoom_out.tooltip_text = tr("UI_PREVIEW_ZOOM_OUT")
 	zoom_out.pressed.connect(_adjust_preview_zoom.bind(1.0 + PREVIEW_ZOOM_STEP))
 	zoom_row.add_child(zoom_out)
 	var zoom_reset := UiStyle.make_button("1:1", Vector2(32, 26))
-	zoom_reset.tooltip_text = "미리보기 배율을 기본값으로 되돌립니다."
+	zoom_reset.tooltip_text = tr("UI_PREVIEW_ZOOM_RESET")
 	zoom_reset.pressed.connect(_reset_preview_zoom)
 	zoom_row.add_child(zoom_reset)
 	var zoom_in := UiStyle.make_button("+", Vector2(28, 26), true)
-	zoom_in.tooltip_text = "캐릭터 미리보기 확대"
+	zoom_in.tooltip_text = tr("UI_PREVIEW_ZOOM_IN")
 	zoom_in.pressed.connect(_adjust_preview_zoom.bind(1.0 / (1.0 + PREVIEW_ZOOM_STEP)))
 	zoom_row.add_child(zoom_in)
 	preview_viewport = SubViewport.new()

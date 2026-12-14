@@ -2092,3 +2092,34 @@
 - 결정: Q 부채꼴의 반각을 직전 값의 절반으로 줄이고, 사거리·원형 마무리 폭발 및 무빙샷은 유지합니다.
 - 반영: `scenes/skills/reina_augment_combat.gd`, `tests/character_augment_test.gd`, `docs/GAME_DESIGN.md`, `docs/AUGMENT_SYSTEM.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
 - 검증: `character_augment_test`에서 축소된 부채꼴 안쪽 적중과 바깥쪽 빗나감을 확인합니다.
+## 2026-12-14 — 다국어화 1차
+
+- 요청: 한국어·영어·중국어 간체를 지원하고 언어 선택과 메인 UI부터 순서대로 적용합니다.
+- 결정: 첫 실행은 지원되는 기기 언어를 사용하고 미지원 언어는 한국어로 대체합니다. 사용자가 선택한 언어는 `user://` 환경설정에 저장하고 세이브와 분리합니다. `ko`/`en`/`zh_CN`을 지원하며 번역 키는 안정 ID를 사용합니다.
+- 반영: 언어 초기화·저장, 설정 선택기, 타이틀 주요 버튼 번역, `localization/core.csv`, `docs/LOCALIZATION_PLAN.md`.
+- 미완료: 설정의 나머지 문구, 전투 UI와 게임 콘텐츠, 스토어 자료, Android CJK 글꼴 실기기 확인.
+## 2026-12-14 — 첫 실행 언어 대체 규칙 조정
+
+- 요청: 첫 실행에서 시스템 언어가 한국어면 한국어, 영어면 영어, 중국어면 간체 중국어로 시작하고 그 외 언어는 영어로 시작합니다.
+- 결정: 기존 사용자 언어 선택은 계속 우선하며, 기기 언어 자동 선택 시 `ko`/`en`/`zh` 계열을 각각 `ko`/`en`/`zh_CN`으로 매핑하고 미지원 언어는 `en`으로 대체합니다.
+- 반영: `scripts/localization_manager.gd`, `docs/LOCALIZATION_PLAN.md`.
+
+## 2026-12-14 — 다국어화 2차 메인 화면
+
+- 요청: 다국어화를 설계한 순서에 따라 다음 수정도 진행합니다.
+- 결정: 캐릭터 선택·성장·던전 준비 화면의 공통 UI와 값이 바뀌는 주요 안내부터 `ko`/`en`/`zh_CN` 번역을 연결합니다. 캐릭터·스테이지 고유 이름과 상세 콘텐츠는 콘텐츠 번역 단계에서 처리합니다.
+- 반영: `localization/core.csv`, `scenes/ui/character_select.gd`, `scenes/ui/character_management_ui.gd`, `scenes/ui/battle_prep_ui.gd`, `docs/LOCALIZATION_PLAN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 검증: 코드와 번역 키를 정적으로 대조했습니다. Godot 실행 및 Android 실기기 확인은 하지 않았습니다.
+
+## 2026-12-14 — 다국어화 3차 설정·전투 UI
+
+- 요청: 남아 있는 다국어화 수정을 계속 진행합니다.
+- 결정: 설정과 타이틀 보상 팝업의 주요 UI, 전투 HUD·일시정지·레벨업·보스 보상 선택·전투 결과·스킬 장착의 구조 문구를 번역합니다. 게임 데이터에서 오는 이름과 설명은 별도 콘텐츠 단계에서 다룹니다.
+- 반영: `localization/core.csv`, `scenes/ui/settings_ui.gd`, `scenes/ui/title_screen.gd`, `scenes/ui/hud.gd`, `scenes/ui/pause_menu.gd`, `scenes/ui/level_up_panel.gd`, `scenes/ui/boss_decision_panel.gd`, `scenes/ui/game_over_screen.gd`, `scenes/ui/skill_ui.gd`, `docs/LOCALIZATION_PLAN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 확인: 화면 코드가 참조하는 번역 키와 CSV 키를 대조했습니다. 별도 상점 화면은 현재 프로젝트에서 찾지 못했습니다. Godot 실행·Android 실기기 검증은 미실행입니다.
+
+## 2026-12-14 — 화면별 다국어 누락 재점검
+
+- 요청: 직접 실행해 확인한 여러 화면의 미번역 문구를 찾아 점검하고 수정합니다.
+- 반영: 전체 UI/HUD 고정 문구를 다시 대조하고 스킬 트리, 성장 능력치·광고 안내, 스킬 피해 계산, 스테이지 선택, 캐릭터 선택·소개, 레이나 스킬 6개 번역을 추가했습니다. 캐릭터 선택·성장 화면은 언어 변경 이벤트에 반응하도록 했습니다.
+- 확인: CSV 쉼표 행 인용 오류와 프로젝트 번역 리소스 등록 경로를 수정했습니다. Godot 편집기 헤드리스 로드에서 번역 리소스와 GDScript 파싱 오류가 없습니다. 정적 번역 키 453개와 CSV 544항목에서 누락·중복·빈/잘못된 행은 없습니다. 모든 증강 카드와 나머지 콘텐츠 데이터, Android 실기기 표시 검증은 남아 있습니다.

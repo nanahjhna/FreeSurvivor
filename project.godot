@@ -23,6 +23,7 @@ config/icon="res://assets/ui/app_icon.png"
 
 [autoload]
 
+LocalizationManager="*res://scripts/localization_manager.gd"
 SkillRegistry="*res://scripts/registries/skill_registry.gd"
 CharacterRegistry="*res://scripts/registries/character_registry.gd"
 MonsterRegistry="*res://scripts/registries/monster_registry.gd"
@@ -54,6 +55,10 @@ enabled=PackedStringArray("res://addons/admob/plugin.cfg")
 [filesystem]
 
 import/blender/enabled=false
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://localization/core.ko.translation", "res://localization/core.en.translation", "res://localization/core.zh_CN.translation")
 
 [layer_names]
 

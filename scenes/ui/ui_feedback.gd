@@ -57,11 +57,19 @@ func _ready():
 	_build_save_status()
 	_build_augment_selection_fx()
 	GameData.save_status_changed.connect(_on_save_status_changed)
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
 	get_viewport().size_changed.connect(_fit_feedback_layout)
 	var ad_service := UiStyle.ad_service()
 	if ad_service != null and ad_service.has_signal("banner_inset_changed"):
 		ad_service.banner_inset_changed.connect(_fit_feedback_layout)
 	_fit_feedback_layout()
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if is_instance_valid(_confirm_cancel_button):
+		_confirm_cancel_button.text = tr("UI_CANCEL")
+	if is_instance_valid(_confirm_accept_button):
+		_confirm_accept_button.text = tr("UI_CONFIRM")
 
 func _on_ui_node_added(node: Node) -> void:
 	_bind_button_sound(node)
@@ -176,14 +184,14 @@ func _build_save_status():
 func _on_save_status_changed(status: String):
 	_save_label.visible = true
 	match status:
-		"saving": _save_label.text = "💾 저장 중..."
+		"saving": _save_label.text = tr("UI_SAVING")
 		"saved":
-			_save_label.text = "✅ 저장 완료"
+			_save_label.text = tr("UI_SAVED")
 			_save_timer.start(1.4)
 		"failed":
-			_save_label.text = "⛔ 저장 실패"
+			_save_label.text = tr("UI_SAVE_FAILED")
 			_save_timer.start(4.0)
-			show_error("저장하지 못했습니다. 기존 백업은 유지됩니다. 다시 시도해 주세요.")
+			show_error(tr("UI_SAVE_FAILED_WITH_BACKUP"))
 
 # ------------------------------------------------------------
 # TOASTS
@@ -289,7 +297,7 @@ func _build_augment_selection_fx() -> void:
 	_augment_fx_flash.color = Color(1.0, 0.8, 0.3, 0.0)
 	_augment_fx_root.add_child(_augment_fx_flash)
 
-	_augment_fx_label = UiStyle.make_title("강화 완료!", 42)
+	_augment_fx_label = UiStyle.make_title(tr("UI_UPGRADE_COMPLETE"), 42)
 	_augment_fx_label.set_anchors_preset(Control.PRESET_CENTER)
 	_augment_fx_label.offset_left = -190.0
 	_augment_fx_label.offset_top = -65.0
@@ -308,7 +316,7 @@ func show_augment_selection_fx(upgrade_name: String, tint: Color = UiStyle.GOLD_
 		return
 	if _augment_fx_tween != null and _augment_fx_tween.is_valid():
 		_augment_fx_tween.kill()
-	_augment_fx_label.text = "강화 완료!\n%s" % upgrade_name
+	_augment_fx_label.text = tr("UI_UPGRADE_COMPLETE_NAME").format([upgrade_name])
 	_augment_fx_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	_augment_fx_label.scale = Vector2(0.76, 0.76)
 	_augment_fx_label.pivot_offset = Vector2(190.0, 65.0)
@@ -347,7 +355,7 @@ func show_detail_popup(title: String, body: String, icon_text: String = "i", sub
 	# autowrap can otherwise report a zero-height minimum while its parent VBox
 	# is measuring the popup, making the description look like it was omitted.
 	var normalized_body := body.replace("\r\n", "\n").replace("\r", "\n").strip_edges()
-	_detail_body.text = normalized_body if not normalized_body.is_empty() else "설명이 등록되지 않았습니다."
+	_detail_body.text = normalized_body if not normalized_body.is_empty() else tr("UI_DESCRIPTION_NOT_AVAILABLE")
 	_detail_body.visible = true
 	for child in _detail_rows.get_children():
 		_detail_rows.remove_child(child)
@@ -428,7 +436,7 @@ func _build_detail_popup() -> void:
 	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	header.add_child(title_column)
-	_detail_title = UiStyle.make_title("능력치 설명", 22)
+	_detail_title = UiStyle.make_title(tr("UI_STAT_DESCRIPTION"), 22)
 	_detail_title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(26))
 	_detail_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -454,7 +462,7 @@ func _build_detail_popup() -> void:
 	_detail_content.add_theme_constant_override("separation", 6)
 	_detail_scroll.add_child(_detail_content)
 	_detail_content.minimum_size_changed.connect(_fit_detail_scroll, CONNECT_DEFERRED)
-	var description_heading := UiStyle.make_label("설명", 14, UiStyle.GOLD_BRIGHT)
+	var description_heading := UiStyle.make_label(tr("UI_DESCRIPTION"), 14, UiStyle.GOLD_BRIGHT)
 	description_heading.name = "DetailDescriptionHeading"
 	description_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_content.add_child(description_heading)
@@ -471,7 +479,7 @@ func _build_detail_popup() -> void:
 	_detail_rows.add_theme_constant_override("separation", 2)
 	_detail_content.add_child(_detail_rows)
 	UiStyle.divider(box)
-	var confirm := UiStyle.make_button("닫기", Vector2(0, 52), true)
+	var confirm := UiStyle.make_button(tr("UI_CLOSE"), Vector2(0, 52), true)
 	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm.pressed.connect(_close_detail_popup)
 	box.add_child(confirm)
@@ -575,9 +583,9 @@ func _build_confirm():
 	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	header.add_child(title_column)
-	_confirm_title = UiStyle.make_title("확인", 18)
+	_confirm_title = UiStyle.make_title(tr("UI_CONFIRM"), 18)
 	title_column.add_child(_confirm_title)
-	_confirm_subtitle = UiStyle.make_label("진행 여부 확인", 12, UiStyle.MUTED)
+	_confirm_subtitle = UiStyle.make_label(tr("UI_CONFIRM_ACTION"), 12, UiStyle.MUTED)
 	title_column.add_child(_confirm_subtitle)
 	UiStyle.divider(vbox)
 
@@ -591,13 +599,13 @@ func _build_confirm():
 	buttons.add_theme_constant_override("separation", 12)
 	vbox.add_child(buttons)
 
-	var cancel := UiStyle.make_button("취소", Vector2(0, 46))
+	var cancel := UiStyle.make_button(tr("UI_CANCEL"), Vector2(0, 46))
 	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel.pressed.connect(_cancel_confirm)
 	_confirm_cancel_button = cancel
 	buttons.add_child(cancel)
 
-	var ok := UiStyle.make_button("확인", Vector2(0, 46), true)
+	var ok := UiStyle.make_button(tr("UI_CONFIRM"), Vector2(0, 46), true)
 	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ok.pressed.connect(_accept_confirm)
 	_confirm_accept_button = ok
@@ -607,8 +615,8 @@ func confirm(title: String, body: String, on_confirm: Callable):
 	confirm_with_cancel(title, body, on_confirm, Callable())
 
 func confirm_with_cancel(title: String, body: String, on_confirm: Callable, on_cancel: Callable):
-	_confirm_cancel_button.text = "취소"
-	_confirm_accept_button.text = "확인"
+	_confirm_cancel_button.text = tr("UI_CANCEL")
+	_confirm_accept_button.text = tr("UI_CONFIRM")
 	_confirm_title.text = title
 	_confirm_body.text = body.replace("\r\n", "\n").replace("\r", "\n").strip_edges()
 	_confirm_callback = on_confirm
@@ -620,8 +628,8 @@ func confirm_with_cancel(title: String, body: String, on_confirm: Callable, on_c
 
 func confirm_yes_no(title: String, body: String, on_yes: Callable, on_no: Callable = Callable()):
 	confirm_with_cancel(title, body, on_yes, on_no)
-	_confirm_cancel_button.text = "아니오"
-	_confirm_accept_button.text = "예"
+	_confirm_cancel_button.text = tr("UI_NO")
+	_confirm_accept_button.text = tr("UI_YES")
 
 
 func confirm_with_buttons(title: String, body: String, accept_text: String, cancel_text: String, on_accept: Callable, on_cancel: Callable = Callable()):

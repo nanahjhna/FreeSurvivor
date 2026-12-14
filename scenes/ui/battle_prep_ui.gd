@@ -2,20 +2,6 @@ extends CanvasLayer
 
 signal closed()
 
-const STAGE_TAB_NAMES := {
-	"stage_1": "초원 1",
-	"stage_2": "초원 2",
-	"stage_3": "초원 3",
-	"stage_4": "초원 4",
-	"stage_5": "초원 5",
-	"stage_6": "초원 6",
-	"stage_7": "초원 7",
-	"stage_8": "초원 8",
-	"stage_9": "초원 9",
-	"stage_10": "초원 10"
-}
-const CHAPTER_TAB_NAME := "제1장 · 초원"
-
 var current_stage_id := ""
 var stage_preview: SubViewportContainer
 var stage_preview_root: Node3D
@@ -57,6 +43,7 @@ func _ready() -> void:
 	RewardedAdService.reward_completed.connect(_on_rewarded_ad_completed)
 	RewardedAdService.reward_cancelled.connect(_on_rewarded_ad_cancelled)
 	RewardedAdService.request_failed.connect(_on_rewarded_ad_failed)
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
 	get_viewport().size_changed.connect(_fit_layout)
 	_fit_layout()
 	_fit_art_slot.call_deferred()
@@ -72,6 +59,13 @@ func _process(delta: float) -> void:
 		_refresh_play_coin_panel()
 
 
+func _on_locale_changed(_locale: String) -> void:
+	if not is_node_ready():
+		return
+	_select_stage(current_stage_id if not current_stage_id.is_empty() else GameData.current_selected_stage_id)
+	_refresh_play_coin_panel()
+
+
 func _build_legacy_layout() -> void:
 	$Backdrop.color = UiStyle.SCRIM
 	var layout := UiStyle.dialog_layout(self, "")
@@ -83,9 +77,9 @@ func _build_legacy_layout() -> void:
 	var heading := UiStyle.notice_board()
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
-	heading.add_child(UiStyle.make_title("던전 선택", 31))
+	heading.add_child(UiStyle.make_title(tr("UI_DUNGEON_SELECT"), 31))
 	var close_button := UiStyle.make_button("×", Vector2(56, 62))
-	close_button.tooltip_text = "닫기"
+	close_button.tooltip_text = tr("UI_CLOSE")
 	close_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(28))
 	close_button.pressed.connect(close)
 	header.add_child(close_button)
@@ -98,7 +92,7 @@ func _build_legacy_layout() -> void:
 	selector.add_theme_constant_override("separation", 5)
 	selector.custom_minimum_size.y = 46
 	layout.add_child(selector)
-	var chapter_tab := UiStyle.make_button(CHAPTER_TAB_NAME, Vector2(0, 42), true)
+	var chapter_tab := UiStyle.make_button(tr("UI_CHAPTER_GRASSLAND"), Vector2(0, 42), true)
 	chapter_tab.disabled = true
 	chapter_tab.focus_mode = Control.FOCUS_NONE
 	selector.add_child(chapter_tab)
@@ -146,12 +140,12 @@ func _build_legacy_layout() -> void:
 	var report := VBoxContainer.new()
 	report.add_theme_constant_override("separation", 6)
 	briefing.add_child(report)
-	report.add_child(MobileChrome.section_label("입장 조건 · 목표 · 보상"))
-	objective = _briefing_row(report, "목표")
-	enemies = _briefing_row(report, "등장 적")
-	rewards = _briefing_row(report, "보상")
-	record = _briefing_row(report, "최고 기록")
-	start_button = UiStyle.make_button("던전 입장", Vector2(280, 58), true)
+	report.add_child(MobileChrome.section_label(tr("UI_ENTRY_OBJECTIVE_REWARDS")))
+	objective = _briefing_row(report, tr("UI_OBJECTIVE"))
+	enemies = _briefing_row(report, tr("UI_ENEMIES"))
+	rewards = _briefing_row(report, tr("UI_REWARDS"))
+	record = _briefing_row(report, tr("UI_BEST_RECORD"))
+	start_button = UiStyle.make_button(tr("UI_ENTER_DUNGEON"), Vector2(280, 58), true)
 	MobileChrome.style_screen_primary_action(start_button)
 	start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(21))
@@ -162,7 +156,7 @@ func _build_legacy_layout() -> void:
 func _build_standalone_layout() -> void:
 	chrome_root = MobileChrome.mount(self)
 	var column := MobileChrome.column_of(chrome_root)
-	var hud := MobileChrome.add_hud(column, "뒤로", close)
+	var hud := MobileChrome.add_hud(column, tr("UI_BACK"), close)
 	chrome_wallet = MobileChrome.wallet_in(hud)
 	MobileChrome.style_large_hud(hud)
 	var body := MobileChrome.add_body(column)
@@ -177,7 +171,7 @@ func _build_standalone_layout() -> void:
 	var tabs_column := VBoxContainer.new()
 	tabs_column.add_theme_constant_override("separation", 4)
 	tabs_frame.add_child(tabs_column)
-	var chapter_tab := MobileChrome.filter_chip(CHAPTER_TAB_NAME, true)
+	var chapter_tab := MobileChrome.filter_chip(tr("UI_CHAPTER_GRASSLAND"), true)
 	chapter_tab.disabled = true
 	chapter_tab.focus_mode = Control.FOCUS_NONE
 	tabs_column.add_child(chapter_tab)
@@ -227,16 +221,16 @@ func _build_standalone_layout() -> void:
 	var report := VBoxContainer.new()
 	report.add_theme_constant_override("separation", 6)
 	briefing.add_child(report)
-	objective = _briefing_row(report, "목표")
-	enemies = _briefing_row(report, "등장 적")
-	rewards = _briefing_row(report, "보상")
-	record = _briefing_row(report, "최고 기록")
+	objective = _briefing_row(report, tr("UI_OBJECTIVE"))
+	enemies = _briefing_row(report, tr("UI_ENEMIES"))
+	rewards = _briefing_row(report, tr("UI_REWARDS"))
+	record = _briefing_row(report, tr("UI_BEST_RECORD"))
 
 	action_margin = MarginContainer.new()
 	column.add_child(action_margin)
-	growth_button = MobileChrome.screen_secondary_button("영웅 강화", Vector2(0, 52))
+	growth_button = MobileChrome.screen_secondary_button(tr("UI_HERO_GROWTH"), Vector2(0, 52))
 	growth_button.pressed.connect(_on_growth_pressed)
-	start_button = MobileChrome.screen_primary_button("던전 입장", Vector2(0, 52))
+	start_button = MobileChrome.screen_primary_button(tr("UI_ENTER_DUNGEON"), Vector2(0, 52))
 	start_button.pressed.connect(_on_start_battle_pressed)
 	_build_play_coin_controls(action_margin)
 
@@ -374,11 +368,11 @@ func _refresh_stage_buttons() -> void:
 		var marker := "✓" if cleared else ("🔒" if not unlocked else ("›" if stage_id == next_stage else ""))
 		button.text = "%02d%s" % [int(stage.get("stage_number", 0)), marker]
 		button.modulate = UiStyle.GOLD_BRIGHT if stage_id == next_stage else (Color.WHITE if unlocked else Color(0.72, 0.72, 0.72))
-		var state_text := "클리어" if cleared else ("다음 도전" if stage_id == next_stage else ("입장 가능" if unlocked else "잠김"))
-		button.accessibility_name = "%s · %s" % [stage.get("name", stage_id), state_text]
+		var state_text := tr("UI_CLEARED") if cleared else (tr("UI_NEXT_CHALLENGE") if stage_id == next_stage else (tr("UI_ENTRY_AVAILABLE") if unlocked else tr("UI_LOCKED")))
+		button.accessibility_name = "%s · %s" % [_localized_stage_value(stage_id, "NAME"), state_text]
 		button.tooltip_text = (
-			str(GameData.stages.get(stage_id, {}).get("name", stage_id))
-			+ ("" if unlocked else " · " + GameData.get_stage_lock_reason(stage_id))
+			_localized_stage_value(stage_id, "NAME")
+			+ ("" if unlocked else " · " + _localized_stage_lock_reason(stage_id))
 		)
 
 
@@ -413,10 +407,10 @@ func _refresh_wallet() -> void:
 	if chrome_wallet != null:
 		MobileChrome.update_wallet(chrome_wallet)
 	if wallet_label != null:
-		wallet_label.text = "골드 %s  ·  젬 %s" % [
+		wallet_label.text = tr("UI_WALLET").format([
 			String.num_int64(GameData.player_gold),
 			String.num_int64(GameData.player_gems)
-		]
+		])
 
 func _on_currency_changed(_gold: int, _gems: int) -> void:
 	_refresh_wallet()
@@ -452,18 +446,18 @@ func _refresh_play_coin_panel() -> void:
 	var cap := int(wallet["cap"])
 	var stage_unlocked := GameData.is_stage_unlocked(current_stage_id)
 	var service_busy := RewardedAdService.is_busy()
-	play_coin_label.text = "플레이 코인 %d/%d" % [balance, cap]
+	play_coin_label.text = tr("UI_PLAY_COINS").format([balance, cap])
 	if balance < cap:
-		play_coin_label.text += " · 다음 코인까지 %s" % _format_countdown(int(wallet["seconds_to_next"]))
+		play_coin_label.text += " · " + tr("UI_NEXT_COIN_IN").format([_format_countdown(int(wallet["seconds_to_next"]))])
 	start_button.disabled = not stage_unlocked or _awaiting_rewarded_ad or (balance == 0 and service_busy)
 	if not stage_unlocked:
-		start_button.text = "잠긴 던전"
+		start_button.text = tr("UI_DUNGEON_LOCKED")
 	elif _awaiting_rewarded_ad:
-		start_button.text = "광고 진행 중…"
+		start_button.text = tr("UI_AD_IN_PROGRESS")
 	elif balance == 0:
-		start_button.text = "광고 시청"
+		start_button.text = tr("UI_WATCH_AD")
 	else:
-		start_button.text = "던전 입장 · 코인 1개"
+		start_button.text = tr("UI_ENTER_DUNGEON_COIN")
 
 func _format_countdown(total_seconds: int) -> String:
 	var minutes := int(total_seconds / 60)
@@ -483,10 +477,10 @@ func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
 		return
 	_awaiting_rewarded_ad = false
 	if not GameData.grant_rewarded_ad_reward(reward_type, request_id):
-		UiFeedback.show_error("광고 보상을 저장하지 못했습니다. 다시 시도해 주세요.")
+		UiFeedback.show_error(tr("UI_AD_REWARD_SAVE_FAILED"))
 		_refresh_play_coin_panel()
 		return
-	UiFeedback.show_reward("광고 보상 획득!", ["플레이 코인 +3"])
+	UiFeedback.show_reward(tr("UI_AD_REWARD_RECEIVED"), [tr("UI_PLAY_COIN_PLUS_3")])
 	_refresh_wallet()
 	_refresh_play_coin_panel()
 
@@ -494,7 +488,7 @@ func _on_rewarded_ad_cancelled(_request_id: int) -> void:
 	if not _awaiting_rewarded_ad:
 		return
 	_awaiting_rewarded_ad = false
-	UiFeedback.show_error("광고 시청이 완료되지 않아 보상을 지급하지 않았습니다.")
+	UiFeedback.show_error(tr("UI_AD_NOT_COMPLETED"))
 	_refresh_play_coin_panel()
 
 func _on_rewarded_ad_failed(message: String) -> void:
@@ -515,43 +509,75 @@ func _select_stage(stage_id: String) -> void:
 	var unlocked := GameData.is_stage_unlocked(stage_id)
 	briefing.visible = unlocked
 	if stage_preview != null:
-		stage_preview.tooltip_text = "실제 스테이지 미리보기 · %s" % str(stage.get("name", stage_id))
+		stage_preview.tooltip_text = tr("UI_STAGE_PREVIEW").format([_localized_stage_value(stage_id, "NAME")])
 	if not unlocked:
 		stage_preview.visible = false
-		stage_name.text = "%s  %s" % [STAGE_TAB_NAMES.get(stage_id, stage_id), str(stage.get("name", stage_id))]
-		chapter.text = GameData.get_stage_lock_reason(stage_id)
+		stage_name.text = _localized_stage_value(stage_id, "NAME")
+		chapter.text = _localized_stage_lock_reason(stage_id)
 		start_button.disabled = true
-		start_button.text = "잠긴 던전"
+		start_button.text = tr("UI_DUNGEON_LOCKED")
 	else:
 		stage_preview.show()
-		stage_name.text = "%s  %s" % [STAGE_TAB_NAMES.get(stage_id, stage_id), str(stage.get("name", stage_id))]
-		chapter.text = "%s  ·  %s" % [stage.get("chapter", ""), stage.get("difficulty", "")]
-		objective.text = "생존 · 첫 보스 %s · 권장 Lv.%d" % [
+		stage_name.text = _localized_stage_value(stage_id, "NAME")
+		chapter.text = "%s  ·  %s" % [_localized_stage_value(stage_id, "CHAPTER"), str(stage.get("difficulty", ""))]
+		objective.text = tr("UI_SURVIVE_FIRST_BOSS_RECOMMENDED").format([
 			UiStyle.format_time(float(stage.get("first_boss_time", GameManager.FIRST_BOSS_TIME))),
 			int(stage.get("level_req", 1))
-		]
-		enemies.text = ", ".join(stage.get("monster_types", []))
+		])
+		var localized_enemies: Array[String] = []
+		for monster_name in stage.get("monster_types", []):
+			localized_enemies.append(_localized_monster_name(str(monster_name)))
+		enemies.text = " · ".join(localized_enemies)
 		var first_clear_xp := GameData.get_stage_clear_experience(stage_id)
 		var repeat_clear_xp := GameData.get_stage_repeat_clear_experience(stage_id)
 		var cleared := bool(stage.get("cleared", false))
-		rewards.text = "반복 클리어 EXP %d" % repeat_clear_xp if cleared else "첫 클리어 EXP %d" % first_clear_xp
+		rewards.text = tr("UI_REPEAT_CLEAR_EXP").format([repeat_clear_xp]) if cleared else tr("UI_FIRST_CLEAR_EXP").format([first_clear_xp])
 		if not cleared:
-			rewards.text += " · 이후 반복 %d" % repeat_clear_xp
-		rewards.text += "\n사망·귀환 시 기여 EXP 50%"
+			rewards.text += " · " + tr("UI_LATER_REPEAT_EXP").format([repeat_clear_xp])
+		rewards.text += "\n" + tr("UI_DEATH_RETURN_EXP_HALF")
 		var director: Dictionary = stage.get("director", {})
-		var highlight := str(stage.get("briefing_hint", ""))
+		var highlight := _localized_stage_value(stage_id, "HINT", str(stage.get("briefing_hint", "")))
 		if highlight.is_empty():
-			highlight = "정예 후보 %d초부터 · 창 투척자 혼합" % int(director.get("first_elite_time", 0))
+			highlight = tr("UI_ELITE_HINT").format([int(director.get("first_elite_time", 0))])
 		objective.text = highlight + "\n" + objective.text
 		var best := GameData.get_stage_best_survival(stage_id)
 		record.text = "%s  ·  %s" % [
 			UiStyle.format_time(best) if best > 0.0 else "—",
-			"클리어" if stage.get("cleared", false) else "미클리어"
+			tr("UI_CLEARED") if stage.get("cleared", false) else tr("UI_NOT_CLEARED")
 		]
 		start_button.disabled = false
 		GameData.current_selected_stage_id = stage_id
 	_refresh_stage_buttons()
 	_refresh_play_coin_panel()
+
+
+func _localized_stage_value(stage_id: String, content_field: String, fallback: String = "") -> String:
+	var key := "UI_STAGE_%s_%s" % [stage_id.to_upper(), content_field]
+	var translated := tr(key)
+	return fallback if translated == key else translated
+
+
+func _localized_stage_lock_reason(stage_id: String) -> String:
+	var stage: Dictionary = GameData.stages.get(stage_id, {})
+	var required_level := int(stage.get("level_req", 1))
+	if GameData.get_character_total_level() < required_level:
+		return tr("UI_STAGE_LOCK_LEVEL").format([required_level])
+	var required_stage := str(stage.get("requires_clear", ""))
+	if not required_stage.is_empty() and not bool(GameData.stages.get(required_stage, {}).get("cleared", false)):
+		return tr("UI_STAGE_LOCK_CLEAR").format([_localized_stage_value(required_stage, "NAME")])
+	return tr("UI_ENTRY_AVAILABLE")
+
+
+func _localized_monster_name(monster_name: String) -> String:
+	var keys := {
+		"감염자": "UI_MONSTER_INFECTED",
+		"창 투척자": "UI_MONSTER_SPEAR_THROWER",
+		"광폭형 정예": "UI_MONSTER_RAGING_ELITE",
+		"바이킹 정복자 (보스)": "UI_MONSTER_VIKING_CONQUEROR",
+		"거대 감염자 (보스)": "UI_MONSTER_GIANT_INFECTED",
+	}
+	var key := str(keys.get(monster_name, ""))
+	return tr(key) if not key.is_empty() else monster_name
 
 
 func _on_start_battle_pressed() -> void:

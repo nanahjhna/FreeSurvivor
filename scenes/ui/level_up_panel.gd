@@ -27,7 +27,8 @@ func _augment_branch_tint(branch: String) -> Color:
 	return Color.WHITE
 
 func _augment_branch_title(branch: String) -> String:
-	return str({"area": "광역형", "focus": "집중형", "utility": "유틸형"}.get(branch, ""))
+	var key := str({"area": "UI_AUGMENT_BRANCH_AREA", "focus": "UI_AUGMENT_BRANCH_FOCUS", "utility": "UI_AUGMENT_BRANCH_UTILITY"}.get(branch, ""))
+	return tr(key) if not key.is_empty() else ""
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -54,7 +55,7 @@ func _ready():
 	cards_container.minimum_size_changed.connect(func(): _fit_card_scroll.call_deferred())
 	subtitle.minimum_size_changed.connect(func(): _fit_card_scroll.call_deferred())
 	reroll_button = Button.new()
-	reroll_button.text = "↻  다시 뽑기"
+	reroll_button.text = "↻  " + tr("UI_REROLL")
 	reroll_button.custom_minimum_size = Vector2(0, 42)
 	reroll_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiStyle.apply_button(reroll_button)
@@ -100,15 +101,15 @@ func show_upgrades():
 			if not skill_id.is_empty() and GameData.get_skill_unlock_level(skill_id) == level:
 				learned.append(str(GameData.skill_meta.get(skill_id, {}).get("name", skill_id)))
 	last_level = GameData.player_level
-	title_label.text = "증강 선택"
-	subtitle.text = "카드 한 장을 고르세요"
+	title_label.text = tr("UI_AUGMENT_SELECT")
+	subtitle.text = tr("UI_PICK_ONE_CARD")
 	if GameManager.level_card_picks > 1:
-		title_label.text += " · 남은 선택 %d회" % GameManager.level_card_picks
+		title_label.text += " · " + tr("UI_CHOICES_REMAINING").format([GameManager.level_card_picks])
 	if not learned.is_empty():
-		subtitle.text += " · 습득 %s" % " · ".join(learned)
+		subtitle.text += " · " + tr("UI_LEARNED_SKILLS").format([" · ".join(learned)])
 	rerolls_left = int(GameData.get_survival_bonus("free_reroll"))
 	reroll_button.visible = rerolls_left > 0
-	reroll_button.text = "↻  다시 뽑기 · %d회" % rerolls_left
+	reroll_button.text = "↻  " + tr("UI_REROLL_TIMES").format([rerolls_left])
 	current_upgrades = GameData.get_random_upgrades(3)
 	if current_upgrades.is_empty():
 		_finish_without_upgrades()
@@ -131,12 +132,12 @@ func _show_pack_offers() -> void:
 	var page_count := ceili(current_upgrades.size() / 3.0)
 	card_page %= page_count
 	reroll_button.visible = rerolls_left > 0 and first.has("instance_id")
-	reroll_button.text = "↻ 다시 뽑기 · %d회" % rerolls_left
+	reroll_button.text = "↻ " + tr("UI_REROLL_TIMES").format([rerolls_left])
 	reroll_button.get_parent().visible = page_count > 1 or reroll_button.visible
 	next_card_page.visible = page_count > 1
-	next_card_page.text = "다음 카드  ·  %d/%d" % [card_page + 1, page_count]
-	title_label.text = "Lv.%d · %s" % [first["level"], "계열 선택" if first["tier"] == 1 else "스킬 진화"]
-	subtitle.text = "%s %s" % [str(first["slot"]).to_upper(), first["skill_name"]] if first["tier"] == 1 else "카드 한 장을 고르세요"
+	next_card_page.text = tr("UI_NEXT_CARD_PAGE").format([card_page + 1, page_count])
+	title_label.text = "Lv.%d · %s" % [first["level"], tr("UI_BRANCH_SELECT") if first["tier"] == 1 else tr("UI_SKILL_EVOLUTION")]
+	subtitle.text = "%s %s" % [str(first["slot"]).to_upper(), first["skill_name"]] if first["tier"] == 1 else tr("UI_PICK_ONE_CARD")
 	for child in cards_container.get_children():
 		cards_container.remove_child(child)
 		child.queue_free()
@@ -165,7 +166,7 @@ func _create_pack_card(card: Dictionary) -> Control:
 	margin.add_child(body)
 	var tier := int(card["tier"])
 	var max_tier := int(card.get("max_tier", 4))
-	var progress := "%s%s  %d/%d" % ["■".repeat(tier), "□".repeat(max_tier - tier), tier, max_tier] if tier < 5 else "한계 돌파 %d/5" % card["overflow"]
+	var progress := "%s%s  %d/%d" % ["■".repeat(tier), "□".repeat(max_tier - tier), tier, max_tier] if tier < 5 else tr("UI_LIMIT_BREAKTHROUGH").format([card["overflow"]])
 	_card_label(body, "%s  %s %s" % [card["icon"], str(card["slot"]).to_upper(), card["skill_name"]], 17, color, true)
 	var branch_label := str(card.get("branch_label", _augment_branch_title(branch)))
 	_card_label(body, progress if branch_label == card["name"] else "%s · %s" % [branch_label, progress], 15, color, true)
@@ -176,14 +177,14 @@ func _create_pack_card(card: Dictionary) -> Control:
 		full_description = str(card["description"])
 	var description := _pack_display_description(card)
 	if grade >= 0:
-		_card_label(body, "별 등급  %s" % ("★".repeat(grade + 1) + "☆".repeat(4 - grade)), 17, border, true)
+		_card_label(body, tr("UI_STAR_GRADE").format(["★".repeat(grade + 1) + "☆".repeat(4 - grade)]), 17, border, true)
 	elif card.has("instance_id"):
-		_card_label(body, "고정 효과", 15, UiStyle.MUTED, true)
+		_card_label(body, tr("UI_FIXED_EFFECT"), 15, UiStyle.MUTED, true)
 	if not description.is_empty():
 		_card_label(body, description, 15, UiStyle.MUTED, true)
 	if not details.is_empty():
 		_card_label(body, details, 17, UiStyle.IVORY, true)
-	_card_label(body, "쿨타임 %s초 → %s초" % [String.num(float(card["before_cd"]), 1), String.num(float(card["cooldown"]), 1)], 15, UiStyle.MUTED, true)
+	_card_label(body, tr("UI_COOLDOWN_CHANGE").format([String.num(float(card["before_cd"]), 1), String.num(float(card["cooldown"]), 1)]), 15, UiStyle.MUTED, true)
 	frame.minimum_size_changed.connect(_fit_card_scroll, CONNECT_DEFERRED)
 	button.tooltip_text = full_description if details.is_empty() else full_description + "\n" + details
 	button.accessibility_name = "%s · %s" % [card["name"], button.tooltip_text]
@@ -194,7 +195,7 @@ func _create_pack_card(card: Dictionary) -> Control:
 func _pack_display_description(card: Dictionary) -> String:
 	var description := str(card.get("description", ""))
 	if description.is_empty():
-		return "핵심 효과 수치는 아래에 표시됩니다."
+		return tr("UI_CORE_EFFECT_HINT")
 	# The card body is a quick decision surface. Keep the authored short copy
 	# when it fits and retain only the first clause when it does not.
 	if description.length() > 38:
@@ -217,7 +218,7 @@ func _pack_effect_text(card: Dictionary) -> String:
 		var line := "%s  %s" % [ROLLS.LABELS[key], final_value]
 		var maximum: Variant = card["effective_max"][key]
 		if values[key] != maximum:
-			line += " (최대 %s)" % ROLLS.format_value(key, maximum)
+			line += " · " + tr("UI_MAX_VALUE").format([ROLLS.format_value(key, maximum)])
 		lines.append(line)
 	return "\n".join(lines)
 
@@ -240,8 +241,8 @@ func _choose_pack_card(card: Dictionary) -> void:
 		player.show_combat_subtitle(card["name"], tint)
 		if run.all_evolved():
 			var gold := Color("#ffd378")
-			UiFeedback.show_augment_selection_fx("Q · W · E · R 진화 완료", gold)
-			player.show_combat_subtitle("모든 스킬 진화 완료", gold)
+			UiFeedback.show_augment_selection_fx(tr("UI_ALL_SKILLS_EVOLVED"), gold)
+			player.show_combat_subtitle(tr("UI_ALL_SKILLS_EVOLVED"), gold)
 			for slot in CharacterSkillDatabase.COMBAT_SLOTS:
 				GameData.augment_changed.emit(slot, 3)
 			player.try_augment_awakening()
@@ -300,7 +301,7 @@ func _on_reroll_pressed():
 		_show_pack_offers()
 		return
 	reroll_button.visible = rerolls_left > 0
-	reroll_button.text = "↻  다시 뽑기 · %d회" % rerolls_left
+	reroll_button.text = "↻ " + tr("UI_REROLL_TIMES").format([rerolls_left])
 	current_upgrades = GameData.get_random_upgrades(3)
 	if current_upgrades.is_empty():
 		_finish_without_upgrades()
@@ -330,7 +331,12 @@ func _create_card(upgrade_data: Dictionary, index: int, recommended: bool, recom
 	card.custom_minimum_size = Vector2(card_width, base_card_height)
 	var button := Button.new()
 	card.add_child(button)
-	var grade := str(upgrade_data.get("grade", "일반"))
+	var grade := str(upgrade_data.get("grade", "common"))
+	var grade_key := "UI_GRADE_COMMON"
+	match grade:
+		"희귀", "rare": grade_key = "UI_GRADE_RARE"
+		"영웅", "epic": grade_key = "UI_GRADE_HEROIC"
+	var grade_label := tr(grade_key)
 	var category := SurvivalCardDatabase.get_category(str(upgrade_data.get("stat", "")))
 	var color := UiStyle.category_tint(category)
 	card.set_meta("recommended", recommended)
@@ -358,9 +364,9 @@ func _create_card(upgrade_data: Dictionary, index: int, recommended: bool, recom
 		banner_style.content_margin_top = 6 if landscape else 5
 		banner_style.content_margin_bottom = 6 if landscape else 5
 		recommendation_banner.add_theme_stylebox_override("panel", banner_style)
-		var banner_title := "★ 추천"
+		var banner_title := "★ " + tr("UI_RECOMMENDED")
 		if (str(upgrade_data.get("type", "")) == "skill_branch_evolution" and int(upgrade_data.get("stage", 1)) >= 2) or (str(upgrade_data.get("type", "")) == "skill_augment" and str(upgrade_data.get("effect_kind", "")) == "branch"):
-			banner_title = "★ 분기 선택"
+			banner_title = "★ " + tr("UI_BRANCH_CHOICE")
 		var banner_label := UiStyle.make_label("%s\n%s" % [banner_title, recommendation_reason], badge_size, Color("#22170a"))
 		banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -378,7 +384,7 @@ func _create_card(upgrade_data: Dictionary, index: int, recommended: bool, recom
 	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heading.add_child(emblem)
 	var art_slot := UiStyle.icon_view(UiStyle.category_icon(category), icon_size, color)
-	art_slot.tooltip_text = "%s · 그림 크기 512×512" % str(upgrade_data.get("name", "스킬 카드"))
+	art_slot.tooltip_text = tr("UI_CARD_IMAGE_SIZE").format([str(upgrade_data.get("name", tr("UI_SKILL_CARD")))])
 	emblem.add_child(art_slot)
 	var category_label := _card_label(emblem, SurvivalCardDatabase.get_category_name(str(upgrade_data.get("stat", ""))), badge_size, color)
 	category_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -388,15 +394,15 @@ func _create_card(upgrade_data: Dictionary, index: int, recommended: bool, recom
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heading.add_child(copy)
 	_card_label(copy, str(upgrade_data.get("description", "")), title_size, UiStyle.IVORY)
-	_card_label(copy, str(upgrade_data.get("name", "강화")), desc_size, UiStyle.MUTED)
+	_card_label(copy, str(upgrade_data.get("name", tr("UI_UPGRADE"))), desc_size, UiStyle.MUTED)
 	var chevron := _card_label(heading, "›", 30 if landscape else 28, UiStyle.RUST)
 	chevron.autowrap_mode = TextServer.AUTOWRAP_OFF
 	chevron.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if grade != "일반":
-		_card_label(copy, grade, grade_size, UiStyle.GOLD_BRIGHT)
+	if grade not in ["일반", "common"]:
+		_card_label(copy, grade_label, grade_size, UiStyle.GOLD_BRIGHT)
 	var application := AUGMENT_PREVIEW.describe(upgrade_data)
 	button.tooltip_text = application
-	button.accessibility_name = str(upgrade_data.get("name", "강화")) + " · " + str(upgrade_data.get("description", ""))
+	button.accessibility_name = str(upgrade_data.get("name", tr("UI_UPGRADE"))) + " · " + str(upgrade_data.get("description", ""))
 	if not application.is_empty():
 		UiStyle.divider(column)
 		_card_label(column, application, application_size, UiStyle.IVORY)
@@ -484,7 +490,7 @@ func _apply_upgrade_at(index: int):
 	if index < 0 or index >= current_upgrades.size():
 		return
 	var selected_upgrade: Dictionary = current_upgrades[index]
-	var selected_name := str(selected_upgrade.get("name", "강화"))
+	var selected_name := str(selected_upgrade.get("name", tr("UI_UPGRADE")))
 	var category := SurvivalCardDatabase.get_category(str(selected_upgrade.get("stat", "")))
 	UiFeedback.show_augment_selection_fx(
 		selected_name,
@@ -494,7 +500,7 @@ func _apply_upgrade_at(index: int):
 	GameData.apply_upgrade(selected_upgrade)
 	var player := get_tree().get_first_node_in_group("player") as PlayerCharacter
 	if player != null:
-		player.show_combat_subtitle("%s 강화!" % selected_name, Color(1.0, 0.82, 0.22))
+		player.show_combat_subtitle(tr("UI_UPGRADE_SELECTED_TOAST").format([selected_name]), Color(1.0, 0.82, 0.22))
 	if GameManager.level_card_picks > 0:
 		GameManager.level_card_picks -= 1
 	if GameManager.level_card_picks > 0:

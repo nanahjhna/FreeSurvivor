@@ -7,6 +7,7 @@ extends CanvasLayer
 @onready var character_button: Button = $CenterContainer/VBoxContainer/CharacterButton
 var pause_content: VBoxContainer
 var pause_panel: PanelContainer
+var pause_title: Label
 var orientation_button: Button
 var orientation_hint: Label
 var skill_tree_button: Button
@@ -15,6 +16,7 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	GameManager.state_changed.connect(_on_state_changed)
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
 	_style_buttons()
 	_build_pause_panel()
 	_build_orientation_button()
@@ -29,14 +31,26 @@ func _style_buttons():
 			MobileChrome.style_screen_primary_action(button)
 		else:
 			MobileChrome.style_screen_secondary_action(button)
-	resume_button.text = "전투 계속"
-	restart_button.text = "다시 시작 (🪙 1)"
-	settings_button.text = "환경 설정"
-	character_button.text = "영웅 선택"
+	_refresh_pause_text()
 	UiStyle.button_icon(resume_button, "play", 27)
 	UiStyle.button_icon(restart_button, "restart", 27)
 	UiStyle.button_icon(settings_button, "settings", 27)
 	UiStyle.button_icon(character_button, "home", 27)
+
+func _on_locale_changed(_locale: String) -> void:
+	_refresh_pause_text()
+	_update_orientation_button()
+	_update_skill_tree_button(GameData.run_skill_points)
+	if is_instance_valid(orientation_hint):
+		orientation_hint.text = tr("UI_ORIENTATION_HINT")
+
+func _refresh_pause_text() -> void:
+	resume_button.text = tr("UI_RESUME_BATTLE")
+	restart_button.text = tr("UI_RESTART_COIN")
+	settings_button.text = tr("UI_SETTINGS")
+	character_button.text = tr("UI_SELECT_HERO")
+	if is_instance_valid(pause_title):
+		pause_title.text = tr("UI_PAUSED")
 
 func _build_pause_panel() -> void:
 	$ColorRect.color = UiStyle.SCRIM
@@ -44,6 +58,8 @@ func _build_pause_panel() -> void:
 	var content := $CenterContainer/VBoxContainer as VBoxContainer
 	pause_content = content
 	var title := content.get_node("Title") as Label
+	pause_title = title
+	title.text = tr("UI_PAUSED")
 	title.add_theme_color_override("font_color", UiStyle.IVORY)
 	title.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(34))
 	UiStyle.ink_outline(title, 2)
@@ -72,7 +88,7 @@ func _build_orientation_button() -> void:
 	orientation_button.pressed.connect(_on_orientation_button_pressed)
 	pause_content.add_child(orientation_button)
 	pause_content.move_child(orientation_button, restart_button.get_index() + 1)
-	orientation_hint = UiStyle.make_label("자동 시전은 세로 · 수동 전투는 가로\n수동 처치 골드·경험치 +25%", 11, UiStyle.MUTED)
+	orientation_hint = UiStyle.make_label(tr("UI_ORIENTATION_HINT"), 11, UiStyle.MUTED)
 	orientation_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	orientation_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pause_content.add_child(orientation_hint)
@@ -83,7 +99,7 @@ func _update_orientation_button() -> void:
 	if orientation_button == null:
 		return
 	var landscape := GameManager.battle_screen_mode == GameManager.BATTLE_SCREEN_LANDSCAPE
-	orientation_button.text = "수동 전투 · 가로" if not landscape else "자동 시전 · 세로"
+	orientation_button.text = tr("UI_MANUAL_LANDSCAPE") if not landscape else tr("UI_AUTO_PORTRAIT")
 
 func _on_orientation_button_pressed() -> void:
 	GameManager.toggle_battle_screen_mode()
@@ -103,7 +119,7 @@ func _build_skill_tree_button() -> void:
 	_update_skill_tree_button(GameData.run_skill_points)
 
 func _update_skill_tree_button(points: int) -> void:
-	skill_tree_button.text = "스킬 트리 · %d" % points
+	skill_tree_button.text = tr("UI_SKILL_TREE_POINTS").format([points])
 	UiStyle.apply_button(skill_tree_button, points > 0)
 
 func _open_skill_tree() -> void:
@@ -129,12 +145,12 @@ func _on_resume_button_pressed():
 
 func _on_restart_button_pressed():
 	if not GameData.can_enter_dungeon():
-		UiFeedback.show_error("플레이 코인이 부족합니다. 코인 회복을 기다리거나 광고로 충전해 주세요.")
+		UiFeedback.show_error(tr("UI_NOT_ENOUGH_PLAY_COINS"))
 		return
 	var balance := int(GameData.get_play_coin_wallet_info()["balance"])
 	UiFeedback.confirm(
-		"다시 시작 (🪙 1)",
-		"현재 전투를 처음부터 다시 시작합니다. 플레이 코인 1개를 사용하며 진행 중인 보상은 사라집니다.\n현재 보유: 플레이 코인 %d개" % balance,
+		tr("UI_RESTART_COIN"),
+		tr("UI_RESTART_CONFIRM").format([balance]),
 		func(): GameManager.restart()
 	)
 
@@ -143,7 +159,7 @@ func _on_settings_button_pressed():
 
 func _on_character_button_pressed():
 	UiFeedback.confirm(
-		"영웅 선택으로 이동",
-		"전투를 포기하고 영웅 선택 화면으로 이동하시겠습니까?",
+		tr("UI_GO_TO_HERO_SELECT"),
+		tr("UI_GIVE_UP_TO_HERO_SELECT"),
 		func(): GameManager.go_to_character_select()
 	)

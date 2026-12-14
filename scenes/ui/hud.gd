@@ -82,7 +82,8 @@ func _augment_branch_tint(branch: String) -> Color:
 	return Color.WHITE
 
 func _augment_branch_title(branch: String) -> String:
-	return str({"area": "광역형", "focus": "집중형", "utility": "유틸형"}.get(branch, ""))
+	var key := str({"area": "UI_AUGMENT_BRANCH_AREA", "focus": "UI_AUGMENT_BRANCH_FOCUS", "utility": "UI_AUGMENT_BRANCH_UTILITY"}.get(branch, ""))
+	return tr(key) if not key.is_empty() else ""
 
 # HTML v6의 presentation-only HUD 이벤트 상태입니다. 실제 전투·저장 데이터는
 # 읽기만 하고, 숫자 보간·펄스·상태 전환 연출만 여기서 관리합니다.
@@ -150,6 +151,7 @@ func _ready():
 	GameActions.action_requested.connect(_on_action_requested)
 	GameActions.input_mode_changed.connect(_build_mobile_dpad)
 	GameManager.state_changed.connect(_on_game_state_changed)
+	LocalizationManager.locale_changed.connect(_on_locale_changed)
 	var state_playing_cb: Callable = func(state):
 		if not is_instance_valid(self):
 			return
@@ -203,6 +205,22 @@ func _setup_player(p: Node3D):
 		p.basic_attack_step_changed.connect(_on_basic_attack_step_changed)
 	skill_manager = p.get_node_or_null("SkillManager")
 	_resolve_skill_manager()
+	_update_basic_attack_button()
+
+
+func _on_locale_changed(_locale: String) -> void:
+	if not is_node_ready():
+		return
+	if is_instance_valid(pause_button):
+		pause_button.tooltip_text = tr("UI_PAUSE_BATTLE_TOOLTIP")
+	if is_instance_valid(speed_button):
+		speed_button.tooltip_text = tr("UI_BATTLE_SPEED_TOOLTIP")
+	if is_instance_valid(settings_button):
+		settings_button.tooltip_text = tr("UI_BATTLE_SETTINGS_TOOLTIP")
+	_update_auto_battle_label()
+	_update_boss_row()
+	_update_buff_status()
+	_update_skill_slot_labels()
 	_update_basic_attack_button()
 
 func _build_shield_overlay() -> void:
@@ -409,10 +427,10 @@ func _sync_landscape_manual_mode() -> void:
 		auto_battle_button.disabled = wants_manual
 		if wants_manual:
 			auto_battle_button.set_pressed_no_signal(false)
-			auto_battle_button.text = "수동 +25%"
-			auto_battle_button.tooltip_text = "가로 모드 수동 전투 보상 +25%"
+			auto_battle_button.text = tr("UI_MANUAL_BONUS")
+			auto_battle_button.tooltip_text = tr("UI_MANUAL_REWARD_BONUS")
 		else:
-			auto_battle_button.tooltip_text = "준비된 액티브 스킬을 자동 시전합니다."
+			auto_battle_button.tooltip_text = tr("UI_AUTO_CAST_TOOLTIP")
 			_update_auto_battle_label()
 	_update_basic_attack_button()
 
@@ -1045,7 +1063,7 @@ func _style_action_panels():
 	if pause_button:
 		UiStyle.apply_button(pause_button)
 		pause_button.text = "⏸"
-		pause_button.tooltip_text = "전투 일시정지 [ESC]"
+		pause_button.tooltip_text = tr("UI_PAUSE_BATTLE_TOOLTIP")
 
 func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tooltip_builder: Callable):
 	if panel == null:
@@ -1069,7 +1087,7 @@ func _setup_panel(panel: Control, action_id: String, on_activate: Callable, tool
 		var info_value: Variant = tooltip_builder.call()
 		var info: Dictionary = info_value if info_value is Dictionary else {}
 		if skill_key != "r" and skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(skill_key):
-			info["body"] = str(info.get("body", "")) + " · 자동 사용: " + ("ON" if (not not (skill_manager.call("is_skill_auto_enabled", skill_key))) else "OFF")
+			info["body"] = str(info.get("body", "")) + " · " + tr("UI_AUTO_USE_TOGGLE").format(["ON" if (not not (skill_manager.call("is_skill_auto_enabled", skill_key))) else "OFF"])
 		UiFeedback.show_tooltip(str(info.get("title", "")), str(info.get("body", "")), panel.get_global_rect().position + Vector2(0, panel.size.y + 8))
 	)
 	panel.add_child(hold_timer)
@@ -1173,7 +1191,7 @@ func _build_battle_action_bar():
 	UiStyle.apply_button(auto_battle_button)
 	auto_battle_button.toggle_mode = true
 	auto_battle_button.pressed.connect(_toggle_auto_battle)
-	auto_battle_button.mouse_entered.connect(func(): UiFeedback.show_tooltip("자동 스킬 시전", "준비된 액티브 스킬을 자동 시전합니다. · HP 70% 이하일 때 회복 스킬을 우선 사용합니다.", auto_battle_button.global_position + Vector2(0, 46)))
+	auto_battle_button.mouse_entered.connect(func(): UiFeedback.show_tooltip(tr("UI_AUTO_SKILL_CAST"), tr("UI_AUTO_SKILL_CAST_HINT"), auto_battle_button.global_position + Vector2(0, 46)))
 	auto_battle_button.mouse_exited.connect(func(): UiFeedback.hide_tooltip())
 	controls.add_child(auto_battle_button)
 	controls.move_child(auto_battle_button, 0)
@@ -1181,7 +1199,7 @@ func _build_battle_action_bar():
 	basic_attack_button.name = "BasicAttackButton"
 	basic_attack_button.custom_minimum_size = Vector2(150.0, 150.0)
 	basic_attack_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	basic_attack_button.tooltip_text = "가로모드 전용 평타 콤보"
+	basic_attack_button.tooltip_text = tr("UI_BASIC_ATTACK_COMBO_TOOLTIP")
 	UiStyle.apply_button(basic_attack_button, true)
 	basic_attack_button.pressed.connect(_try_basic_attack)
 	basic_attack_button.visible = false
@@ -1264,7 +1282,7 @@ func _build_battle_action_bar():
 	landscape_mode_badge.custom_minimum_size = Vector2(0.0, 42.0)
 	landscape_mode_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	landscape_mode_badge.add_theme_stylebox_override("panel", _flat_style(Color("#3b2b18e8"), UiStyle.GOLD_BRIGHT, 1, 8))
-	var badge_label := UiStyle.make_label("수동 · +25%", 12, UiStyle.GOLD_BRIGHT)
+	var badge_label := UiStyle.make_label(tr("UI_MANUAL_BONUS"), 12, UiStyle.GOLD_BRIGHT)
 	badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1353,7 +1371,7 @@ func _build_top_stack() -> void:
 	kill_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	kill_label.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
 	kill_label.add_theme_color_override("font_color", UiStyle.MUTED)
-	next_boss_label = UiStyle.make_label("다음 보스  00:30", 12, UiStyle.MUTED)
+	next_boss_label = UiStyle.make_label(tr("UI_NEXT_BOSS_TIME").format(["00:30"]), 12, UiStyle.MUTED)
 	next_boss_label.name = "NextBossLabel"
 	next_boss_label.custom_minimum_size = Vector2(0.0, 18.0)
 	next_boss_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1370,7 +1388,7 @@ func _build_top_stack() -> void:
 	top_row.add_child(top_controls)
 	speed_button = UiStyle.make_button("×1", Vector2(42, 42))
 	speed_button.name = "BattleSpeedButton"
-	speed_button.tooltip_text = "전투 배속 전환"
+	speed_button.tooltip_text = tr("UI_BATTLE_SPEED_TOOLTIP")
 	speed_button.pressed.connect(_toggle_battle_speed)
 	top_controls.add_child(speed_button)
 	_reparent_control(pause_button, top_controls)
@@ -1378,7 +1396,7 @@ func _build_top_stack() -> void:
 	pause_button.text = "Ⅱ"
 	settings_button = UiStyle.make_button("⚙", Vector2(42, 42))
 	settings_button.name = "BattleSettingsButton"
-	settings_button.tooltip_text = "전투 설정"
+	settings_button.tooltip_text = tr("UI_BATTLE_SETTINGS_TOOLTIP")
 	settings_button.pressed.connect(_open_battle_settings)
 	top_controls.add_child(settings_button)
 	boss_row = VBoxContainer.new()
@@ -1391,7 +1409,7 @@ func _build_top_stack() -> void:
 	status_row.add_theme_constant_override("separation", 8)
 	boss_row.add_child(status_row)
 	boss_status_row = status_row
-	battle_title_label = UiStyle.make_label("다음 보스  00:30", 14, UiStyle.IVORY)
+	battle_title_label = UiStyle.make_label(tr("UI_NEXT_BOSS_TIME").format(["00:30"]), 14, UiStyle.IVORY)
 	battle_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	battle_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status_row.add_child(battle_title_label)
@@ -1402,7 +1420,7 @@ func _build_top_stack() -> void:
 	status_row.add_child(tree_points)
 	var update_tree_points := func(points: int):
 		tree_points.visible = points > 0
-		tree_points.text = "스킬 포인트 %d" % points
+		tree_points.text = tr("UI_SKILL_POINTS_COUNT").format([points])
 	GameData.skill_points_changed.connect(update_tree_points)
 	tree_points.tree_exiting.connect(func(): GameData.skill_points_changed.disconnect(update_tree_points))
 	update_tree_points.call(GameData.run_skill_points)
@@ -1472,13 +1490,13 @@ func _build_buff_status_panel() -> void:
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(content)
 
-	buff_status_title = UiStyle.make_label("활성 버프", 14, HUD_ACCENT)
+	buff_status_title = UiStyle.make_label(tr("UI_ACTIVE_BUFFS"), 14, HUD_ACCENT)
 	buff_status_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	buff_status_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(buff_status_title)
-	buff_status_toggle = UiStyle.make_button("버프", Vector2(0, 30))
+	buff_status_toggle = UiStyle.make_button(tr("UI_BUFFS"), Vector2(0, 30))
 	buff_status_toggle.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(12))
-	buff_status_toggle.tooltip_text = "활성 버프 상세 표시"
+	buff_status_toggle.tooltip_text = tr("UI_SHOW_ACTIVE_BUFFS")
 	buff_status_toggle.visible = false
 	buff_status_toggle.pressed.connect(func():
 		_buff_details_expanded = not _buff_details_expanded
@@ -1517,7 +1535,7 @@ func _make_buff_status_row(buff_id: String, definition: Dictionary) -> Dictionar
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(name_label)
-	var effect_label := UiStyle.make_label(str(definition.get("effect_text", "버프 적용")), 11, UiStyle.MUTED)
+	var effect_label := UiStyle.make_label(str(definition.get("effect_text", tr("UI_BUFF_APPLIED"))), 11, UiStyle.MUTED)
 	effect_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	effect_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(effect_label)
@@ -1587,8 +1605,8 @@ func _update_buff_status() -> void:
 	var hide_hud := GameManager.current_state in [GameManager.GameState.LEVEL_UP, GameManager.GameState.BOSS_DECISION, GameManager.GameState.VICTORY, GameManager.GameState.GAME_OVER]
 	buff_status_panel.visible = active_count > 0 and not hide_hud
 	if active_count > 0:
-		buff_status_title.text = "활성 버프  %d" % active_count
-		buff_status_toggle.text = "버프 %d  %s" % [active_count, "접기" if _buff_details_expanded else "상세"]
+		buff_status_title.text = tr("UI_ACTIVE_BUFFS_COUNT").format([active_count])
+		buff_status_toggle.text = tr("UI_BUFFS_TOGGLE").format([active_count, tr("UI_COLLAPSE") if _buff_details_expanded else tr("UI_DETAILS")])
 		_update_buff_timers()
 		_refresh_buff_panel_layout()
 
@@ -1622,9 +1640,12 @@ func _update_boss_row():
 		boss_health_value_label.visible = active
 	if active:
 		battle_title_label.visible = true
-		next_boss_label.text = "보스 전투 중"
-		var definition := MonsterManager.get_definition(str(boss_target.get("monster_id")))
-		battle_title_label.text = str(definition.get("name", "보스"))
+		next_boss_label.text = tr("UI_BOSS_FIGHTING")
+		var monster_id := str(boss_target.get("monster_id"))
+		var definition := MonsterManager.get_definition(monster_id)
+		var monster_name_key := "UI_MONSTER_NAME_" + monster_id.to_upper()
+		var localized_monster_name := tr(monster_name_key)
+		battle_title_label.text = str(definition.get("name", tr("UI_BOSS"))) if localized_monster_name == monster_name_key else localized_monster_name
 		var max_hp := maxf(1.0, float(boss_target.get("max_hp")))
 		var current_hp := clampf(float(boss_target.get("current_hp")), 0.0, max_hp)
 		var previous_max := boss_health.max_value
@@ -1637,12 +1658,12 @@ func _update_boss_row():
 			boss_health_value_label.text = "%d / %d" % [int(round(current_hp)), int(round(max_hp))]
 	elif GameManager.boss_decision_pending:
 		battle_title_label.visible = true
-		battle_title_label.text = "보스 처치"
-		next_boss_label.text = "보스 처치"
+		battle_title_label.text = tr("UI_BOSS_DEFEATED")
+		next_boss_label.text = tr("UI_BOSS_DEFEATED")
 	else:
 		battle_title_label.visible = false
 		battle_title_label.text = ""
-		next_boss_label.text = "다음 보스  %s" % UiStyle.format_time(ceilf(remaining))
+		next_boss_label.text = tr("UI_NEXT_BOSS_TIME").format([UiStyle.format_time(ceilf(remaining))])
 
 func _on_game_state_changed(state: int) -> void:
 	_refresh_low_health_vignette(state)
@@ -1791,7 +1812,7 @@ func _cast_skill(key: String):
 		return
 	_resolve_skill_manager()
 	if skill_manager == null or not is_instance_valid(skill_manager):
-		UiFeedback.show_error("스킬 시스템을 찾을 수 없습니다.")
+		UiFeedback.show_error(tr("UI_SKILL_SYSTEM_MISSING"))
 		return
 	var panel := _skill_panels.get(key) as Control
 	if panel:
@@ -1836,15 +1857,18 @@ func _update_basic_attack_button() -> void:
 			step = int(player_node.call("get_basic_attack_combo_step"))
 		if player_node.has_method("get_basic_attack_combo_size"):
 			count = int(player_node.call("get_basic_attack_combo_size"))
-	basic_attack_button.text = "⚔\n평타\n%d / %d" % [step, count]
-	basic_attack_button.tooltip_text = "가로모드 전용 평타 콤보 · 다음 동작 %d / %d" % [step, count]
+	basic_attack_button.text = "⚔\n%s\n%d / %d" % [tr("UI_BASIC_ATTACK_SHORT"), step, count]
+	basic_attack_button.tooltip_text = tr("UI_BASIC_ATTACK_COMBO_STEP").format([step, count])
 	basic_attack_button.disabled = not _layout_edit_mode and (not _landscape_manual_mode or GameManager.current_state != GameManager.GameState.PLAYING)
 
 func _update_auto_battle_label():
+	if not is_instance_valid(auto_battle_button):
+		return
 	_resolve_skill_manager()
 	var enabled: bool = (not not (skill_manager.get("auto_battle_enabled"))) if skill_manager else true
 	auto_battle_button.set_pressed_no_signal(enabled)
-	auto_battle_button.text = "자동 ON" if enabled else "자동 OFF"
+	auto_battle_button.text = tr("UI_AUTO_ON") if enabled else tr("UI_AUTO_OFF")
+	auto_battle_button.tooltip_text = tr("UI_AUTO_CAST_TOOLTIP")
 	if enabled:
 		MobileChrome.style_screen_primary_action(auto_battle_button)
 	else:
@@ -1854,7 +1878,7 @@ func _toggle_battle_speed() -> void:
 	Engine.time_scale = 1.0 if is_equal_approx(Engine.time_scale, 2.0) else 2.0
 	if speed_button:
 		speed_button.text = "×2" if is_equal_approx(Engine.time_scale, 2.0) else "×1"
-		speed_button.tooltip_text = "현재 전투 배속: %s" % speed_button.text
+		speed_button.tooltip_text = tr("UI_CURRENT_BATTLE_SPEED").format([speed_button.text])
 		_pulse_hud(speed_button, UiStyle.GOLD_BRIGHT, 0.26)
 
 func _open_battle_settings() -> void:
@@ -1888,37 +1912,38 @@ func _skill_tooltip(key: String) -> Dictionary:
 	var skill_id := GameData.get_equipped_skill(key)
 	var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
 	if meta.is_empty():
-		return {"title": "빈 스킬 슬롯", "body": ""}
+		return {"title": tr("UI_EMPTY_SKILL_SLOT_TITLE"), "body": ""}
 	var level := int(GameData.skill_levels.get(skill_id, 1))
 	var cd := GameData.get_effective_skill_cooldown(key)
 	var dmg := float(meta.get("base_dmg_ratio", 1.0)) + float(meta.get("dmg_step", 0.0)) * (level - 1)
-	var body := "%s · 쿨타임 %.1f초" % [str(meta.get("desc", "")), cd]
+	var localized_skill_desc: String = LocalizationManager.translate_content("UI_SKILL", skill_id, "DESCRIPTION", str(meta.get("desc", "")))
+	var body := tr("UI_SKILL_COOLDOWN_FORMAT").format([localized_skill_desc, cd])
 	var evolution: Dictionary = GameData.augment_run.get_state(skill_id)
 	if int(evolution.get("tier", 0)) > 0:
 		var max_tier := 3 if GameData.augment_run.battle_level_cap() > 0 else 4
-		body = "%s %d/%d · %s · 쿨타임 %s초 · %s" % [_augment_branch_title(str(evolution["branch"])), evolution["tier"], max_tier, evolution["name"], String.num(cd, 1), evolution["description"]]
+		body = tr("UI_SKILL_EVOLUTION_TOOLTIP").format([_augment_branch_title(str(evolution["branch"])), evolution["tier"], max_tier, evolution["name"], String.num(cd, 1), evolution["description"]])
 	if str(meta.get("cast_type", "")) != "heal" and str(meta.get("cast_type", "")) != "passive":
-		body += " · 피해 계수 x%.2f · 범위 %.1f" % [dmg, float(meta.get("range", 0.0))]
+		body += " · " + tr("UI_DAMAGE_RANGE_TOOLTIP").format([dmg, float(meta.get("range", 0.0))])
 	if not GameData.is_survival_skill_unlocked(skill_id):
-		body += " · 서바이벌 Lv.%d에 습득" % GameData.get_skill_unlock_level(skill_id)
+		body += " · " + tr("UI_UNLOCK_SURVIVAL_LEVEL").format([GameData.get_skill_unlock_level(skill_id)])
 	var current := 0.0
 	if skill_manager and is_instance_valid(skill_manager):
 		current = float(skill_manager.call("get_cooldown", key))
 	if current > 0.05:
-		body += " · ⏳ 쿨타임 %.1f초 남음" % current
+		body += " · " + tr("UI_COOLDOWN_REMAINING").format([current])
 	if key == "r":
 		var charge := 0.0
 		var charge_max := 1.0
 		if skill_manager and is_instance_valid(skill_manager):
 			charge = float(skill_manager.call("get_ultimate_charge"))
 			charge_max = float(skill_manager.call("get_ultimate_charge_max"))
-		var cast_hint := "100%에서 직접 시전 가능" if bool(meta.get("manual_ultimate", false)) else "필살 자동 전용"
-		body += " · %s · 게이지 %d%%" % [cast_hint, int(100.0 * charge / maxf(0.001, charge_max))]
+		var cast_hint := tr("UI_ULTIMATE_MANUAL_READY") if bool(meta.get("manual_ultimate", false)) else tr("UI_ULTIMATE_AUTO_ONLY")
+		body += " · " + tr("UI_ULTIMATE_GAUGE").format([cast_hint, int(100.0 * charge / maxf(0.001, charge_max))])
 	elif skill_manager and skill_manager.has_method("is_skill_auto_enabled") and skill_manager.get("skill_auto_enabled").has(key):
-		body += " · 자동 사용: %s (길게 눌러 전환)" % ("ON" if (not not (skill_manager.call("is_skill_auto_enabled", key))) else "OFF")
+		body += " · " + tr("UI_AUTO_USE_TOGGLE").format(["ON" if (not not (skill_manager.call("is_skill_auto_enabled", key))) else "OFF"])
 	var expected_damage := _skill_damage_text(key)
 	if not expected_damage.is_empty():
-		body += " · 예상 피해 %s" % expected_damage
+		body += " · " + tr("UI_EXPECTED_DAMAGE").format([expected_damage])
 	body = UiStyle.single_line_text(body)
 	return {"title": "%s %s" % [meta.name, GameActions.get_shortcut_text("skill_" + key)], "body": body}
 
@@ -1953,10 +1978,10 @@ func _update_skill_slot_labels():
 			elif GameData.get_skill_evolution_level(skill_id) >= 3:
 				key_label.text = "MAX" if str(slot) != "r" else "R · MAX"
 			elif str(slot) == "r":
-				key_label.text = "필살 R"
+				key_label.text = tr("UI_ULTIMATE_R")
 			else:
 				key_label.text = "" if GameActions.is_mobile() else GameActions.get_key_name("skill_" + str(slot))
-		panel.tooltip_text = str(meta.get("name", "빈 스킬 슬롯"))
+		panel.tooltip_text = LocalizationManager.translate_content("UI_SKILL", skill_id, "NAME", str(meta.get("name", tr("UI_EMPTY_SKILL_SLOT_TITLE"))))
 	_update_skill_damage_labels()
 	_update_skill_availability()
 
@@ -1978,7 +2003,7 @@ func _update_skill_damage_labels() -> void:
 		if not visible:
 			continue
 		var is_magic: bool = (not not (info.get("uses_magic", false)))
-		damage_label.text = "%s %d" % ["마법" if is_magic else "물리", damage]
+		damage_label.text = tr("UI_DAMAGE_TYPE_VALUE").format([tr("UI_DAMAGE_TYPE_MAGIC" if is_magic else "UI_DAMAGE_TYPE_PHYSICAL"), damage])
 		damage_label.add_theme_color_override("font_color", MAGIC_DAMAGE_COLOR if is_magic else PHYSICAL_DAMAGE_COLOR)
 
 
@@ -2011,14 +2036,14 @@ func _skill_damage_info(key: String, stats: StatManager = null) -> Dictionary:
 			"skill_id": skill_id,
 			"damage": sequence_damage,
 			"uses_magic": uses_magic,
-			"text": "%s %d" % ["마법" if uses_magic else "물리", sequence_damage],
+		"text": tr("UI_DAMAGE_TYPE_VALUE").format([tr("UI_DAMAGE_TYPE_MAGIC" if uses_magic else "UI_DAMAGE_TYPE_PHYSICAL"), sequence_damage]),
 		}
 	var damage := roundi(power * ratio * multiplier)
 	return {
 		"skill_id": skill_id,
 		"damage": damage,
 		"uses_magic": uses_magic,
-		"text": "%s %d" % ["마법" if uses_magic else "물리", damage],
+		"text": tr("UI_DAMAGE_TYPE_VALUE").format([tr("UI_DAMAGE_TYPE_MAGIC" if uses_magic else "UI_DAMAGE_TYPE_PHYSICAL"), damage]),
 	}
 
 
@@ -2104,11 +2129,11 @@ func _on_leveled_up(lvl: int):
 			continue
 		var skill_id := GameData.get_equipped_skill(slot)
 		var meta: Dictionary = GameData.skill_meta.get(skill_id, {})
-		var skill_name := str(meta.get("name", slot.to_upper()))
+		var skill_name: String = LocalizationManager.translate_content("UI_SKILL", skill_id, "NAME", str(meta.get("name", slot.to_upper())))
 		var panel := _skill_panels.get(slot) as Control
 		if panel:
 			_pulse_hud(panel, UiStyle.GOLD_BRIGHT, 0.52)
-		UiFeedback.show_info("%s 스킬 해금 · %s" % [slot.to_upper(), skill_name])
+		UiFeedback.show_info(tr("UI_SKILL_UNLOCKED_TOAST").format([slot.to_upper(), skill_name]))
 
 func _on_time_updated(time_sec: float):
 	var mins := int(time_sec / 60.0)
@@ -2198,7 +2223,7 @@ func _update_ultimate_status() -> void:
 	if label:
 		label.add_theme_color_override("font_color", UiStyle.IVORY)
 		if flashing:
-			label.text = "발동"
+			label.text = tr("UI_TRIGGERED")
 			label.add_theme_color_override("font_color", UiStyle.EVENT)
 			label.visible = true
 		elif cooldown > 0.05:
@@ -2212,7 +2237,7 @@ func _update_ultimate_status() -> void:
 		elif not playing or not player_alive:
 			label.visible = false
 		elif queued:
-			label.text = "대기"
+			label.text = tr("UI_WAITING")
 			label.visible = true
 		elif charge_ratio < 0.999:
 			label.text = "%d%%" % int(round(charge_ratio * 100.0))
