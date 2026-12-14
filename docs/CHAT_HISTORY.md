@@ -2123,3 +2123,49 @@
 - 요청: 직접 실행해 확인한 여러 화면의 미번역 문구를 찾아 점검하고 수정합니다.
 - 반영: 전체 UI/HUD 고정 문구를 다시 대조하고 스킬 트리, 성장 능력치·광고 안내, 스킬 피해 계산, 스테이지 선택, 캐릭터 선택·소개, 레이나 스킬 6개 번역을 추가했습니다. 캐릭터 선택·성장 화면은 언어 변경 이벤트에 반응하도록 했습니다.
 - 확인: CSV 쉼표 행 인용 오류와 프로젝트 번역 리소스 등록 경로를 수정했습니다. Godot 편집기 헤드리스 로드에서 번역 리소스와 GDScript 파싱 오류가 없습니다. 정적 번역 키 453개와 CSV 544항목에서 누락·중복·빈/잘못된 행은 없습니다. 모든 증강 카드와 나머지 콘텐츠 데이터, Android 실기기 표시 검증은 남아 있습니다.
+
+## 2026-12-14 — 사망 후 이어하기
+
+- 요청: 사망 시 다시 이어할지 묻고, 플레이 코인을 사용하며 코인이 없으면 광고 시청을 제공하도록 합니다.
+- 결정: 기존 비용 1 플레이 코인을 사용합니다. 코인 이어하기와 광고 이어하기 모두 현재 판을 보존하고 최대 체력으로 회복하며 잠시 무적을 부여합니다. 이어하기 횟수 제한은 없고, 광고 보상은 코인이 아닌 현재 판 부활입니다. 광고가 지원되지 않거나 시청을 완료하지 못하면 기존 결과 화면으로 종료합니다.
+- 반영: `scripts/game_manager.gd`, `scripts/game_data.gd`, `scripts/rewarded_ad_service.gd`, `scenes/player/player.gd`, `scenes/ui/game_over_screen.gd`, `scenes/ui/ui_feedback.gd`, `localization/core.csv`, `tests/retry_cost_test.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`.
+- 검증: Godot 4.7 헤드리스 프로젝트 스캔과 격리 런타임 스모크 테스트(`REVIVAL_SMOKE_OK`)에서 코인 부활, 광고 보상 기록, 광고 미지원 안내 및 종료를 확인했습니다. CSV 563행·번역 키와 `git diff --check` 통과, 추가된 GDScript 줄의 `gdlint` 오류 없음도 확인했습니다. 기존 `SceneTree` 테스트 스크립트는 `--script` 실행에서 오토로드가 준비되지 않아 전체 실행하지 못했습니다. Android 실기기 광고·화면 검증은 남아 있습니다.
+
+## 2026-12-14 — 이어하기 팝업의 전투 BGM 일시정지·재개
+
+- 요청·결정: 사망 애니메이션 후 이어하기 팝업이 표시될 때 음악을 멈추고, 부활하면 같은 곡의 중단한 위치에서 다시 재생합니다. 부활하지 않고 최종 결과로 진행하면 음악은 정지합니다.
+- 반영: `scripts/battle_bgm_manager.gd`, `tests/android_navigation_test.gd`, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`.
+- 검증: Godot 4.7 헤드리스 `tests/android_navigation_test.tscn`에서 `ANDROID_NAVIGATION_TEST_OK`. 이어하기 팝업에서 기존 재생을 일시정지하고, 부활 시 같은 재생 객체를 재개하며, 최종 게임 오버에서 정지함을 확인했습니다. 기존 몬스터 씬 invalid UID 경고 2건이 출력됐습니다.
+
+## 2026-12-14 — 결과 화면 광고 재도전
+
+- 요청·결정: 플레이 코인이 없으면 결과 화면의 비활성 재도전 버튼을 광고 시청으로 바꾸고, 광고 보상으로 코인 3개를 지급한 뒤 기존 재도전 비용 1개를 차감합니다.
+- 실패 처리: 광고 미지원·진행 중에는 버튼을 비활성화합니다. 광고 취소·실패 또는 보상 저장 실패 시 결과 화면에 남고 재시도하지 않습니다.
+- 반영: `scenes/ui/game_over_screen.gd`, `tests/retry_cost_test.gd`, `localization/core.csv` 및 생성된 번역 리소스, `docs/UI_UX_SPEC.md`, `docs/IMPLEMENTATION_STATUS.md`.
+- 확인: Godot 4.7 헤드리스 파싱과 임시 씬 기반 결과 광고 재도전 스모크 테스트(`RESULT_RETRY_AD_SMOKE_OK`). 미지원 광고 CTA, 취소·실패 시 잔액 및 결과 화면 유지, 광고 완료·종료 뒤 코인 +3 및 기존 재도전 비용 -1을 확인했습니다. 기존 `SceneTree` 테스트 파일은 `--script`로 실행하면 프로젝트 오토로드가 준비되지 않아 직접 실행하지 못했습니다. Android 실기기 광고·화면은 미검증입니다.
+
+## 2026-12-14 — 전 캐릭터 스킬 범위 20% 상향
+
+- 요청·결정: 모든 플레이 가능 캐릭터의 공격/효과 범위, 스킬 돌진 거리와 증강 대상 탐색 거리를 현재 유효값 기준 1.2배로 적용합니다. 피해·쿨다운·넉백 등 무관한 값은 바꾸지 않습니다.
+- 반영: `scripts/skill_range.gd`, `scenes/skills/skill_manager.gd`, `scenes/ui/character_select.gd`, `scenes/ui/skill_ui.gd`, `scenes/ui/hud.gd`, `tests/character_augment_test.gd`.
+- 검증: 변경한 GDScript 파일의 `gdparse`와 범위 헬퍼 `gdlint` 통과. 현재 환경에 Godot 실행 파일이 없어 헤드리스 전투 테스트와 실제 화면 검증은 미실행입니다.
+
+## 2026-12-14 — R 궁극기 줌아웃·복귀 연출
+
+- 요청·결정: 모든 플레이 가능 캐릭터의 R에서 세로·가로 화면 모두 최대 FOV +30°로 빠르게 줌아웃한 뒤, 부드럽게 기본 시야로 돌아옵니다.
+- 반영: `scenes/player/player_camera.gd`에 임시 FOV 연출을 추가하고, 기존 R 시작·애니메이션 종료 및 레이나 연쇄 시전 수명을 재사용합니다. 저장된 카메라 거리와 기본 FOV는 변경하지 않습니다. `tests/character_augment_test.gd`에 줌 곡선, 두 카메라 시점, 종료 복구 검사를 추가했습니다.
+- 검증: 변경 GDScript `gdparse` 통과. `gdlint`는 카메라·증강 테스트 파일의 정의 순서 및 행 길이 경고로 실패했습니다. Godot 실행 파일이 없어 런타임 테스트와 실제 화면 연출은 미검증입니다.
+
+## 2026-12-14 — R 카메라 상승·하강 연출로 변경
+
+- 결정 변경: 사용자는 렌즈 FOV 확대가 아니라 카메라가 위로 올라가 캐릭터를 내려다본 뒤 원래 위치로 내려오는 연출을 요청했습니다. 기존 +30° FOV 펄스는 제거하고, 모든 캐릭터 R에서 기본 약 40°에서 65° 고각까지 0.22초에 상승한 다음 1.5초에 걸쳐 복귀합니다. 세로·가로 화면에 적용합니다.
+- 보존: 사용자 설정 시야각·카메라 거리·기본 FOV를 임시 연출로 덮어쓰거나 저장하지 않습니다.
+
+## 2026-12-14 — R 카메라 거리 줌으로 변경
+
+- 요청·결정: 앞선 고각 상승 연출 대신 카메라 거리를 약 50m까지 넓혔다가 시전 전 설정 거리로 되돌립니다. 쿼터뷰와 숄더뷰, 세로·가로 화면 및 모든 캐릭터 R에 적용하고, 0.5초 확대 후 1.5초 복귀합니다.
+- 보존: 각도·FOV·저장 설정은 변경하지 않으며 기존 SpringArm 충돌 제한을 유지합니다. R 시전 종료·중단 후 복귀를 계속하고 연쇄 R이 진행 중인 효과를 다시 시작하지 않도록 합니다.
+- 반영: `scenes/player/player_camera.gd`, `tests/character_augment_test.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 검증: 변경 스크립트 `gdparse`와 `git diff --check` 통과. `gdlint`는 선언 순서·행 길이 경고가 남아 실패했고, Godot 실행 파일이 없어 런타임·실제 화면 검증은 미실행입니다.
+- 반영: `scenes/player/player_camera.gd`, `tests/character_augment_test.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`.
+- 검증: 변경 GDScript `gdparse`와 `git diff --check` 통과. `gdlint`는 카메라·증강 테스트 파일의 정의 순서 및 행 길이 경고를 보고합니다. Godot 실행 파일이 없어 런타임과 실제 화면 검증은 미실행입니다.

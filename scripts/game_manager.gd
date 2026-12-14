@@ -21,6 +21,7 @@ var kill_count: int = 0
 var max_battle_time: float = INF
 var dungeon_gold: int = 0
 var run_settled: bool = false
+var awaiting_death_continue := false
 var boss_defeated_count: int = 0
 var boss_decision_pending: bool = false
 var boss_reward_multiplier: float = 1.0
@@ -373,6 +374,7 @@ func _prepare_battle(stage_id: String) -> void:
 	level_card_picks = 0
 	dungeon_gold = 0
 	run_settled = false
+	awaiting_death_continue = false
 	boss_defeated_count = 0
 	boss_decision_pending = false
 	boss_reward_multiplier = 1.0
@@ -441,12 +443,45 @@ func game_over():
 	if current_state == GameState.GAME_OVER or current_state == GameState.VICTORY:
 		return
 	current_state = GameState.GAME_OVER
-	GameAudio.play_stage_fail_feedback()
 	get_tree().paused = true
 	_apply_battle_screen_mode()
+	awaiting_death_continue = (
+		current_location == Location.BATTLE
+		and not run_settled
+		and _is_battle_player_dead()
+	)
+	if awaiting_death_continue:
+		state_changed.emit(current_state)
+		return
+	_finalize_game_over()
+
+func finalize_game_over() -> void:
+	if not awaiting_death_continue or current_state != GameState.GAME_OVER:
+		return
+	awaiting_death_continue = false
+	_finalize_game_over()
+
+func _finalize_game_over() -> void:
+	GameAudio.play_stage_fail_feedback()
 	settle_dungeon(false)
 	GameData.reset_augment_run()
 	state_changed.emit(current_state)
+
+func continue_after_death(use_play_coin: bool) -> bool:
+	if not awaiting_death_continue or current_state != GameState.GAME_OVER:
+		return false
+	var player := get_tree().get_first_node_in_group("player") as PlayerCharacter
+	if player == null or not player.is_dead:
+		return false
+	if use_play_coin and not GameData.spend_play_coin():
+		return false
+	player.revive_from_death()
+	awaiting_death_continue = false
+	current_state = GameState.PLAYING
+	get_tree().paused = false
+	_apply_battle_screen_mode()
+	state_changed.emit(current_state)
+	return true
 
 func victory(collected_gold: int = -1):
 	if current_state == GameState.GAME_OVER or current_state == GameState.VICTORY:

@@ -57,8 +57,7 @@ func _on_location_changed(_location: int) -> void:
 
 
 func _on_state_changed(_state: int) -> void:
-	if _player.playing or GameManager.current_state in [GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY]:
-		_sync()
+	_sync()
 
 
 func _sync() -> void:
@@ -68,11 +67,15 @@ func _sync() -> void:
 	var run_finished := GameManager.current_state in [
 		GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY
 	]
-	if not in_battle or run_finished:
+	var awaiting_death_continue := (
+		GameManager.current_state == GameManager.GameState.GAME_OVER
+		and GameManager.awaiting_death_continue
+	)
+	if not in_battle or (run_finished and not awaiting_death_continue):
 		_player.stop()
 		return
-	_player.stream_paused = _app_suspended
-	if not _app_suspended and not _player.playing:
+	_player.stream_paused = _app_suspended or awaiting_death_continue
+	if not _app_suspended and not awaiting_death_continue and not _player.playing:
 		_player.play()
 
 

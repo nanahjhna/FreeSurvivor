@@ -617,6 +617,7 @@ func confirm(title: String, body: String, on_confirm: Callable):
 func confirm_with_cancel(title: String, body: String, on_confirm: Callable, on_cancel: Callable):
 	_confirm_cancel_button.text = tr("UI_CANCEL")
 	_confirm_accept_button.text = tr("UI_CONFIRM")
+	_confirm_accept_button.disabled = false
 	_confirm_title.text = title
 	_confirm_body.text = body.replace("\r\n", "\n").replace("\r", "\n").strip_edges()
 	_confirm_callback = on_confirm
@@ -632,10 +633,19 @@ func confirm_yes_no(title: String, body: String, on_yes: Callable, on_no: Callab
 	_confirm_accept_button.text = tr("UI_YES")
 
 
-func confirm_with_buttons(title: String, body: String, accept_text: String, cancel_text: String, on_accept: Callable, on_cancel: Callable = Callable()):
+func confirm_with_buttons(
+	title: String,
+	body: String,
+	accept_text: String,
+	cancel_text: String,
+	on_accept: Callable,
+	on_cancel: Callable = Callable(),
+	accept_disabled: bool = false
+):
 	confirm_with_cancel(title, body, on_accept, on_cancel)
 	_confirm_cancel_button.text = cancel_text
 	_confirm_accept_button.text = accept_text
+	_confirm_accept_button.disabled = accept_disabled
 
 ## Handles the highest-priority transient modal for a system back request.
 ## Returning true prevents the request from changing the underlying game state.

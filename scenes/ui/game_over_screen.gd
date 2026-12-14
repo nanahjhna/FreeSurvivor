@@ -8,6 +8,12 @@ var character_select_button: Button
 var retry_button: Button
 var retry_info: Label
 var retry_refresh_remaining := 0.0
+var _waiting_for_retry_ad := false
+var _retry_ad_reward_received := false
+var _retry_ad_request_id := 0
+var _waiting_for_continue_ad := false
+var _continue_ad_reward_received := false
+var _continue_ad_request_id := 0
 
 
 func _ready() -> void:
@@ -40,9 +46,13 @@ func _ready() -> void:
 	character_select_button.pressed.connect(GameManager.go_to_character_select)
 	footer.add_child(character_select_button)
 	retry_button = MobileChrome.screen_primary_button(tr("UI_RETRY"), Vector2(0, 52))
-	retry_button.pressed.connect(GameManager.restart)
+	retry_button.pressed.connect(_on_retry_pressed)
 	footer.add_child(retry_button)
 	GameManager.state_changed.connect(_on_state_changed)
+	RewardedAdService.state_changed.connect(_on_rewarded_ad_state_changed)
+	RewardedAdService.reward_completed.connect(_on_rewarded_ad_completed)
+	RewardedAdService.reward_cancelled.connect(_on_rewarded_ad_cancelled)
+	RewardedAdService.request_failed.connect(_on_rewarded_ad_failed)
 	LocalizationManager.locale_changed.connect(_on_locale_changed)
 
 
@@ -51,7 +61,12 @@ func _on_locale_changed(_locale: String) -> void:
 		return
 	if is_instance_valid(character_select_button):
 		character_select_button.text = tr("UI_SELECT_HERO")
-	if visible:
+	if visible and GameManager.awaiting_death_continue:
+		if _waiting_for_continue_ad:
+			_render_continue_ad_waiting()
+		else:
+			_show_death_continue_prompt()
+	elif visible:
 		_render_result(GameData.last_battle_result)
 
 
@@ -69,11 +84,57 @@ func _refresh_result_actions() -> void:
 	var wallet := GameData.get_play_coin_wallet_info()
 	var balance := int(wallet["balance"])
 	var cap := int(wallet["cap"])
-	retry_button.text = tr("UI_RETRY_COIN")
-	retry_button.disabled = balance == 0
+	var ads_supported := RewardedAdService.supports_rewarded_ads()
+	var ad_busy := RewardedAdService.is_busy()
+	if balance > 0:
+		retry_button.text = tr("UI_RETRY_COIN")
+		retry_button.disabled = _waiting_for_retry_ad
+	else:
+		retry_button.text = (
+			tr("UI_AD_IN_PROGRESS")
+			if _waiting_for_retry_ad or ad_busy
+			else tr("UI_WATCH_AD")
+		)
+		retry_button.disabled = not ads_supported or _waiting_for_retry_ad or ad_busy
 	retry_info.text = tr("UI_RETRY_COINS").format([balance, cap])
 	if balance < cap:
 		retry_info.text += " · " + tr("UI_NEXT_COIN_IN").format([UiStyle.format_time(float(wallet["seconds_to_next"]))])
+	if balance == 0:
+		retry_info.text += (
+			" · " + tr("UI_PLAY_COIN_PLUS_3")
+			if ads_supported
+			else " · " + tr("UI_RETRY_AD_UNAVAILABLE")
+		)
+
+
+func _on_retry_pressed() -> void:
+	if _waiting_for_retry_ad:
+		return
+	if GameData.can_enter_dungeon():
+		GameManager.restart()
+		return
+	_request_retry_ad()
+
+
+func _request_retry_ad() -> void:
+	if _waiting_for_retry_ad:
+		return
+	if RewardedAdService.is_busy():
+		UiFeedback.show_error(tr("UI_AD_IN_PROGRESS"))
+		return
+	if not RewardedAdService.supports_rewarded_ads():
+		UiFeedback.show_error(tr("UI_RETRY_AD_UNAVAILABLE"))
+		return
+	_waiting_for_retry_ad = true
+	_retry_ad_reward_received = false
+	_retry_ad_request_id = 0
+	if not RewardedAdService.request_rewarded_ad("play_coin"):
+		if _waiting_for_retry_ad:
+			_waiting_for_retry_ad = false
+			UiFeedback.show_error(tr("UI_AD_PREPARE_FAILED"))
+		_refresh_result_actions()
+		return
+	_refresh_result_actions()
 
 
 func _result_state() -> int:
@@ -100,6 +161,12 @@ func _on_state_changed(state: int) -> void:
 	visible = state == _result_state()
 	if visible:
 		retry_refresh_remaining = 0.0
+		if GameManager.awaiting_death_continue:
+			if _waiting_for_continue_ad:
+				_render_continue_ad_waiting()
+			else:
+				_show_death_continue_prompt()
+			return
 		if is_instance_valid(body_scroll):
 			body_scroll.scroll_vertical = 0
 		_render_result(GameData.last_battle_result)
@@ -107,8 +174,145 @@ func _on_state_changed(state: int) -> void:
 			body_scroll.set_deferred("scroll_vertical", 0)
 		UiStyle.polish_screen_in(legacy_layout)
 
+func _show_death_continue_prompt() -> void:
+	legacy_layout.hide()
+	var wallet := GameData.get_play_coin_wallet_info()
+	var has_coin := int(wallet["balance"]) > 0
+	var can_watch_ad := RewardedAdService.supports_rewarded_ads()
+	var title := tr("UI_CONTINUE_AFTER_DEATH")
+	var body := tr("UI_CONTINUE_DEATH_COIN_PROMPT")
+	if not has_coin:
+		body = tr("UI_CONTINUE_DEATH_AD_PROMPT") if can_watch_ad else tr("UI_CONTINUE_AD_UNAVAILABLE")
+	var accept_text := tr("UI_CONTINUE_WITH_COIN") if has_coin else tr("UI_WATCH_AD")
+	UiFeedback.confirm_with_buttons(
+		title,
+		body,
+		accept_text,
+		tr("UI_NO"),
+		_on_continue_accepted,
+		GameManager.finalize_game_over,
+		not has_coin and not can_watch_ad
+	)
+
+func _on_continue_accepted() -> void:
+	var wallet := GameData.get_play_coin_wallet_info()
+	if int(wallet["balance"]) > 0:
+		if GameManager.continue_after_death(true):
+			return
+		UiFeedback.show_error(tr("UI_CONTINUE_FAILED"))
+		_show_death_continue_prompt()
+		return
+	_request_continue_ad()
+
+func _request_continue_ad() -> void:
+	if RewardedAdService.is_busy():
+		UiFeedback.show_error(tr("UI_AD_IN_PROGRESS"))
+		_show_death_continue_prompt()
+		return
+	_waiting_for_continue_ad = true
+	_continue_ad_reward_received = false
+	_continue_ad_request_id = 0
+	if not RewardedAdService.request_rewarded_ad(GameData.REWARDED_AD_BATTLE_CONTINUE):
+		if _waiting_for_continue_ad:
+			_waiting_for_continue_ad = false
+			UiFeedback.show_error(tr("UI_AD_PREPARE_FAILED"))
+			GameManager.finalize_game_over()
+		return
+	_render_continue_ad_waiting()
+
+func _on_rewarded_ad_completed(reward_type: String, request_id: int) -> void:
+	if _waiting_for_continue_ad and reward_type == GameData.REWARDED_AD_BATTLE_CONTINUE:
+		_continue_ad_reward_received = true
+		_continue_ad_request_id = request_id
+		_finish_continue_after_ad_if_closed()
+	elif _waiting_for_retry_ad and reward_type == "play_coin":
+		_retry_ad_reward_received = true
+		_retry_ad_request_id = request_id
+		_finish_retry_after_ad_if_closed()
+
+func _on_rewarded_ad_state_changed(_state: String) -> void:
+	_finish_continue_after_ad_if_closed()
+	_finish_retry_after_ad_if_closed()
+	if visible:
+		_refresh_result_actions()
+
+func _finish_continue_after_ad_if_closed() -> void:
+	if not _waiting_for_continue_ad or not _continue_ad_reward_received or RewardedAdService.is_busy():
+		return
+	_waiting_for_continue_ad = false
+	_continue_ad_reward_received = false
+	var request_id := _continue_ad_request_id
+	_continue_ad_request_id = 0
+	if not GameData.grant_rewarded_ad_reward(GameData.REWARDED_AD_BATTLE_CONTINUE, request_id):
+		UiFeedback.show_error(tr("UI_AD_REWARD_SAVE_FAILED"))
+		GameManager.finalize_game_over()
+		return
+	if not GameManager.continue_after_death(false):
+		UiFeedback.show_error(tr("UI_CONTINUE_FAILED"))
+		GameManager.finalize_game_over()
+
+func _finish_retry_after_ad_if_closed() -> void:
+	if not _waiting_for_retry_ad or not _retry_ad_reward_received or RewardedAdService.is_busy():
+		return
+	_waiting_for_retry_ad = false
+	_retry_ad_reward_received = false
+	var request_id := _retry_ad_request_id
+	_retry_ad_request_id = 0
+	if not GameData.grant_rewarded_ad_reward("play_coin", request_id):
+		UiFeedback.show_error(tr("UI_AD_REWARD_SAVE_FAILED"))
+		_refresh_result_actions()
+		return
+	_refresh_result_actions()
+	GameManager.restart()
+
+func _on_rewarded_ad_cancelled(_request_id: int) -> void:
+	if _waiting_for_retry_ad:
+		_waiting_for_retry_ad = false
+		_retry_ad_reward_received = false
+		_retry_ad_request_id = 0
+		UiFeedback.show_error(tr("UI_AD_NOT_COMPLETED"))
+		_refresh_result_actions()
+		return
+	if not _waiting_for_continue_ad:
+		return
+	_waiting_for_continue_ad = false
+	_continue_ad_reward_received = false
+	_continue_ad_request_id = 0
+	UiFeedback.show_error(tr("UI_AD_NOT_COMPLETED"))
+	GameManager.finalize_game_over()
+
+func _on_rewarded_ad_failed(message: String) -> void:
+	if _waiting_for_retry_ad:
+		_waiting_for_retry_ad = false
+		_retry_ad_reward_received = false
+		_retry_ad_request_id = 0
+		UiFeedback.show_error(message)
+		_refresh_result_actions()
+		return
+	if not _waiting_for_continue_ad:
+		return
+	_waiting_for_continue_ad = false
+	_continue_ad_reward_received = false
+	_continue_ad_request_id = 0
+	UiFeedback.show_error(message)
+	GameManager.finalize_game_over()
+
+func _render_continue_ad_waiting() -> void:
+	legacy_layout.show()
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	body.add_child(MobileChrome.heading(tr("UI_CONTINUE_AFTER_DEATH")))
+	var status := UiStyle.make_label(tr("UI_AD_PREPARING"), 15, UiStyle.MUTED)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(status)
+	footer_margin.hide()
+
 
 func _render_result(result: Dictionary) -> void:
+	legacy_layout.show()
+	footer_margin.show()
 	_refresh_result_actions()
 	for child in body.get_children():
 		body.remove_child(child)

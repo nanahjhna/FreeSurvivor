@@ -19,6 +19,7 @@ const REWARDED_AD_UNIT_IDS := {
 	# the player can continue to the purchase confirmation after the ad.
 	"character_unlock_diamonds": ANDROID_DIAMONDS_REWARDED_UNIT_ID,
 	"play_coin": ANDROID_PLAY_COIN_REWARDED_UNIT_ID,
+	"battle_continue": ANDROID_PLAY_COIN_REWARDED_UNIT_ID,
 	# Reuse the existing rewarded placement until a dedicated permanent-growth
 	# placement is configured in the AdMob console.
 	"character_experience": ANDROID_DIAMONDS_REWARDED_UNIT_ID,

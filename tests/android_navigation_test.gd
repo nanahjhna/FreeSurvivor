@@ -65,6 +65,31 @@ func _run() -> void:
 	_check(not music.stream_paused and music.get_stream_playback() == playback, "foregrounding did not restore the same BGM playback")
 	manager.resume_game()
 
+	# The death-continue prompt pauses the current playback; revival resumes it in place.
+	var death_playback := music.get_stream_playback()
+	manager.current_state = manager.GameState.GAME_OVER
+	manager.awaiting_death_continue = true
+	get_tree().paused = true
+	manager.state_changed.emit(manager.current_state)
+	_check(music.stream_paused, "death-continue prompt did not pause BGM playback")
+	_check(
+		music.get_stream_playback() == death_playback,
+		"death-continue prompt replaced the existing BGM playback"
+	)
+	manager.awaiting_death_continue = false
+	manager.current_state = manager.GameState.PLAYING
+	get_tree().paused = false
+	manager.state_changed.emit(manager.current_state)
+	_check(
+		music.playing and not music.stream_paused and music.get_stream_playback() == death_playback,
+		"revival did not resume the existing BGM playback"
+	)
+
+	# Declining revival keeps the established final-game-over behavior.
+	manager.current_state = manager.GameState.GAME_OVER
+	manager.state_changed.emit(manager.current_state)
+	_check(not music.playing, "final game over did not stop battle BGM")
+
 	# Level-up and boss decisions remain owned by their modal and are not
 	# dismissed or auto-resolved by app backgrounding.
 	manager.current_state = manager.GameState.LEVEL_UP

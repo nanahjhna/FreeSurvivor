@@ -33,6 +33,7 @@ const PLAY_COIN_CAP := 5
 const PLAY_COIN_REGEN_SECONDS := 1800
 const REWARDED_AD_COIN_REWARD := 3
 const REWARDED_AD_GEM_REWARD := 5
+const REWARDED_AD_BATTLE_CONTINUE := "battle_continue"
 const SKILL_SLOT_AD_GEM_REWARD := 100
 const CHARACTER_UNLOCK_AD_GEM_REWARD := 100
 const CHARACTER_EXPERIENCE_AD_DAILY_LIMIT := 5
@@ -2502,6 +2503,23 @@ func can_enter_dungeon() -> bool:
 	get_play_coin_wallet_info()
 	return play_coins > 0
 
+func spend_play_coin() -> bool:
+	get_play_coin_wallet_info()
+	if play_coins <= 0:
+		return false
+	var previous_coins := play_coins
+	var previous_last_regen := play_coin_last_regen_at
+	play_coins -= 1
+	if previous_coins == PLAY_COIN_CAP:
+		play_coin_last_regen_at = _now_unix()
+	play_coin_wallet_changed.emit()
+	if not save_to_disk():
+		play_coins = previous_coins
+		play_coin_last_regen_at = previous_last_regen
+		play_coin_wallet_changed.emit()
+		return false
+	return true
+
 func reserve_rewarded_ad_reward(reward_type: String, request_id: int, context_id: String = "") -> bool:
 	var now_unix := _now_unix()
 	_save_refreshed_account_economy(now_unix)
@@ -2509,7 +2527,14 @@ func reserve_rewarded_ad_reward(reward_type: String, request_id: int, context_id
 		return false
 	if _pending_rewarded_ad_requests.has(request_id):
 		return false
-	if reward_type not in ["play_coin", "diamonds", "skill_slot_diamonds", "character_unlock_diamonds", "character_experience"]:
+	if reward_type not in [
+		"play_coin",
+		"diamonds",
+		"skill_slot_diamonds",
+		"character_unlock_diamonds",
+		"character_experience",
+		REWARDED_AD_BATTLE_CONTINUE,
+	]:
 		return false
 	if reward_type == "play_coin" and play_coins >= PLAY_COIN_CAP:
 		return false
@@ -2571,6 +2596,8 @@ func grant_rewarded_ad_reward(reward_type: String, request_id: int) -> bool:
 		if character_id.is_empty() or not characters.has(character_id) or character_ad_views_today >= CHARACTER_EXPERIENCE_AD_DAILY_LIMIT:
 			return false
 		last_character_ad_result = grant_character_experience(character_id, get_character_experience_ad_xp(character_id))
+	elif reward_type == REWARDED_AD_BATTLE_CONTINUE:
+		pass
 	else:
 		push_error("Unsupported rewarded-ad reward type: %s" % reward_type)
 		return false

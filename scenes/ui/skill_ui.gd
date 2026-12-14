@@ -3,6 +3,7 @@ extends CanvasLayer
 signal closed()
 
 const CHARACTER_PORTRAIT := preload("res://scenes/ui/character_portrait.gd")
+const SKILL_RANGE := preload("res://scripts/skill_range.gd")
 
 @onready var skill_cards_box: HBoxContainer = $Panel/Margin/VBox/SkillCardsScroll/CardsContainer
 @onready var skill_cards_scroll: ScrollContainer = $Panel/Margin/VBox/SkillCardsScroll
@@ -352,7 +353,9 @@ func _create_skill_card(key: String, meta: Dictionary, lvl: int) -> PanelContain
 		UiStyle.metric(metrics, tr("UI_MAX_HP_HEAL"), "%.0f%%" % (float(meta.get("heal_ratio", 0.2)) * 100.0))
 	else:
 		UiStyle.metric(metrics, tr("UI_DAMAGE_RATIO"), "× %.2f" % dmg)
-		UiStyle.metric(metrics, tr("UI_RANGE"), "%.1f m" % float(meta.get("range", 0.0)))
+	var range_value := float(meta.get("range", 0.0))
+	range_value *= SKILL_RANGE.multiplier(0.0, 0.0)
+	UiStyle.metric(metrics, tr("UI_RANGE"), "%.1f m" % range_value)
 	var damage_summary := UiStyle.make_label(_damage_summary_text(meta, lvl), 15 if compact_row else 18, UiStyle.GOLD_BRIGHT)
 	damage_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	damage_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

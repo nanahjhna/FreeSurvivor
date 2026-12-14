@@ -645,8 +645,9 @@ func _show_skill_info(skill: SkillData, skill_id: String, slot: String) -> void:
 	]
 	if skill.cooldown > 0.0:
 		details.append({"label": tr("UI_COOLDOWN"), "value": "%.1fs" % skill.cooldown})
-	if skill.range > 0.0:
-		details.append({"label": tr("UI_RANGE"), "value": "%.1fm" % skill.range})
+	var displayed_range := _skill_range_for_display(skill)
+	if displayed_range > 0.0:
+		details.append({"label": tr("UI_RANGE"), "value": "%.1fm" % displayed_range})
 
 	var breakdown := _skill_damage_breakdown(skill, skill_id)
 	match str(breakdown.get("kind", "")):
@@ -698,6 +699,12 @@ func _show_skill_info(skill: SkillData, skill_id: String, slot: String) -> void:
 	)
 
 
+func _skill_range_for_display(skill: SkillData) -> float:
+	var definition := skill.to_game_dictionary()
+	var skill_range := float(definition.get("range", 0.0))
+	return skill_range * PREVIEW_RANGE.multiplier(0.0, 0.0)
+
+
 ## Skill resources should always provide a description, but older custom
 ## characters may only have gameplay values. Summarize them so the popup never
 ## opens with an empty description area.
@@ -714,8 +721,9 @@ func _fallback_skill_description(skill: SkillData, skill_id: String, skill_type:
 			parts.append(tr("UI_PASSIVE_EFFECT_APPLIED"))
 	if skill.cooldown > 0.0:
 		parts.append(tr("UI_COOLDOWN_SECONDS").format([skill.cooldown]))
-	if skill.range > 0.0:
-		parts.append(tr("UI_RANGE_METER").format([skill.range]))
+	var displayed_range := _skill_range_for_display(skill)
+	if displayed_range > 0.0:
+		parts.append(tr("UI_RANGE_METER").format([displayed_range]))
 	parts.append(tr("UI_SKILL_FALLBACK_DESCRIPTION"))
 	var result := ""
 	for part in parts:
@@ -1001,8 +1009,9 @@ func _spawn_preview_skill_effect(skill: SkillData, sequence_index: int, token: i
 	var definition := skill.to_game_dictionary()
 	definition["effect_sequence_index"] = sequence_index
 	definition["resolved_damage"] = 0.0
-	definition["range_multiplier"] = 1.0
-	definition["effect_range"] = maxf(0.1, skill.range)
+	var range_multiplier := PREVIEW_RANGE.multiplier(0.0, 0.0)
+	definition["range_multiplier"] = range_multiplier
+	definition["effect_range"] = maxf(0.1, skill.range * range_multiplier)
 	definition["visual_only"] = true
 	var direction := preview_player.get_facing_direction()
 	if direction.is_zero_approx():
@@ -1019,8 +1028,8 @@ func _spawn_preview_skill_effect(skill: SkillData, sequence_index: int, token: i
 			return
 		effect.set_meta("_preview_skill_effect", true)
 		effect.set_meta("resolved_damage", 0.0)
-		effect.set_meta("range_multiplier", 1.0)
-		effect.set_meta("effect_range", maxf(0.1, skill.range))
+		effect.set_meta("range_multiplier", range_multiplier)
+		effect.set_meta("effect_range", float(definition["effect_range"]))
 		effect.set_meta("hitbox_width_multiplier", skill.hitbox_width_multiplier)
 		effect.set_meta("hitbox_range_multiplier", skill.hitbox_range_multiplier)
 		effect.configure_footprint(definition)

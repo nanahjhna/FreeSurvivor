@@ -113,6 +113,13 @@ UI_BATTLE_RESULT,전투 결과,Battle Results,战斗结果
 UI_RETRY,다시 도전,Retry,再次挑战
 UI_RETRY_COIN,다시 도전 (🪙 1),Retry (🪙 1),再次挑战（🪙 1）
 UI_RETRY_COINS,플레이 코인 {0}/{1} · 비용 1개,Play Coins {0}/{1} · Cost: 1,游玩币 {0}/{1} · 消耗1枚
+UI_RETRY_AD_UNAVAILABLE,현재 광고로 재도전할 수 없습니다.,Retry ads are currently unavailable.,当前无法通过广告再次挑战。
+UI_CONTINUE_AFTER_DEATH,계속 이어하시겠습니까?,Continue this run?,是否继续本局？
+UI_CONTINUE_DEATH_COIN_PROMPT,플레이 코인 1개를 사용해 현재 판을 이어합니다. 부활 시 체력이 최대치로 회복되고 잠시 피해를 받지 않습니다.,Use 1 Play Coin to continue this run. Revival restores full HP and briefly prevents damage.,消耗1枚游玩币继续本局。复活后恢复全部生命值并短暂无敌。
+UI_CONTINUE_DEATH_AD_PROMPT,플레이 코인이 없습니다. 광고를 시청하면 현재 판을 이어합니다.,No Play Coins. Watch an ad to continue this run.,没有游玩币。观看广告即可继续本局。
+UI_CONTINUE_AD_UNAVAILABLE,플레이 코인과 시청 가능한 광고가 없습니다. 아니오를 눌러 전투 결과를 확인하세요.,No Play Coins or available ad. Choose No to view the battle result.,没有游玩币或可用广告。请选择“否”查看战斗结果。
+UI_CONTINUE_WITH_COIN,🪙 1개 사용하고 이어하기,Continue for 🪙 1,消耗🪙 1枚继续
+UI_CONTINUE_FAILED,이어하기를 처리하지 못했습니다. 다시 시도하거나 종료해 주세요.,Could not continue. Please retry or end the run.,无法继续。请重试或结束本局。
 UI_SURVIVAL_FAILED,생존 실패,Survival Failed,生存失败
 UI_SURVIVAL_RETURNED,생존 귀환,Returned Alive,生存归来
 UI_SURVIVAL_SUCCESS,생존 성공,Survival Success,生存成功

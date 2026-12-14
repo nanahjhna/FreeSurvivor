@@ -452,18 +452,19 @@ func _prepare_skill_definition(skill_id: String, definition: Dictionary) -> Dict
 
 func _apply_skill_evolution(definition: Dictionary, skill_id: String) -> Dictionary:
 	if GameData.has_augment_pack():
-		return GameData.augment_run.definition(skill_id, definition).duplicate()
+		var augmented: Dictionary = GameData.augment_run.definition(skill_id, definition)
+		return SKILL_RANGE.scale_effective_distances(augmented)
 	var evolved := definition.duplicate(true)
 	var branch := GameData.get_skill_evolution_branch(skill_id)
 	var stage := GameData.get_skill_evolution_level(skill_id)
 	var canonical_id := CharacterSkillDatabase.get_canonical_skill_id(GameData.get_leader_id(), skill_id)
 	if SurvivalCardDatabase.uses_linear_skill_levels():
 		preload("res://scripts/reina_skill_levels.gd").configure(evolved, canonical_id, clampi(SurvivalCardDatabase.get_reina_skill_rank(skill_id), 1, 3))
-		return evolved
+		return SKILL_RANGE.scale_effective_distances(evolved)
 	if branch.is_empty() or stage <= 0:
-		return evolved
+		return SKILL_RANGE.scale_effective_distances(evolved)
 	if branch == "base":
-		return evolved
+		return SKILL_RANGE.scale_effective_distances(evolved)
 	var alternate := int(GameData.skill_evolution_specializations.get(skill_id, 0)) == 2
 	var effect_stage := 2 if stage == 3 and not alternate else 1
 	evolved["skill_branch"] = branch
@@ -473,12 +474,12 @@ func _apply_skill_evolution(definition: Dictionary, skill_id: String) -> Diction
 	if maria_paths.has(branch):
 		evolved["maria_branch"] = branch
 		MARIA_BRANCHES.configure_hit_beats(evolved, branch, effect_stage)
-		return evolved
+		return SKILL_RANGE.scale_effective_distances(evolved)
 	var reina_paths: Dictionary = REINA_BRANCHES.BRANCHES.get(canonical_id, {})
 	if reina_paths.has(branch):
 		evolved["reina_branch"] = branch
 		REINA_BRANCHES.configure_hit_beats(evolved, branch, 2 if alternate and branch == "chase" else effect_stage)
-		return evolved
+		return SKILL_RANGE.scale_effective_distances(evolved)
 	var evolution_animation_keys: Dictionary = evolved.get("evolution_animation_keys", {})
 	var branch_animation_key := str(evolution_animation_keys.get(branch, ""))
 	if not branch_animation_key.is_empty():

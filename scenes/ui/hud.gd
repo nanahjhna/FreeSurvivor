@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const SKILL_RANGE := preload("res://scripts/skill_range.gd")
+
 @onready var hp_bar: ProgressBar = $TopLeft/Bars/HPBar
 @onready var hp_label: Label = $TopLeft/Bars/HPBar/Label
 @onready var exp_bar: ProgressBar = $TopLeft/Bars/ExpRow/EXPBar
@@ -1923,7 +1925,9 @@ func _skill_tooltip(key: String) -> Dictionary:
 		var max_tier := 3 if GameData.augment_run.battle_level_cap() > 0 else 4
 		body = tr("UI_SKILL_EVOLUTION_TOOLTIP").format([_augment_branch_title(str(evolution["branch"])), evolution["tier"], max_tier, evolution["name"], String.num(cd, 1), evolution["description"]])
 	if str(meta.get("cast_type", "")) != "heal" and str(meta.get("cast_type", "")) != "passive":
-		body += " · " + tr("UI_DAMAGE_RANGE_TOOLTIP").format([dmg, float(meta.get("range", 0.0))])
+		var skill_range := float(meta.get("range", 0.0))
+		skill_range *= SKILL_RANGE.multiplier(0.0, 0.0)
+		body += " · " + tr("UI_DAMAGE_RANGE_TOOLTIP").format([dmg, skill_range])
 	if not GameData.is_survival_skill_unlocked(skill_id):
 		body += " · " + tr("UI_UNLOCK_SURVIVAL_LEVEL").format([GameData.get_skill_unlock_level(skill_id)])
 	var current := 0.0

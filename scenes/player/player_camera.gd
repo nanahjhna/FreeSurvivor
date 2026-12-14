@@ -35,7 +35,9 @@ extends Camera3D
 
 const CAMERA_ROTATION_EPSILON := deg_to_rad(1.25)
 const MOBILE_SHOULDER_FOLLOW_SPEED := 8.0
-const PORTRAIT_ULTIMATE_FOV_BOOST := 10.0
+const ULTIMATE_CAMERA_PEAK_DISTANCE := 50.0
+const ULTIMATE_CAMERA_ZOOM_OUT_DURATION := 0.5
+const ULTIMATE_CAMERA_RETURN_DURATION := 1.5
 const ULTIMATE_ZOOM_SMOOTHNESS := 8.0
 
 @onready var _camera_pivot: Node3D = get_node("../..") as Node3D
@@ -56,6 +58,10 @@ var _shake_time: float = 0.0
 var _shake_duration: float = 0.0
 var _shake_strength: float = 0.0
 var _ultimate_zoom_active := false
+var _ultimate_zoom_elapsed: float = 0.0
+var _ultimate_zoom_running := false
+var _ultimate_return_quarter_distance: float = 24.0
+var _ultimate_return_back_distance: float = 5.5
 const VIEW_TRANSITION_DURATION := 0.32
 var _view_transition_elapsed: float = VIEW_TRANSITION_DURATION
 var _view_transition_from_pivot_position := Vector3.ZERO
@@ -123,16 +129,23 @@ func snap_to_target() -> void:
 	_target_quarter_distance = quarter_distance
 	_target_back_distance = back_distance
 	if back_view_enabled:
+		var back_target_distance := _ultimate_camera_distance(
+			back_distance, _ultimate_return_back_distance
+		)
 		_camera_yaw = _player_yaw() + deg_to_rad(back_yaw_offset_degrees)
 		_back_idle_time = 0.0
 		_apply_back_rotation()
-		_camera_pivot.global_position = _pivot_target_position(_smoothed_focus, back_distance)
-		_spring_arm.spring_length = back_distance
+		_camera_pivot.global_position = _pivot_target_position(
+			_smoothed_focus, back_target_distance
+		)
+		_spring_arm.spring_length = back_target_distance
 	elif quarter_view_enabled:
 		_camera_pivot.rotation = Vector3.ZERO
 		_camera_pivot.global_position = _smoothed_focus + Vector3.UP * quarter_look_height
 		_spring_arm.rotation = Vector3(-deg_to_rad(quarter_elevation_degrees), deg_to_rad(quarter_azimuth_degrees), 0.0)
-		_spring_arm.spring_length = quarter_distance
+		_spring_arm.spring_length = _ultimate_camera_distance(
+			quarter_distance, _ultimate_return_quarter_distance
+		)
 		rotation = Vector3.ZERO
 		projection = Camera3D.PROJECTION_PERSPECTIVE
 		fov = quarter_view_fov
@@ -177,22 +190,37 @@ func get_view_mode() -> String:
 
 
 func set_ultimate_zoom(active: bool) -> void:
-	# Only portrait combat needs the wider framing. Keep the user's saved camera
-	# distance/FOV untouched so landscape and later casts are unchanged.
-	_ultimate_zoom_active = active
+	if active:
+		if _ultimate_zoom_active:
+			return
+		_ultimate_zoom_active = true
+		var total_duration := ULTIMATE_CAMERA_ZOOM_OUT_DURATION + ULTIMATE_CAMERA_RETURN_DURATION
+		if not _ultimate_zoom_running or _ultimate_zoom_elapsed >= total_duration:
+			_ultimate_zoom_elapsed = 0.0
+			_ultimate_zoom_running = true
+			_ultimate_return_quarter_distance = _target_quarter_distance
+			_ultimate_return_back_distance = _target_back_distance
+	else:
+		_ultimate_zoom_active = false
 
 
-func _ultimate_fov(base_fov: float) -> float:
-	if _ultimate_zoom_active and _is_portrait_view():
-		return base_fov + PORTRAIT_ULTIMATE_FOV_BOOST
-	return base_fov
+func _ultimate_camera_weight() -> float:
+	if not _ultimate_zoom_running:
+		return 0.0
+	if _ultimate_zoom_elapsed <= ULTIMATE_CAMERA_ZOOM_OUT_DURATION:
+		return smoothstep(0.0, 1.0, _ultimate_zoom_elapsed / ULTIMATE_CAMERA_ZOOM_OUT_DURATION)
+	var return_t := clampf(
+		(_ultimate_zoom_elapsed - ULTIMATE_CAMERA_ZOOM_OUT_DURATION) / ULTIMATE_CAMERA_RETURN_DURATION,
+		0.0,
+		1.0
+	)
+	return 1.0 - smoothstep(0.0, 1.0, return_t)
 
 
-func _is_portrait_view() -> bool:
-	if not is_inside_tree():
-		return false
-	var viewport_size := get_viewport().get_visible_rect().size
-	return viewport_size.y > viewport_size.x
+func _ultimate_camera_distance(current_distance: float, return_distance: float) -> float:
+	if not _ultimate_zoom_running:
+		return current_distance
+	return lerpf(return_distance, ULTIMATE_CAMERA_PEAK_DISTANCE, _ultimate_camera_weight())
 
 
 func _update_view_transition(delta: float) -> bool:
@@ -208,19 +236,30 @@ func _update_view_transition(delta: float) -> bool:
 	var target_length: float
 	var target_fov: float
 	if back_view_enabled:
-		target_pivot_position = _pivot_target_position(_smoothed_focus, back_distance)
+		var back_target_distance := _ultimate_camera_distance(
+			back_distance, _ultimate_return_back_distance
+		)
+		target_pivot_position = _pivot_target_position(
+			_smoothed_focus, back_target_distance
+		)
 		target_pivot_basis = Basis.from_euler(Vector3(0.0, _camera_yaw, 0.0))
 		target_spring_basis = Basis.from_euler(Vector3(0.0, PI, 0.0))
-		target_camera_basis = Basis.from_euler(Vector3(-deg_to_rad(back_elevation_degrees), 0.0, 0.0))
-		target_length = back_distance
-		target_fov = _ultimate_fov(back_view_fov)
+		target_camera_basis = Basis.from_euler(
+			Vector3(-deg_to_rad(back_elevation_degrees), 0.0, 0.0)
+		)
+		target_length = back_target_distance
+		target_fov = back_view_fov
 	else:
 		target_pivot_position = _smoothed_focus + Vector3.UP * quarter_look_height
 		target_pivot_basis = Basis.IDENTITY
-		target_spring_basis = Basis.from_euler(Vector3(-deg_to_rad(quarter_elevation_degrees), deg_to_rad(quarter_azimuth_degrees), 0.0))
+		target_spring_basis = Basis.from_euler(
+			Vector3(-deg_to_rad(quarter_elevation_degrees), deg_to_rad(quarter_azimuth_degrees), 0.0)
+		)
 		target_camera_basis = Basis.IDENTITY
-		target_length = quarter_distance
-		target_fov = _ultimate_fov(quarter_view_fov)
+		target_length = _ultimate_camera_distance(
+			quarter_distance, _ultimate_return_quarter_distance
+		)
+		target_fov = quarter_view_fov
 	_camera_pivot.global_position = _view_transition_from_pivot_position.lerp(target_pivot_position, blend_t)
 	_camera_pivot.global_basis = Basis(Quaternion(_view_transition_from_pivot_basis).slerp(Quaternion(target_pivot_basis), blend_t))
 	_spring_arm.basis = Basis(Quaternion(_view_transition_from_spring_basis).slerp(Quaternion(target_spring_basis), blend_t))
@@ -299,6 +338,14 @@ func _legacy_view_offset() -> Vector3:
 func _physics_process(delta: float) -> void:
 	if follow_target == null or not is_instance_valid(follow_target):
 		return
+	if _ultimate_zoom_running:
+		_ultimate_zoom_elapsed = minf(
+			_ultimate_zoom_elapsed + delta,
+			ULTIMATE_CAMERA_ZOOM_OUT_DURATION + ULTIMATE_CAMERA_RETURN_DURATION
+		)
+		var total_duration := ULTIMATE_CAMERA_ZOOM_OUT_DURATION + ULTIMATE_CAMERA_RETURN_DURATION
+		if _ultimate_zoom_elapsed >= total_duration:
+			_ultimate_zoom_running = false
 	if _rig_mode != _current_rig_mode():
 		_configure_rig()
 	var position_weight: float = 1.0 - exp(-follow_smoothness * delta)
@@ -310,24 +357,31 @@ func _physics_process(delta: float) -> void:
 		_update_back_yaw(delta, back_yaw_offset_degrees)
 		_apply_back_rotation()
 		_target_back_distance = clampf(_target_back_distance, min_back_distance, max_back_distance)
-		_spring_arm.spring_length = lerpf(
-			_spring_arm.spring_length, _target_back_distance, 1.0 - exp(-6.0 * delta)
+		back_distance = lerpf(
+			back_distance, _target_back_distance, 1.0 - exp(-6.0 * delta)
 		)
-		back_distance = _spring_arm.spring_length
-		_camera_pivot.global_position = _pivot_target_position(_smoothed_focus, back_distance)
-		fov = lerpf(fov, _ultimate_fov(back_view_fov), 1.0 - exp(-ULTIMATE_ZOOM_SMOOTHNESS * delta))
+		var back_target_distance := _ultimate_camera_distance(
+			back_distance, _ultimate_return_back_distance
+		)
+		_spring_arm.spring_length = back_target_distance
+		_camera_pivot.global_position = _pivot_target_position(_smoothed_focus, back_target_distance)
+		fov = lerpf(fov, back_view_fov, 1.0 - exp(-ULTIMATE_ZOOM_SMOOTHNESS * delta))
 		_apply_shake(delta)
 		return
 	if quarter_view_enabled:
 		quarter_distance = lerpf(quarter_distance, _target_quarter_distance, 1.0 - exp(-6.0 * delta))
 		# Lock the camera to world axes: only its position follows the player.
 		_camera_pivot.rotation = Vector3.ZERO
-		_spring_arm.rotation = Vector3(-deg_to_rad(quarter_elevation_degrees), deg_to_rad(quarter_azimuth_degrees), 0.0)
-		_spring_arm.spring_length = quarter_distance
+		_spring_arm.rotation = Vector3(
+			-deg_to_rad(quarter_elevation_degrees), deg_to_rad(quarter_azimuth_degrees), 0.0
+		)
+		_spring_arm.spring_length = _ultimate_camera_distance(
+			quarter_distance, _ultimate_return_quarter_distance
+		)
 		_camera_pivot.global_position = _smoothed_focus + Vector3.UP * quarter_look_height
 		rotation = Vector3.ZERO
 		projection = Camera3D.PROJECTION_PERSPECTIVE
-		fov = lerpf(fov, _ultimate_fov(quarter_view_fov), 1.0 - exp(-ULTIMATE_ZOOM_SMOOTHNESS * delta))
+		fov = lerpf(fov, quarter_view_fov, 1.0 - exp(-ULTIMATE_ZOOM_SMOOTHNESS * delta))
 		_apply_shake(delta)
 		return
 	var desired_position: Vector3 = _smoothed_focus + _legacy_view_offset()

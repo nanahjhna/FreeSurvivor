@@ -5,6 +5,9 @@ const RUN_SCRIPT := preload("res://scripts/augment_run.gd")
 const CARD_PACK := preload("res://scripts/resources/augment_card_pack.gd")
 const ROLLS := preload("res://scripts/augment_effect_rolls.gd")
 const SKILLS := preload("res://scenes/skills/skill_manager.gd")
+const SKILL_RANGE := preload("res://scripts/skill_range.gd")
+const PLAYER_CAMERA := preload("res://scenes/player/player_camera.gd")
+const AUGMENT_PREVIEW := preload("res://scripts/augment_preview.gd")
 var _errors: Array[String] = []
 var _ids: Dictionary = {}
 
@@ -60,6 +63,8 @@ func _run() -> void:
 		for branch in CARD_PACK.BRANCHES:
 			for path in range(2):
 				_check_branch_pack(hero, branch, path)
+	_check_skill_range_scaling()
+	_check_ultimate_camera_motion()
 	_check_reina_slot_data()
 	_check(_ids.size() == 120, "마리아 60장·레이나 60장 ID 검증 실패")
 	_check_saved_result()
@@ -68,6 +73,100 @@ func _run() -> void:
 	if _errors.is_empty():
 		print("CHARACTER_AUGMENT_TEST_OK")
 	get_tree().quit(0 if _errors.is_empty() else 1)
+
+
+func _check_skill_range_scaling() -> void:
+	_check(is_equal_approx(SKILL_RANGE.multiplier(0.0, 0.0), 1.38), "기본 스킬 범위에 20% 증가가 적용되지 않음")
+	var manager := SKILLS.new()
+	var definition := {
+		"range": 5.0,
+		"cast_type": "wave",
+		"dash_distance": 4.0,
+		"run_augment": {"hunt_range": 7.0},
+	}
+	var effective: Dictionary = manager._apply_skill_evolution(definition, "")
+	var run_augment: Dictionary = effective.get("run_augment", {})
+	_check(is_equal_approx(float(effective.get("dash_distance", 0.0)), 4.8),
+		"스킬 돌진 거리에 20% 증가가 적용되지 않음")
+	_check(is_equal_approx(float(run_augment.get("hunt_range", 0.0)), 8.4),
+		"증강 탐색 거리에 20% 증가가 적용되지 않음")
+	_check(is_equal_approx(float(definition["dash_distance"]), 4.0)
+		and is_equal_approx(float(definition["run_augment"]["hunt_range"]), 7.0),
+		"스킬 원본 거리 데이터가 변경됨")
+	var preview_range := AUGMENT_PREVIEW._preview_skill_range(definition, "", 0.0)
+	var runtime_range := float(definition["range"]) * manager._get_skill_range_multiplier(definition)
+	_check(is_equal_approx(preview_range, runtime_range), "스킬 범위 미리보기와 전투 계산이 다름")
+
+
+func _check_ultimate_camera_motion() -> void:
+	var camera := PLAYER_CAMERA.new()
+	var focus := Node3D.new()
+	camera.follow_target = focus
+	camera.fov = camera.quarter_view_fov
+	camera.quarter_distance = 18.0
+	camera.back_distance = 7.5
+	camera._target_quarter_distance = camera.quarter_distance
+	camera._target_back_distance = camera.back_distance
+	var quarter_distance_base := camera.quarter_distance
+	var shoulder_distance_base := camera.back_distance
+	var quarter_elevation_base := camera.quarter_elevation_degrees
+	var shoulder_elevation_base := camera.back_elevation_degrees
+	var fov_base := camera.fov
+	camera.set_ultimate_zoom(true)
+	_check(is_equal_approx(camera._ultimate_camera_distance(
+			camera.quarter_distance, camera._ultimate_return_quarter_distance
+		), quarter_distance_base)
+		and is_equal_approx(camera._ultimate_camera_distance(
+			camera.back_distance, camera._ultimate_return_back_distance
+		), shoulder_distance_base),
+		"R 카메라 연출 시작 시 설정 거리를 보존하지 않음")
+	_check(is_equal_approx(camera._target_quarter_distance, quarter_distance_base)
+		and is_equal_approx(camera._target_back_distance, shoulder_distance_base),
+		"R 카메라 연출이 설정한 복귀 거리나 저장 대상을 변경함")
+	camera._ultimate_zoom_elapsed = PLAYER_CAMERA.ULTIMATE_CAMERA_ZOOM_OUT_DURATION
+	var quarter_peak := camera._ultimate_camera_distance(
+		camera.quarter_distance, camera._ultimate_return_quarter_distance
+	)
+	var shoulder_peak := camera._ultimate_camera_distance(
+		camera.back_distance, camera._ultimate_return_back_distance
+	)
+	_check(is_equal_approx(quarter_peak, 50.0) and is_equal_approx(shoulder_peak, 50.0),
+		"R 카메라가 두 시점에서 50m까지 줌아웃하지 않음")
+	camera._ultimate_zoom_elapsed += PLAYER_CAMERA.ULTIMATE_CAMERA_RETURN_DURATION * 0.5
+	var quarter_middle := camera._ultimate_camera_distance(
+		camera.quarter_distance, camera._ultimate_return_quarter_distance
+	)
+	var shoulder_middle := camera._ultimate_camera_distance(
+		camera.back_distance, camera._ultimate_return_back_distance
+	)
+	_check(quarter_middle > quarter_distance_base and quarter_middle < quarter_peak
+		and shoulder_middle > shoulder_distance_base and shoulder_middle < shoulder_peak,
+		"R 카메라가 설정 거리로 점진적으로 복귀하지 않음")
+	camera.set_ultimate_zoom(true)
+	_check(is_equal_approx(camera._ultimate_camera_distance(
+			camera.quarter_distance, camera._ultimate_return_quarter_distance
+		), quarter_middle),
+		"연쇄 R 시작이 진행 중인 카메라 줌을 초기화함")
+	camera.set_ultimate_zoom(false)
+	_check(not camera._ultimate_zoom_active and camera._ultimate_camera_weight() > 0.0,
+		"R 애니메이션 종료 시 카메라가 부드러운 줌 복귀를 생략함")
+	camera._ultimate_zoom_elapsed = (
+		PLAYER_CAMERA.ULTIMATE_CAMERA_ZOOM_OUT_DURATION
+		+ PLAYER_CAMERA.ULTIMATE_CAMERA_RETURN_DURATION
+	)
+	_check(is_equal_approx(camera._ultimate_camera_distance(
+			camera.quarter_distance, camera._ultimate_return_quarter_distance
+		), quarter_distance_base)
+		and is_equal_approx(camera._ultimate_camera_distance(
+			camera.back_distance, camera._ultimate_return_back_distance
+		), shoulder_distance_base),
+		"R 카메라 연출 종료 후 두 시점의 설정 거리로 복귀하지 않음")
+	_check(is_equal_approx(camera.quarter_elevation_degrees, quarter_elevation_base)
+		and is_equal_approx(camera.back_elevation_degrees, shoulder_elevation_base)
+		and is_equal_approx(camera.fov, fov_base),
+		"R 카메라 줌 연출이 설정한 각도나 FOV를 변경함")
+	camera.free()
+	focus.free()
 
 
 func _check_branch_pack(hero: CharacterData, branch: String, path: int) -> void:

@@ -42,6 +42,7 @@ var _pending_ranged_shots: Array[Callable] = []
 var manual_attack_cooldown: float = 0.0
 var _hp_regen_timer: float = 0.0
 var _time_since_last_damage: float = 0.0
+var _death_revive_invulnerability_remaining := 0.0
 var _damage_direction_layer: CanvasLayer
 var _damage_direction_indicator: Control
 var card_hit_bonuses: Dictionary = {}
@@ -157,6 +158,7 @@ func _ready():
 func _physics_process(delta: float):
 	if preview_only or is_dead:
 		return
+	_death_revive_invulnerability_remaining = maxf(0.0, _death_revive_invulnerability_remaining - delta)
 	if _attack_animation_recovery_remaining > 0.0:
 		_attack_animation_recovery_remaining = maxf(0.0, _attack_animation_recovery_remaining - delta)
 		if _attack_animation_recovery_remaining <= 0.0:
@@ -1017,7 +1019,7 @@ func take_magic_damage(amount: float, source_position: Variant = null):
 	_apply_incoming_damage(amount, stat_manager.mag_def(), true, source_position)
 
 func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = false, source_position: Variant = null):
-	if is_dead:
+	if is_dead or _death_revive_invulnerability_remaining > 0.0:
 		return
 	if amount > 0.0 and is_skill_dashing() and augment_cast_protection.get("dash_immune", false) and augment_cast_protection.has("evade_refund"):
 		var manager := get_node_or_null("SkillManager")
@@ -1143,6 +1145,33 @@ func die():
 		var tween = create_tween()
 		tween.tween_property(visual_root, "rotation:x", -PI / 2.0, 0.4)
 		tween.tween_callback(GameManager.game_over)
+
+func revive_from_death() -> void:
+	if not is_dead:
+		return
+	is_dead = false
+	current_hp = max_hp
+	GameData.player_current_hp = current_hp
+	velocity = Vector3.ZERO
+	current_move_input = Vector2.ZERO
+	_auto_move_direction = Vector3.ZERO
+	_moving_by_input = false
+	_pending_ranged_shots.clear()
+	_ranged_aim_target = null
+	_ranged_aim_hold = 0.0
+	_time_since_last_damage = 0.0
+	_death_revive_invulnerability_remaining = 3.0
+	active_action_clip = ""
+	_ranged_attack_busy = false
+	_character_attack_animation_finished = false
+	_weapon_fire_animation_busy = false
+	if model_animation_player != null:
+		model_animation_player.stop()
+		model_animation_player.speed_scale = 1.0
+	if visual_root != null:
+		visual_root.rotation.x = 0.0
+	_play_model_animation("Idle")
+	emit_signal("hp_changed", current_hp, max_hp)
 
 
 func _setup_model_animations():
