@@ -44,8 +44,8 @@ static func configure_hit_beats(definition: Dictionary, branch: String, stage: i
 			times = PackedFloat32Array([1.20, 1.46] if stage == 2 else [1.20])
 			weights = PackedFloat32Array([0.9, 0.58] if stage == 2 else [0.9])
 		"entry", "landing":
-			definition["dash_distance"] = 3.0
-			definition["dash_duration"] = 0.42
+			definition["dash_distance"] = 0.0
+			definition["dash_duration"] = 0.0
 			times = PackedFloat32Array([0.60, 1.43, 1.70] if branch == "landing" and stage == 2 else [0.60, 1.43])
 			weights = PackedFloat32Array([0.32, 0.85, 0.42] if branch == "landing" and stage == 2 else [0.32, 0.85])
 		"focus":

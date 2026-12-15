@@ -187,26 +187,27 @@ func build(style: String, tier: int, finishing := true) -> ArrayMesh:
 		_:
 			var martial := style in ["flying_kick","punch_combo","punch_elbow"]
 			var tint := JADE if martial else GOLD
+			var size_scale := 1.45 if style == "flying_kick" else 1.0
 			for j in range(2+tier):
 				var p := []
 				var w := []
 				for i in 25:
 					var a := TAU*i/24.0
-					var r := 0.40+j*0.15
-					p.append(Vector3(cos(a)*r,sin(a)*r,-j*0.34))
-					w.append(0.055+0.018*sin(a*3.0))
+					var r := (0.40+j*0.15) * size_scale
+					p.append(Vector3(cos(a)*r,sin(a)*r,-j*0.34 * size_scale))
+					w.append((0.055+0.018*sin(a*3.0)) * size_scale)
 				tube(p,w,tint,0.06*j,0.32)
 			if tier==2 and style=="sword_cut":
 				sword(Vector3.ZERO,Vector3.FORWARD,2.8)
 			if tier==2 and style=="flying_kick":
 				for wing in [-1.0,1.0]:
 					for feather in 5:
-						tube([Vector3.ZERO,Vector3(wing*0.72,0.4,0.1),Vector3(wing*(1.9-feather*0.16),0.7-feather*0.16,0.7+feather*0.12)],[0.11,0.17,0.005],JADE,0.16,0.4)
+						tube([Vector3.ZERO,Vector3(wing*1.05,0.55,0.1),Vector3(wing*(2.7-feather*0.22),0.95-feather*0.2,1.0+feather*0.16)],[0.16,0.24,0.008],JADE,0.16,0.4)
 			if tier > 0 and style != "sword_cut" and finishing:
 				for j in range(4+tier*2):
 					var a := TAU*j/(4+tier*2)
 					var d := Vector3(cos(a),sin(a),-0.6)
-					tube([d*0.24,d*0.61,d*(1.0+tier*0.19)],[0.03,0.12,0.004],tint,0.22,0.36)
+					tube([d*0.24*size_scale,d*0.61*size_scale,d*(1.0+tier*0.19)*size_scale],[0.03*size_scale,0.12*size_scale,0.004*size_scale],tint,0.22,0.36)
 	if style == "punch_combo" and finishing and tier > 0:
 		for j in 3:
 			var loop := []

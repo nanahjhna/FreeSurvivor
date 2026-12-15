@@ -60,7 +60,7 @@ func cast(caster: Node3D, _target: Node3D, cast_direction: Vector3, damage_multi
 		if _motion_style == "flying_kick":
 			var duration := _remaining_range / maxf(speed, 0.1)
 			REINA_VISUAL.attached(self, Vector3(0.0, -0.15, 0.42), REINA_VISUAL.Shape.DASH,
-				Vector2(_hit_size.x * 0.92, 1.86), _motion_hit_color, duration, 1.72)
+				Vector2(_hit_size.x * 1.15, 2.8), _motion_hit_color, duration, 2.4)
 		elif not _motion_style.is_empty():
 			var duration := _remaining_range / maxf(speed, 0.1)
 			preload("res://scenes/skills/skill_accent.gd").play(self, global_position, direction,

@@ -1077,8 +1077,6 @@ func _apply_incoming_damage(amount: float, defense: float, is_magic: bool = fals
 		if camera_node != null and camera_node.has_method("shake"):
 			var damage_ratio := clampf(reduced_damage / maxf(1.0, max_hp), 0.0, 1.0)
 			camera_node.call("shake", clampf(0.07 + damage_ratio * 0.16, 0.07, 0.22), 0.16)
-		if not bool(augment_cast_protection.get("steady", false)):
-			_play_model_animation("Hit", true)
 
 func _show_damage_direction(source_position: Vector3) -> void:
 	if _damage_direction_indicator == null or not is_instance_valid(_damage_direction_indicator):
