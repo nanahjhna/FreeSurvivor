@@ -557,48 +557,55 @@ func _layout_battle_hud() -> void:
 
 func _layout_battle_hud_portrait(screen: Vector2, safe: Vector4) -> void:
 	_layout_edit_mode = false
-	landscape_root.visible = false
+	var controls := action_dock.get_node_or_null("Controls") as VBoxContainer
+	if not controls or not landscape_action_cluster or not landscape_status_cluster:
+		return
+	controls.hide()
+	landscape_root.show()
 	if is_instance_valid(landscape_mode_badge):
 		landscape_mode_badge.visible = false
-	var controls := action_dock.get_node_or_null("Controls") as VBoxContainer
-	var skill_list := action_dock.get_node_or_null("Controls/SkillList") as HBoxContainer
-	if not controls or not skill_list:
-		return
-	controls.show()
-	_fit_status_bars(1.0)
-	action_dock.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	action_dock.set_anchors_preset(Control.PRESET_FULL_RECT)
 	action_dock.offset_left = 0.0
+	action_dock.offset_top = 0.0
 	action_dock.offset_right = 0.0
 	action_dock.offset_bottom = 0.0
-	_reparent_control(auto_battle_button, controls)
-	_reparent_control(basic_attack_button, controls)
-	_reparent_control(hp_level_row, controls)
-	_reparent_control(landscape_exp_row, controls)
-	_reparent_control(skill_list, controls)
+	var skill_list := action_dock.get_node_or_null("Controls/SkillList") as HBoxContainer
+	if not skill_list:
+		return
+	_reparent_control(basic_attack_button, landscape_action_cluster)
+	_reparent_control(auto_battle_button, landscape_status_cluster)
+	_reparent_control(hp_level_row, landscape_status_cluster)
+	_reparent_control(landscape_exp_row, landscape_status_cluster)
+	if is_instance_valid(minimap_slot):
+		_reparent_control(landscape_status_panel, minimap_slot)
+		minimap_slot.move_child(landscape_status_panel, 0)
 	for skill_panel in _skill_panels.values():
-		_reparent_control(skill_panel as Control, skill_list)
-	_set_landscape_action_styles(false)
-	controls.move_child(auto_battle_button, 0)
-	controls.move_child(hp_level_row, 1)
-	controls.move_child(landscape_exp_row, 2)
-	controls.move_child(skill_list, 3)
-	basic_attack_button.visible = false
-	var slot_count := maxi(1, _skill_panels.size())
-	var usable_width := screen.x - safe.x - safe.z
-	var dock_width := maxf(0.0, minf(usable_width - 12.0, 720.0))
-	var skill_gap := 6
-	var slot_width := floorf((dock_width - float(slot_count - 1) * skill_gap) / float(slot_count))
-	var reference_scale := usable_width / 720.0
-	var slot_height := clampf(72.0 * reference_scale, 76.0, 96.0)
-	skill_list.add_theme_constant_override("separation", skill_gap)
-	for skill_panel in _skill_panels.values():
-		(skill_panel as Control).custom_minimum_size = Vector2(slot_width, slot_height)
-		_layout_skill_card_contents(skill_panel as Control, 1.0)
+		_reparent_control(skill_panel as Control, landscape_skill_grid)
+	_set_landscape_action_styles(true)
 	auto_battle_button.visible = true
-	action_dock.offset_left = -dock_width * 0.5
-	action_dock.offset_right = dock_width * 0.5
-	action_dock.offset_bottom = -32.0 - safe.w
-	action_dock.offset_top = action_dock.offset_bottom - action_dock.get_combined_minimum_size().y
+	basic_attack_button.visible = true
+	var usable_width := screen.x - safe.x - safe.z
+	var scale := clampf(usable_width / 860.0, 0.50, 0.74)
+	var ui_scale := maxf(scale, 0.56)
+	var margin := 10.0
+	var safe_end := screen - Vector2(safe.z, safe.w)
+	var skill_side := LAND_SKILL_TOUCH_SIDE * scale
+	var primary_side := LAND_PRIMARY_TOUCH_SIDE * scale
+	var cluster_size := _landscape_cluster_size() * scale
+	landscape_action_cluster.custom_minimum_size = cluster_size
+	landscape_action_cluster.size = cluster_size
+	landscape_action_panel.size = cluster_size + Vector2(20.0, 18.0)
+	landscape_action_panel.position = safe_end - Vector2.ONE * margin - landscape_action_panel.size
+	basic_attack_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(20.0 * scale))
+	_apply_landscape_button_positions(cluster_size, skill_side, primary_side)
+	_fit_status_bars(ui_scale)
+	var status_width := clampf(usable_width * 0.46, 180.0, 320.0)
+	landscape_status_cluster.custom_minimum_size = Vector2.ZERO
+	landscape_status_cluster.add_theme_constant_override("separation", roundi(6.0 * ui_scale))
+	landscape_status_panel.custom_minimum_size = Vector2(status_width, 0.0)
+	landscape_status_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	landscape_status_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	landscape_status_panel.position = Vector2.ZERO
 	_layout_minimap()
 	_update_landscape_dpad_layout(screen, safe)
 
@@ -618,6 +625,7 @@ func _layout_battle_hud_landscape(screen: Vector2, safe: Vector4) -> void:
 		return
 	_reparent_control(auto_battle_button, landscape_action_cluster)
 	_reparent_control(basic_attack_button, landscape_action_cluster)
+	_reparent_control(landscape_status_panel, landscape_root)
 	_reparent_control(hp_level_row, landscape_status_cluster)
 	_reparent_control(landscape_exp_row, landscape_status_cluster)
 	for skill_panel in _skill_panels.values():
@@ -1681,7 +1689,7 @@ func _on_game_state_changed(state: int) -> void:
 		action_dock.visible = not hide_hud
 		action_dock.modulate.a = 0.25 if dim_hud else 1.0
 	if is_instance_valid(basic_attack_button):
-		basic_attack_button.disabled = not _layout_edit_mode and (not _landscape_manual_mode or state != GameManager.GameState.PLAYING)
+		basic_attack_button.disabled = not _layout_edit_mode and state != GameManager.GameState.PLAYING
 	if is_instance_valid(buff_status_panel):
 		buff_status_panel.visible = not hide_hud and not GameData.shrine_buffs.is_empty()
 		buff_status_panel.modulate.a = 0.25 if dim_hud else 1.0
@@ -1702,23 +1710,33 @@ func _layout_minimap():
 		return
 	var viewport := get_viewport()
 	var safe := UiStyle.safe_insets(viewport)
+	var screen := viewport.get_visible_rect().size
+	var portrait := screen.x <= screen.y
 	minimap_container.custom_minimum_size = Vector2(160.0, 184.0)
 	if is_instance_valid(minimap_slot) and minimap_container.get_parent() == minimap_slot:
-		# MinimapSlot fills the top stack width. Keep its child at the left edge
-		# in both portrait and landscape instead of switching anchors by aspect.
 		minimap_slot.alignment = BoxContainer.ALIGNMENT_BEGIN
-		minimap_container.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		minimap_container.offset_left = 0.0
-		minimap_container.offset_top = 0.0
-		minimap_container.offset_right = 160.0
-		minimap_container.offset_bottom = 184.0
+		minimap_container.size_flags_horizontal = Control.SIZE_SHRINK_END if portrait else Control.SIZE_SHRINK_BEGIN
+		minimap_container.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if portrait and is_instance_valid(landscape_status_panel) and landscape_status_panel.get_parent() == minimap_slot:
+			landscape_status_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			minimap_slot.move_child(landscape_status_panel, 0)
+			minimap_slot.move_child(minimap_container, minimap_slot.get_child_count() - 1)
+		else:
+			minimap_slot.move_child(minimap_container, 0)
 	else:
-		# Fallback for the pre-stack scene layout: use the top-left safe area.
-		minimap_container.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		minimap_container.offset_left = safe.x + 16.0
-		minimap_container.offset_top = safe.y + 78.0
-		minimap_container.offset_right = minimap_container.offset_left + 180.0
-		minimap_container.offset_bottom = minimap_container.offset_top + 180.0
+		# Fallback for the pre-stack scene layout.
+		if portrait:
+			minimap_container.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			minimap_container.offset_right = -(safe.z + 16.0)
+			minimap_container.offset_left = minimap_container.offset_right - 180.0
+			minimap_container.offset_top = safe.y + 78.0
+			minimap_container.offset_bottom = minimap_container.offset_top + 180.0
+		else:
+			minimap_container.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			minimap_container.offset_left = safe.x + 16.0
+			minimap_container.offset_top = safe.y + 78.0
+			minimap_container.offset_right = minimap_container.offset_left + 180.0
+			minimap_container.offset_bottom = minimap_container.offset_top + 180.0
 	minimap_container.visible = true
 
 func _style_hud_buttons():
@@ -1836,7 +1854,15 @@ func _toggle_auto_battle():
 		_pulse_hud(auto_battle_button, UiStyle.RECOVERY if enabled else UiStyle.MUTED, 0.30)
 
 func _try_basic_attack() -> void:
-	if _layout_edit_mode or not _landscape_manual_mode or GameManager.current_state != GameManager.GameState.PLAYING:
+	_resolve_skill_manager()
+	var auto_enabled: bool = (not not (skill_manager.get("auto_battle_enabled"))) if skill_manager else false
+	if auto_enabled:
+		if _landscape_manual_mode:
+			return
+		if skill_manager and skill_manager.has_method("set_auto_battle"):
+			skill_manager.call("set_auto_battle", false)
+		_update_auto_battle_label()
+	if _layout_edit_mode or GameManager.current_state != GameManager.GameState.PLAYING:
 		return
 	if player_node == null or not is_instance_valid(player_node):
 		player_node = get_tree().get_first_node_in_group("player")
@@ -1861,7 +1887,7 @@ func _update_basic_attack_button() -> void:
 			count = int(player_node.call("get_basic_attack_combo_size"))
 	basic_attack_button.text = "⚔\n%s\n%d / %d" % [tr("UI_BASIC_ATTACK_SHORT"), step, count]
 	basic_attack_button.tooltip_text = tr("UI_BASIC_ATTACK_COMBO_STEP").format([step, count])
-	basic_attack_button.disabled = not _layout_edit_mode and (not _landscape_manual_mode or GameManager.current_state != GameManager.GameState.PLAYING)
+	basic_attack_button.disabled = not _layout_edit_mode and GameManager.current_state != GameManager.GameState.PLAYING
 
 func _update_auto_battle_label():
 	if not is_instance_valid(auto_battle_button):
