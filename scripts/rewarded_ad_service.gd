@@ -197,11 +197,7 @@ func should_show_banner() -> bool:
 	var manager := get_node_or_null("/root/GameManager")
 	if manager == null:
 		return false
-	var current_location: int = int(manager.get("current_location"))
-	if current_location != GameManager.Location.BATTLE:
-		return true
-	var current_state: int = int(manager.get("current_state"))
-	return current_state in [GameManager.GameState.GAME_OVER, GameManager.GameState.VICTORY]
+	return int(manager.get("current_location")) != GameManager.Location.BATTLE
 
 
 func get_banner_bottom_inset(viewport: Viewport) -> float:
