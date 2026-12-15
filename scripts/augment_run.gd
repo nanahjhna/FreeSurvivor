@@ -216,9 +216,9 @@ func _make_offer(slot: String, skill_id: String, branch: String, tier: int, meta
 	if tier == 5:
 		var overflow: Dictionary = tree["overflow"]
 		var pct := roundi(float(overflow[branch]) * 100.0)
-		var description := "주 대상 피해 +%d%%" % pct if branch == "focus" else "스킬 피해 +%d%%" % pct
+		var description := "주 대상에게 주는 피해가 %d%% 증가합니다." % pct if branch == "focus" else "스킬 피해가 %d%% 증가합니다." % pct
 		if branch == "utility":
-			description += " · 쿨타임 -%d%%" % roundi(float(overflow["utility_cd"]) * 100.0)
+			description = "스킬 피해가 %d%% 증가하고 쿨타임이 %d%% 감소합니다." % [pct, roundi(float(overflow["utility_cd"]) * 100.0)]
 		var after := before * (1.0 - float(overflow["utility_cd"])) if branch == "utility" else before
 		card = {"name": "한계 돌파", "description": description, "cooldown": maxf(3.0 if slot == "r" else 1.5, after)}
 	elif battle_level_cap() > 0:
