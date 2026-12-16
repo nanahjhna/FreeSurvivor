@@ -340,7 +340,7 @@ func go_to_battle(stage_id: String = "") -> bool:
 		if current_location == Location.BATTLE and current_state in [GameState.GAME_OVER, GameState.VICTORY]:
 			go_to_deploy(target_id)
 		return false
-	var stage_info: Dictionary = GameData.stages.get(target_id, GameData.stages["stage_1"])
+	var stage_info: Dictionary = GameData.stages.get(target_id, GameData.ensure_endless_stage(1))
 	var scene_path := str(stage_info.get("scene", "res://scenes/stages/stage_grassland.tscn"))
 	var transaction_id := "%s:%d" % [target_id, Time.get_ticks_msec()]
 	if not GameData.begin_battle_entry_transaction(transaction_id):
@@ -368,7 +368,7 @@ func _on_scene_transition_completed(target_path: String, succeeded: bool) -> voi
 func _prepare_battle(stage_id: String) -> void:
 	var normalized_stage_id := GameData.normalize_stage_id(stage_id)
 	GameData.current_selected_stage_id = normalized_stage_id
-	var stage_info: Dictionary = GameData.stages.get(normalized_stage_id, GameData.stages["stage_1"])
+	var stage_info: Dictionary = GameData.stages.get(normalized_stage_id, GameData.ensure_endless_stage(1))
 	GameData.begin_survival_run()
 	GameData.start_augment_run()
 	level_card_picks = 0
@@ -520,6 +520,9 @@ func register_boss_defeat():
 		# A stage is cleared by defeating its first boss. The run can still
 		# continue through the existing boss-chain decision afterward.
 		GameData.stages[stage_id]["cleared"] = true
+		GameData.mark_endless_round_cleared(stage_id)
+		GameData.endless_round = maxi(GameData.endless_round, GameData.get_stage_round(stage_id) + 1)
+		GameData.ensure_endless_stage(GameData.endless_round)
 		GameData.data_updated.emit()
 		GameData.save_to_disk()
 	# Defeating a boss opens the existing continue/return decision. If the

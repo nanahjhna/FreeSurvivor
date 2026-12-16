@@ -18,7 +18,6 @@ var legacy_frame: PanelContainer
 var wallet_label: Label
 var chrome_root: Control
 var chrome_wallet: HBoxContainer
-var stage_buttons: Dictionary = {}
 var play_coin_label: Label
 var action_margin: MarginContainer
 var growth_button: Button
@@ -96,7 +95,6 @@ func _build_legacy_layout() -> void:
 	chapter_tab.disabled = true
 	chapter_tab.focus_mode = Control.FOCUS_NONE
 	selector.add_child(chapter_tab)
-	_build_stage_selector(selector, false)
 
 	var hero := Control.new()
 	hero_container = hero
@@ -175,7 +173,6 @@ func _build_standalone_layout() -> void:
 	chapter_tab.disabled = true
 	chapter_tab.focus_mode = Control.FOCUS_NONE
 	tabs_column.add_child(chapter_tab)
-	_build_stage_selector(tabs_column, true)
 
 	var art_frame := PanelContainer.new()
 	art_frame.add_theme_stylebox_override("panel", MobileChrome.surface())
@@ -303,7 +300,7 @@ func _build_stage_preview(parent: Control) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.handle_input_locally = false
 	stage_preview.add_child(viewport)
-	var preview_config: Dictionary = GameData.stages.get(GameData.current_selected_stage_id, GameData.stages.get("stage_1", {}))
+	var preview_config: Dictionary = GameData.stages.get(GameData.current_selected_stage_id, GameData.ensure_endless_stage(1))
 	var stage_path := str(preview_config.get("preview_scene", "res://scenes/stages/stage_grassland.tscn"))
 	var packed := load(stage_path) as PackedScene
 	if packed != null:
@@ -322,58 +319,6 @@ func _build_stage_preview(parent: Control) -> void:
 	viewport.add_child(camera)
 	camera.look_at(Vector3(0.0, 0.0, -18.0), Vector3.UP)
 	camera.make_current()
-
-
-func _build_stage_selector(parent: Control, mobile_style: bool) -> void:
-	var grid := GridContainer.new()
-	grid.name = "StageSelector"
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 5)
-	grid.add_theme_constant_override("v_separation", 5)
-	parent.add_child(grid)
-	for stage_number in range(1, 11):
-		var stage_id := "stage_%d" % stage_number
-		var button: Button
-		if mobile_style:
-			button = MobileChrome.filter_chip("%02d" % stage_number, false)
-		else:
-			button = UiStyle.make_button("%02d" % stage_number, Vector2(0, 38))
-		button.name = "StageButton_%02d" % stage_number
-		button.toggle_mode = true
-		button.set_meta("mobile_style", mobile_style)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.tooltip_text = str(GameData.stages.get(stage_id, {}).get("name", stage_id))
-		button.pressed.connect(_select_stage.bind(stage_id))
-		grid.add_child(button)
-		stage_buttons[stage_id] = button
-
-
-func _refresh_stage_buttons() -> void:
-	var next_stage := ""
-	for stage_id in stage_buttons:
-		if GameData.is_stage_unlocked(stage_id) and not bool(GameData.stages[stage_id].get("cleared", false)):
-			next_stage = stage_id
-			break
-	for stage_id in stage_buttons:
-		var button := stage_buttons[stage_id] as Button
-		if button == null:
-			continue
-		var unlocked := GameData.is_stage_unlocked(stage_id)
-		button.disabled = not unlocked
-		button.button_pressed = stage_id == current_stage_id
-		if (not not (button.get_meta("mobile_style", false))):
-			MobileChrome.apply_chip(button, stage_id == current_stage_id)
-		var stage: Dictionary = GameData.stages[stage_id]
-		var cleared := bool(stage.get("cleared", false))
-		var marker := "✓" if cleared else ("🔒" if not unlocked else ("›" if stage_id == next_stage else ""))
-		button.text = "%02d%s" % [int(stage.get("stage_number", 0)), marker]
-		button.modulate = UiStyle.GOLD_BRIGHT if stage_id == next_stage else (Color.WHITE if unlocked else Color(0.72, 0.72, 0.72))
-		var state_text := tr("UI_CLEARED") if cleared else (tr("UI_NEXT_CHALLENGE") if stage_id == next_stage else (tr("UI_ENTRY_AVAILABLE") if unlocked else tr("UI_LOCKED")))
-		button.accessibility_name = "%s · %s" % [_localized_stage_value(stage_id, "NAME"), state_text]
-		button.tooltip_text = (
-			_localized_stage_value(stage_id, "NAME")
-			+ ("" if unlocked else " · " + _localized_stage_lock_reason(stage_id))
-		)
 
 
 func open(stage_id: String = "") -> void:
@@ -547,14 +492,15 @@ func _select_stage(stage_id: String) -> void:
 		]
 		start_button.disabled = false
 		GameData.current_selected_stage_id = stage_id
-	_refresh_stage_buttons()
 	_refresh_play_coin_panel()
 
 
-func _localized_stage_value(stage_id: String, content_field: String, fallback: String = "") -> String:
-	var key := "UI_STAGE_%s_%s" % [stage_id.to_upper(), content_field]
-	var translated := tr(key)
-	return fallback if translated == key else translated
+func _localized_stage_value(_stage_id: String, content_field: String, fallback: String = "") -> String:
+	if content_field == "NAME":
+		return tr("UI_STAGE_GRASSLAND_NAME")
+	if content_field == "CHAPTER":
+		return tr("UI_CHAPTER_GRASSLAND")
+	return fallback
 
 
 func _localized_stage_lock_reason(stage_id: String) -> String:

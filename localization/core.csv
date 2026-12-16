@@ -9,6 +9,9 @@ UI_CLOSE,닫기,Close,关闭
 UI_BACK,뒤로,Back,返回
 UI_BACK_TO_DEPLOY,출격으로,Back to Deployment,返回出击准备
 UI_CHAPTER_GRASSLAND,제1장 · 초원,Chapter 1 · Grassland,第1章 · 草原
+UI_STAGE_GRASSLAND_NAME,초원,Grassland,草原
+UI_CURRENT_STAGE,현재,Current,当前
+UI_NEXT_STAGE,다음,Next,下一步
 UI_ENTRY_OBJECTIVE_REWARDS,입장 조건 · 목표 · 보상,Entry · Objective · Rewards,入场条件 · 目标 · 奖励
 UI_OBJECTIVE,목표,Objective,目标
 UI_ENEMIES,등장 적,Enemies,登场敌人

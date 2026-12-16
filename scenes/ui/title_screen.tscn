@@ -64,11 +64,6 @@ layout_mode = 2
 [node name="SettingsBtn" type="Button" parent="Center/VBox/Buttons" unique_id=721760960]
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
-
-[node name="QuitBtn" type="Button" parent="Center/VBox/Buttons" unique_id=431840733]
-custom_minimum_size = Vector2(0, 54)
-layout_mode = 2
-
 [node name="BottomLeft" type="MarginContainer" parent="." unique_id=2085022599]
 layout_mode = 0
 anchor_top = 1.0
@@ -86,4 +81,3 @@ theme_override_font_sizes/font_size = 18
 
 [connection signal="pressed" from="Center/VBox/Buttons/StartBtn" to="." method="_on_start_btn_pressed"]
 [connection signal="pressed" from="Center/VBox/Buttons/SettingsBtn" to="." method="_on_settings_btn_pressed"]
-[connection signal="pressed" from="Center/VBox/Buttons/QuitBtn" to="." method="_on_other_apps_btn_pressed"]

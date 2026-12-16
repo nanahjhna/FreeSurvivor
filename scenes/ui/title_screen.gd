@@ -38,12 +38,10 @@ const TITLE_BACKGROUND_FRAME_TEXTURES := [
  preload("res://assets/ui/title_screen_background_frames/frame_29.png"),
 ]
 const TITLE_MOTION_SHADER := preload("res://scenes/ui/title_background_motion.gdshader")
-const OTHER_APPS_URL := "https://play.google.com/store/apps/developer?id=H+H"
 const TITLE_ACTION_RAISE_RATIO := 0.20
 
 @onready var start_button: Button = $Center/VBox/Buttons/StartBtn
 @onready var settings_button: Button = $Center/VBox/Buttons/SettingsBtn
-@onready var quit_button: Button = $Center/VBox/Buttons/QuitBtn
 @onready var settings_ui: CanvasLayer = $SettingsUI
 @onready var version_label: Label = $BottomLeft/VersionLabel
 
@@ -86,10 +84,9 @@ func _ready() -> void:
 		label.add_theme_color_override("font_shadow_color", UiStyle.ASPHALT)
 		label.add_theme_constant_override("outline_size", 0)
 		label.add_theme_constant_override("shadow_offset_y", 3)
-	for button in [settings_button, quit_button]:
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		MobileChrome.style_screen_secondary_action(button)
-		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
+	settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MobileChrome.style_screen_secondary_action(settings_button)
+	settings_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(13))
 	_build_title_actions()
 	get_viewport().size_changed.connect(_layout)
 	var ad_service := UiStyle.ad_service()
@@ -133,10 +130,8 @@ func _on_locale_changed(_locale: String) -> void:
 func _apply_localized_text() -> void:
 	start_button.text = tr("UI_TITLE_START")
 	settings_button.text = tr("UI_SETTINGS")
-	quit_button.text = tr("UI_OTHER_APPS")
 	start_button.accessibility_name = tr("UI_TITLE_START")
 	settings_button.accessibility_name = tr("UI_SETTINGS")
-	quit_button.accessibility_name = tr("UI_OTHER_APPS")
 
 
 func _load_title_background_frames() -> Array[Texture2D]:
@@ -192,7 +187,7 @@ func _process(delta: float) -> void:
 
 func _build_title_actions() -> void:
 	var old_buttons := $Center/VBox/Buttons as VBoxContainer
-	for button in [start_button, settings_button, quit_button]:
+	for button in [start_button, settings_button]:
 		old_buttons.remove_child(button)
 	title_action_root = Control.new()
 	title_action_root.name = "TitleActions"
@@ -215,7 +210,7 @@ func _build_title_actions() -> void:
 	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	action_row.add_theme_constant_override("separation", 14)
 	title_footer.add_child(action_row)
-	for button in [start_button, settings_button, quit_button]:
+	for button in [start_button, settings_button]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 72
 		button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(17))
@@ -269,15 +264,14 @@ func _layout() -> void:
 	title_action_root.offset_right = title_action_root.offset_left + content_width - viewport_size.x
 	if portrait:
 		title_action_row.visible = true
-		for button in [start_button, settings_button, quit_button]:
+		for button in [start_button, settings_button]:
 			button.visible = true
 			button.custom_minimum_size = Vector2(0, 72)
 		start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 	else:
 		title_action_row.visible = true
 		settings_button.visible = true
-		quit_button.visible = true
-		for button in [start_button, settings_button, quit_button]:
+		for button in [start_button, settings_button]:
 			button.custom_minimum_size = Vector2(0, 72)
 		start_button.add_theme_font_size_override("font_size", UiStyle.scaled_font_size(18))
 	title_footer_margin.add_theme_constant_override("margin_left", 14)
@@ -312,10 +306,6 @@ func _on_start_btn_pressed() -> void:
 
 func _on_settings_btn_pressed() -> void:
 	settings_ui.call("open")
-
-
-func _on_other_apps_btn_pressed() -> void:
-	OS.shell_open(OTHER_APPS_URL)
 
 
 func _maybe_show_daily_login_reward() -> void:

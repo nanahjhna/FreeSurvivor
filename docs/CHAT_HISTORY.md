@@ -2169,3 +2169,20 @@
 - 검증: 변경 스크립트 `gdparse`와 `git diff --check` 통과. `gdlint`는 선언 순서·행 길이 경고가 남아 실패했고, Godot 실행 파일이 없어 런타임·실제 화면 검증은 미실행입니다.
 - 반영: `scenes/player/player_camera.gd`, `tests/character_augment_test.gd`, `docs/GAME_DESIGN.md`, `docs/IMPLEMENTATION_STATUS.md`.
 - 검증: 변경 GDScript `gdparse`와 `git diff --check` 통과. `gdlint`는 카메라·증강 테스트 파일의 정의 순서 및 행 길이 경고를 보고합니다. Godot 실행 파일이 없어 런타임과 실제 화면 검증은 미실행입니다.
+
+
+## 2026-12-16 — 고정 스테이지를 단일 무한 라운드로 대체
+
+- 요청: `stage_1`~`stage_10`까지만 있는 스테이지를 무한 스테이지로 진행되게 바꿉니다.
+- 확정 결정: 고정 10개 선택지를 제거하고 단일 무한 라운드로 대체합니다. 출격 준비 화면에는 현재 라운드와 다음 라운드 두 칸만 표시합니다. 라운드가 올라갈수록 적·보스 배율, 웨이브 밀도, 클리어 보상을 계속 상승시키고 첫 보스 시간은 180초로 유지합니다.
+- 구현: `scripts/game_data.gd`의 10개 리터럴 테이블을 `ENDLESS_STAGE_TEMPLATE` 하나로 대체하고 `ensure_endless_stage()`가 요청된 라운드를 생성합니다. ID는 호환을 위해 `stage_N`을 유지합니다. `scenes/ui/battle_prep_ui.gd`는 현재/다음 두 버튼만 다시 만들고, 11라운드 이상은 공용 현지화 키로 이름·챕터를 표시합니다.
+- 저장 결정: `endless_round`, `endless_highest_cleared`를 새로 저장하고, 과거 `stage_1`~`stage_10` 클리어 플래그는 최고 클리어 라운드로 마이그레이션한 뒤 원본을 `legacy_stages`에 보존합니다. 과거 저장 데이터를 삭제하지 않습니다.
+- 반영 파일: `scripts/game_data.gd`, `scripts/game_manager.gd`, `scenes/ui/battle_prep_ui.gd`, `localization/core.csv`, `tests/difficulty_curve_test.gd`, `tests/experience_curve_test.gd`, `tests/stage_director_test.gd`, `tests/battle_pickup_stress_test.gd`, `tests/infinite_stage_test.gd`, `docs/GAME_DESIGN.md`, `docs/DATA_SCHEMA.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 검증: Godot 헤드리스에서 `INFINITE_STAGE_TEST_OK`, `DIFFICULTY_CURVE_TEST_OK`, `EXPERIENCE_CURVE_TEST_OK`, `STAGE_DIRECTOR_TEST_OK`, `SMOKE_TEST_OK`, `BOSS_ARENA_TEST_OK`를 확인했습니다. Android 실기기에서 라운드 전환·저장 왕복·UI 표시는 아직 확인하지 않았습니다.
+
+## 2026-12-16 — 표시 라운드 번호 제거
+
+- 요청: 스테이지 1,2에 보이는 1,2 숫자를 없애고 제1장 초원만 표시합니다.
+- 결정: 내부 진행은 `stage_N`과 라운드 번호를 유지하되, 플레이어에게는 라운드 번호를 보여주지 않습니다. 출격 버튼은 `현재`/`다음`, 스테이지 이름은 `초원`, 챕터는 `제1장 · 초원`, 전투 HUD도 `초원`으로 표시합니다. 난이도 별표는 유지하고 `∞N` 접미어만 제거합니다.
+- 반영: `scripts/game_data.gd`, `scenes/ui/battle_prep_ui.gd`, `scenes/ui/hud.gd`, `localization/core.csv`, `tests/infinite_stage_test.gd`, `docs/GAME_DESIGN.md`, `docs/DATA_SCHEMA.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/CHANGELOG.md`.
+- 검증: Godot 헤드리스에서 `INFINITE_STAGE_TEST_OK`, `DIFFICULTY_CURVE_TEST_OK`, `EXPERIENCE_CURVE_TEST_OK`, `STAGE_DIRECTOR_TEST_OK`, `SMOKE_TEST_OK`, `BOSS_ARENA_TEST_OK`를 다시 확인했습니다. Android 실기기 UI 확인은 미완료입니다.

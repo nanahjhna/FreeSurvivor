@@ -95,7 +95,7 @@ func _run_stage_soak() -> void:
 	const SOAK_SECONDS := 195.0
 	var tree := get_tree()
 	GameData.current_selected_stage_id = "stage_10"
-	GameData.stages["stage_10"]["cleared"] = true
+	GameData.ensure_endless_stage(10)["cleared"] = true
 	GameManager.run_settled = true
 	var stage := (load("res://scenes/stages/stage_grassland.tscn") as PackedScene).instantiate()
 	tree.root.add_child(stage)

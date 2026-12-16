@@ -60,7 +60,6 @@ const HERO_BATTLE_XP_OVERFLOW_RATE := 0.20
 const SURVIVAL_XP_THRESHOLDS: Array[int] = [8, 11, 15, 20, 26, 34, 44, 57, 73, 92]
 const HERO_BATTLE_XP_CAP_RATIO_START := 1.20
 const HERO_BATTLE_XP_CAP_RATIO_END := 1.80
-const STAGE_FIRST_CLEAR_XP: Array[int] = [120, 260, 450, 650, 850, 1050, 1300, 1550, 1850, 2200]
 const STAGE_REPEAT_CLEAR_XP_RATIO := 0.50
 const EXPERIENCE_PURCHASE_CONFIG := {
 	"base_xp_to_next": 300
@@ -140,6 +139,7 @@ var _intro_xp_magnet_range: float = 0.0
 
 func _init() -> void:
 	augment_run = _new_augment_run()
+	ensure_endless_stage(1)
 
 func _new_augment_run():
 	var script: Script = load(AUGMENT_RUN_PATH) as Script
@@ -291,521 +291,182 @@ const SHRINE_BUFF_DEFINITIONS: Dictionary = {
 		"color": Color(0.25, 1.0, 0.42)
 	}
 }
-var stages: Dictionary = {
-	"stage_1": {
-		"briefing_hint": "감염자 무리를 피하고 미니맵에서 성소를 찾으세요.",
-		"id": "stage_1",
-		"name": "평화로운 초원 외곽",
-		"art_key": "grassland",
-		"chapter": "제 1장 : 모험의 서막",
-		"stage_number": 1,
-		"level_req": 1,
-		"difficulty": "★☆☆☆☆",
-		"desc": "마을 북쪽 성문 밖 초원에 몬스터들이 출몰하기 시작했습니다. 성문 밖으로 나가 침략을 저지하세요.",
-		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
-		"monster_pool": ["infected"],
-		"monster_pool_phases": [
-			{"until": 60.0, "pool": ["infected"]},
-			{"until": 120.0, "pool": ["infected", "spear_thrower"]},
-			{"until": 180.0, "pool": ["infected", "spear_thrower"]},
-			{"pool": ["infected", "spear_thrower"]}
-		],
-		"boss_id": "boss01",
-		"boss_xp_value": 18,
-		"director": {
-			"intro_spawn_time": 0.0,
-			"intro_spawn_distance": 14.0,
-			"intro_spawn_arc_width_degrees": 0.0,
-			"first_elite_time": 45.0,
-			"elite_min_player_level": 1,
-			"elite_interval": 35.0,
-			"boss_warning_lead_seconds": 15.0,
-			"boss_freeze_lead_seconds": 8.0,
-			"post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 30.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 1.00, "burst_size_start": 2, "burst_size_end": 2, "max_active": 14, "ranged_start": 0.0, "ranged_end": 0.0, "arc_width_degrees": 180.0, "min_distance": 12.0, "max_distance": 20.0},
-				{"until": 75.0, "spawn_enabled": true, "interval_start": 1.00, "interval_end": 0.82, "burst_size_start": 2, "burst_size_end": 3, "max_active": 20, "ranged_start": 0.08, "ranged_end": 0.16, "arc_width_degrees": 270.0, "min_distance": 12.0, "max_distance": 23.0},
-				{"until": 150.0, "spawn_enabled": true, "interval_start": 0.82, "interval_end": 0.68, "burst_size_start": 3, "burst_size_end": 3, "max_active": 26, "ranged_start": 0.16, "ranged_end": 0.22, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 25.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.68, "interval_end": 0.62, "burst_size_start": 3, "burst_size_end": 4, "max_active": 30, "ranged_start": 0.22, "ranged_end": 0.24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0},
-				{"spawn_enabled": true, "interval_start": 0.62, "interval_end": 0.62, "burst_size_start": 4, "burst_size_end": 4, "max_active": 34, "ranged_start": 0.24, "ranged_end": 0.24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0}
-			]
-		},
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 180.0,
-		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 1.00,
-		"enemy_hp_multiplier": 1.30,
-		"enemy_attack_start_multiplier": 0.90,
-		"enemy_attack_multiplier": 1.00,
-		"enemy_speed_multiplier": 1.00,
-		"spawn_warmup_seconds": 0.0,
-		"spawn_interval_start": 1.10,
-		"spawn_interval_min": 0.62,
-		"spawn_ramp_seconds": 240.0,
-		"burst_size": 1,
-		"burst_size_max": 3,
-		"burst_growth_enabled": true,
-		"max_active_monsters": 18,
-		"boss_hp_multiplier": 1.00,
-		"boss_attack_multiplier": 0.85,
-		"first_boss_time": 180.0,
-		"boss_interval": 90.0,
-		"buff_shrine_count": 14,
-		"ranged_spawn_chance": 0.20,
-		"rewards": {"xp": 120},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"preview_scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
+# 단일 무한 모드: 고정 stage_1~stage_10 테이블을 하나의 템플릿으로 대체하고,
+# 도달한 라운드의 엔트리만 lazily 생성한다. 과거 저장의 스테이지 플래그는
+# 마이그레이션 입력으로만 사용하고 원본은 legacy_stages에 보존한다.
+const ENDLESS_STAGE_TEMPLATE: Dictionary = {
+	"briefing_hint": "감염자 무리를 피하고 미니맵에서 성소를 찾으세요.",
+	"id": "stage_1",
+	"name": "초원",
+	"art_key": "grassland",
+	"chapter": "제1장 · 초원",
+	"stage_number": 1,
+	"level_req": 1,
+	"difficulty": "★☆☆☆☆",
+	"desc": "마을 북쪽 성문 밖 초원에 몬스터들이 출몰하기 시작했습니다. 성문 밖으로 나가 침략을 저지하세요.",
+	"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
+	"monster_pool": ["infected"],
+	"monster_pool_phases": [
+		{"until": 60.0, "pool": ["infected"]},
+		{"until": 120.0, "pool": ["infected", "spear_thrower"]},
+		{"until": 180.0, "pool": ["infected", "spear_thrower"]},
+		{"pool": ["infected", "spear_thrower"]}
+	],
+	"boss_id": "boss01",
+	"boss_xp_value": 18,
+	"director": {
+		"intro_spawn_time": 0.0,
+		"intro_spawn_distance": 14.0,
+		"intro_spawn_arc_width_degrees": 0.0,
+		"first_elite_time": 45.0,
+		"elite_min_player_level": 1,
+		"elite_interval": 35.0,
+		"boss_warning_lead_seconds": 15.0,
+		"boss_freeze_lead_seconds": 8.0,
+		"post_boss_relief_seconds": 20.0,
+		"acts": [
+			{"until": 30.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 1.00, "burst_size_start": 2, "burst_size_end": 2, "max_active": 14, "ranged_start": 0.0, "ranged_end": 0.0, "arc_width_degrees": 180.0, "min_distance": 12.0, "max_distance": 20.0},
+			{"until": 75.0, "spawn_enabled": true, "interval_start": 1.00, "interval_end": 0.82, "burst_size_start": 2, "burst_size_end": 3, "max_active": 20, "ranged_start": 0.08, "ranged_end": 0.16, "arc_width_degrees": 270.0, "min_distance": 12.0, "max_distance": 23.0},
+			{"until": 150.0, "spawn_enabled": true, "interval_start": 0.82, "interval_end": 0.68, "burst_size_start": 3, "burst_size_end": 3, "max_active": 26, "ranged_start": 0.16, "ranged_end": 0.22, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 25.0},
+			{"until": 180.0, "spawn_enabled": true, "interval_start": 0.68, "interval_end": 0.62, "burst_size_start": 3, "burst_size_end": 4, "max_active": 30, "ranged_start": 0.22, "ranged_end": 0.24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0},
+			{"spawn_enabled": true, "interval_start": 0.62, "interval_end": 0.62, "burst_size_start": 4, "burst_size_end": 4, "max_active": 34, "ranged_start": 0.24, "ranged_end": 0.24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0}
+		]
 	},
-	"stage_2": {
-		"briefing_hint": "창 투척자가 측면에서 압박하고 공격 방향이 바뀝니다.",
-		"id": "stage_2",
-		"name": "초원 외곽 · 2단계",
-		"art_key": "grassland",
-		"requires_clear": "stage_1",
-		"chapter": "제 1장 : 초원 수색",
-		"stage_number": 2,
-		"level_req": 3,
-		"difficulty": "★★☆☆☆",
-		"desc": "창 투척자가 구간마다 다른 방향에서 압박합니다. 옆으로 빠져나가며 투척자를 먼저 노리세요.",
-		"monster_types": ["감염자", "창 투척자", "거대 감염자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
-		"boss_id": "infected_boss",
-		"boss_xp_value": 21,
-		"director": {
-			"first_elite_time": 60.0, "elite_min_player_level": 1, "elite_interval": 40.0,
-			"ranged_start_time": 15.0, "ranged_chance": 0.20,
-			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 25.0, "spawn_enabled": true, "interval_start": 1.25, "interval_end": 1.10, "burst_size_start": 2, "burst_size_end": 2, "max_active": 16, "arc_width_degrees": 270.0, "min_distance": 12.0, "max_distance": 22.0},
-				{"until": 90.0, "spawn_enabled": true, "interval_start": 1.10, "interval_end": 0.95, "burst_size_start": 2, "burst_size_end": 2, "max_active": 22, "ranged_start": 0.32, "ranged_end": 0.48, "arc_center_degrees": -20.0, "arc_width_degrees": 130.0, "min_distance": 12.0, "max_distance": 24.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.78, "burst_size_start": 2, "burst_size_end": 3, "max_active": 28, "ranged_start": 0.42, "ranged_end": 0.28, "arc_center_degrees": 150.0, "arc_width_degrees": 160.0, "min_distance": 12.0, "max_distance": 26.0},
-				{"spawn_enabled": true, "interval_start": 0.78, "interval_end": 0.78, "burst_size_start": 3, "burst_size_end": 3, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0}
-			]
-		},
-		"first_boss_time": 180.0,
-		"boss_interval": 58.0,
-		"buff_shrine_count": 13,
-		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 210.0,
-		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 1.05,
-		"enemy_hp_multiplier": 1.45,
-		"enemy_attack_start_multiplier": 0.95,
-		"enemy_attack_multiplier": 1.10,
-		"enemy_speed_multiplier": 1.02,
-		"spawn_warmup_seconds": 0.0,
-		"spawn_interval_start": 1.25,
-		"spawn_interval_min": 0.78,
-		"spawn_ramp_seconds": 240.0,
-		"burst_size": 1,
-		"burst_size_max": 3,
-		"boss_hp_multiplier": 1.30,
-		"boss_attack_multiplier": 0.95,
-		"rewards": {"xp": 260},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
-	},
-	"stage_3": {
-		"briefing_hint": "잠시 숨을 돌린 뒤 후방에서 창 투척자가 몰려옵니다.",
-		"id": "stage_3",
-		"name": "초원 외곽 · 3단계",
-		"art_key": "grassland",
-		"requires_clear": "stage_2",
-		"chapter": "제 1장 : 초원 수색",
-		"stage_number": 3,
-		"level_req": 5,
-		"difficulty": "★★★☆☆",
-		"desc": "짧은 휴지기 뒤 근접 무리가 한 방향에서 몰려옵니다. 적을 모으고 광역 스킬로 길을 여세요.",
-		"monster_types": ["감염자", "창 투척자", "거대 감염자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
-		"boss_id": "infected_boss",
-		"boss_xp_value": 24,
-		"director": {
-			"first_elite_time": 55.0, "elite_min_player_level": 1, "elite_interval": 38.0,
-			"ranged_start_time": 66.0, "ranged_chance": 0.14,
-			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 25, "interval_start": 1.32, "interval_end": 1.25, "burst_size": 2, "max_active": 18, "arc_center_degrees": -90, "arc_width_degrees": 160, "min_distance": 13, "max_distance": 24},
-				{"until": 58, "interval_start": 1.55, "interval_end": 1.35, "burst_size": 4, "max_active": 24, "arc_center_degrees": 25, "arc_width_degrees": 100, "min_distance": 13, "max_distance": 24},
-				{"until": 66, "spawn_enabled": false, "max_active": 24},
-				{"until": 110, "interval_start": 1.45, "interval_end": 1.3, "burst_size": 4, "max_active": 26, "ranged_start": 0.24, "ranged_end": 0.14, "arc_center_degrees": 195, "arc_width_degrees": 110, "min_distance": 13, "max_distance": 24},
-				{"until": 118, "spawn_enabled": false, "max_active": 26},
-				{"until": 180, "interval_start": 1.38, "interval_end": 1.12, "burst_size": 4, "max_active": 30, "arc_center_degrees": -30, "arc_width_degrees": 150, "min_distance": 13, "max_distance": 24},
-				{"interval_start": 0.72, "interval_end": 0.72, "burst_size": 3, "max_active": 34, "arc_center_degrees": 0, "arc_width_degrees": 360, "min_distance": 13, "max_distance": 24}
-			]
-		},
-		"first_boss_time": 180.0,
-		"boss_interval": 56.0,
-		"buff_shrine_count": 12,
-		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 205.0,
-		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 1.10,
-		"enemy_hp_multiplier": 1.65,
-		"enemy_attack_start_multiplier": 1.00,
-		"enemy_attack_multiplier": 1.20,
-		"enemy_speed_multiplier": 1.04,
-		"spawn_warmup_seconds": 0.0,
-		"spawn_interval_start": 1.15,
-		"spawn_interval_min": 0.72,
-		"spawn_ramp_seconds": 240.0,
-		"burst_size": 1,
-		"burst_size_max": 4,
-		"boss_hp_multiplier": 1.70,
-		"boss_attack_multiplier": 1.10,
-		"rewards": {"xp": 450},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
-	},
-	"stage_4": {
-		"id": "stage_4",
-		"name": "초원 외곽 · 4단계",
-		"art_key": "grassland",
-		"requires_clear": "stage_3",
-		"chapter": "제 1장 : 초원 수색",
-		"stage_number": 4,
-		"level_req": 7,
-		"difficulty": "★★★☆☆",
-		"desc": "초원 외곽의 먼 구역에서 감염자와 창 투척자가 길을 막습니다.",
-		"monster_types": ["감염자", "창 투척자", "바이킹 정복자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
-		"boss_id": "boss01",
-		"boss_xp_value": 27,
-		"director": {
-			"first_elite_time": 50.0, "elite_min_player_level": 1, "elite_interval": 36.0,
-			"ranged_start_time": 45.0, "ranged_chance": 0.15,
-			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 15.0, "spawn_enabled": true, "interval_start": 1.05, "interval_end": 0.92, "burst_size_start": 2, "burst_size_end": 3, "max_active": 20, "arc_width_degrees": 300.0, "min_distance": 12.0, "max_distance": 24.0},
-				{"until": 90.0, "spawn_enabled": true, "interval_start": 0.92, "interval_end": 0.78, "burst_size_start": 3, "burst_size_end": 3, "max_active": 26, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 26.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.78, "interval_end": 0.66, "burst_size_start": 3, "burst_size_end": 4, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 28.0},
-				{"spawn_enabled": true, "interval_start": 0.66, "interval_end": 0.66, "burst_size_start": 4, "burst_size_end": 4, "max_active": 36, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 28.0}
-			]
-		},
-		"first_boss_time": 180.0,
-		"boss_interval": 54.0,
-		"buff_shrine_count": 11,
-		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 200.0,
-		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 1.15,
-		"enemy_hp_multiplier": 1.85,
-		"enemy_attack_start_multiplier": 1.05,
-		"enemy_attack_multiplier": 1.30,
-		"enemy_speed_multiplier": 1.06,
-		"spawn_warmup_seconds": 0.0,
-		"spawn_interval_start": 1.05,
-		"spawn_interval_min": 0.66,
-		"spawn_ramp_seconds": 240.0,
-		"burst_size": 2,
-		"burst_size_max": 4,
-		"boss_hp_multiplier": 2.10,
-		"boss_attack_multiplier": 1.25,
-		"rewards": {"xp": 650},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
-	},
-	"stage_5": {
-		"id": "stage_5",
-		"name": "초원 외곽 · 5단계",
-		"art_key": "grassland",
-		"requires_clear": "stage_4",
-		"chapter": "제 1장 : 초원 수색",
-		"stage_number": 5,
-		"level_req": 9,
-		"difficulty": "★★★☆☆",
-		"desc": "초원 외곽의 넓은 공터에 광폭형 감염자와 창 투척자가 합류합니다. 움직임을 멈추지 마세요.",
-		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
-		"boss_id": "boss01",
-		"boss_xp_value": 30,
-		"director": {
-			"first_elite_time": 45.0, "elite_min_player_level": 1, "elite_interval": 34.0,
-			"ranged_start_time": 0.0, "ranged_chance": 0.15,
-			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 10.0, "spawn_enabled": true, "interval_start": 0.95, "interval_end": 0.84, "burst_size_start": 3, "burst_size_end": 3, "max_active": 24, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 25.0},
-				{"until": 75.0, "spawn_enabled": true, "interval_start": 0.84, "interval_end": 0.72, "burst_size_start": 3, "burst_size_end": 4, "max_active": 32, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 28.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.72, "interval_end": 0.58, "burst_size_start": 4, "burst_size_end": 4, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 30.0},
-				{"spawn_enabled": true, "interval_start": 0.58, "interval_end": 0.58, "burst_size_start": 4, "burst_size_end": 4, "max_active": 40, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 30.0}
-			]
-		},
-		"first_boss_time": 180.0,
-		"boss_interval": 52.0,
-		"buff_shrine_count": 10,
-		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 190.0,
-		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 1.20,
-		"enemy_hp_multiplier": 2.10,
-		"enemy_attack_start_multiplier": 1.10,
-		"enemy_attack_multiplier": 1.45,
-		"enemy_speed_multiplier": 1.08,
-		"spawn_warmup_seconds": 0.0,
-		"spawn_interval_start": 0.95,
-		"spawn_interval_min": 0.58,
-		"spawn_ramp_seconds": 240.0,
-		"burst_size": 2,
-		"burst_size_max": 5,
-		"boss_hp_multiplier": 2.50,
-		"boss_attack_multiplier": 1.40,
-		"rewards": {"xp": 850},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
-	},
-	"stage_6": {
-		"id": "stage_6",
-		"name": "초원 외곽 · 6단계",
-		"art_key": "grassland",
-		"requires_clear": "stage_5",
-		"chapter": "제 1장 : 초원 수색",
-		"stage_number": 6,
-		"level_req": 11,
-		"difficulty": "★★★★☆",
-		"desc": "초원 외곽의 좁은 통로로 감염자와 창 투척자가 동시에 몰려옵니다.",
-		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
-		"boss_id": "boss01",
-		"boss_xp_value": 34,
-		"director": {
-			"first_elite_time": 40.0, "elite_min_player_level": 1, "elite_interval": 32.0,
-			"ranged_start_time": 0.0, "ranged_chance": 0.15,
-			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 10.0, "spawn_enabled": true, "interval_start": 0.88, "interval_end": 0.78, "burst_size_start": 3, "burst_size_end": 3, "max_active": 28, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 27.0},
-				{"until": 75.0, "spawn_enabled": true, "interval_start": 0.78, "interval_end": 0.66, "burst_size_start": 3, "burst_size_end": 4, "max_active": 36, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 30.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.66, "interval_end": 0.52, "burst_size_start": 4, "burst_size_end": 5, "max_active": 42, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 32.0},
-				{"spawn_enabled": true, "interval_start": 0.52, "interval_end": 0.52, "burst_size_start": 5, "burst_size_end": 5, "max_active": 44, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 32.0}
-			]
-		},
-		"first_boss_time": 180.0,
-		"boss_interval": 50.0,
-		"buff_shrine_count": 9,
-		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 180.0,
-		"late_pressure_per_30s": 0.06,
-		"enemy_hp_start_multiplier": 1.30,
-		"enemy_hp_multiplier": 2.40,
-		"enemy_attack_start_multiplier": 1.15,
-		"enemy_attack_multiplier": 1.60,
-		"enemy_speed_multiplier": 1.10,
-		"spawn_warmup_seconds": 0.0,
-		"spawn_interval_start": 0.88,
-		"spawn_interval_min": 0.52,
-		"spawn_ramp_seconds": 240.0,
-		"burst_size": 2,
-		"burst_size_max": 5,
-		"boss_hp_multiplier": 2.90,
-		"boss_attack_multiplier": 1.60,
-		"rewards": {"xp": 1050},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
-	},
-	"stage_7": {
-		"id": "stage_7",
-		"name": "초원 외곽 · 7단계",
-		"art_key": "grassland",
-		"requires_clear": "stage_6",
-		"chapter": "제 1장 : 초원 수색",
-		"stage_number": 7,
-		"level_req": 13,
-		"difficulty": "★★★★☆",
-		"desc": "초원 외곽의 바위 주변에서 광폭형 감염자와 창 투척자의 공격을 피해야 합니다.",
-		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
-		"boss_id": "boss01",
-		"boss_xp_value": 37,
-		"director": {
-			"first_elite_time": 35.0, "elite_min_player_level": 1, "elite_interval": 30.0,
-			"ranged_start_time": 0.0, "ranged_chance": 0.15,
-			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 75.0, "spawn_enabled": true, "interval_start": 0.70, "interval_end": 0.58, "burst_size_start": 3, "burst_size_end": 3, "max_active": 35, "arc_width_degrees": 360.0, "min_distance": 12.0, "max_distance": 29.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.58, "interval_end": 0.44, "burst_size_start": 3, "burst_size_end": 4, "max_active": 37, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 31.0},
-				{"spawn_enabled": true, "interval_start": 0.44, "interval_end": 0.44, "burst_size_start": 4, "burst_size_end": 4, "max_active": 37, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 31.0}
-			]
-		},
-		"first_boss_time": 180.0,
-		"boss_interval": 48.0,
-		"buff_shrine_count": 8,
-		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 180.0,
-		"enemy_hp_start_multiplier": 1.35,
-		"enemy_hp_multiplier": 1.70,
-		"enemy_attack_start_multiplier": 1.20,
-		"enemy_attack_multiplier": 1.36,
-		"enemy_speed_multiplier": 1.12,
-		"spawn_interval_start": 0.70,
-		"spawn_interval_min": 0.44,
-		"spawn_ramp_seconds": 150.0,
-		"burst_size": 3,
-		"boss_hp_multiplier": 2.45,
-		"boss_attack_multiplier": 1.68,
-		"rewards": {"xp": 1300},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
-	},
-	"stage_8": {
-		"id": "stage_8",
-		"name": "초원 외곽 · 8단계",
-		"art_key": "grassland",
-		"requires_clear": "stage_7",
-		"chapter": "제 1장 : 초원 수색",
-		"stage_number": 8,
-		"level_req": 15,
-		"difficulty": "★★★★☆",
-		"desc": "초원 외곽의 고밀도 구역에서 감염자와 창 투척자가 접근합니다.",
-		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
-		"boss_id": "boss01",
-		"boss_xp_value": 41,
-		"director": {
-			"first_elite_time": 30.0, "elite_min_player_level": 1, "elite_interval": 28.0,
-			"ranged_start_time": 0.0, "ranged_chance": 0.25,
-			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 45.0, "spawn_enabled": true, "interval_start": 0.66, "interval_end": 0.55, "burst_size_start": 4, "burst_size_end": 4, "max_active": 30, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 30.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.55, "interval_end": 0.41, "burst_size_start": 4, "burst_size_end": 5, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 32.0},
-				{"spawn_enabled": true, "interval_start": 0.41, "interval_end": 0.41, "burst_size_start": 5, "burst_size_end": 5, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 32.0}
-			]
-		},
-		"first_boss_time": 180.0,
-		"boss_interval": 46.0,
-		"buff_shrine_count": 7,
-		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 175.0,
-		"enemy_hp_start_multiplier": 1.45,
-		"enemy_hp_multiplier": 1.90,
-		"enemy_attack_start_multiplier": 1.25,
-		"enemy_attack_multiplier": 1.45,
-		"enemy_speed_multiplier": 1.15,
-		"spawn_interval_start": 0.66,
-		"spawn_interval_min": 0.41,
-		"spawn_ramp_seconds": 145.0,
-		"burst_size": 4,
-		"boss_hp_multiplier": 2.85,
-		"boss_attack_multiplier": 1.85,
-		"rewards": {"xp": 1550},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
-	},
-	"stage_9": {
-		"id": "stage_9",
-		"name": "초원 외곽 · 9단계",
-		"art_key": "grassland",
-		"requires_clear": "stage_8",
-		"chapter": "제 1장 : 초원 수색",
-		"stage_number": 9,
-		"level_req": 17,
-		"difficulty": "★★★★★",
-		"desc": "초원 외곽 전역에서 강화된 광폭형 감염자와 창 투척자가 쉬지 않고 등장합니다.",
-		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
-		"boss_id": "boss01",
-		"boss_xp_value": 44,
-		"director": {
-			"first_elite_time": 25.0, "elite_min_player_level": 1, "elite_interval": 26.0,
-			"ranged_start_time": 0.0, "ranged_chance": 0.28,
-			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 45.0, "spawn_enabled": true, "interval_start": 0.62, "interval_end": 0.52, "burst_size_start": 4, "burst_size_end": 4, "max_active": 34, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 31.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.52, "interval_end": 0.38, "burst_size_start": 4, "burst_size_end": 5, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 33.0},
-				{"spawn_enabled": true, "interval_start": 0.38, "interval_end": 0.38, "burst_size_start": 5, "burst_size_end": 5, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 33.0}
-			]
-		},
-		"first_boss_time": 180.0,
-		"boss_interval": 44.0,
-		"buff_shrine_count": 6,
-		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 170.0,
-		"enemy_hp_start_multiplier": 1.55,
-		"enemy_hp_multiplier": 2.10,
-		"enemy_attack_start_multiplier": 1.30,
-		"enemy_attack_multiplier": 1.55,
-		"enemy_speed_multiplier": 1.18,
-		"spawn_interval_start": 0.62,
-		"spawn_interval_min": 0.38,
-		"spawn_ramp_seconds": 140.0,
-		"burst_size": 4,
-		"boss_hp_multiplier": 3.30,
-		"boss_attack_multiplier": 2.05,
-		"rewards": {"xp": 1850},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
-	},
-	"stage_10": {
-		"id": "stage_10",
-		"name": "초원 외곽 · 10단계",
-		"art_key": "grassland",
-		"requires_clear": "stage_9",
-		"chapter": "제 1장 : 초원 수색",
-		"stage_number": 10,
-		"level_req": 20,
-		"difficulty": "★★★★★",
-		"desc": "같은 초원 외곽에서 강화된 광폭형 군단과 바이킹 정복자를 돌파하는 최종 시험입니다.",
-		"monster_types": ["감염자", "창 투척자", "광폭형 정예", "바이킹 정복자 (보스)"],
-		"monster_pool": ["infected", "spear_thrower"],
-		"boss_id": "boss01",
-		"boss_xp_value": 48,
-		"director": {
-			"first_elite_time": 20.0, "elite_min_player_level": 1, "elite_interval": 24.0,
-			"ranged_start_time": 0.0, "ranged_chance": 0.30,
-			"boss_warning_lead_seconds": 15.0, "boss_freeze_lead_seconds": 8.0, "post_boss_relief_seconds": 20.0,
-			"acts": [
-				{"until": 45.0, "spawn_enabled": true, "interval_start": 0.58, "interval_end": 0.50, "burst_size_start": 4, "burst_size_end": 4, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 32.0},
-				{"until": 180.0, "spawn_enabled": true, "interval_start": 0.50, "interval_end": 0.35, "burst_size_start": 4, "burst_size_end": 5, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 34.0},
-				{"spawn_enabled": true, "interval_start": 0.35, "interval_end": 0.35, "burst_size_start": 5, "burst_size_end": 5, "max_active": 38, "arc_width_degrees": 360.0, "min_distance": 14.0, "max_distance": 34.0}
-			]
-		},
-		"first_boss_time": 180.0,
-		"boss_interval": 42.0,
-		"buff_shrine_count": 6,
-		"ranged_spawn_chance": 0.20,
-		"pressure_warmup_seconds": 0.0,
-		"pressure_ramp_seconds": 165.0,
-		"enemy_hp_start_multiplier": 1.65,
-		"enemy_hp_multiplier": 2.35,
-		"enemy_attack_start_multiplier": 1.40,
-		"enemy_attack_multiplier": 1.70,
-		"enemy_speed_multiplier": 1.22,
-		"spawn_interval_start": 0.58,
-		"spawn_interval_min": 0.35,
-		"spawn_ramp_seconds": 135.0,
-		"burst_size": 4,
-		"boss_hp_multiplier": 3.85,
-		"boss_attack_multiplier": 2.30,
-		"rewards": {"xp": 2200},
-		"first_clear_rewarded": false,
-		"scene": "res://scenes/stages/stage_grassland.tscn",
-		"cleared": false
-	}
+	"pressure_warmup_seconds": 0.0,
+	"pressure_ramp_seconds": 180.0,
+	"late_pressure_per_30s": 0.06,
+	"enemy_hp_start_multiplier": 1.00,
+	"enemy_hp_multiplier": 1.30,
+	"enemy_attack_start_multiplier": 0.90,
+	"enemy_attack_multiplier": 1.00,
+	"enemy_speed_multiplier": 1.00,
+	"spawn_warmup_seconds": 0.0,
+	"spawn_interval_start": 1.10,
+	"spawn_interval_min": 0.62,
+	"spawn_ramp_seconds": 240.0,
+	"burst_size": 1,
+	"burst_size_max": 3,
+	"burst_growth_enabled": true,
+	"max_active_monsters": 18,
+	"boss_hp_multiplier": 1.00,
+	"boss_attack_multiplier": 0.85,
+	"first_boss_time": 180.0,
+	"boss_interval": 90.0,
+	"buff_shrine_count": 14,
+	"ranged_spawn_chance": 0.20,
+	"rewards": {"xp": 120},
+	"first_clear_rewarded": false,
+	"scene": "res://scenes/stages/stage_grassland.tscn",
+	"preview_scene": "res://scenes/stages/stage_grassland.tscn",
+	"cleared": false
 }
 
+const ENDLESS_MAX_ACTIVE_CAP := 160
+const ENDLESS_BURST_CAP := 12
+
+var stages: Dictionary = {}
+var endless_round: int = 1
+var endless_highest_cleared: int = 0
+var legacy_stages: Dictionary = {}
+
 var current_selected_stage_id: String = SINGLE_STAGE_ID
+
+func get_endless_stage_id(round_number: int) -> String:
+	return "stage_%d" % maxi(1, round_number)
+
+
+func _endless_round_from_id(stage_id: String) -> int:
+	var prefix := "stage_"
+	if not stage_id.begins_with(prefix):
+		return 0
+	var suffix := stage_id.substr(prefix.length())
+	if suffix.is_empty() or not suffix.is_valid_int():
+		return 0
+	return maxi(1, int(suffix))
+
+
+func _endless_scale(round_number: int) -> float:
+	var steps := maxf(0.0, float(maxi(1, round_number) - 1))
+	return 1.0 + 0.12 * steps + 0.0015 * steps * steps
+
+
+func _endless_clear_xp(round_number: int) -> int:
+	var steps := maxi(0, maxi(1, round_number) - 1)
+	return maxi(1, 120 + 220 * steps)
+
+
+func _endless_difficulty_text(round_number: int) -> String:
+	var stars := mini(5, 1 + int(maxi(0, round_number - 1) / 2))
+	return "★".repeat(stars) + "☆".repeat(5 - stars)
+
+
+func ensure_endless_stage(round_number: int) -> Dictionary:
+	var target := maxi(1, round_number)
+	var id := get_endless_stage_id(target)
+	if stages.has(id):
+		return stages[id] as Dictionary
+	var config: Dictionary = ENDLESS_STAGE_TEMPLATE.duplicate(true)
+	config["id"] = id
+	config["stage_number"] = target
+	config["requires_clear"] = get_endless_stage_id(target - 1) if target > 1 else ""
+	config["level_req"] = 1
+	if target > 1:
+		var steps := float(target - 1)
+		var scale := _endless_scale(target)
+		var spawn_scale := 1.0 + 0.035 * steps
+		var burst_bonus := mini(ENDLESS_BURST_CAP, int(steps / 3.0))
+		var active_bonus := mini(ENDLESS_MAX_ACTIVE_CAP, int(steps * 1.2))
+		config["briefing_hint"] = "끝없이 몰려오는 적을 처치하고 보스를 쓰러뜨리세요."
+		config["difficulty"] = _endless_difficulty_text(target)
+		config["enemy_hp_start_multiplier"] = 1.0 * scale
+		config["enemy_hp_multiplier"] = 1.30 * scale
+		config["enemy_attack_start_multiplier"] = 0.90 * scale
+		config["enemy_attack_multiplier"] = 1.00 * scale
+		config["enemy_speed_multiplier"] = minf(2.0, 1.0 + 0.015 * steps)
+		config["spawn_interval_start"] = maxf(0.18, 1.10 / spawn_scale)
+		config["spawn_interval_min"] = maxf(0.12, 0.62 / spawn_scale)
+		config["burst_size"] = mini(ENDLESS_BURST_CAP, 1 + burst_bonus)
+		config["burst_size_max"] = mini(ENDLESS_BURST_CAP, 3 + burst_bonus)
+		config["max_active_monsters"] = mini(ENDLESS_MAX_ACTIVE_CAP, 18 + active_bonus)
+		config["boss_hp_multiplier"] = 1.00 * scale
+		config["boss_attack_multiplier"] = 0.85 * scale
+		config["boss_xp_value"] = 18 + int(steps * 2.0)
+		config["rewards"] = {"xp": _endless_clear_xp(target)}
+		var director_value: Variant = config.get("director", {})
+		if director_value is Dictionary:
+			var acts_value: Variant = (director_value as Dictionary).get("acts", [])
+			if acts_value is Array:
+				for act_value in acts_value:
+					if act_value is Dictionary:
+						var act: Dictionary = act_value
+						act["interval_start"] = maxf(0.18, float(act.get("interval_start", 1.0)) / spawn_scale)
+						act["interval_end"] = maxf(0.12, float(act.get("interval_end", 1.0)) / spawn_scale)
+						act["burst_size_start"] = mini(ENDLESS_BURST_CAP, int(act.get("burst_size_start", 1)) + burst_bonus)
+						act["burst_size_end"] = mini(ENDLESS_BURST_CAP, int(act.get("burst_size_end", 1)) + burst_bonus)
+						act["max_active"] = mini(ENDLESS_MAX_ACTIVE_CAP, int(act.get("max_active", 1)) + active_bonus)
+	config["first_clear_rewarded"] = false
+	config["cleared"] = false
+	stages[id] = config
+	return config
+
 
 func normalize_stage_id(_stage_id: String = "") -> String:
 	var candidate := str(_stage_id).strip_edges()
 	if candidate.is_empty():
 		candidate = current_selected_stage_id
-	return candidate if stages.has(candidate) else SINGLE_STAGE_ID
+	var round_number := _endless_round_from_id(candidate)
+	if round_number <= 0:
+		return SINGLE_STAGE_ID
+	ensure_endless_stage(round_number)
+	return get_endless_stage_id(round_number)
+
+
+func get_stage_round(stage_id: String) -> int:
+	return maxi(1, int((stages.get(normalize_stage_id(stage_id), {}) as Dictionary).get("stage_number", 1)))
+
+
+func mark_endless_round_cleared(stage_id: String) -> void:
+	endless_highest_cleared = maxi(endless_highest_cleared, get_stage_round(stage_id))
 
 func get_survival_xp_to_next_level(survival_level: int) -> int:
 	var target_level := maxi(1, survival_level)
@@ -887,8 +548,8 @@ func get_stage_boss_xp_gem_value(stage_id: String = "") -> int:
 func get_stage_clear_experience(stage_id: String = "") -> int:
 	var stage: Dictionary = stages.get(normalize_stage_id(stage_id), {})
 	var configured: Dictionary = stage.get("rewards", {})
-	var fallback_index := clampi(int(stage.get("stage_number", 1)) - 1, 0, STAGE_FIRST_CLEAR_XP.size() - 1)
-	return maxi(0, int(configured.get("xp", STAGE_FIRST_CLEAR_XP[fallback_index])))
+	var fallback_xp := _endless_clear_xp(int(stage.get("stage_number", 1)))
+	return maxi(0, int(configured.get("xp", fallback_xp)))
 
 func get_stage_repeat_clear_experience(stage_id: String = "") -> int:
 	return roundi(float(get_stage_clear_experience(stage_id)) * STAGE_REPEAT_CLEAR_XP_RATIO)
@@ -1717,7 +1378,7 @@ func get_skill_damage_multiplier(skill_key: String) -> float:
 func record_battle_result(won: bool, time_sec: float, kills: int, collected_gold: int = -1) -> Dictionary:
 	var new_stage_record := time_sec > get_stage_best_survival(current_selected_stage_id)
 	var completed_stage_id := normalize_stage_id(current_selected_stage_id)
-	var stage: Dictionary = stages.get(completed_stage_id, stages["stage_1"])
+	var stage: Dictionary = stages.get(completed_stage_id, ensure_endless_stage(1))
 	var first_clear: bool = won and not (not not (stage.get("first_clear_rewarded", false)))
 
 	var base_gold = int(round((kills * 12 + int(time_sec * 3.0)) * (1.0 + get_survival_bonus("gold"))))
@@ -1732,6 +1393,9 @@ func record_battle_result(won: bool, time_sec: float, kills: int, collected_gold
 		# Boss defeat unlocks the next stage immediately, but the first-clear EXP
 		# flag is only consumed when the result is actually settled as a win.
 		stage["cleared"] = true
+		mark_endless_round_cleared(completed_stage_id)
+		endless_round = maxi(endless_round, get_stage_round(completed_stage_id) + 1)
+		ensure_endless_stage(endless_round)
 		if first_clear:
 			stage["first_clear_rewarded"] = true
 
@@ -1869,11 +1533,9 @@ func is_stage_unlocked(stage_id: String) -> bool:
 
 func get_next_stage_id(stage_id: String) -> String:
 	var normalized := normalize_stage_id(stage_id)
-	var current_number := int(stages.get(normalized, {}).get("stage_number", 0))
-	for candidate in stages:
-		if int(stages[candidate].get("stage_number", 0)) == current_number + 1:
-			return str(candidate)
-	return ""
+	var next_number := int(stages[normalized].get("stage_number", 1)) + 1
+	ensure_endless_stage(next_number)
+	return get_endless_stage_id(next_number)
 
 func get_stage_lock_reason(stage_id: String) -> String:
 	var normalized := normalize_stage_id(stage_id)
@@ -2335,6 +1997,9 @@ func _serialize_runtime_state() -> Dictionary:
 		"characters": characters,
 		"quests": quests,
 		"stages": stages,
+		"endless_round": endless_round,
+		"endless_highest_cleared": endless_highest_cleared,
+		"legacy_stages": legacy_stages,
 		"current_selected_stage_id": current_selected_stage_id,
 		"last_battle_result": last_battle_result,
 		"input_mode": input_mode,
@@ -2702,22 +2367,43 @@ func _apply_runtime_state(data: Dictionary):
 			quests[i]["current"] = int(loaded_quests[i].get("current", 0))
 			quests[i]["claimed"] = (not not (loaded_quests[i].get("claimed", false)))
 	if data.has("stages") and data["stages"] is Dictionary:
-		for stage_id in data["stages"]:
-			if stages.has(stage_id):
-				var saved_stage: Variant = data["stages"][stage_id]
-				if saved_stage is Dictionary:
-					stages[stage_id]["cleared"] = (not not (saved_stage.get("cleared", false)))
-					# Saves created before first_clear_rewarded existed may already
-					# contain a cleared stage. Mark it migrated so the reward is not
-					# paid retroactively.
-					stages[stage_id]["first_clear_rewarded"] = (
-						(not not (saved_stage.get("first_clear_rewarded", false)))
-						if saved_stage.has("first_clear_rewarded")
-						else (not not (saved_stage.get("cleared", false)))
-					)
-	# Older saves may contain a 1-2 ... 1-10 selection. Keep valid selections
-	# while falling back safely for saves that never stored one.
-	current_selected_stage_id = normalize_stage_id(str(data.get("current_selected_stage_id", SINGLE_STAGE_ID)))
+		var saved_stages: Dictionary = (data["stages"] as Dictionary)
+		legacy_stages = saved_stages.duplicate(true)
+		var highest_cleared := 0
+		for saved_id in saved_stages:
+			var round_number := _endless_round_from_id(str(saved_id))
+			if round_number <= 0:
+				continue
+			var saved_stage: Variant = saved_stages[saved_id]
+			if not (saved_stage is Dictionary):
+				continue
+			var generated := ensure_endless_stage(round_number)
+			generated["cleared"] = not not (saved_stage.get("cleared", false))
+			# Saves created before first_clear_rewarded existed may already
+			# contain a cleared stage. Mark it migrated so the reward is not
+			# paid retroactively.
+			generated["first_clear_rewarded"] = (
+				not not (saved_stage.get("first_clear_rewarded", false))
+				if saved_stage.has("first_clear_rewarded")
+				else not not (saved_stage.get("cleared", false))
+			)
+			if bool(generated["cleared"]):
+				highest_cleared = maxi(highest_cleared, round_number)
+		endless_highest_cleared = maxi(endless_highest_cleared, highest_cleared)
+	if data.has("endless_highest_cleared"):
+		endless_highest_cleared = maxi(endless_highest_cleared, int(data.get("endless_highest_cleared", 0)))
+	if data.has("endless_round"):
+		endless_round = maxi(1, int(data.get("endless_round", 1)))
+	else:
+		endless_round = maxi(1, endless_highest_cleared + 1)
+	ensure_endless_stage(endless_round)
+	# Overwrites of an already-cleared 1~10 selection move to the endless
+	# frontier so legacy saves resume instead of replaying an old stage.
+	current_selected_stage_id = normalize_stage_id(str(data.get("current_selected_stage_id", get_endless_stage_id(endless_round))))
+	if bool((stages[current_selected_stage_id] as Dictionary).get("cleared", false)):
+		current_selected_stage_id = normalize_stage_id(get_next_stage_id(current_selected_stage_id))
+	endless_round = get_stage_round(current_selected_stage_id)
+	ensure_endless_stage(endless_round + 1)
 	if data.has("last_battle_result") and data["last_battle_result"] is Dictionary:
 		last_battle_result = data["last_battle_result"].duplicate(true)
 		var card_ids: Array = last_battle_result.get("cards_earned", [])
@@ -3600,9 +3286,11 @@ func reset_save() -> bool:
 	for quest in quests:
 		quest["current"] = 0
 		quest["claimed"] = false
-	for stage_id in stages:
-		stages[stage_id]["cleared"] = false
-		stages[stage_id]["first_clear_rewarded"] = false
+	stages.clear()
+	legacy_stages.clear()
+	ensure_endless_stage(1)
+	endless_round = 1
+	endless_highest_cleared = 0
 	current_selected_stage_id = SINGLE_STAGE_ID
 	input_mode = "auto"
 	camera_view_mode = "quarter"

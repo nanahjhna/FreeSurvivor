@@ -2169,9 +2169,7 @@ func _on_time_updated(time_sec: float):
 	var mins := int(time_sec / 60.0)
 	var secs = int(time_sec) % 60
 	time_label.text = "%02d:%02d" % [mins, secs]
-	var stage_info: Dictionary = GameData.stages.get(GameData.current_selected_stage_id, {})
-	var stage_number := int(stage_info.get("stage_number", 1))
-	stage_label.text = "STAGE %02d" % stage_number
+	stage_label.text = tr("UI_STAGE_GRASSLAND_NAME")
 
 func _on_kill_count_changed(count: int):
 	kill_label.text = "⚔ %d" % count

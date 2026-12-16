@@ -52,7 +52,7 @@
 - 던전 UI에 표시하는 몬스터·보스·보상·난이도는 실제 데이터와 연결합니다.
 - 별도 던전 데이터가 없는 항목은 미구현으로 표시하고 가상 데이터를 만들지 않습니다.
 
-현재 `scripts/game_data.gd`의 `stages`는 기존 전투 씬을 공유하는 10개 세부 스테이지를 등록합니다. 각 항목은 다음 진행 필드를 사용합니다.
+현재 `scripts/game_data.gd`의 `stages`는 고정 10개 스테이지 대신 단일 무한 모드의 라운드 엔트리를 lazily 등록합니다. `ENDLESS_STAGE_TEMPLATE` 하나를 복사해 `stage_N` 설정을 생성하며, 모든 라운드가 같은 전투 씬을 공유합니다. 표시용 이름·챕터는 모든 라운드에서 `초원`, `제1장 · 초원`으로 통일하고 라운드 번호는 내부 ID에만 사용합니다. 각 항목은 다음 진행 필드를 사용합니다.
 
 - `stage_number`, `requires_clear`, `level_req`, `difficulty`: 표시·순차 해금·권장 난이도 정보
 - `monster_pool`, `boss_id`: `MonsterManager`가 실제로 생성할 등록 몬스터 ID
@@ -61,7 +61,7 @@
 - `enemy_hp_multiplier`, `enemy_attack_multiplier`, `enemy_speed_multiplier`: 일반 적 배율
 - `boss_hp_multiplier`, `boss_attack_multiplier`, `rewards`: 보스와 첫 클리어 보상 배율·보상
 
-기존 저장 데이터는 스테이지 ID별 `cleared` 값만 계속 복원하며, 새 스테이지는 미클리어로 시작합니다. 스테이지의 첫 클리어 보상은 경험치만 정의하고 아이템 보상 배열은 두지 않습니다.
+저장 데이터는 `endless_round`, `endless_highest_cleared`와 라운드별 `cleared`/`first_clear_rewarded`를 복원합니다. 과거 `stage_1`~`stage_10` 저장 플래그는 최고 클리어 라운드로 변환하고 원본은 `legacy_stages`에 보존합니다. 첫 클리어 보상은 경험치만 정의하고 아이템 보상 배열은 두지 않습니다.
 
 ## 아이템·장비 데이터 제거
 
